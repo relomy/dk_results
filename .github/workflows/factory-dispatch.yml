@@ -1,0 +1,54 @@
+name: Factory dispatch
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: >-
+      github.event.sender.login == github.repository_owner &&
+      github.event.label.name == 'agent:explore' &&
+      github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Forward labeled issue to the software factory
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          FACTORY_DISPATCH_TOKEN: ${{ secrets.FACTORY_DISPATCH_TOKEN }}
+        with:
+          script: |
+            const token = process.env.FACTORY_DISPATCH_TOKEN;
+            if (!token) {
+              core.setFailed('FACTORY_DISPATCH_TOKEN is not configured.');
+              return;
+            }
+
+            const issueNumber = context.issue.number;
+            const dispatch = await fetch(
+              'https://api.github.com/repos/relomy/software_factory/actions/workflows/factory.yml/dispatches',
+              {
+                method: 'POST',
+                headers: {
+                  Accept: 'application/vnd.github+json',
+                  Authorization: `Bearer ${token}`,
+                  'X-GitHub-Api-Version': '2022-11-28',
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  ref: 'main',
+                  inputs: {
+                    target_repo: 'relomy/dk_results',
+                    operation: 'explore',
+                    number: String(issueNumber),
+                  },
+                }),
+              },
+            );
+
+            if (!dispatch.ok) {
+              core.setFailed(`Factory workflow dispatch failed (${dispatch.status}).`);
+            }
