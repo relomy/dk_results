@@ -83,6 +83,9 @@ A tracked VIP's standings row sits at or above the current **cash line** (`rank 
 **VipCashStatus**:
 One tracked VIP's own standings row (name, rank, points) in one contest, as of the last poll. See ADR-0011.
 
+**Standings cash snapshot**:
+The cash line and complete `VipCashStatus` set published by one `SportProcessor` poll and read together by `ContestDatabase`. Its write is one transaction and its read is one SQL statement, so consumers cannot combine polls. See ADR-0011.
+
 **Non-cashing**:
 A standings row ranked below the **cash line** (`rank > positions_paid`), as of the last standings parse. Decided by rank alone: rows tied with, or scoring above, the cash line's score but inside the paid positions are never non-cashing. A positional fact, the counterpart of the cash line; it is *not* the negation of **Cashing** (an entry can be non-cashing without any payout data existing).
 _Avoid_: "not cashing" as a payout claim.
@@ -168,7 +171,7 @@ The state where a live contest's scoring is effectively final though DraftKings 
 _Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
 
 **VipPresence**:
-The oracle answering whether a tracked VIP is entered in a contest, returning a presence verdict. Short-circuits at the first tracked VIP found; never enumerates the full entrant list, so it proves presence/absence but not the complete roster of who's in. Module: `notifications/vip_presence.py`.
+The oracle answering whether *any* tracked VIP is entered in a contest, returning a presence verdict. Reads the persisted standings poll when it has a cash line (ADR-0018), else short-circuits an entrant-page scan at the first tracked VIP found. Its `present_vips` method returns which configured names the last usable standings poll found. Module: `notifications/vip_presence.py`.
 
 **Presence verdict**:
 A VipPresence result: `present`, `absent`, `unknown`, or `unknown_capped`. `unknown_capped` is a structural variant of `unknown` — the entrant-page cap was hit before a conclusive read, because the field is too large to fully scan, not because of a transient failure. Which verdicts suppress an announcement differs by milestone; see ADR-0008.

@@ -1,0 +1,70 @@
+name: Factory dispatch
+
+on:
+  issues:
+    types: [labeled]
+  # Runs the default branch's workflow with secrets. This repository is public:
+  # never check out or run anything from the pull request in this workflow.
+  pull_request_target:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: >-
+      github.event.sender.login == github.repository_owner &&
+      ((github.event_name == 'issues' &&
+      github.event.issue.pull_request == null &&
+      (github.event.label.name == 'agent:implement' ||
+      github.event.label.name == 'agent:explore')) ||
+      (github.event_name == 'pull_request_target' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.label.name == 'agent:review'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Forward labeled request to the software factory
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          FACTORY_DISPATCH_TOKEN: ${{ secrets.FACTORY_DISPATCH_TOKEN }}
+        with:
+          script: |
+            const token = process.env.FACTORY_DISPATCH_TOKEN;
+            if (!token) {
+              core.setFailed('FACTORY_DISPATCH_TOKEN is not configured.');
+              return;
+            }
+
+            const operations = {
+              'agent:implement': 'implement',
+              'agent:explore': 'explore',
+              'agent:review': 'review',
+            };
+            const operation = operations[context.payload.label.name];
+            // Issue number, or pull request number for review.
+            const number = context.issue.number;
+            const dispatch = await fetch(
+              'https://api.github.com/repos/relomy/software_factory/actions/workflows/factory.yml/dispatches',
+              {
+                method: 'POST',
+                headers: {
+                  Accept: 'application/vnd.github+json',
+                  Authorization: `Bearer ${token}`,
+                  'X-GitHub-Api-Version': '2022-11-28',
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  ref: 'main',
+                  inputs: {
+                    target_repo: 'relomy/dk_results',
+                    operation,
+                    number: String(number),
+                  },
+                }),
+              },
+            );
+
+            if (!dispatch.ok) {
+              core.setFailed(`Factory workflow dispatch failed (${dispatch.status}).`);
+            }
