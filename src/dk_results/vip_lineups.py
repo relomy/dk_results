@@ -5,6 +5,7 @@ import math
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 import requests
@@ -90,12 +91,14 @@ class VipLineup:
 
 
 def load_vips(*, update_contests_warnings: bool = False) -> list[str]:
-    """Load VIP usernames from vips.yaml located next to this file."""
+    """Load VIP usernames from vips.yaml at the repository root."""
     vip_path = repo_file("vips.yaml")
+    if update_contests_warnings and not vip_path.is_file():
+        return []
     return _load_vips_file(vip_path, update_contests_warnings)
 
 
-def _load_vips_file(vip_path: Any, update_contests_warnings: bool) -> list[str]:
+def _load_vips_file(vip_path: Path, update_contests_warnings: bool) -> list[str]:
     try:
         with open(vip_path) as f:
             vips = yaml.safe_load(f) or []
@@ -113,7 +116,7 @@ def _load_vips_file(vip_path: Any, update_contests_warnings: bool) -> list[str]:
         return []
 
 
-def _warn_vips_load_error(vip_path: Any, update_contests_warnings: bool, error: Exception) -> None:
+def _warn_vips_load_error(vip_path: Path, update_contests_warnings: bool, error: Exception) -> None:
     if isinstance(error, IsADirectoryError) and update_contests_warnings:
         return
     if update_contests_warnings:

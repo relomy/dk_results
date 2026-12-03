@@ -8,6 +8,7 @@ assembly, and ``main()``.
 
 import dataclasses
 import logging
+import os
 import runpy
 import sqlite3
 import sys
@@ -131,6 +132,19 @@ def test_load_vips_directory_is_silent_empty_list(tmp_path, monkeypatch, caplog)
     (tmp_path / "vips.yaml").mkdir()
     monkeypatch.setattr(vip_lineups, "repo_file", lambda *parts: tmp_path.joinpath(*parts))
 
+    assert update_contests._load_vips() == []
+    assert caplog.messages == []
+
+
+def test_load_vips_fifo_is_silent_empty_list(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "vips.yaml"
+    os.mkfifo(path)
+    monkeypatch.setattr(vip_lineups, "repo_file", lambda *_parts: path)
+
+    def fail_open(*_args, **_kwargs):
+        pytest.fail("FIFO must not be opened")
+
+    monkeypatch.setattr("builtins.open", fail_open)
     assert update_contests._load_vips() == []
     assert caplog.messages == []
 
