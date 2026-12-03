@@ -3,6 +3,10 @@ name: Factory dispatch
 on:
   issues:
     types: [labeled]
+  # Runs the default branch's workflow with secrets. This repository is public:
+  # never check out or run anything from the pull request in this workflow.
+  pull_request_target:
+    types: [labeled]
 
 permissions: {}
 
@@ -10,12 +14,17 @@ jobs:
   dispatch:
     if: >-
       github.event.sender.login == github.repository_owner &&
-      github.event.label.name == 'agent:explore' &&
-      github.event.issue.pull_request == null
+      ((github.event_name == 'issues' &&
+      github.event.issue.pull_request == null &&
+      (github.event.label.name == 'agent:implement' ||
+      github.event.label.name == 'agent:explore')) ||
+      (github.event_name == 'pull_request_target' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.label.name == 'agent:review'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Forward labeled issue to the software factory
+      - name: Forward labeled request to the software factory
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           FACTORY_DISPATCH_TOKEN: ${{ secrets.FACTORY_DISPATCH_TOKEN }}
@@ -27,7 +36,14 @@ jobs:
               return;
             }
 
-            const issueNumber = context.issue.number;
+            const operations = {
+              'agent:implement': 'implement',
+              'agent:explore': 'explore',
+              'agent:review': 'review',
+            };
+            const operation = operations[context.payload.label.name];
+            // Issue number, or pull request number for review.
+            const number = context.issue.number;
             const dispatch = await fetch(
               'https://api.github.com/repos/relomy/software_factory/actions/workflows/factory.yml/dispatches',
               {
@@ -42,8 +58,8 @@ jobs:
                   ref: 'main',
                   inputs: {
                     target_repo: 'relomy/dk_results',
-                    operation: 'explore',
-                    number: String(issueNumber),
+                    operation,
+                    number: String(number),
                   },
                 }),
               },
