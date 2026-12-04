@@ -3,9 +3,10 @@ name: Factory dispatch
 on:
   issues:
     types: [labeled]
-  # Runs the default branch's workflow with secrets. This repository is public:
-  # never check out or run anything from the pull request in this workflow.
-  pull_request_target:
+  # Same-repository pull requests only (the head check below); secrets are not
+  # available to fork pull requests. Never check out or run anything from the
+  # pull request in this workflow.
+  pull_request:
     types: [labeled]
 
 permissions: {}
@@ -18,7 +19,7 @@ jobs:
       github.event.issue.pull_request == null &&
       (github.event.label.name == 'agent:implement' ||
       github.event.label.name == 'agent:explore')) ||
-      (github.event_name == 'pull_request_target' &&
+      (github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.label.name == 'agent:review'))
     runs-on: ubuntu-latest
