@@ -1,17 +1,15 @@
 import json
 from argparse import Namespace
 
-from test_export_fixture_helpers import _fixture_export_v3_envelope
-
 import dk_results.commands.export_fixture as export_command
 
 
-def test_export_fixture_preserves_missing_vip_entry_key(monkeypatch, tmp_path):
+def test_export_fixture_preserves_missing_vip_entry_key(monkeypatch, tmp_path, fixture_export_v3_envelope):
     monkeypatch.setattr(export_command, "load_and_apply_settings", lambda: None)
     monkeypatch.setattr(
         export_command,
         "build_snapshot_v3_envelope",
-        lambda *_args, **_kwargs: _fixture_export_v3_envelope(
+        lambda *_args, **_kwargs: fixture_export_v3_envelope(
             vip_lineups=[
                 {
                     "display_name": "dup_user",

@@ -1,8 +1,6 @@
 import json
 from argparse import Namespace
 
-from test_export_fixture_helpers import _write_snapshot_file
-
 import dk_results.commands.export_fixture as export_command
 from dk_results.services.json_stable import to_stable_json
 
@@ -66,8 +64,8 @@ def test_run_publish_snapshot_deduplicates_manifest_by_path(tmp_path):
     assert entry["state_counts"] == {"completed": 1}
 
 
-def test_build_manifest_entry_bucket_unknown_and_missing_state(tmp_path):
-    snapshot_path = _write_snapshot_file(tmp_path)
+def test_build_manifest_entry_bucket_unknown_and_missing_state(tmp_path, write_snapshot_file):
+    snapshot_path = write_snapshot_file(tmp_path)
     payload = {
         "snapshot_at": "2026-02-15T01:30:00Z",
         "sports": {
@@ -83,8 +81,8 @@ def test_build_manifest_entry_bucket_unknown_and_missing_state(tmp_path):
     assert entry["state_counts"] == {"unknown": 3}
 
 
-def test_build_manifest_entry_empty_contests_list(tmp_path):
-    snapshot_path = _write_snapshot_file(tmp_path)
+def test_build_manifest_entry_empty_contests_list(tmp_path, write_snapshot_file):
+    snapshot_path = write_snapshot_file(tmp_path)
     payload = {
         "snapshot_at": "2026-02-15T01:30:00Z",
         "sports": {"nba": {"status": "ok", "updated_at": "2026-02-15T01:30:00Z", "contests": []}},
@@ -94,8 +92,8 @@ def test_build_manifest_entry_empty_contests_list(tmp_path):
     assert entry["state_counts"] == {}
 
 
-def test_build_manifest_entry_missing_status_with_error_flag(tmp_path):
-    snapshot_path = _write_snapshot_file(tmp_path)
+def test_build_manifest_entry_missing_status_with_error_flag(tmp_path, write_snapshot_file):
+    snapshot_path = write_snapshot_file(tmp_path)
     payload = {
         "snapshot_at": "2026-02-15T01:30:00Z",
         "generated_at": "2026-02-15T01:30:05Z",
@@ -107,8 +105,8 @@ def test_build_manifest_entry_missing_status_with_error_flag(tmp_path):
     assert entry["sports_status"]["nba"]["updated_at"] == "2026-02-15T01:30:05Z"
 
 
-def test_build_manifest_entry_missing_status_without_error_defaults_to_ok(tmp_path):
-    snapshot_path = _write_snapshot_file(tmp_path)
+def test_build_manifest_entry_missing_status_without_error_defaults_to_ok(tmp_path, write_snapshot_file):
+    snapshot_path = write_snapshot_file(tmp_path)
     payload = {
         "snapshot_at": "2026-02-15T01:30:00Z",
         "generated_at": "2026-02-15T01:30:05Z",
@@ -119,8 +117,8 @@ def test_build_manifest_entry_missing_status_without_error_defaults_to_ok(tmp_pa
     assert "error" not in entry["sports_status"]["nba"]
 
 
-def test_build_manifest_entry_invalid_status_string_falls_back_to_ok(tmp_path):
-    snapshot_path = _write_snapshot_file(tmp_path)
+def test_build_manifest_entry_invalid_status_string_falls_back_to_ok(tmp_path, write_snapshot_file):
+    snapshot_path = write_snapshot_file(tmp_path)
     payload = {
         "snapshot_at": "2026-02-15T01:30:00Z",
         "sports": {"nba": {"status": "bogus", "updated_at": "2026-02-15T01:30:00Z", "contests": []}},
@@ -129,8 +127,8 @@ def test_build_manifest_entry_invalid_status_string_falls_back_to_ok(tmp_path):
     assert entry["sports_status"]["nba"]["status"] == "ok"
 
 
-def test_build_manifest_entry_preserves_explicit_stale_status(tmp_path):
-    snapshot_path = _write_snapshot_file(tmp_path)
+def test_build_manifest_entry_preserves_explicit_stale_status(tmp_path, write_snapshot_file):
+    snapshot_path = write_snapshot_file(tmp_path)
     payload = {
         "snapshot_at": "2026-02-15T01:30:00Z",
         "sports": {"nba": {"status": "stale", "updated_at": "2026-02-15T01:30:00Z", "contests": []}},

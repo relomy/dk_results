@@ -1,8 +1,6 @@
 import json
 from argparse import Namespace
 
-from test_export_fixture_helpers import _canonical_contest_seed
-
 import dk_results.commands.export_fixture as export_command
 
 
@@ -105,7 +103,7 @@ def test_run_export_fixture_applies_generated_at_override(monkeypatch, tmp_path)
     assert payload["generated_at"] == "2026-02-25T11:22:33Z"
 
 
-def test_run_export_bundle_emits_contests_primary_contest_and_players(monkeypatch, tmp_path):
+def test_run_export_bundle_emits_contests_primary_contest_and_players(monkeypatch, tmp_path, canonical_contest_seed):
     monkeypatch.setattr(export_command, "load_and_apply_settings", lambda: None)
 
     def _fake_build_snapshot_v3_envelope(_selected_contests, *, standings_limit, generated_at=None):
@@ -121,7 +119,7 @@ def test_run_export_bundle_emits_contests_primary_contest_and_players(monkeypatc
                     "primary_contest": {"contest_id": "123", "contest_key": "nba:123"},
                     "contests": [
                         {
-                            **_canonical_contest_seed(contest_id="123", name="NBA contest", sport="nba"),
+                            **canonical_contest_seed(contest_id="123", name="NBA contest", sport="nba"),
                             "contest_key": "nba:123",
                         }
                     ],
@@ -133,7 +131,7 @@ def test_run_export_bundle_emits_contests_primary_contest_and_players(monkeypatc
                     "primary_contest": {"contest_id": "456", "contest_key": "golf:456"},
                     "contests": [
                         {
-                            **_canonical_contest_seed(contest_id="456", name="GOLF contest", sport="golf"),
+                            **canonical_contest_seed(contest_id="456", name="GOLF contest", sport="golf"),
                             "contest_key": "golf:456",
                         }
                     ],

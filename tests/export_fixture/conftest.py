@@ -1,5 +1,7 @@
 import pathlib
 
+import pytest
+
 
 def _canonical_contest_seed(*, contest_id: int | str, name: str = "Contest", sport: str = "nba") -> dict:
     return {
@@ -51,3 +53,18 @@ def _fixture_export_v3_envelope(*, vip_lineups=None, standings=None):
             }
         },
     }
+
+
+@pytest.fixture(name="canonical_contest_seed")
+def canonical_contest_seed_fixture():
+    return _canonical_contest_seed
+
+
+@pytest.fixture(name="fixture_export_v3_envelope")
+def fixture_export_v3_envelope_fixture():
+    return _fixture_export_v3_envelope
+
+
+@pytest.fixture(name="write_snapshot_file")
+def write_snapshot_file_fixture():
+    return _write_snapshot_file

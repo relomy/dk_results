@@ -1,7 +1,7 @@
 import json
 from argparse import Namespace
 
-from test_export_fixture_helpers import _canonical_contest_seed, _fixture_export_v3_envelope
+from export_fixture.conftest import _canonical_contest_seed, _fixture_export_v3_envelope
 
 import dk_results.commands.export_fixture as export_command
 from dk_results.services.json_stable import to_stable_json
