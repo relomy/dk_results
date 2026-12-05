@@ -3,10 +3,11 @@ name: Factory dispatch
 on:
   issues:
     types: [labeled]
-  # Same-repository pull requests only (the head check below); secrets are not
-  # available to fork pull requests. Never check out or run anything from the
-  # pull request in this workflow.
-  pull_request:
+  # pull_request_target runs on a pull request with a merge conflict, which
+  # pull_request does not. It runs the default branch's copy of this workflow.
+  # Same-repository pull requests only (the head check below). Never check out
+  # or run anything from the pull request in this workflow.
+  pull_request_target:
     types: [labeled]
 
 permissions: {}
@@ -19,7 +20,7 @@ jobs:
       github.event.issue.pull_request == null &&
       (github.event.label.name == 'agent:implement' ||
       github.event.label.name == 'agent:explore')) ||
-      (github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request_target' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.label.name == 'agent:review'))
     runs-on: ubuntu-latest
@@ -58,7 +59,8 @@ jobs:
                 body: JSON.stringify({
                   ref: 'main',
                   inputs: {
-                    target_repo: 'relomy/dk_results',
+                    // This repository, as GitHub names it.
+                    target_repo: `${context.repo.owner}/${context.repo.repo}`,
                     operation,
                     number: String(number),
                   },
