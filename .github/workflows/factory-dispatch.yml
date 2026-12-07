@@ -23,7 +23,7 @@ jobs:
       (github.event_name == 'pull_request_target' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.label.name == 'agent:review'))
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.FACTORY_FORWARDER_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     steps:
       - name: Forward labeled request to the software factory
@@ -47,7 +47,7 @@ jobs:
             // Issue number, or pull request number for review.
             const number = context.issue.number;
             const dispatch = await fetch(
-              'https://api.github.com/repos/relomy/software_factory/actions/workflows/factory.yml/dispatches',
+              'https://api.github.com/repos/relomy/factory_ops/actions/workflows/factory.yml/dispatches',
               {
                 method: 'POST',
                 headers: {
