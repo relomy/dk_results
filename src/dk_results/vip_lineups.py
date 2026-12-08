@@ -90,21 +90,24 @@ class VipLineup:
 
 
 def load_vips() -> list[str]:
-    """Load VIP usernames from vips.yaml located next to this file."""
+    """Load VIP usernames from vips.yaml at the repository root.
+
+    A path that is not a regular file (missing, directory, FIFO) yields an empty list silently.
+    A non-list document or a read/parse error logs one warning and yields an empty list.
+    """
     vip_path = repo_file("vips.yaml")
+    if not vip_path.is_file():
+        return []
     try:
         with open(vip_path) as f:
             vips = yaml.safe_load(f) or []
-        if not isinstance(vips, list):
-            logger.warning("vips.yaml did not contain a list; treating as empty.")
-            return []
-        return [str(x).strip() for x in vips if str(x).strip()]
-    except FileNotFoundError:
-        logger.warning("vips.yaml not found at %s; proceeding with empty VIP list.", vip_path)
+    except (OSError, ValueError, yaml.YAMLError, KeyError, AttributeError, RecursionError) as error:
+        logger.warning("Failed to load vips.yaml from %s: %s; proceeding with empty VIP list.", vip_path, error)
         return []
-    except (OSError, ValueError, yaml.YAMLError, KeyError, AttributeError, RecursionError) as e:
-        logger.warning("Failed to load vips.yaml: %s; proceeding with empty VIP list.", e)
+    if not isinstance(vips, list):
+        logger.warning("vips.yaml at %s did not contain a list; treating as empty.", vip_path)
         return []
+    return [str(x).strip() for x in vips if str(x).strip()]
 
 
 # ── vip_entries construction ──────────────────────────────────────────────────

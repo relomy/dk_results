@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from types import SimpleNamespace
 from typing import Any
 
@@ -124,42 +125,67 @@ def test_load_vips_reads_yaml(tmp_path, monkeypatch):
     assert load_vips() == ["Alice", "Bob"]
 
 
-def test_load_vips_missing_file_returns_empty(tmp_path, monkeypatch):
-    monkeypatch.setattr(vip_mod, "repo_file", lambda *parts: tmp_path.joinpath(*parts))
+def _point_at(monkeypatch, path):
+    monkeypatch.setattr(vip_mod, "repo_file", lambda *_parts: path)
+
+
+def test_load_vips_missing_file_is_silent_empty(tmp_path, monkeypatch, caplog):
+    _point_at(monkeypatch, tmp_path / "vips.yaml")
+    caplog.set_level(logging.WARNING)
     assert load_vips() == []
+    assert caplog.messages == []
 
 
-def test_load_vips_non_list_yaml_returns_empty(tmp_path, monkeypatch):
-    (tmp_path / "vips.yaml").write_text("not_a_list: true\n", encoding="utf-8")
-    monkeypatch.setattr(vip_mod, "repo_file", lambda *parts: tmp_path.joinpath(*parts))
+def test_load_vips_directory_is_silent_empty(tmp_path, monkeypatch, caplog):
+    (tmp_path / "vips.yaml").mkdir()
+    _point_at(monkeypatch, tmp_path / "vips.yaml")
+    caplog.set_level(logging.WARNING)
     assert load_vips() == []
+    assert caplog.messages == []
 
 
-@pytest.mark.parametrize("content", [b"bad: yaml: :", b"\xff\xfe\x00bad"])
-def test_load_vips_unreadable_content_returns_empty(tmp_path, monkeypatch, content):
-    (tmp_path / "vips.yaml").write_bytes(content)
-    monkeypatch.setattr(vip_mod, "repo_file", lambda *parts: tmp_path.joinpath(*parts))
+def test_load_vips_fifo_is_silent_empty_and_never_opened(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "vips.yaml"
+    os.mkfifo(path)
+    _point_at(monkeypatch, path)
+
+    def fail_open(*_args, **_kwargs):
+        pytest.fail("FIFO must not be opened")
+
+    monkeypatch.setattr("builtins.open", fail_open)
+    caplog.set_level(logging.WARNING)
     assert load_vips() == []
+    assert caplog.messages == []
+
+
+def test_load_vips_non_list_yaml_warns_once(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "vips.yaml"
+    path.write_text("not_a_list: true\n", encoding="utf-8")
+    _point_at(monkeypatch, path)
+    caplog.set_level(logging.WARNING)
+    assert load_vips() == []
+    assert caplog.messages == [f"vips.yaml at {path} did not contain a list; treating as empty."]
 
 
 @pytest.mark.parametrize(
-    "content", [b"!!bool foo", b"!!timestamp abc", b"[" * 5000], ids=["bool-tag", "timestamp-tag", "deep-nesting"]
+    ("content", "error"),
+    [
+        (b"bad: yaml: :", 'mapping values are not allowed here\n  in "{path}", line 1, column 10'),
+        (b"\xff\xfe\x00bad", "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"),
+        (b"!!bool foo", "'foo'"),
+        (b"!!timestamp abc", "'NoneType' object has no attribute 'groupdict'"),
+        (b"[" * 5000, "maximum recursion depth exceeded"),
+    ],
+    ids=["bad-yaml", "undecodable", "bool-tag", "timestamp-tag", "deep-nesting"],
 )
-def test_load_vips_loader_internal_errors_return_empty(tmp_path, monkeypatch, caplog, content):
-    # Explicit-tag and deep-nesting YAML raise KeyError, AttributeError and RecursionError.
-    (tmp_path / "vips.yaml").write_bytes(content)
-    monkeypatch.setattr(vip_mod, "repo_file", lambda *parts: tmp_path.joinpath(*parts))
-
+def test_load_vips_read_or_parse_error_warns_once_with_path_and_error(tmp_path, monkeypatch, caplog, content, error):
+    path = tmp_path / "vips.yaml"
+    path.write_bytes(content)
+    _point_at(monkeypatch, path)
+    caplog.set_level(logging.WARNING)
     assert load_vips() == []
-    assert len(caplog.messages) == 1
-    assert caplog.messages[0].startswith("Failed to load vips.yaml: ")
-    assert caplog.messages[0].endswith("; proceeding with empty VIP list.")
-
-
-def test_load_vips_directory_in_place_of_file_returns_empty(tmp_path, monkeypatch):
-    (tmp_path / "vips.yaml").mkdir()
-    monkeypatch.setattr(vip_mod, "repo_file", lambda *parts: tmp_path.joinpath(*parts))
-    assert load_vips() == []
+    expected = f"Failed to load vips.yaml from {path}: {error.format(path=path)}; proceeding with empty VIP list."
+    assert caplog.messages == [expected]
 
 
 def test_load_vips_strips_whitespace(tmp_path, monkeypatch):

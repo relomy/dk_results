@@ -1,4 +1,5 @@
-# List of VIP usernames. Used by db_main.py:load_vips and dk_results/vip_lineups.py.
+# List of VIP usernames, read by dk_results.vip_lineups.load_vips for
+# cli/update_contests.py, cli/db_main.py and the snapshot_v3 collector.
 
 - ExampleVIPUser1
 - ExampleVIPUser2

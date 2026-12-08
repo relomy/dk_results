@@ -90,52 +90,6 @@ def test_build_discord_sender_success_path():
     assert sender.channel_id == 123
 
 
-# ── VIP loading ──────────────────────────────────────────────────────────────
-
-
-def test_load_vips_reads_names(tmp_path, monkeypatch):
-    path = tmp_path / "vips.yaml"
-    path.write_text("- FooBar\n- ' '\n- Alpha\n")
-    monkeypatch.setattr(update_contests, "repo_file", lambda *_parts: path)
-
-    assert update_contests._load_vips() == ["FooBar", "Alpha"]
-
-
-def test_load_vips_missing_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(update_contests, "repo_file", lambda *_parts: tmp_path / "missing.yaml")
-    assert update_contests._load_vips() == []
-
-
-def test_load_vips_unparsable_yaml_returns_empty(tmp_path, monkeypatch, caplog):
-    path = tmp_path / "vips.yaml"
-    path.write_text("bad: yaml: :")
-    monkeypatch.setattr(update_contests, "repo_file", lambda *_parts: path)
-
-    assert update_contests._load_vips() == []
-    assert caplog.messages == [f"failed to load vips.yaml from {path}"]
-
-
-@pytest.mark.parametrize(
-    "content", ["!!bool foo", "!!timestamp abc", "[" * 5000], ids=["bool-tag", "timestamp-tag", "deep-nesting"]
-)
-def test_load_vips_loader_internal_errors_return_empty(tmp_path, monkeypatch, caplog, content):
-    # Explicit-tag and deep-nesting YAML raise KeyError, AttributeError and RecursionError.
-    path = tmp_path / "vips.yaml"
-    path.write_text(content)
-    monkeypatch.setattr(update_contests, "repo_file", lambda *_parts: path)
-
-    assert update_contests._load_vips() == []
-    assert caplog.messages == [f"failed to load vips.yaml from {path}"]
-
-
-def test_load_vips_undecodable_bytes_returns_empty(tmp_path, monkeypatch):
-    path = tmp_path / "vips.yaml"
-    path.write_bytes(b"\xff\xfe\x00bad")
-    monkeypatch.setattr(update_contests, "repo_file", lambda *_parts: path)
-
-    assert update_contests._load_vips() == []
-
-
 # ── Processor assembly ───────────────────────────────────────────────────────
 
 
@@ -149,7 +103,7 @@ def test_build_completion_processor_wires_collaborators(monkeypatch, memory_conn
     sender = FakeSender()
     fake_client = object()
     monkeypatch.setattr(update_contests, "_build_discord_sender", lambda _settings: sender)
-    monkeypatch.setattr(update_contests, "_load_vips", lambda: ["FooBar"])
+    monkeypatch.setattr(update_contests, "load_vips", lambda: ["FooBar"])
     monkeypatch.setattr(update_contests, "DraftKings", lambda: fake_client)
 
     processor = update_contests._build_completion_processor(conn, _settings())
@@ -198,7 +152,7 @@ def test_build_completion_processor_uses_stub_results_when_client_init_fails(mon
         raise RuntimeError("no cookies")
 
     monkeypatch.setattr(update_contests, "_build_discord_sender", lambda _settings: FakeSender())
-    monkeypatch.setattr(update_contests, "_load_vips", lambda: ["FooBar"])
+    monkeypatch.setattr(update_contests, "load_vips", lambda: ["FooBar"])
     monkeypatch.setattr(update_contests, "DraftKings", boom)
 
     processor = update_contests._build_completion_processor(conn, _settings())
@@ -234,7 +188,7 @@ def test_build_completion_processor_disabled_wires_idle_sender(monkeypatch, memo
 
     sender = FakeSender()
     monkeypatch.setattr(update_contests, "_build_discord_sender", lambda _settings: sender)
-    monkeypatch.setattr(update_contests, "_load_vips", lambda: ["FooBar"])
+    monkeypatch.setattr(update_contests, "load_vips", lambda: ["FooBar"])
     monkeypatch.setattr(update_contests, "DraftKings", lambda: object())
 
     processor = update_contests._build_completion_processor(conn, _settings(discord_notifications_enabled=False))
