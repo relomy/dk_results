@@ -39,10 +39,6 @@ def _build_discord_sender(settings: RuntimeSettings) -> DiscordRest | None:
     return DiscordRest(settings.bot_token, settings.discord_channel_id)
 
 
-def _load_vips() -> list[str]:
-    return load_vips(update_contests_warnings=True)
-
-
 def _contests_db_path() -> str:
     return str(state.contests_db_path())
 
@@ -83,7 +79,7 @@ def _build_completion_processor(conn, settings: RuntimeSettings) -> CompletionPr
     # Presence and VIP suppression only matter for announcements, which the
     # explicit `notifications_enabled` gate authorizes — resolve them by that
     # flag, not by whether a sender happens to be wired.
-    vips = _load_vips() if notifications_enabled else []
+    vips = load_vips() if notifications_enabled else []
 
     try:
         dk_client: DraftKings | None = DraftKings()

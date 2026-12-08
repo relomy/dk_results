@@ -5,7 +5,6 @@ import math
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Protocol
 
 import requests
@@ -90,39 +89,25 @@ class VipLineup:
 # ── vips.yaml loading ─────────────────────────────────────────────────────────
 
 
-def load_vips(*, update_contests_warnings: bool = False) -> list[str]:
-    """Load VIP usernames from vips.yaml at the repository root."""
+def load_vips() -> list[str]:
+    """Load VIP usernames from vips.yaml at the repository root.
+
+    A path that is not a regular file (missing, directory, FIFO) yields an empty list silently.
+    A non-list document or a read/parse error logs one warning and yields an empty list.
+    """
     vip_path = repo_file("vips.yaml")
-    if update_contests_warnings and not vip_path.is_file():
+    if not vip_path.is_file():
         return []
-    return _load_vips_file(vip_path, update_contests_warnings)
-
-
-def _load_vips_file(vip_path: Path, update_contests_warnings: bool) -> list[str]:
     try:
         with open(vip_path) as f:
             vips = yaml.safe_load(f) or []
-        if not isinstance(vips, list):
-            if not update_contests_warnings:
-                logger.warning("vips.yaml did not contain a list; treating as empty.")
-            return []
-        return [str(x).strip() for x in vips if str(x).strip()]
-    except FileNotFoundError:
-        if not update_contests_warnings:
-            logger.warning("vips.yaml not found at %s; proceeding with empty VIP list.", vip_path)
-        return []
     except (OSError, ValueError, yaml.YAMLError, KeyError, AttributeError, RecursionError) as error:
-        _warn_vips_load_error(vip_path, update_contests_warnings, error)
+        logger.warning("Failed to load vips.yaml from %s: %s; proceeding with empty VIP list.", vip_path, error)
         return []
-
-
-def _warn_vips_load_error(vip_path: Path, update_contests_warnings: bool, error: Exception) -> None:
-    if isinstance(error, IsADirectoryError) and update_contests_warnings:
-        return
-    if update_contests_warnings:
-        logger.warning("failed to load vips.yaml from %s", vip_path)
-    else:
-        logger.warning("Failed to load vips.yaml: %s; proceeding with empty VIP list.", error)
+    if not isinstance(vips, list):
+        logger.warning("vips.yaml at %s did not contain a list; treating as empty.", vip_path)
+        return []
+    return [str(x).strip() for x in vips if str(x).strip()]
 
 
 # ── vip_entries construction ──────────────────────────────────────────────────
