@@ -89,7 +89,7 @@ To add a scenario, write one bundle builder and add one `Scenario` entry to
 `dfs-common` is sourced from the private `relomy/dfs-common` GitHub repo, pinned
 to a release tag in `[tool.uv.sources]`.
 
-No sibling `../dfs_common` checkout is required — `uv sync` clones the
+No sibling `../dfs-common` checkout is required — `uv sync` clones the
 dependency directly over HTTPS. This requires non-interactive GitHub read
 access to the private repo:
 
@@ -134,13 +134,13 @@ fails clearly, instead of silently re-resolving, when `pyproject.toml` and
 
 ## Temporary local editable-path override
 
-While actively developing unpublished changes in `dfs_common` itself, you can
+While actively developing unpublished changes in `dfs-common` itself, you can
 temporarily point this repo at a sibling checkout instead of the git
 dependency:
 
 ```toml
 [tool.uv.sources]
-dfs-common = { path = "../dfs_common", editable = true }
+dfs-common = { path = "../dfs-common", editable = true }
 ```
 
 Run `uv sync` to pick it up. This is an exceptional, temporary development
