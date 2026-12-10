@@ -60,7 +60,9 @@ class DraftKings:
         """
         target_session.headers.update(self.session.headers)
         try:
-            target_session.cookies.update(self.session.cookies.get_dict())
+            # set() per name, as update() does, but typed for None values (which unset).
+            for name, value in self.session.cookies.get_dict().items():
+                target_session.cookies.set(name, value)
         except (AttributeError, TypeError):
             for c in getattr(self.session, "cookies", []):
                 try:
