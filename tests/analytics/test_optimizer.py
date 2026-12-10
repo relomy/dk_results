@@ -105,5 +105,5 @@ def test_get_optimal_lineup_end_to_end_is_valid_and_optimal() -> None:
 
     assert result is not None
     assert sorted(sp.slot for sp in result) == sorted(_TinySport.positions)
-    # Backends (GLPK, CBC, HiGHS) agree on the objective; assert value, not a tie-broken roster.
+    # Ties are solver-dependent; assert the objective, not a tie-broken roster.
     assert sum(sp.player.fpts for sp in result) == 50.0

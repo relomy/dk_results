@@ -1,9 +1,8 @@
 import logging
 
-import pulp as pl
 from dfs_common.sheets import NumberFormat
 
-from dk_results.analytics.lineup_solver import PulpHighsSolver
+from dk_results.analytics.lineup_solver import Assignment, PulpHighsSolver
 from dk_results.domain.contest_standings import parse_contest_standings, players_to_values
 from dk_results.domain.dfs_sheet_domain import CellFormat
 from dk_results.domain.sport import GolfSport, NBASport, NFLSport
@@ -66,10 +65,11 @@ def test_standings_pos_does_not_affect_optimizer_pos():
     tom = standings.players["Tom Brady"]
     assert tom.standings_pos == "QB/FLEX"
     assert tom.pos == "QB"
-    prob = pl.LpProblem("test", pl.LpMaximize)
-    selected = PulpHighsSolver()._create_decision_variables(prob, standings.players)
-    assert ("Tom Brady", "QB") in selected
-    assert ("Tom Brady", "FLEX") not in selected
+    solver = PulpHighsSolver()
+    players = {"Tom Brady": tom}
+    assert solver.solve(players, ("QB",), salary_cap=50000) == [Assignment("Tom Brady", "QB")]
+    # The FLEX seen in standings must not make him FLEX-eligible to the optimizer.
+    assert solver.solve(players, ("FLEX",), salary_cap=50000) is None
 
 
 def test_nba_dual_position_player():
@@ -89,10 +89,9 @@ def test_nba_dual_position_player():
     values, _format_plan = players_to_values(standings.players, "NBA")
     combo_row = next(r for r in values if r[1] == "Combo Guard")
     assert combo_row[0] == "PG/SG"
-    prob = pl.LpProblem("test", pl.LpMaximize)
-    selected = PulpHighsSolver()._create_decision_variables(prob, standings.players)
-    assert ("Combo Guard", "PG") in selected
-    assert ("Combo Guard", "SG") in selected
+    solver = PulpHighsSolver()
+    assert solver.solve(standings.players, ("PG",), salary_cap=50000) == [Assignment("Combo Guard", "PG")]
+    assert solver.solve(standings.players, ("SG",), salary_cap=50000) == [Assignment("Combo Guard", "SG")]
 
 
 def test_players_to_values_filters_zero_ownership():
