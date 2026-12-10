@@ -1,7 +1,7 @@
 """End-to-end acceptance tests: the optimizer must fill a full DraftKings roster.
 
 These solve a representative slate for each sport through the real
-``PulpCbcSolver`` and assert the one ground truth no design choice can change:
+``PulpHighsSolver`` and assert the one ground truth no design choice can change:
 the lineup fills *exactly* the roster DraftKings requires, under the salary cap.
 
 The roster model (ADR-0005): ``Sport.positions`` enumerates every slot with its

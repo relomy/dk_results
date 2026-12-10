@@ -1,6 +1,6 @@
-"""Tests for the ``PulpCbcSolver`` adapter behind the ``LineupSolver`` port."""
+"""Tests for the ``PulpHighsSolver`` adapter behind the ``LineupSolver`` port."""
 
-from dk_results.analytics.lineup_solver import Assignment, PulpCbcSolver
+from dk_results.analytics.lineup_solver import Assignment, PulpHighsSolver
 from dk_results.domain.player import Player
 
 
@@ -26,37 +26,40 @@ def _slate() -> dict[str, Player]:
     }
 
 
-def test_create_decision_variables_one_per_roster_position() -> None:
-    players = _slate()
+def test_solve_places_multi_position_player_in_secondary_slot() -> None:
+    players = {
+        "QB1": _player("QB One", "QB", 5000, 30.0),
+        "QB2": _player("QB Two", "QB", 5000, 25.0),
+        "RB1": _player("RB One", "RB", 5000, 20.0),
+        "RB2": _player("RB Two", "RB/FLEX", 4000, 10.0),
+    }
 
-    variables = PulpCbcSolver()._create_decision_variables(players)
+    assignments = PulpHighsSolver().solve(players, ("QB", "RB", "FLEX"), salary_cap=50000)
 
-    # One decision variable per (player, roster position) pair.
-    assert set(variables) == {
-        ("QB1", "QB"),
-        ("RB1", "RB"),
-        ("RB1", "FLEX"),
-        ("RB2", "RB"),
-        ("RB2", "FLEX"),
-        ("49ers ", "DST"),
+    # RB1 holds only RB, so RB2 fills FLEX through its own (player, FLEX) slot;
+    # QB2 outscores RB2 but has no FLEX slot, so it stays out.
+    assert assignments is not None
+    assert set(assignments) == {
+        Assignment("QB1", "QB"),
+        Assignment("RB1", "RB"),
+        Assignment("RB2", "FLEX"),
     }
 
 
-def test_create_decision_variables_sanitizes_digit_leading_key() -> None:
+def test_solve_assigns_digit_leading_key_with_spaces() -> None:
     players = {"49ers ": _player("49ers ", "DST", 3000, 5.0)}
 
-    variables = PulpCbcSolver()._create_decision_variables(players)
+    # "49ers " is not a valid LP name as-is; the solver must sanitize it to solve.
+    assignments = PulpHighsSolver().solve(players, ("DST",), salary_cap=50000)
 
-    name = variables[("49ers ", "DST")].name
-    assert not name[0].isdigit()  # LP names may not lead with a digit
-    assert " " not in name  # nor contain spaces
+    assert assignments == [Assignment("49ers ", "DST")]
 
 
 def test_solve_returns_optimal_assignments_for_feasible_slate() -> None:
     players = _slate()
     positions = ("QB", "RB", "FLEX", "DST")
 
-    assignments = PulpCbcSolver().solve(players, positions, salary_cap=50000)
+    assignments = PulpHighsSolver().solve(players, positions, salary_cap=50000)
 
     assert assignments is not None
     assert all(isinstance(a, Assignment) for a in assignments)
@@ -70,6 +73,6 @@ def test_solve_returns_none_when_infeasible() -> None:
     positions = ("QB", "RB", "FLEX", "DST")
 
     # Cap far below the cheapest valid lineup makes the problem infeasible.
-    assignments = PulpCbcSolver().solve(players, positions, salary_cap=1)
+    assignments = PulpHighsSolver().solve(players, positions, salary_cap=1)
 
     assert assignments is None

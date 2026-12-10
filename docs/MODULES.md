@@ -149,9 +149,9 @@ Value. PGA/GOLF standings rows and the VIP lineup footer have no Value cell.
 ## 5. Analytics
 
 `Optimizer` orchestrates behind the `LineupSolver` port and exposes
-`get_optimal_lineup()`; LP construction stays private to `PulpCbcSolver`
-(ADR-0004). The solver selects native CBC on macOS arm64 and bundled CBC
-elsewhere. Returned `SelectedPlayer(player, slot)` values are frozen and do not
+`get_optimal_lineup()`; LP construction stays private to `PulpHighsSolver`
+(ADR-0004). The solver uses HiGHS through PuLP 4 on every platform
+(ADR-0019). Returned `SelectedPlayer(player, slot)` values are frozen and do not
 mutate their shared `Player`; the salary cap comes from `Sport.salary_cap`.
 `analytics/game_status.py` is the single owner of DraftKings game-info
 classification shared by snapshot "remaining" metrics.
@@ -225,7 +225,7 @@ into callers, and surfaces worth tightening.
 
 1. **`analytics/optimizer.py` — preserve the tightened interface.** `Optimizer`
    exposes only `get_optimal_lineup()`; LP construction is private to
-   `PulpCbcSolver` behind `LineupSolver` (ADR-0004).
+   `PulpHighsSolver` behind `LineupSolver` (ADR-0004, ADR-0019).
 2. **`services/snapshot_v3/` — preserve the contract seams.** Extend collection,
    derivation, building, normalization, validation, and serialization behind
    `build_snapshot_v3_envelope` rather than adding another snapshot generation

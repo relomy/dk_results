@@ -1,14 +1,13 @@
-"""Solver port for lineup optimization and its PuLP/CBC adapter.
+"""Solver port for lineup optimization and its PuLP/HiGHS adapter.
 
 The ``LineupSolver`` port keeps the LP backend swappable: callers depend on the
-protocol, not on PuLP. ``PulpCbcSolver`` uses native CBC on macOS arm64 and
-PuLP's bundled CBC elsewhere. No PuLP type crosses the boundary — the port
-speaks only ``Assignment``.
+protocol, not on PuLP. ``PulpHighsSolver`` solves with HiGHS through PuLP 4
+(the ``highspy`` wheel), so no native solver install is needed on any platform.
+No PuLP type crosses the boundary — the port speaks only ``Assignment``.
 """
 
 from __future__ import annotations
 
-import platform
 import re
 from dataclasses import dataclass
 from typing import Protocol
@@ -21,19 +20,6 @@ from dk_results.domain.player import Player
 # digit; anything else is replaced generically so any key (e.g. a digit-leading
 # DST name like "49ers ") solves without a per-team hack.
 _INVALID_LP_NAME_CHARS = re.compile(r"[^A-Za-z0-9_]")
-
-
-def _cbc_solver() -> pl.LpSolver:
-    """Select native Homebrew CBC on macOS arm64, bundled CBC elsewhere."""
-    if platform.system() == "Darwin" and platform.machine() == "arm64":
-        solver = pl.COIN_CMD(msg=0)
-        if not solver.available():
-            raise pl.PulpSolverError(
-                "Native CBC is required on macOS arm64. Install it with brew install cbc "
-                "and ensure cbc is available on PATH."
-            )
-        return solver
-    return pl.PULP_CBC_CMD(msg=0)
 
 
 @dataclass(frozen=True)
@@ -64,8 +50,8 @@ def _sanitize_variable_name(player_key: str, slot: str, index: int) -> str:
     return f"{cleaned}_{index}"
 
 
-class PulpCbcSolver:
-    """``LineupSolver`` backed by platform-appropriate PuLP CBC."""
+class PulpHighsSolver:
+    """``LineupSolver`` backed by HiGHS through PuLP."""
 
     def solve(
         self,
@@ -74,23 +60,27 @@ class PulpCbcSolver:
         salary_cap: int,
     ) -> list[Assignment] | None:
         prob = pl.LpProblem("DraftKings_Lineup_Optimization", pl.LpMaximize)
-        variables = self._create_decision_variables(players)
+        variables = self._create_decision_variables(prob, players)
         self._define_objective(prob, players, variables)
         self._define_budget_constraint(prob, players, variables, salary_cap)
         self._define_player_count_constraint(prob, players, variables)
         self._define_position_constraints(prob, variables, positions)
 
-        _cbc_solver().solve(prob)
+        stats = prob.solve(pl.HiGHS(msg=False))
 
-        return self._extract_assignments(prob, variables)
+        return self._extract_assignments(stats.status, variables)
 
     # Helper methods
-    def _create_decision_variables(self, players: dict[str, Player]) -> dict[tuple[str, str], pl.LpVariable]:
+    def _create_decision_variables(
+        self,
+        prob: pl.LpProblem,
+        players: dict[str, Player],
+    ) -> dict[tuple[str, str], pl.LpVariable]:
         variables: dict[tuple[str, str], pl.LpVariable] = {}
         for player_key, player in players.items():
             for pos in player.roster_pos:
                 name = _sanitize_variable_name(player_key, pos, len(variables))
-                variables[(player_key, pos)] = pl.LpVariable(name, 0, 1, pl.LpInteger)
+                variables[(player_key, pos)] = prob.add_variable(name, 0, 1, pl.LpInteger)
         return variables
 
     def _define_objective(
@@ -146,13 +136,13 @@ class PulpCbcSolver:
 
     def _extract_assignments(
         self,
-        prob: pl.LpProblem,
+        status: pl.LpSolveStatus,
         variables: dict[tuple[str, str], pl.LpVariable],
     ) -> list[Assignment] | None:
-        if prob.status != 1:
+        if status != pl.LpSolveStatus.Optimal:
             return None
-        # CBC returns binary values as floats (e.g. 0.9999999998), so test with a
-        # tolerance rather than exact equality; None (unset) counts as not chosen.
+        # The solver returns binary values as floats (e.g. 0.9999999998), so test
+        # with a tolerance rather than exact equality; None (unset) counts as not chosen.
         return [
             Assignment(player_key=player_key, slot=slot)
             for (player_key, slot), var in variables.items()

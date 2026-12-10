@@ -1,5 +1,11 @@
 # A swappable LineupSolver port, CBC by default, GLPK retired
 
+> **Superseded in part by ADR-0019.** The CBC backend described below
+> (`PulpCbcSolver`, bundled `PULP_CBC_CMD`, native CBC via `COIN_CMD` on macOS
+> arm64) is historical. The adapter is now `PulpHighsSolver`, which solves with
+> HiGHS through PuLP 4. The port, `Assignment`, `SelectedPlayer`, and the fixes
+> listed at the end still hold.
+
 The Optimizer solves for a sport's optimal lineup behind a `LineupSolver` **port**
 (`solve(players, positions, salary_cap) -> list[Assignment] | None`, with
 `Assignment(player_key, slot)`). No PuLP type crosses the boundary, so the LP

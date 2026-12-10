@@ -74,10 +74,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-groups
 
-      - name: Install native CBC on macOS
-        if: runner.os == 'macOS'
-        run: brew install cbc
-
       # Single source for format, lint, types, complexity floor and ratchet. A clean
       # checkout makes the script's --worktree ratchet equal to --head HEAD.
       - name: Quality Checks
