@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import logging
 from http.cookiejar import CookieJar
+from http.cookies import Morsel
 from pathlib import Path
+from typing import Any
 
 import pytest
 import requests
@@ -56,8 +58,8 @@ class _FakeSession(Session):
         self.headers["X"] = "Y"
         self.last: tuple[str, float | None] | None = None
 
-    def get(self, url: str | bytes, timeout: float | None = None, **_kwargs: object) -> Response:
-        self.last = (str(url), timeout)
+    def get(self, url: str | bytes, params: object = None, **kwargs: Any) -> Response:
+        self.last = (str(url), kwargs.get("timeout"))
         return self._response
 
 
@@ -271,7 +273,7 @@ def test_download_salary_csv_writes_file(tmp_path):
 
 def test_download_salary_csv_propagates_timeout(tmp_path):
     class TimeoutSession(_FakeSession):
-        def get(self, url, timeout=None, **_kwargs):
+        def get(self, url, params=None, **_kwargs):
             raise requests.Timeout("slow")
 
     dk = DraftKings(session=TimeoutSession(_FakeResponse()))
@@ -289,7 +291,7 @@ def test_clone_auth_to_ignores_cookie_set_errors():
             super().__init__()
             self.calls = 0
 
-        def set(self, name: str, value: str | None, **_kwargs: object) -> None:
+        def set(self, name: str, value: str | Morsel[dict[str, str]] | None, **_kwargs: Any) -> None:
             self.calls += 1
             raise TypeError("nope")
 
@@ -316,9 +318,9 @@ def test_get_contest_detail_uses_session():
             called["raised"] = True
 
     class Sess(Session):
-        def get(self, url, timeout=None, **_kwargs):
+        def get(self, url, params=None, **kwargs):
             called["url"] = url
-            called["timeout"] = timeout
+            called["timeout"] = kwargs.get("timeout")
             return RaisedResponse(json_data={"ok": True})
 
     dk = DraftKings(session=Sess())
@@ -335,9 +337,9 @@ def test_get_lobby_contests_live_uses_url():
             called["raised"] = True
 
     class Sess(Session):
-        def get(self, url, timeout=None, **_kwargs):
+        def get(self, url, params=None, **kwargs):
             called["url"] = url
-            called["timeout"] = timeout
+            called["timeout"] = kwargs.get("timeout")
             return RaisedResponse(json_data={"ok": True})
 
     dk = DraftKings(session=Sess())
