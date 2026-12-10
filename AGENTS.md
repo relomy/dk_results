@@ -17,7 +17,7 @@ updates, and Discord notifications.
 
 - Keep edits in this repository.
 - Ask before changing public outputs or integrations.
-- Ask before changing `../dfs_common` or any other repository.
+- Ask before changing `../dfs-common` or any other repository.
 
 ## Further instructions
 
