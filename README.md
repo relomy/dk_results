@@ -18,17 +18,13 @@ notifications (see `db_main.py:main`, `update_contests.py:check_contests_for_com
   `pyproject.toml:[tool.uv.sources]` and `docs/TESTING.md`); no sibling
   checkout is required.
 
-On macOS arm64, install native CBC and ensure it is on the `PATH` used by the
-application:
+The optimizer solves with HiGHS through PuLP 4 (`pulp[highs]`, backed by the
+`highspy` wheel), so no native solver install is needed on any platform. Verify
+optimization with a real solve:
 
 ```bash
-brew install cbc
-command -v cbc
-cbc -stop
+uv run pytest tests/analytics
 ```
-
-The optimizer uses native CBC on macOS arm64 because PuLP's bundled CBC is
-x86_64 there. Other platforms use PuLP's bundled CBC.
 
 ## Sheet Service
 

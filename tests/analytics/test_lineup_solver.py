@@ -1,7 +1,13 @@
-"""Tests for the ``PulpCbcSolver`` adapter behind the ``LineupSolver`` port."""
+"""Tests for the ``PulpHighsSolver`` adapter behind the ``LineupSolver`` port."""
 
-from dk_results.analytics.lineup_solver import Assignment, PulpCbcSolver
+import pulp as pl
+
+from dk_results.analytics.lineup_solver import Assignment, PulpHighsSolver
 from dk_results.domain.player import Player
+
+
+def _problem() -> pl.LpProblem:
+    return pl.LpProblem("test", pl.LpMaximize)
 
 
 def _player(name: str, roster_pos: str, salary: int, fpts: float) -> Player:
@@ -28,8 +34,9 @@ def _slate() -> dict[str, Player]:
 
 def test_create_decision_variables_one_per_roster_position() -> None:
     players = _slate()
+    prob = _problem()
 
-    variables = PulpCbcSolver()._create_decision_variables(players)
+    variables = PulpHighsSolver()._create_decision_variables(prob, players)
 
     # One decision variable per (player, roster position) pair.
     assert set(variables) == {
@@ -44,8 +51,9 @@ def test_create_decision_variables_one_per_roster_position() -> None:
 
 def test_create_decision_variables_sanitizes_digit_leading_key() -> None:
     players = {"49ers ": _player("49ers ", "DST", 3000, 5.0)}
+    prob = _problem()  # PuLP 4 variables hold only a weak reference to their model.
 
-    variables = PulpCbcSolver()._create_decision_variables(players)
+    variables = PulpHighsSolver()._create_decision_variables(prob, players)
 
     name = variables[("49ers ", "DST")].name
     assert not name[0].isdigit()  # LP names may not lead with a digit
@@ -56,7 +64,7 @@ def test_solve_returns_optimal_assignments_for_feasible_slate() -> None:
     players = _slate()
     positions = ("QB", "RB", "FLEX", "DST")
 
-    assignments = PulpCbcSolver().solve(players, positions, salary_cap=50000)
+    assignments = PulpHighsSolver().solve(players, positions, salary_cap=50000)
 
     assert assignments is not None
     assert all(isinstance(a, Assignment) for a in assignments)
@@ -70,6 +78,6 @@ def test_solve_returns_none_when_infeasible() -> None:
     positions = ("QB", "RB", "FLEX", "DST")
 
     # Cap far below the cheapest valid lineup makes the problem infeasible.
-    assignments = PulpCbcSolver().solve(players, positions, salary_cap=1)
+    assignments = PulpHighsSolver().solve(players, positions, salary_cap=1)
 
     assert assignments is None

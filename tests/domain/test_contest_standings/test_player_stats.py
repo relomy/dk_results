@@ -1,8 +1,9 @@
 import logging
 
+import pulp as pl
 from dfs_common.sheets import NumberFormat
 
-from dk_results.analytics.lineup_solver import PulpCbcSolver
+from dk_results.analytics.lineup_solver import PulpHighsSolver
 from dk_results.domain.contest_standings import parse_contest_standings, players_to_values
 from dk_results.domain.dfs_sheet_domain import CellFormat
 from dk_results.domain.sport import GolfSport, NBASport, NFLSport
@@ -65,7 +66,8 @@ def test_standings_pos_does_not_affect_optimizer_pos():
     tom = standings.players["Tom Brady"]
     assert tom.standings_pos == "QB/FLEX"
     assert tom.pos == "QB"
-    selected = PulpCbcSolver()._create_decision_variables(standings.players)
+    prob = pl.LpProblem("test", pl.LpMaximize)
+    selected = PulpHighsSolver()._create_decision_variables(prob, standings.players)
     assert ("Tom Brady", "QB") in selected
     assert ("Tom Brady", "FLEX") not in selected
 
@@ -87,7 +89,8 @@ def test_nba_dual_position_player():
     values, _format_plan = players_to_values(standings.players, "NBA")
     combo_row = next(r for r in values if r[1] == "Combo Guard")
     assert combo_row[0] == "PG/SG"
-    selected = PulpCbcSolver()._create_decision_variables(standings.players)
+    prob = pl.LpProblem("test", pl.LpMaximize)
+    selected = PulpHighsSolver()._create_decision_variables(prob, standings.players)
     assert ("Combo Guard", "PG") in selected
     assert ("Combo Guard", "SG") in selected
 

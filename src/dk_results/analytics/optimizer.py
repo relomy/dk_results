@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from dk_results.analytics.lineup_solver import LineupSolver, PulpCbcSolver
+from dk_results.analytics.lineup_solver import LineupSolver, PulpHighsSolver
 from dk_results.domain.player import Player
 from dk_results.domain.sport import Sport
 
@@ -37,7 +37,7 @@ class Optimizer:
         self.logger = logger or logging.getLogger(__name__)
         self.sport_obj = sport_obj
         self.players = players
-        self.solver: LineupSolver = solver or PulpCbcSolver()
+        self.solver: LineupSolver = solver or PulpHighsSolver()
 
     def get_optimal_lineup(self) -> list[SelectedPlayer] | None:
         positions = tuple(self.sport_obj.positions)
