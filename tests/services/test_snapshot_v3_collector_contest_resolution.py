@@ -133,26 +133,26 @@ def test_contest_detail_fallback_turns_empty_prize_pool_and_per_user_limit_into_
     assert bundle["candidates"] == []
 
 
-def test_live_selection_picks_the_first_candidate_and_summarizes_the_candidates_re_sorted() -> None:
+def test_live_selection_picks_the_first_candidate_and_summarizes_the_candidates_in_selection_order() -> None:
     """The ``nfl_live_selection`` golden carries no candidate summary, so its order is pinned here."""
     bundle = _nfl_live_selection_bundle()
 
     assert bundle["selected_contest_id"] == 300600
     assert bundle["selection_reason"]["mode"] == "primary_live"
     assert bundle["selection_reason"]["selected_from_candidate_count"] == 5
-    # Today's summary re-sorts ties on fee and entries by contest_id, not by the read's start_date, dk_id order.
+    # Ties on fee and entries keep the read's start_date desc, dk_id desc order, so the selected contest leads.
     assert [candidate["contest_id"] for candidate in bundle["candidates"]] == [
-        "300590",
-        "300598",
         "300600",
+        "300598",
+        "300590",
         "300620",
         "300630",
     ]
     assert bundle["candidates"][0] == {
-        "contest_id": "300590",
-        "name": "NFL $50 Double Up [Early]",
+        "contest_id": "300600",
+        "name": "NFL $50 Double Up [Single Entry]",
         "entry_fee": 50,
         "entries": 20,
-        "start_time_utc": "2026-10-04T16:00:00Z",
+        "start_time_utc": "2026-10-04T17:00:00Z",
         "selection_priority": 0,
     }

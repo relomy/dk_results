@@ -49,7 +49,8 @@ def _build_selection_reason(
 
 
 def _summarize_candidates(candidates: list[LiveContestCandidate], top_n: int = CANDIDATE_LIMIT) -> list[dict[str, Any]]:
-    normalized = [
+    """The first ``top_n`` candidates in selection order, so the first shown is the contest live selection chose."""
+    return [
         {
             "contest_id": str(candidate.dk_id),
             "name": candidate.name,
@@ -58,18 +59,8 @@ def _summarize_candidates(candidates: list[LiveContestCandidate], top_n: int = C
             "start_time_utc": to_utc_iso(candidate.start_date),
             "selection_priority": int(candidate.selection_priority),
         }
-        for candidate in candidates
+        for candidate in candidates[:top_n]
     ]
-
-    normalized.sort(
-        key=lambda item: (
-            item["selection_priority"],
-            -int(item["entry_fee"] or 0),
-            -int(item["entries"] or 0),
-            item["contest_id"],
-        )
-    )
-    return normalized[:top_n]
 
 
 def _first_not_blank(*values: Any) -> Any:

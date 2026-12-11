@@ -33,26 +33,28 @@ def _collect(monkeypatch, tmp_path, make_dk, *, contest_db, dk=None, contest_id=
     return collector._collect_source_snapshot(sport="NBA", contest_id=contest_id, dk=dk, contest_db=contest_db)
 
 
-def test_primary_live_selection_summarizes_the_top_candidates_in_priority_order(
+def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order(
     monkeypatch, tmp_path, make_contest_db, make_dk
 ) -> None:
+    # The candidates read's order: priority, fee desc, entries desc, start_date desc (NULL last), dk_id desc.
     candidates = [
-        LiveContestCandidate(6, "fee-low", 1, "2026-01-04T12:00:00", 900, 1),
-        LiveContestCandidate(5, "prio-0-small", 5, "2026-01-04T12:00:00", 10, 0),
         LiveContestCandidate(4, "prio-0-big-fee", 20, "2026-01-04T12:00:00", 10, 0),
         LiveContestCandidate(3, "prio-0-many", 5, "2026-01-04T12:00:00", 500, 0),
+        LiveContestCandidate(5, "prio-0-small", 5, "2026-01-04T12:00:00", 10, 0),
         LiveContestCandidate(2, "tie-a", 5, None, 10, 0),
         LiveContestCandidate(7, "fee-high", 50, "2026-01-04T12:00:00", 1, 1),
+        LiveContestCandidate(6, "fee-low", 1, "2026-01-04T12:00:00", 900, 1),
     ]
     db = make_contest_db(by_id=_ROW, candidates=candidates)
 
     raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=db, contest_id=None)
 
+    # prio-0-small and tie-a tie on priority, fee and entries; the read's order stands, not dk_id.
     assert [c["name"] for c in raw["candidates"]] == [
         "prio-0-big-fee",
         "prio-0-many",
-        "tie-a",
         "prio-0-small",
+        "tie-a",
         "fee-high",
     ]
     assert raw["candidates"][0] == {

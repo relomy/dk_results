@@ -26,7 +26,7 @@ from tests.services.scenario_nfl_mid_slate import (
 _LIVE_DK_ID = 300600
 # The candidates read, in its SQL order: selection_priority, entry_fee desc, entries desc, start_date desc,
 # dk_id desc. The first three tie on fee and entries, so start_date and dk_id decide their order; the
-# candidate summary re-sorts them by contest_id ascending instead, listing 300590 and 300598 first.
+# candidate summary keeps it, listing the selected 300600 first.
 _LIVE_CANDIDATES = (
     LiveContestCandidate(_LIVE_DK_ID, "NFL $50 Double Up [Single Entry]", 50, "2026-10-04T13:00:00", 20, 0),
     LiveContestCandidate(300598, "NFL $50 Double Up [Turbo]", 50, "2026-10-04T13:00:00", 20, 0),
