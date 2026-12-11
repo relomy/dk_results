@@ -239,22 +239,6 @@ def _parse_contest_standings(
     return parse_contest_standings(sport_cls, salary_rows, standings_rows, positions_paid=positions_paid, vips=vips)
 
 
-def _collect_source_snapshot(
-    *,
-    sport: str,
-    contest_id: int | None = None,
-    standings_limit: int = DEFAULT_STANDINGS_LIMIT,
-    sources: SnapshotSources | None = None,
-) -> dict[str, Any]:
-    """Collect from ``sources``; None builds today's production sources."""
-    with ExitStack() as stack:
-        if sources is None:
-            sources = stack.enter_context(production_sources())
-        return _collect_from_sources(
-            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
-        )
-
-
 def _collect_from_sources(
     *,
     sport: str,
@@ -364,22 +348,20 @@ def collect_snapshot(
     sources: SnapshotSources | None = None,
 ) -> CollectedSnapshot:
     """Collect one contest's normalized bundle from ``sources``; None builds today's production sources."""
-    raw = _collect_source_snapshot(
-        sport=sport,
-        contest_id=contest_id,
-        standings_limit=standings_limit,
-        sources=sources,
-    )
+    with ExitStack() as stack:
+        if sources is None:
+            sources = stack.enter_context(production_sources())
+        raw = _collect_from_sources(
+            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
+        )
 
     standings = list(raw.get("standings") or [])
-    players, unique_name_to_player_key = _normalize_players(
-        list(raw.get("players") or []),
-        str(raw.get("sport") or sport),
-    )
+    bundle_sport = str(raw.get("sport") or sport)
+    players, unique_name_to_player_key = _normalize_players(list(raw.get("players") or []), bundle_sport)
     vip_lineups = _normalize_vip_lineup_rows(
         list(raw.get("vip_lineups") or []),
         standings,
-        str(raw.get("sport") or sport),
+        bundle_sport,
         unique_name_to_player_key,
     )
     unique_name_to_player_key = _merge_unique_name_to_player_keys(
