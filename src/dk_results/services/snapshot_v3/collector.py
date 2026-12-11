@@ -5,7 +5,6 @@ from __future__ import annotations
 import csv
 import datetime
 import logging
-import os
 import sqlite3
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
@@ -254,7 +253,7 @@ def _collect_from_sources(
     logger.info("selected contest id=%s mode=%s", dk_id, resolved.mode)
 
     now_et = sources.now().astimezone(ZoneInfo("America/New_York"))
-    salary_path = os.path.join(sources.salary_dir, f"DKSalaries_{sport_cls.name}_{now_et:%A}.csv")
+    salary_path = str(sources.salary_dir / f"DKSalaries_{sport_cls.name}_{now_et:%A}.csv")
     if draft_group:
         dk.download_salary_csv(sport_cls.name, draft_group, salary_path)
     matchups = _fetch_matchups(dk, draft_group)
@@ -262,19 +261,18 @@ def _collect_from_sources(
     standings_rows = _download_standings_rows(dk, dk_id)
     leaderboard_payout_by_entry = _fetch_leaderboard_payouts(dk, dk_id)
 
-    vips = sources.vips
     results = _parse_contest_standings(
         sport_cls=sport_cls,
         salary_path=salary_path,
         standings_rows=standings_rows,
         positions_paid=resolved.contest.positions_paid,
-        vips=vips,
+        vips=sources.vips,
     )
 
     vip_entries = build_vip_entries(results.vip_list)
     player_salary_map = {name: player.salary for name, player in results.players.items()}
     vip_lineups, scorecard_facts = _fetch_vip_lineups_for_contest(
-        dk, dk_id, draft_group, vips, vip_entries, player_salary_map
+        dk, dk_id, draft_group, sources.vips, vip_entries, player_salary_map
     )
 
     vip_lookup = {vip.name for vip in results.vip_list}
