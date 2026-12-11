@@ -13,7 +13,7 @@ DOMAIN_MODULES = {
 }
 ANALYTICS_MODULES = {"lineup_solver", "optimizer", "trainfinder"}
 PACKAGE_MODULES = {
-    "sheets": {"dfs_sheet_repository", "dfs_sheet_service", "sheets_service"},
+    "sheets": {"dfs_sheet_service", "sheets_service"},
     "draftkings": {"cookies", "session", "client"},
     "persistence": {"contestdatabase", "notification_store"},
     "notifications": {"bonus_announcements", "vip_presence"},

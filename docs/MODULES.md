@@ -132,11 +132,12 @@ considered, and a non-cash `payoutType` never counts.
 
 ## 4. Google Sheets tier
 
-`DfsSheetService` is the concrete `SheetPort` adapter. It uses
-`DfsSheetRepository`, a thin data-access wrapper around `dfs_common`'s
-`SheetClient`; `sheets_service.py` composes them for entry points. The service
-owns sheet reads and writes: clearing standings/lineups, writing player and VIP
-lineup grids, updating contest metadata, and reading sheet players and IDs.
+`DfsSheetService` is the concrete `SheetPort` adapter. It calls `dfs_common`'s
+`SheetClient` directly, writing every grid as lists with `USER_ENTERED`;
+`sheets_service.py` builds the client and service for entry points
+(`build_dfs_sheet_service`, `fetch_sheet_gids`). The service owns sheet reads
+and writes: clearing standings/lineups, writing player and VIP lineup grids,
+updating contest metadata, and reading sheet players and IDs.
 
 **Format plan.** `build_values_for_vip_lineup` and `players_to_values` return
 their value grids with `CellFormat(row, col, number_format)` entries, and

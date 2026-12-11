@@ -4,7 +4,7 @@ import datetime
 from collections.abc import Sequence
 from typing import Any
 
-from dfs_common.sheets import NumberFormat
+from dfs_common.sheets import NumberFormat, SheetClient
 
 from dk_results.domain.dfs_sheet_domain import (
     VIP_LINEUP_ROW_WIDTH,
@@ -16,14 +16,12 @@ from dk_results.domain.dfs_sheet_domain import (
     parse_range,
 )
 
-from .dfs_sheet_repository import DfsSheetRepository
-
 
 class DfsSheetService:
     """Sheet operations for DFS lineups and standings."""
 
-    def __init__(self, repo: DfsSheetRepository, sport: str) -> None:
-        self.repo = repo
+    def __init__(self, client: SheetClient, sport: str) -> None:
+        self._client = client
         self.sport = sport
         self.data_range = data_range_for_sport(sport)
         self.columns: list[str] | None = None
@@ -31,22 +29,38 @@ class DfsSheetService:
 
     def _ensure_loaded(self) -> None:
         if self.columns is None:
-            self.columns = self.repo.read_range(header_range_for_sport(self.sport))[0]
+            self.columns = self._client.get_values(header_range_for_sport(self.sport))[0]
         if self.values is None:
-            self.values = self.repo.read_range(self.data_range)
+            self.values = self._client.get_values(self.data_range)
+
+    def _write(self, values: Sequence[Sequence[Any]], cell_range: str) -> None:
+        self._client.write_values([list(row) for row in values], cell_range, value_input_option="USER_ENTERED")
+
+    def _write_with_format(
+        self,
+        values: Sequence[Sequence[Any]],
+        cell_range: str,
+        formats: Sequence[tuple[str, NumberFormat]],
+    ) -> None:
+        self._client.write_values_with_format(
+            [list(row) for row in values],
+            cell_range,
+            list(formats),
+            value_input_option="USER_ENTERED",
+        )
 
     def find_sheet_id(self, title: str, *, partial: bool = False) -> int | None:
-        return self.repo.find_sheet_id(title, partial=partial)
+        return self._client.find_sheet_id(title, partial=partial)
 
     def clear_standings(self) -> None:
-        self.repo.clear_range(self.data_range)
+        self._client.clear_range(self.data_range)
 
     def clear_lineups(self) -> None:
-        self.repo.clear_range(lineup_range_for_sport(self.sport))
+        self._client.clear_range(lineup_range_for_sport(self.sport))
 
     def write_players(self, values: Sequence[Sequence[Any]], format_plan: Sequence[CellFormat] = ()) -> None:
         if not format_plan:
-            self.repo.write_range(values, self.data_range)
+            self._write(values, self.data_range)
             return
         origin = parse_range(self.data_range)
         start_col_index = self._column_letters_to_index(origin.start_col)
@@ -62,11 +76,11 @@ class DfsSheetService:
         ]
         end_row = origin.start_row + len(values) - 1
         cell_range = f"{origin.sheet}!{origin.start_col}{origin.start_row}:{origin.end_col}{end_row}"
-        self.repo.write_range_with_format(values, cell_range, formats)
+        self._write_with_format(values, cell_range, formats)
 
     def write_column(self, column: str, values: Sequence[Sequence[Any]], start_row: int = 2) -> None:
         cell_range = f"{self.sport}!{column}{start_row}:{column}"
-        self.repo.write_range(values, cell_range)
+        self._write(values, cell_range)
 
     def write_columns(
         self,
@@ -76,26 +90,26 @@ class DfsSheetService:
         start_row: int = 2,
     ) -> None:
         cell_range = f"{self.sport}!{start_col}{start_row}:{end_col}"
-        self.repo.write_range(values, cell_range)
+        self._write(values, cell_range)
 
     def add_last_updated(self, dt_updated: datetime.datetime) -> None:
         cell_range = f"{self.sport}!L1:Q1"
         values = [["Last Updated", "", dt_updated.strftime("%Y-%m-%d %H:%M:%S")]]
-        self.repo.write_range(values, cell_range)
+        self._write(values, cell_range)
 
     def add_contest_details(self, contest_name: str, positions_paid: int | None) -> None:
         cell_range = f"{self.sport}!X1:Y1"
         values = [[positions_paid, contest_name]]
-        self.repo.write_range(values, cell_range)
+        self._write(values, cell_range)
 
     def add_min_cash(self, min_cash: float) -> None:
         cell_range = f"{self.sport}!W1:W1"
         values = [[min_cash]]
-        self.repo.write_range(values, cell_range)
+        self._write(values, cell_range)
 
     def add_non_cashing_info(self, non_cashing_info: list[list[Any]]) -> None:
         cell_range = f"{self.sport}!X3:Y16"
-        self.repo.write_range(non_cashing_info, cell_range)
+        self._write(non_cashing_info, cell_range)
 
     @staticmethod
     def _column_letters_to_index(column: str) -> int:
@@ -120,11 +134,11 @@ class DfsSheetService:
         start_index = self._column_letters_to_index(start_col)
         end_col = self._column_index_to_letters(start_index + total_columns - 1)
         cell_range = f"{self.sport}!{start_col}4:{end_col}11"
-        self.repo.write_range(train_info, cell_range)
+        self._write(train_info, cell_range)
 
     def add_optimal_lineup(self, optimal_lineup_info: list[list[Any]]) -> None:
         cell_range = f"{self.sport}!X25:AC35"
-        self.repo.write_range(optimal_lineup_info, cell_range)
+        self._write(optimal_lineup_info, cell_range)
 
     def write_vip_lineups(self, vip_lineups: list[dict[str, Any]]) -> None:
         if not vip_lineups:
@@ -147,7 +161,7 @@ class DfsSheetService:
 
         end_row = origin.start_row + len(all_lineup_values) - 1
         cell_range = f"{origin.sheet}!{origin.start_col}{origin.start_row}:{origin.end_col}{end_row}"
-        self.repo.write_range_with_format(all_lineup_values, cell_range, all_formats)
+        self._write_with_format(all_lineup_values, cell_range, all_formats)
 
     def get_players(self) -> list[str]:
         self._ensure_loaded()

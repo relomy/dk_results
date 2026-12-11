@@ -6,7 +6,6 @@ from typing import Any
 from dfs_common.sheets import NumberFormat, SheetClient
 
 from dk_results.domain.dfs_sheet_domain import CellFormat
-from dk_results.sheets.dfs_sheet_repository import DfsSheetRepository
 from dk_results.sheets.dfs_sheet_service import DfsSheetService
 from dk_results.sheets.sheets_service import build_dfs_sheet_service
 
@@ -53,7 +52,7 @@ class RecordingClient(SheetClient):
 
 def _recording_service(sport: str, values_by_range=None) -> tuple[DfsSheetService, RecordingClient]:
     client = RecordingClient(values_by_range)
-    return DfsSheetService(DfsSheetRepository(client), sport), client
+    return DfsSheetService(client, sport), client
 
 
 class FakeService:
@@ -108,8 +107,7 @@ class FakeService:
 def _make_service(sport, values_by_range=None, sheets_metadata=None):
     service = FakeService(values_by_range=values_by_range, sheets_metadata=sheets_metadata)
     client = SheetClient(spreadsheet_id="sheet-id", service=service)
-    repo = DfsSheetRepository(client)
-    return DfsSheetService(repo, sport), service
+    return DfsSheetService(client, sport), service
 
 
 def test_service_init_and_get_players():
