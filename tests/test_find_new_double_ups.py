@@ -180,6 +180,18 @@ def test_format_discord_messages():
     assert "New dub found!" in msg
 
 
+def test_format_discord_messages_text_is_exact():
+    contests = [
+        Contest.from_lobby(_contest_payload(1), "NBA"),
+        Contest.from_lobby(_contest_payload(2), "NBA"),
+    ]
+    assert format_discord_messages(contests) == (
+        "New dub found! [2023-11-14] Name: Contest ID: 1 Entry Fee: 10 Entries: 200\n"
+        "New dub found! [2023-11-14] Name: Contest ID: 2 Entry Fee: 10 Entries: 200"
+    )
+    assert format_discord_messages([]) == ""
+
+
 def test_process_sport_invalid_name(monkeypatch):
     db = ContestDatabase(":memory:")
     try:
