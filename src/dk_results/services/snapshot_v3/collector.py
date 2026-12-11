@@ -179,7 +179,7 @@ def production_sources(*, dk: SnapshotDkPort | None = None) -> Generator[Snapsho
     contest_db = _open_contest_db()
     try:
         yield SnapshotSources(
-            dk=dk or Draftkings(),
+            dk=Draftkings() if dk is None else dk,
             contest_db=contest_db,
             now=_system_now,
             salary_dir=Path(SALARY_DIR),

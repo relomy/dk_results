@@ -219,3 +219,15 @@ def test_production_sources_have_no_db_when_no_state_dir_is_configured(monkeypat
 
     with collector.production_sources(dk=make_dk()) as sources:
         assert sources.contest_db is None
+
+
+def test_production_sources_keep_a_falsy_dk_client(monkeypatch, make_dk) -> None:
+    class _EmptyDK(make_dk):
+        def __len__(self) -> int:
+            return 0
+
+    dk = _EmptyDK()
+    monkeypatch.delenv("DFS_STATE_DIR", raising=False)
+
+    with collector.production_sources(dk=dk) as sources:
+        assert sources.dk is dk
