@@ -17,6 +17,15 @@ if TYPE_CHECKING:
 Now = Callable[[datetime.tzinfo | None], datetime.datetime]
 
 
+def system_now(tz: datetime.tzinfo | None) -> datetime.datetime:
+    """The real clock as a ``Now``.
+
+    ``datetime.datetime.now`` is overloaded on ``tz`` (``None`` or ``tzinfo``), so
+    the type checker cannot accept it directly as a ``(tzinfo | None) -> datetime``.
+    """
+    return datetime.datetime.now(tz)
+
+
 class PresenceOracle(Protocol):
     """The presence-verdict provider the processor consults for suppression."""
 
