@@ -175,8 +175,9 @@ centralizes date validity, salary-date, and time-window helpers.
 
 `bot/discord_bot.py` is the long-running entry point over the same announcement
 and workflow modules as scheduled commands; it registers the contests, live,
-upcoming, and health commands. `DiscordRest` is the REST webhook adapter shaped
-for `BonusSenderPort`.
+upcoming, and health commands. `DiscordRest` is the bot-token REST adapter shaped
+for `BonusSenderPort`: it splits messages over 1900 characters, retries a 429
+and raises `DiscordSendError` on any other non-2xx response.
 
 ## 8. CLI and command adapters
 

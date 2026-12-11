@@ -1,10 +1,14 @@
-"""Fixtures for the discord_bot command tests: a recording Context, RuntimeSettings and dummy sports."""
+"""Fixtures for the bot tests.
+
+discord_bot commands: a recording Context, RuntimeSettings and dummy sports.
+DiscordRest: a scripted HTTP post and a recording sleep.
+"""
 
 import dataclasses
 import os
 import types
 from collections.abc import Callable
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from discord.ext import commands
@@ -80,6 +84,53 @@ def make_settings() -> Callable[..., RuntimeSettings]:
         return dataclasses.replace(base, **overrides)
 
     return build
+
+
+class FakeResponse:
+    """The parts of a `requests.Response` that `DiscordRest` reads."""
+
+    def __init__(self, status_code: int, body: Any = None, text: str = "") -> None:
+        self.status_code = status_code
+        self._body = body
+        self.text = text
+
+    def json(self) -> Any:
+        if self._body is None:
+            raise ValueError("no JSON body")
+        return self._body
+
+
+class FakePost:
+    """Records each request and answers from a script; the last response repeats."""
+
+    def __init__(self, *responses: FakeResponse | Exception) -> None:
+        self.responses = list(responses) or [FakeResponse(200)]
+        self.requests: list[dict[str, Any]] = []
+
+    def __call__(self, url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> FakeResponse:
+        self.requests.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
+        response = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+@pytest.fixture
+def make_post() -> type[FakePost]:
+    """``make_post(*responses)``: a fake HTTP post answering with ``responses`` in order."""
+    return FakePost
+
+
+@pytest.fixture
+def make_response() -> type[FakeResponse]:
+    """``make_response(status_code, body=None, text="")``: one scripted HTTP response."""
+    return FakeResponse
+
+
+@pytest.fixture
+def sleeps() -> list[float]:
+    """Every delay a `DiscordRest` under test asked to sleep for."""
+    return []
 
 
 @pytest.fixture
