@@ -111,15 +111,24 @@ class WarningScheduler:
                 "warning already sent for %s dk_id=%s (%sm)", contest.sport_cls.name, contest.dk_id, warning_minutes
             )
             return
-        self._announcer.announce(
-            store,
-            require_confirmed_vip=True,
-            kind=warning_key,
-            prefix=f"Contest starting soon ({warning_minutes}m)",
-            sport_name=contest.sport_cls.name,
-            contest_name=contest.name,
-            start_date=str(contest.start_date),
-            dk_id=contest.dk_id,
-            log_label="warning",
-            log_suffix=f" ({warning_minutes}m)",
-        )
+        try:
+            self._announcer.announce(
+                store,
+                require_confirmed_vip=True,
+                kind=warning_key,
+                prefix=f"Contest starting soon ({warning_minutes}m)",
+                sport_name=contest.sport_cls.name,
+                contest_name=contest.name,
+                start_date=str(contest.start_date),
+                dk_id=contest.dk_id,
+                log_label="warning",
+                log_suffix=f" ({warning_minutes}m)",
+            )
+        except Exception:
+            # Not recorded, so the next run retries it; the other contests still run.
+            logger.exception(
+                "warning announcement failed for %s dk_id=%s (%sm)",
+                contest.sport_cls.name,
+                contest.dk_id,
+                warning_minutes,
+            )
