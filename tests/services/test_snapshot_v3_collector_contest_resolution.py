@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 
 _CANDIDATES = [
-    (400, "NBA $25 Double Up", 25, "2026-01-04T19:00:00", 50, 0),
-    (401, "NBA $5 Double Up", 5, "2026-01-04T19:00:00", 100, 1),
+    LiveContestCandidate(400, "NBA $25 Double Up", 25, "2026-01-04T19:00:00", 50, 0),
+    LiveContestCandidate(401, "NBA $5 Double Up", 5, "2026-01-04T19:00:00", 100, 1),
 ]
 
 
@@ -51,14 +51,13 @@ def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(
         start_date="2026-01-04T19:00:00",
         entry_fee=5,
         entries=100,
-    )
-    db = make_contest_db(
-        by_id=row,
-        candidates=_CANDIDATES,
-        state=("COMPLETED", 1),
-        contract=(450, 100, 3, 98),
+        contest_state="COMPLETED",
+        contest_completed=1,
+        prize_pool=450,
+        max_entries_per_user=3,
         completed_at="2026-01-05T04:00:00Z",
     )
+    db = make_contest_db(by_id=row, candidates=_CANDIDATES)
 
     bundle = _collect(monkeypatch, tmp_path, dk=make_dk(), contest_db=db, contest_id=321)
 

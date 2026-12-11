@@ -5,9 +5,7 @@ scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; ne
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
 
-from dataclasses import replace
-
-from dk_results.persistence.contestdatabase import LiveContestCandidate
+from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 
 
 class _FakeDK:
@@ -49,38 +47,14 @@ class _FakeDK:
         return self._draftables
 
 
-def _stored_row(row, *, state=None, contract=None, completed_at=None):
-    """``row`` as ``ContestDatabase.get_contest_by_id`` returns it, given the stored columns.
-
-    The pinning tests from relomy/dk_results#330 describe the contest DB as stored columns:
-    ``state`` is (status, completed) and ``contract`` is (total_prizes, entries, max_entry_count,
-    entry_count). The by-ID read carries them on the row; new tests build the full row instead.
-    """
-    changes = {}
-    if state:
-        changes["contest_state"], changes["contest_completed"] = state
-    if contract:
-        changes["prize_pool"], changes["entries"], changes["max_entries_per_user"], _entry_count = contract
-    if completed_at is not None:
-        changes["completed_at"] = completed_at
-    return replace(row, **changes)
-
-
 class _FakeContestDB:
-    """In-memory ContestDatabase edge stub serving the snapshot contest DB port: one row and the candidates.
+    """In-memory ContestDatabase edge stub serving the snapshot contest DB port: one full row and the candidates."""
 
-    ``state``, ``contract`` and ``completed_at`` are folded into ``by_id`` (see ``_stored_row``);
-    ``live`` is accepted and unused, since live selection takes the first candidate.
-    """
-
-    def __init__(self, *, by_id=None, candidates=None, live=None, state=None, contract=None, completed_at=None):
-        del live
-        self._by_id = (
-            None if by_id is None else _stored_row(by_id, state=state, contract=contract, completed_at=completed_at)
-        )
-        self._candidates = [
-            c if isinstance(c, LiveContestCandidate) else LiveContestCandidate(*c) for c in candidates or []
-        ]
+    def __init__(
+        self, *, by_id: ContestRow | None = None, candidates: list[LiveContestCandidate] | None = None
+    ) -> None:
+        self._by_id = by_id
+        self._candidates = list(candidates or [])
         self.closed = False
 
     def get_live_contest_candidates(self, _name, entry_fee=None, keyword=None, limit=None):

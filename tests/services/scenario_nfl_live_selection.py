@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from typing import Any
 from unittest.mock import patch
 
-from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
 from tests.services.collector_edges import _FakeContestDB
 from tests.services.scenario_nfl_mid_slate import (
@@ -28,16 +28,16 @@ _LIVE_DK_ID = 300600
 # dk_id desc. The first three tie on fee and entries, so start_date and dk_id decide their order; the
 # candidate summary re-sorts them by contest_id ascending instead, listing 300590 and 300598 first.
 _LIVE_CANDIDATES = (
-    (_LIVE_DK_ID, "NFL $50 Double Up [Single Entry]", 50, "2026-10-04T13:00:00", 20, 0),
-    (300598, "NFL $50 Double Up [Turbo]", 50, "2026-10-04T13:00:00", 20, 0),
-    (300590, "NFL $50 Double Up [Early]", 50, "2026-10-04T12:00:00", 20, 0),
-    (300620, "NFL $25 Double Up", 25, "2026-10-04T13:00:00", 100, 0),
-    (300630, "NFL $10 Double Up", 10, "2026-10-04T13:00:00", 500, 1),
+    LiveContestCandidate(_LIVE_DK_ID, "NFL $50 Double Up [Single Entry]", 50, "2026-10-04T13:00:00", 20, 0),
+    LiveContestCandidate(300598, "NFL $50 Double Up [Turbo]", 50, "2026-10-04T13:00:00", 20, 0),
+    LiveContestCandidate(300590, "NFL $50 Double Up [Early]", 50, "2026-10-04T12:00:00", 20, 0),
+    LiveContestCandidate(300620, "NFL $25 Double Up", 25, "2026-10-04T13:00:00", 100, 0),
+    LiveContestCandidate(300630, "NFL $10 Double Up", 10, "2026-10-04T13:00:00", 500, 1),
 )
 
 
 def _live_contest_db() -> _FakeContestDB:
-    """The contest DB as live selection reads it today: a bare by-ID row, the rest from the side reads."""
+    """The contest DB live selection reads: the selected contest's full row and the candidates."""
     row = ContestRow(
         dk_id=_LIVE_DK_ID,
         name="NFL $50 Double Up [Single Entry]",
@@ -46,16 +46,13 @@ def _live_contest_db() -> _FakeContestDB:
         start_date="2026-10-04T13:00:00",
         entry_fee=50,
         entries=20,
-    )
-    return _FakeContestDB(
-        by_id=row,
-        live=(_LIVE_DK_ID, row.name, row.draft_group, row.positions_paid, row.start_date),
-        candidates=list(_LIVE_CANDIDATES),
-        state=("COMPLETED", 1),
-        # total_prizes, entries (capacity), max_entry_count (per-user limit), entry_count
-        contract=(1000, 20, 1, 20),
+        contest_state="COMPLETED",
+        contest_completed=1,
+        prize_pool=1000,
+        max_entries_per_user=1,
         completed_at="2026-10-05T04:12:30Z",
     )
+    return _FakeContestDB(by_id=row, candidates=list(_LIVE_CANDIDATES))
 
 
 def _nfl_live_selection_bundle() -> dict[str, Any]:
