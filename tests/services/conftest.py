@@ -1,12 +1,16 @@
-"""Fixtures for the snapshot_v3 collector tests: edge stubs and Player / standings-user builders."""
+"""Fixtures for the snapshot_v3 collector tests: edge stubs, sources and salary-row builders."""
 
-from collections.abc import Callable
-from types import SimpleNamespace
+import datetime
+from collections.abc import Callable, Iterable
+from pathlib import Path
 
 import pytest
 
-from dk_results.domain.player import Player
+from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 from tests.services.collector_edges import _FakeContestDB, _FakeDK
+
+# Sunday 2026-10-04, 13:00 in New York: the collector names the salary file DKSalaries_<SPORT>_Sunday.csv.
+SNAPSHOT_NOW = datetime.datetime(2026, 10, 4, 17, 0, tzinfo=datetime.UTC)
 
 
 @pytest.fixture
@@ -22,12 +26,28 @@ def make_contest_db() -> type[_FakeContestDB]:
 
 
 @pytest.fixture
-def salary_player() -> Callable[[str, str, str, str | None], Player]:
-    def build(name: str, team: str, game_info: str, draftable_id: str | None) -> Player:
-        """A Player as the salary CSV + standings parse would leave it (sheet matchup_info included)."""
-        player = Player(name, "QB", "QB/FLEX", 8000, game_info, team, draftable_id=draftable_id)
-        player.update_stats("QB", "12.5%", "20.0")
-        return player
+def make_sources(tmp_path: Path) -> Callable[..., SnapshotSources]:
+    """``make_sources(dk, contest_db, vips=..., now=...)``: sources with the salary dir under ``tmp_path``."""
+
+    def build(
+        dk: SnapshotDkPort,
+        contest_db: SnapshotContestDbPort | None,
+        *,
+        vips: Iterable[str] = (),
+        now: datetime.datetime = SNAPSHOT_NOW,
+    ) -> SnapshotSources:
+        return SnapshotSources(dk=dk, contest_db=contest_db, now=lambda: now, salary_dir=tmp_path, vips=list(vips))
+
+    return build
+
+
+@pytest.fixture
+def salary_row() -> Callable[..., list[str]]:
+    def build(
+        name: str, team: str, game_info: str, draftable_id: str | None, *, pos: str = "QB", salary: int = 8000
+    ) -> list[str]:
+        """A salary CSV row (``SALARY_HEADER`` columns); the roster position is the position."""
+        return [pos, name, draftable_id or "", pos, str(salary), game_info, team]
 
     return build
 
@@ -38,20 +58,3 @@ def by_name() -> Callable[[list[dict]], dict[str, dict]]:
         return {row["name"]: row for row in rows}
 
     return index
-
-
-@pytest.fixture
-def field_user() -> Callable[..., SimpleNamespace]:
-    def build(
-        rank: int, entry_key: str, ownership: float | None, *, game_info: str = "Live", salary: int | None = None
-    ) -> SimpleNamespace:
-        lineupobj = (
-            None
-            if ownership is None
-            else SimpleNamespace(lineup=[SimpleNamespace(game_info=game_info, ownership=ownership, salary=salary)])
-        )
-        return SimpleNamespace(
-            rank=str(rank), pts="10", pmr="0", player_id=entry_key, name=f"u{entry_key}", salary=0, lineupobj=lineupobj
-        )
-
-    return build

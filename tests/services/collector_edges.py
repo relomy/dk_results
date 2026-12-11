@@ -5,8 +5,9 @@ scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; ne
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
 
+import csv
 import datetime
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 
@@ -15,10 +16,15 @@ from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 
 
-class _FakeDK:
-    """DraftKings edge stub: no network, records the salary path it was handed.
+SALARY_HEADER = ["Position", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev"]
+STANDINGS_HEADER = ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup", "", "Player", "Pos", "%", "FPTS"]
 
-    Serves standings CSV rows and, for VIP lineups, the Scorecards of each entry key in ``scorecards``.
+
+class _FakeDK:
+    """DraftKings edge stub: no network, records the salary path it was handed and the VIP entries it served.
+
+    Serves a salary CSV of ``salary_rows`` (``SALARY_HEADER`` columns), standings CSV rows and, for VIP
+    lineups, the Scorecards of each entry key in ``scorecards``.
     """
 
     def __init__(
@@ -30,6 +36,7 @@ class _FakeDK:
         scorecards: Mapping[str, list[dict]] = MappingProxyType({}),
         draftables=None,
         draftables_error=None,
+        salary_rows: Sequence[list[str]] = (),
     ):
         self._detail = detail or {}
         self._leaderboard = leaderboard if leaderboard is not None else {}
@@ -39,6 +46,8 @@ class _FakeDK:
         self._draftables = draftables if draftables is not None else {"draftables": [], "competitions": []}
         self._draftables_error = draftables_error
         self.draftables_requests: list[int] = []
+        self.salary_rows = list(salary_rows)
+        self.entry_requests: list[str] = []
 
     def get_contest_detail(self, _contest_id):
         return self._detail
@@ -48,13 +57,14 @@ class _FakeDK:
 
     def download_salary_csv(self, sport, draft_group, filename, /):
         with open(filename, "w", newline="", encoding="utf-8") as handle:
-            handle.write("Position,Name+ID,Name,ID,Roster Position,Salary,Game Info,TeamAbbrev,AvgPointsPerGame\n")
+            csv.writer(handle).writerows([SALARY_HEADER, *self.salary_rows])
         self.salary_path = filename
 
     def download_contest_rows(self, contest_id, /, *, timeout=30, cookies_dump_file=None, contest_dir=None):
         return self.standings_rows
 
     def get_entry(self, draft_group, entry_key, *, timeout=None, session=None):
+        self.entry_requests.append(entry_key)
         if entry_key not in self._scorecards:
             raise AssertionError(f"this fake serves no VIP entry {entry_key!r}; pass its scorecards")
         return {"entries": [{"roster": {"scorecards": self._scorecards[entry_key]}}]}
