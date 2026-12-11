@@ -55,6 +55,9 @@ A raw DraftKings draft group whose `DraftGroupTag` is exactly `Featured`.
 **Featured Showdown**:
 A **Featured draft group** whose game type is Showdown. It is one **Competition**, a single game, so it is never a multi-game slate. DraftKings tags one per game window.
 
+**Captain**:
+The single `CPT` slot of a Showdown lineup (NFLShowdown and NBAShowdown). It scores and costs 1.5x; the same player also has a separate draftable for the other slots (`FLEX` in NFL, `UTIL` in NBA).
+
 **Start window**:
 A half-open time-of-day range `[start, end)` in ET that a sport accepts for a draft group's start. A sport may have several windows; a sport with none accepts any start time. See ADR-0017.
 

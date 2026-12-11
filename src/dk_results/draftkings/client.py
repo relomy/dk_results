@@ -264,6 +264,7 @@ class DraftKings:
             "NFLShowdown": 21,
             "NAS": 24,
             "NBA": 70,
+            "NBAShowdown": 70,
             "CFB": 94,
             "TEN": 106,
             "LOL": 106,

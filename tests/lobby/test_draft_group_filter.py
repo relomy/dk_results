@@ -3,6 +3,8 @@
 import datetime
 
 from dk_results.domain.sport import (
+    NBAShowdownSport,
+    NBASport,
     NFLAfternoonSport,
     NFLShowdownSport,
     NFLSport,
@@ -495,3 +497,37 @@ def test_get_draft_groups_allows_suffixless():
         ]
     }
     assert filter_draft_groups(response["DraftGroups"], DummySport) == [1]
+
+
+def _nba_group(draft_group_id, game_type, tag="Featured", suffix=None):
+    return {
+        "DraftGroupTag": tag,
+        "ContestStartTimeSuffix": suffix,
+        "DraftGroupId": draft_group_id,
+        "StartDateEst": "2026-12-11T20:00:00.000-05:00",
+        "ContestTypeId": game_type,
+        "GameTypeId": game_type,
+    }
+
+
+def _nba_lobby():
+    return [
+        _nba_group(1, 81),
+        _nba_group(2, 193),
+        _nba_group(3, 70),
+        _nba_group(4, 70, suffix="(Night)"),
+        _nba_group(5, 73),
+        _nba_group(6, 188),
+        _nba_group(7, 343),
+        _nba_group(8, 81, tag="Standard"),
+        _nba_group(9, 112, tag="Standard"),
+        _nba_group(10, 70, tag="Standard", suffix="(Turbo)"),
+    ]
+
+
+def test_filter_draft_groups_nba_keeps_only_featured_classic():
+    assert filter_draft_groups(_nba_lobby(), NBASport) == [3, 4]
+
+
+def test_filter_draft_groups_nba_showdown_keeps_only_featured_showdown():
+    assert filter_draft_groups(_nba_lobby(), NBAShowdownSport) == [1]

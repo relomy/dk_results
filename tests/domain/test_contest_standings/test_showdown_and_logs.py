@@ -4,7 +4,7 @@ import logging
 import pytest
 
 from dk_results.domain.contest_standings import parse_contest_standings
-from dk_results.domain.sport import NFLShowdownSport, NFLSport
+from dk_results.domain.sport import NBAShowdownSport, NFLShowdownSport, NFLSport
 
 from .helpers import (
     _salary_rows,
@@ -197,3 +197,36 @@ def test_top_showdown_captains_logs_nothing_for_other_sports(caplog):
         )
 
     assert caplog.records == []
+
+
+def test_nba_showdown_resolves_captain_and_util_for_same_player():
+    salary_rows = [
+        [
+            "Position",
+            "Name + ID",
+            "Name",
+            "ID",
+            "Roster Position",
+            "Salary",
+            "Game Info",
+            "TeamAbbrev",
+            "AvgPointsPerGame",
+        ],
+    ]
+    for pid, (name, cpt, util) in enumerate(
+        [("A One", 15000, 10000), ("B Two", 12000, 8000), ("C Three", 9000, 6000)], start=1
+    ):
+        salary_rows.append(["F", f"{name} ({pid})", name, str(pid), "CPT", str(cpt), "Final", "SAS", "30"])
+        salary_rows.append(["F", f"{name} ({pid + 10})", name, str(pid + 10), "UTIL", str(util), "Final", "SAS", "30"])
+    standings_rows = [
+        ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup"],
+        ["1", "1", "VIP", "0", "200", "CPT A One UTIL B Two UTIL C Three UTIL A One UTIL B Two UTIL C Three"],
+        ["2", "2", "other", "0", "100", "CPT B Two UTIL A One UTIL C Three UTIL A One UTIL B Two UTIL C Three"],
+    ]
+
+    standings = parse_contest_standings(NBAShowdownSport, salary_rows, standings_rows, positions_paid=1, vips=["VIP"])
+
+    assert standings.vip_list
+    for user in standings.users:
+        assert user.lineupobj
+        assert [slot.pos for slot in user.lineupobj.lineup] == ["CPT", "UTIL", "UTIL", "UTIL", "UTIL", "UTIL"]
