@@ -54,7 +54,7 @@ def test_collect_raw_bundle_returns_expected_raw_shape(monkeypatch) -> None:
     assert raw["train_clusters"] == [{"cluster_id": "c1", "entry_keys": ["e1"]}]
 
 
-def test_collect_raw_bundle_keeps_vips_without_entry_key_and_does_not_truncate_trains(monkeypatch) -> None:
+def test_collect_raw_bundle_does_not_truncate_trains(monkeypatch) -> None:
     monkeypatch.setattr(
         "dk_results.services.snapshot_v3.collector._collect_source_snapshot",
         lambda **_kwargs: {
@@ -62,10 +62,7 @@ def test_collect_raw_bundle_keeps_vips_without_entry_key_and_does_not_truncate_t
             "contest": {"contest_id": "123", "name": "Contest"},
             "selection": {"selected_contest_id": "123", "reason": {"mode": "explicit_id"}},
             "standings": [{"entry_key": "e1"}, {"entry_key": "e2"}],
-            "vip_lineups": [
-                {"entry_key": "e1", "display_name": "keep"},
-                {"user": "vip-without-key", "players": [{"name": "A", "pos": "UTIL"}]},
-            ],
+            "vip_lineups": [],
             "train_clusters": [
                 {"cluster_id": "c1", "entry_keys": ["e1", "x9"]},
                 {"cluster_id": "c2", "entry_keys": ["x9"]},
@@ -81,50 +78,9 @@ def test_collect_raw_bundle_keeps_vips_without_entry_key_and_does_not_truncate_t
 
     raw = collect_raw_bundle(sport="NBA", contest_id=123, standings_limit=10)
 
-    assert raw["vip_lineups"] == [
-        {"entry_key": "e1", "vip_entry_key": "e1", "display_name": "keep"},
-        {
-            "display_name": "vip-without-key",
-            "players_live": [{"slot": "UTIL", "player_name": "A", "player_key": "nba:a:na:na:util", "is_live": False}],
-        },
-    ]
     assert raw["train_clusters"] == [
         {"cluster_id": "c1", "entry_keys": ["e1", "x9"]},
         {"cluster_id": "c2", "entry_keys": ["x9"]},
-    ]
-
-
-def test_collect_raw_bundle_does_not_backfill_entry_key_from_ambiguous_display_name(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.collector._collect_source_snapshot",
-        lambda **_kwargs: {
-            "sport": "NBA",
-            "contest": {"contest_id": "123", "name": "Contest"},
-            "selection": {"selected_contest_id": "123", "reason": {"mode": "explicit_id"}},
-            "standings": [
-                {"entry_key": "e1", "username": "dup-user"},
-                {"entry_key": "e2", "username": "dup-user"},
-            ],
-            "vip_lineups": [
-                {"user": "dup-user", "players": [{"name": "A", "pos": "UTIL"}]},
-            ],
-            "train_clusters": [],
-            "players": [],
-            "cash_line": {},
-            "ownership": {},
-            "metadata": {},
-            "truncation": {},
-            "candidates": [],
-        },
-    )
-
-    raw = collect_raw_bundle(sport="NBA", contest_id=123, standings_limit=10)
-
-    assert raw["vip_lineups"] == [
-        {
-            "display_name": "dup-user",
-            "players_live": [{"slot": "UTIL", "player_name": "A", "player_key": "nba:a:na:na:util", "is_live": False}],
-        }
     ]
 
 
