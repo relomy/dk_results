@@ -4,13 +4,11 @@ The standings parser and the VIP lineup fetcher run for real over what the fake 
 """
 
 import datetime
-from collections.abc import Callable
 
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from dk_results.services.snapshot_v3.ports import SnapshotSources
 
 _ROW = ContestRow(
     dk_id=321,
@@ -23,10 +21,6 @@ _ROW = ContestRow(
 )
 
 
-def _clock(iso: str) -> Callable[[], datetime.datetime]:
-    return lambda: datetime.datetime.fromisoformat(iso)
-
-
 @pytest.mark.parametrize(
     ("now", "weekday"),
     [
@@ -36,12 +30,10 @@ def _clock(iso: str) -> Callable[[], datetime.datetime]:
     ],
 )
 def test_the_clock_names_the_salary_file_in_the_salary_dir_for_its_new_york_weekday(
-    tmp_path, make_dk, make_contest_db, now, weekday
+    tmp_path, make_dk, make_contest_db, make_sources, now, weekday
 ) -> None:
     dk = make_dk()
-    sources = SnapshotSources(
-        dk=dk, contest_db=make_contest_db(by_id=_ROW), now=_clock(now), salary_dir=tmp_path, vips=[]
-    )
+    sources = make_sources(dk, make_contest_db(by_id=_ROW), now=datetime.datetime.fromisoformat(now))
 
     collect_snapshot(sport="NBA", contest_id=321, sources=sources)
 
@@ -61,14 +53,12 @@ _SCORECARD = {"displayName": "Player A", "rosterPosition": "PG", "score": "12.5"
     [(["vipuser"], [("vipuser", "e1", ["Player A"])]), ([], [])],
     ids=["vip_listed", "no_vips"],
 )
-def test_the_vip_list_value_picks_whose_lineups_are_fetched(tmp_path, make_dk, make_contest_db, vips, expected) -> None:
+def test_the_vip_list_value_picks_whose_lineups_are_fetched(
+    make_dk, make_contest_db, make_sources, vips, expected
+) -> None:
     dk = make_dk(standings_rows=_STANDINGS_ROWS, scorecards={"e1": [_SCORECARD]})
-    sources = SnapshotSources(
-        dk=dk,
-        contest_db=make_contest_db(by_id=_ROW),
-        now=_clock("2026-10-04T17:00:00+00:00"),
-        salary_dir=tmp_path,
-        vips=vips,
+    sources = make_sources(
+        dk, make_contest_db(by_id=_ROW), vips=vips, now=datetime.datetime.fromisoformat("2026-10-04T17:00:00+00:00")
     )
 
     bundle = collect_snapshot(sport="NBA", contest_id=321, sources=sources).bundle
