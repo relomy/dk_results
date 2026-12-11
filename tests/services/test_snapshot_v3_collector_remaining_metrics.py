@@ -191,7 +191,8 @@ class _LeverageMetricsDK(_RemainingMetricsDK):
 def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(make_sources, make_contest_db):
     dk = _LeverageMetricsDK()
     # Each VIP's lineup is fetched from its Scorecards; the field figures come from the standings lineups.
-    dk._scorecards = {key: [{"displayName": "Alpha", "rosterPosition": "PG", "score": "10"}] for key in ("e2", "e3")}
+    alpha_card = {"displayName": "Alpha", "rosterPosition": "PG", "score": "10"}
+    dk._scorecards = {"e2": [alpha_card], "e3": [alpha_card]}
     complete = "PG Alpha SG Bravo SF Charlie PF Delta C Echo G Foxtrot F George UTIL Hotel"
     hidden = "PG Alpha SG Bravo SF Charlie PF Delta C Echo G LOCKED F LOCKED UTIL LOCKED"
     dk.standings_rows[1:3] = [

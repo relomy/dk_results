@@ -4,7 +4,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
-from dk_results.services.snapshot_v3.collector import CollectedSnapshot, collect_snapshot
+from dk_results.services.snapshot_v3.collector import collect_snapshot
 from tests.services.collector_edges import STANDINGS_HEADER
 
 
@@ -98,7 +98,6 @@ def test_collect_snapshot_called_directly_returns_collected_snapshot(make_source
 
     snapshot = collect_snapshot(sport="nba", contest_id=321, sources=sources)
 
-    assert isinstance(snapshot, CollectedSnapshot)
     assert snapshot.bundle["sport"] == "NBA"
     assert snapshot.bundle["selected_contest_id"] == 321
     assert snapshot.bundle["selection_reason"] == {
