@@ -25,3 +25,7 @@ Out of scope, per the originating spec: `DiscordRest`/`WebhookSender` transport 
 ## Update: log formatter relocated (2026-12-10, issue #327)
 
 `lobby/formatting.py` (named above) was deleted on this branch. Its `format_discord_messages` is now the private `_format_new_double_ups_log` in `src/dk_results/cli/find_new_double_ups.py`, which still feeds the same `logger.info(...)` call. It remains a separate, log-only, one-line formatter, so this ADR's decision is unchanged.
+
+## Update: duplicate 0009 numbering resolved (2026-12-10, issue #336)
+
+The duplicate `0009-*` collision noted above is resolved. The runtime-bootstrap ADR was added later (2026-09-06, `ec7fb93`) than the lobby-reads ADR (2026-09-05, `a3dbd7e`), so it moved to `0020-runtime-bootstrap-at-executable-boundaries.md`. `0009-lobby-reads-are-unauthenticated.md` keeps its number. `tests/test_adr_numbering.py` now fails if two files in `docs/adr/` share a numeric prefix.
