@@ -21,3 +21,7 @@ That reversal also gave `build_milestone_announcement` a new optional `vip_prese
 Named `discord_announcements.py` rather than a `discord/` package, deliberately deviating from the module name proposed during design: `tests/conftest.py` puts `src/dk_results` directly on `sys.path`, so a same-named `discord` package there would shadow the real, pip-installed `discord.py` library that `bot/discord_bot.py` imports (`import discord`, `from discord.ext import commands`). A flat module avoids the collision without changing the seam.
 
 Out of scope, per the originating spec: `DiscordRest`/`WebhookSender` transport behavior (chunking, retries, bot-token vs. webhook), and the pre-existing duplicate `0009-*` ADR numbering collision (unrelated, not fixed here).
+
+## Update: log formatter relocated (2026-12-10, issue #327)
+
+`lobby/formatting.py` (named above) was deleted on this branch. Its `format_discord_messages` is now the private `_format_new_double_ups_log` in `src/dk_results/cli/find_new_double_ups.py`, which still feeds the same `logger.info(...)` call. It remains a separate, log-only, one-line formatter, so this ADR's decision is unchanged.
