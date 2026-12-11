@@ -3,8 +3,7 @@
 import json
 
 from dk_results.persistence.contestdatabase import ContestRow
-from dk_results.services.snapshot_v3.collector import collect_raw_bundle, collect_snapshot
-from dk_results.services.snapshot_v3.derive import derive_threat
+from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.vip_normalize import _build_unique_name_to_player_key_from_vip_lineups
 from tests.services.collector_edges import STANDINGS_HEADER
 
@@ -148,70 +147,3 @@ def test_collect_snapshot_marks_textual_live_status_as_live(make_sources, make_d
     assert players_live[0]["is_live"] is True
     assert players_live[1]["player_name"] == "Player B"
     assert players_live[1]["is_live"] is False
-
-
-def test_collect_raw_bundle_maps_top_remaining_players_from_vip_slots_when_players_missing(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.collector._collect_source_snapshot",
-        lambda **_kwargs: {
-            "sport": "NBA",
-            "contest": {"contest_id": "123", "name": "Contest"},
-            "selection": {"selected_contest_id": "123", "reason": {"mode": "explicit_id"}},
-            "standings": [],
-            "vip_lineups": [
-                {
-                    "user": "vip1",
-                    "players": [
-                        {"name": "Player A", "salary": "$10,300", "timeStatus": "In Progress"},
-                    ],
-                }
-            ],
-            "train_clusters": [],
-            "players": [],
-            "cash_line": {},
-            "ownership": {
-                "non_cashing_top_remaining_players": [{"player_name": "Player A", "ownership_remaining_pct": 80.0}]
-            },
-            "metadata": {},
-            "truncation": {},
-            "candidates": [],
-        },
-    )
-
-    raw = collect_raw_bundle(sport="NBA", contest_id=123, standings_limit=10)
-    vip_slot = raw["vip_lineups"][0]["players_live"][0]
-    top_row = raw["ownership"]["non_cashing_top_remaining_players"][0]
-    threat = derive_threat(raw)
-
-    assert vip_slot["player_key"] == "nba:player-a:na:10300:na"
-    assert top_row["player_key"] == "nba:player-a:na:10300:na"
-    assert threat is None  # an empty player pool has no Game status
-
-
-def test_collect_raw_bundle_trims_player_names_in_players_and_top_remaining(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.collector._collect_source_snapshot",
-        lambda **_kwargs: {
-            "sport": "NFL",
-            "contest": {"contest_id": "123", "name": "Contest"},
-            "selection": {"selected_contest_id": "123", "reason": {"mode": "explicit_id"}},
-            "standings": [],
-            "vip_lineups": [],
-            "train_clusters": [],
-            "players": [{"name": "Rams ", "position": "DST", "salary": 3000, "team": "LAR"}],
-            "cash_line": {},
-            "ownership": {
-                "top_remaining_players": [{"player_name": "Rams ", "ownership_remaining_pct": 40.0}],
-                "non_cashing_top_remaining_players": [{"player_name": "Jets ", "ownership_remaining_pct": 30.0}],
-            },
-            "metadata": {},
-            "truncation": {},
-            "candidates": [],
-        },
-    )
-
-    raw = collect_raw_bundle(sport="NFL", contest_id=123, standings_limit=10)
-
-    assert [row["name"] for row in raw["players"]] == ["Rams"]
-    assert [row["player_name"] for row in raw["ownership"]["top_remaining_players"]] == ["Rams"]
-    assert [row["player_name"] for row in raw["ownership"]["non_cashing_top_remaining_players"]] == ["Jets"]

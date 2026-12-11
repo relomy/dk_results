@@ -1,12 +1,14 @@
 """VIP normalization's player-key and VIP-row handling of malformed and ambiguous dict input.
 
 Dict-only tests: the real collector never produces these shapes (non-dict rows, non-list ownership
-lists, VIP rows without an entry key), so they call vip_normalize directly. relomy/dk_results#348
+lists, VIP rows without an entry key, top-remaining rows for players missing from the pool, padded pool
+names), so they call vip_normalize directly. relomy/dk_results#348
 deletes them together with the defensive dict handling (spec #341 stories 18 and 20).
 """
 
 from typing import Any
 
+from dk_results.services.snapshot_v3.derive import derive_threat
 from dk_results.services.snapshot_v3.vip_normalize import (
     _build_unique_name_to_player_key_from_vip_lineups,
     _merge_unique_name_to_player_keys,
@@ -22,10 +24,11 @@ def _bundle(
     vip_lineups: list[Any] | None = None,
     standings: list[Any] | None = None,
     ownership: dict[str, Any] | None = None,
+    sport: str = "NBA",
 ) -> dict[str, Any]:
-    """The players, VIP lineups and ownership lists vip_normalize makes of raw NBA sections, in collector order."""
-    players_out, name_to_key = _normalize_players(list(players or []), "NBA")
-    vip_out = _normalize_vip_lineup_rows(list(vip_lineups or []), list(standings or []), "NBA", name_to_key)
+    """The players, VIP lineups and ownership lists vip_normalize makes of raw sections, in collector order."""
+    players_out, name_to_key = _normalize_players(list(players or []), sport)
+    vip_out = _normalize_vip_lineup_rows(list(vip_lineups or []), list(standings or []), sport, name_to_key)
     name_to_key = _merge_unique_name_to_player_keys(
         name_to_key, _build_unique_name_to_player_key_from_vip_lineups(vip_out)
     )
@@ -135,3 +138,39 @@ def test_vip_entry_key_is_not_backfilled_from_an_ambiguous_display_name() -> Non
             "players_live": [{"slot": "UTIL", "player_name": "A", "player_key": "nba:a:na:na:util", "is_live": False}],
         }
     ]
+
+
+def test_top_remaining_players_take_their_key_from_vip_slots_when_players_missing() -> None:
+    raw = _bundle(
+        vip_lineups=[
+            {
+                "user": "vip1",
+                "players": [
+                    {"name": "Player A", "salary": "$10,300", "timeStatus": "In Progress"},
+                ],
+            }
+        ],
+        ownership={"non_cashing_top_remaining_players": [{"player_name": "Player A", "ownership_remaining_pct": 80.0}]},
+    )
+    vip_slot = raw["vip_lineups"][0]["players_live"][0]
+    top_row = raw["ownership"]["non_cashing_top_remaining_players"][0]
+    threat = derive_threat(raw)
+
+    assert vip_slot["player_key"] == "nba:player-a:na:10300:na"
+    assert top_row["player_key"] == "nba:player-a:na:10300:na"
+    assert threat is None  # an empty player pool has no Game status
+
+
+def test_player_names_are_trimmed_in_players_and_top_remaining() -> None:
+    raw = _bundle(
+        sport="NFL",
+        players=[{"name": "Rams ", "position": "DST", "salary": 3000, "team": "LAR"}],
+        ownership={
+            "top_remaining_players": [{"player_name": "Rams ", "ownership_remaining_pct": 40.0}],
+            "non_cashing_top_remaining_players": [{"player_name": "Jets ", "ownership_remaining_pct": 30.0}],
+        },
+    )
+
+    assert [row["name"] for row in raw["players"]] == ["Rams"]
+    assert [row["player_name"] for row in raw["ownership"]["top_remaining_players"]] == ["Rams"]
+    assert [row["player_name"] for row in raw["ownership"]["non_cashing_top_remaining_players"]] == ["Jets"]
