@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
+from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 from tests.services.scenario_nfl_mid_slate import _nfl_mid_slate_bundle
 
 GENERATED_AT = "2026-10-04T12:00:00Z"
@@ -20,11 +21,11 @@ PRODUCER_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 @dataclass(frozen=True)
 class Scenario:
-    """A golden: ``name`` is the file stem under ``contract/goldens/``."""
+    """A golden: ``name`` is the file stem under ``contract/goldens/``; ``contest_id`` None is live selection."""
 
     name: str
     sport: str
-    contest_id: int
+    contest_id: int | None
     bundle: Callable[[], dict[str, Any]]
 
 
@@ -439,4 +440,5 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario("mlb", "MLB", 300300, _mlb_bundle),
     Scenario("completed_nba", "NBA", 300500, _completed_nba_bundle),
     Scenario("nfl_mid_slate", "NFL", 300400, _nfl_mid_slate_bundle),
+    Scenario("nfl_live_selection", "NFL", None, _nfl_live_selection_bundle),
 )
