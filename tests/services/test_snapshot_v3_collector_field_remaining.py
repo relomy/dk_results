@@ -13,7 +13,14 @@ def _field_user(
     """A standings entry whose lineup is one PG of its own owned ``ownership``; None leaves the lineup empty."""
     player = f"Player {entry_key}"
     return {
-        "standings": [str(rank), entry_key, name or f"u{entry_key}", "0", "10", "" if ownership is None else f"PG {player}"],
+        "standings": [
+            str(rank),
+            entry_key,
+            name or f"u{entry_key}",
+            "0",
+            "10",
+            "" if ownership is None else f"PG {player}",
+        ],
         "salary": ["PG", player, "", "PG", str(salary), game_info, "AAA"],
         "stats": ["", "", "", "", "", "", "", player, "PG", f"{(ownership or 0) * 100:g}%", "0"],
     }
@@ -60,12 +67,8 @@ def test_field_remaining_is_partial_exactly_when_a_row_has_no_resolvable_lineup(
     assert raw["ownership"]["field_remaining_is_partial"] is True
 
 
-def test_field_remaining_is_none_when_no_row_has_a_lineup(
-    make_sources, make_contest_db, make_dk
-) -> None:
-    raw = _collect_with_users(
-        make_sources, make_contest_db, make_dk, [_field_user(1, "e1", None)], standings_limit=500
-    )
+def test_field_remaining_is_none_when_no_row_has_a_lineup(make_sources, make_contest_db, make_dk) -> None:
+    raw = _collect_with_users(make_sources, make_contest_db, make_dk, [_field_user(1, "e1", None)], standings_limit=500)
 
     assert raw["ownership"]["field_remaining_pct"] is None
 

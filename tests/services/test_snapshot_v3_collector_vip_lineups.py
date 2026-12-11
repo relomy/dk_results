@@ -38,7 +38,14 @@ _VIPUSER = ("vipuser", "e1", "5", 130.0, "120")
 
 
 def _collect_typed_vip_bundle(
-    make_sources, make_dk, make_contest_db, *, vips=(_VIPUSER,), first_name="Player A", extra_rows=(), standings_limit=None
+    make_sources,
+    make_dk,
+    make_contest_db,
+    *,
+    vips=(_VIPUSER,),
+    first_name="Player A",
+    extra_rows=(),
+    standings_limit=None,
 ) -> dict:
     vip_rows = [[rank, entry_key, user, pmr, points, ""] for user, entry_key, rank, points, pmr in vips]
     # The leaderboard pays e1 nothing: only the VIP-points lookup can mark the VIP cashing.
@@ -63,9 +70,7 @@ def _collect_typed_vip_bundle(
     return collect_snapshot(sport="NBA", contest_id=321, sources=sources, **kwargs).bundle
 
 
-def test_collect_snapshot_keeps_typed_vip_lineups_from_the_fetcher(
-    make_sources, make_dk, make_contest_db
-) -> None:
+def test_collect_snapshot_keeps_typed_vip_lineups_from_the_fetcher(make_sources, make_dk, make_contest_db) -> None:
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
 
     assert len(bundle["vip_lineups"]) == 1
@@ -75,9 +80,7 @@ def test_collect_snapshot_keeps_typed_vip_lineups_from_the_fetcher(
     assert "pts" not in vip
 
 
-def test_collect_snapshot_orders_vip_lineups_by_rank_then_vip_entry_key(
-    make_sources, make_dk, make_contest_db
-) -> None:
+def test_collect_snapshot_orders_vip_lineups_by_rank_then_vip_entry_key(make_sources, make_dk, make_contest_db) -> None:
     # The fetcher returns lineups in worker-thread completion order.
     vips = [
         ("slowpoke", "e9", "12", 130.0, "120"),
@@ -118,9 +121,7 @@ def test_collect_snapshot_typed_vip_lineup_locked_slot_omits_player_details(
     assert locked == {"slot": "UTIL", "player_name": "LOCKED 🔒", "is_locked": True}
 
 
-def test_collect_snapshot_vip_points_lookup_sees_typed_vip_lineup(
-    make_sources, make_dk, make_contest_db
-) -> None:
+def test_collect_snapshot_vip_points_lookup_sees_typed_vip_lineup(make_sources, make_dk, make_contest_db) -> None:
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
 
     # the VIP-points lookup sees the lineup's 130.0 (>= the 130 cutoff), not the leaderboard's zero payout
@@ -161,9 +162,7 @@ def _collect_vip_below_standings_limit(make_sources, make_dk, make_contest_db) -
     return bundle
 
 
-def test_vip_below_standings_limit_emits_numeric_rank_points_and_pmr(
-    make_sources, make_dk, make_contest_db
-) -> None:
+def test_vip_below_standings_limit_emits_numeric_rank_points_and_pmr(make_sources, make_dk, make_contest_db) -> None:
     bundle = _collect_vip_below_standings_limit(make_sources, make_dk, make_contest_db)
     envelope = build_snapshot_v3_envelope(
         {"NBA": 321}, generated_at="2026-10-04T12:00:00Z", collector=lambda **_: bundle
@@ -188,9 +187,7 @@ def test_vip_lineup_player_names_are_trimmed(make_sources, make_dk, make_contest
     ("rank", "pts", "pmr"),
     [("", None, "n/a"), (None, "", None)],
 )
-def test_unparseable_vip_figures_are_omitted_not_null(
-    make_sources, make_dk, make_contest_db, rank, pts, pmr
-) -> None:
+def test_unparseable_vip_figures_are_omitted_not_null(make_sources, make_dk, make_contest_db, rank, pts, pmr) -> None:
     # csv writes None as an empty cell
     vips = [("vipuser", "e1", rank, pts, pmr)]
     vip = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db, vips=vips)["vip_lineups"][0]

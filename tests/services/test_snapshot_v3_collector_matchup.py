@@ -75,9 +75,7 @@ def test_player_missing_from_draftables_has_no_matchup(
     assert "matchup" not in rows["No Salary ID"]
 
 
-def test_player_on_neither_competition_team_has_no_matchup(
-    make_sources, make_contest_db, make_dk, salary_row
-) -> None:
+def test_player_on_neither_competition_team_has_no_matchup(make_sources, make_contest_db, make_dk, salary_row) -> None:
     payload = cfb_payload()
     payload["draftables"][2]["teamAbbreviation"] = "UGA"  # 44324334
     dk = make_dk(draftables=payload)

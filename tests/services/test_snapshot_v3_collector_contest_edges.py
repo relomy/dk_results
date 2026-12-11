@@ -60,9 +60,7 @@ def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order
     assert reason["selected_from_candidate_count"] == 6
 
 
-def test_explicit_id_selection_reason_names_only_the_contest_id(
-    make_sources, make_contest_db, make_dk
-) -> None:
+def test_explicit_id_selection_reason_names_only_the_contest_id(make_sources, make_contest_db, make_dk) -> None:
     raw = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=_ROW))
 
     assert raw["selection_reason"]["mode"] == "explicit_id"

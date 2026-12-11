@@ -7,9 +7,7 @@ from dk_results.services.snapshot_v3.collector import collect_snapshot
 from tests.services.collector_edges import STANDINGS_HEADER, _FakeDK
 
 
-def test_collect_reads_standings_and_draftables_for_a_completed_contest(
-    make_sources, make_contest_db, make_dk
-) -> None:
+def test_collect_reads_standings_and_draftables_for_a_completed_contest(make_sources, make_contest_db, make_dk) -> None:
     """A completed contest (the completion-window fallback) is read like a live one."""
     row = ContestRow(
         dk_id=321,
@@ -91,8 +89,6 @@ def test_completed_contest_carries_its_stored_completed_at_and_still_reads_stand
 def test_completed_at_key_is_absent_unless_the_contest_is_completed_and_stamped(
     make_sources, make_contest_db, state, completed_at
 ) -> None:
-    raw, _dk = _collect_contest_with_state(
-        make_sources, make_contest_db, state=state, completed_at=completed_at
-    )
+    raw, _dk = _collect_contest_with_state(make_sources, make_contest_db, state=state, completed_at=completed_at)
 
     assert "completed_at" not in raw["contest"]

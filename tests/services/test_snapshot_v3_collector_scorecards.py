@@ -79,9 +79,7 @@ def test_held_player_gets_stats_text_and_value_icon_and_others_get_none(
     assert dk.entry_requests == ["100"]  # one fetch per VIP
 
 
-def test_unusable_scorecard_rows_contribute_nothing(
-    make_sources, make_contest_db, salary_row, by_name
-) -> None:
+def test_unusable_scorecard_rows_contribute_nothing(make_sources, make_contest_db, salary_row, by_name) -> None:
     scorecards = {
         "100": [
             {"displayName": "", "draftableId": 11, "statsDescription": "ghost", "projection": {"valueIcon": "fire"}},
@@ -102,9 +100,7 @@ def test_unusable_scorecard_rows_contribute_nothing(
         assert "value_icon" not in row
 
 
-def test_empty_or_unrecognised_values_are_omitted(
-    make_sources, make_contest_db, salary_row, by_name
-) -> None:
+def test_empty_or_unrecognised_values_are_omitted(make_sources, make_contest_db, salary_row, by_name) -> None:
     scorecards = {
         "100": [
             _sc_row(11, "Empty", statsDescription="", projection={"valueIcon": ""}),
@@ -163,9 +159,7 @@ def test_held_player_gets_unrounded_projection_and_pmr_minutes(
     assert "time_remaining_minutes" not in rows["Unheld"]
 
 
-def test_zero_projection_and_zero_minutes_are_emitted(
-    make_sources, make_contest_db, salary_row, by_name
-) -> None:
+def test_zero_projection_and_zero_minutes_are_emitted(make_sources, make_contest_db, salary_row, by_name) -> None:
     row = _sc_row(11, "Done", timeRemaining=0, projection={"realTimeProjection": 0, "valueIcon": ""})
     rows, _, _ = _collect_with_scorecards(
         make_sources,
@@ -180,9 +174,7 @@ def test_zero_projection_and_zero_minutes_are_emitted(
 
 
 @pytest.mark.parametrize("raw", ["", None, "n/a", True, float("nan")])
-def test_empty_or_unparseable_projection_is_omitted(
-    make_sources, raw, make_contest_db, salary_row, by_name
-) -> None:
+def test_empty_or_unparseable_projection_is_omitted(make_sources, raw, make_contest_db, salary_row, by_name) -> None:
     row = _sc_row(11, "Held", projection={"realTimeProjection": raw})
     rows, _, _ = _collect_with_scorecards(
         make_sources,
@@ -205,9 +197,7 @@ def test_empty_or_unparseable_projection_is_omitted(
         {"timeRemaining": None},
     ],
 )
-def test_minutes_omitted_unless_a_pmr_number(
-    make_sources, overrides, make_contest_db, salary_row, by_name
-) -> None:
+def test_minutes_omitted_unless_a_pmr_number(make_sources, overrides, make_contest_db, salary_row, by_name) -> None:
     row = _sc_row(11, "Held", **overrides)
     rows, _, _ = _collect_with_scorecards(
         make_sources,

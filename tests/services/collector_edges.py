@@ -2,22 +2,30 @@
 
 ``_FakeDK`` is subclassed at module scope by several collector tests, and the golden
 scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; neither can reach a
-fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
+fixture. ``conftest.py`` exposes both as factory fixtures for everything else. Tests hand them to
+``collect_snapshot`` in ``SnapshotSources``; the CSV headers are what the fake serves its rows under.
 """
 
 import csv
-import datetime
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from types import MappingProxyType
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3 import collector
-from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
-
 
 SALARY_HEADER = ["Position", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev"]
-STANDINGS_HEADER = ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup", "", "Player", "Pos", "%", "FPTS"]
+STANDINGS_HEADER = [
+    "Rank",
+    "EntryId",
+    "EntryName",
+    "TimeRemaining",
+    "Points",
+    "Lineup",
+    "",
+    "Player",
+    "Pos",
+    "%",
+    "FPTS",
+]
 
 
 class _FakeDK:
@@ -98,17 +106,3 @@ class _FakeContestDB:
     def close(self):
         self.closed = True
 
-
-def patched_global_sources(dk: SnapshotDkPort, contest_db: SnapshotContestDbPort | None) -> SnapshotSources:
-    """Transitional until relomy/dk_results#344: sources from the collector globals a test still patches.
-
-    Tests that patch ``collector.SALARY_DIR`` and ``collector.load_vips`` and call the internal collect
-    function hand it those values through this; #344 moves them onto ``collect_snapshot`` with ``sources``.
-    """
-    return SnapshotSources(
-        dk=dk,
-        contest_db=contest_db,
-        now=lambda: datetime.datetime.now(datetime.UTC),
-        salary_dir=Path(collector.SALARY_DIR),
-        vips=collector.load_vips(),
-    )
