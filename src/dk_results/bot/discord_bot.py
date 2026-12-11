@@ -125,7 +125,7 @@ def _format_time_until(start_date: str) -> str | None:
         start_dt = datetime.datetime.fromisoformat(start_date)
     except (TypeError, ValueError):
         return None
-    now = datetime.datetime.now(start_dt.tzinfo)
+    now: datetime.datetime = datetime.datetime.now(start_dt.tzinfo)
     delta = start_dt - now
     if delta.total_seconds() <= 0:
         return None
@@ -138,7 +138,7 @@ def _format_time_since(start_date: str) -> str | None:
         start_dt = datetime.datetime.fromisoformat(start_date)
     except (TypeError, ValueError):
         return None
-    now = datetime.datetime.now(start_dt.tzinfo)
+    now: datetime.datetime = datetime.datetime.now(start_dt.tzinfo)
     delta = now - start_dt
     if delta.total_seconds() <= 0:
         return None

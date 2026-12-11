@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dk_results.completion_processor.announcer import MilestoneAnnouncer
+from dk_results.completion_processor.ports import system_now
 from dk_results.completion_processor.soft_finish import SoftFinishAnnouncer
 from dk_results.completion_processor.sync import ContestSync
 from dk_results.completion_processor.warnings import WarningScheduler
@@ -48,7 +49,7 @@ class CompletionProcessor:
         bonus_sender: BonusSenderPort | None,
         config: CompletionProcessorConfig,
         clock: Callable[[], datetime.datetime] | None = None,
-        now: Now = datetime.datetime.now,
+        now: Now = system_now,
     ) -> None:
         self._clock = clock or (lambda: now(datetime.UTC))
         self._results = results
