@@ -138,26 +138,27 @@ def _assemble_source_bundle(
     truncation: dict[str, Any],
 ) -> dict[str, Any]:
     """Assemble the raw source-snapshot dict from already-computed pieces (pure)."""
-    state = _normalize_contest_state(resolved.contest_state, resolved.contest_completed)
+    contest = resolved.contest
+    state = _normalize_contest_state(contest.contest_state, contest.contest_completed)
     return {
         "sport": sport_cls.name,
         "contest": {
             "contest_id": dk_id,
-            "name": resolved.contest_name,
+            "name": contest.name,
             "sport": sport_cls.name.lower(),
             "draft_group": draft_group,
-            "start_time_utc": to_utc_iso(resolved.start_date),
+            "start_time_utc": to_utc_iso(contest.start_date),
             "is_primary": True,
             "contest_type": "classic",
             "state": state,
-            **completed_at_field(_completed_at_for(resolved, state)),
-            "entry_fee": resolved.entry_fee,
+            **completed_at_field(_completed_at_for(contest, state)),
+            "entry_fee": contest.entry_fee,
             "currency": "USD",
-            "entries": resolved.max_entries,
-            "max_entries": resolved.max_entries,
-            "max_entries_per_user": resolved.max_entries_per_user,
-            "prize_pool": resolved.prize_pool,
-            "positions_paid": resolved.positions_paid,
+            "entries": contest.entries,
+            "max_entries": contest.entries,
+            "max_entries_per_user": contest.max_entries_per_user,
+            "prize_pool": contest.prize_pool,
+            "positions_paid": contest.positions_paid,
         },
         "selection": {
             "selected_contest_id": dk_id,
@@ -166,11 +167,11 @@ def _assemble_source_bundle(
                 sport=sport_cls.name,
                 min_entry_fee=sport_cls.sheet_min_entry_fee,
                 keyword=sport_cls.keyword,
-                selected_from_candidate_count=len(resolved.candidate_rows),
+                selected_from_candidate_count=len(resolved.candidates),
                 contest_id=int(dk_id) if resolved.mode == "explicit_id" else None,
             ),
         },
-        "candidates": _summarize_candidates(resolved.candidate_rows, top_n=CANDIDATE_LIMIT),
+        "candidates": _summarize_candidates(resolved.candidates, top_n=CANDIDATE_LIMIT),
         "cash_line": cash_line,
         "vip_lineups": vip_lineups,
         "players": players,

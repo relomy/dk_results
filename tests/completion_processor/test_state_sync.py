@@ -86,11 +86,9 @@ def test_state_sync_updates_db_without_sender(conn, insert_contest, detail, make
 
     make_processor(results=results, sender=None).run(conn)
 
-    db = ContestDatabase.from_connection(conn)
-    assert db.get_contest_state(1) == ("COMPLETED", 1)
-    row = db.get_contest_by_id(1)
+    row = ContestDatabase.from_connection(conn).get_contest_by_id(1)
     assert row is not None
-    assert row.positions_paid == 42
+    assert (row.contest_state, row.contest_completed, row.positions_paid) == ("COMPLETED", 1, 42)
 
 
 def test_disabled_notifications_still_sync_the_contest_but_announce_nothing(
@@ -153,7 +151,9 @@ def test_cancelled_contest_is_not_stamped_by_the_processor(
     make_processor(results=results, sender=None, now=clock_at(moment)).run(conn)
 
     db = ContestDatabase.from_connection(conn)
-    assert db.get_contest_state(1) == ("CANCELLED", 1)
+    row = db.get_contest_by_id(1)
+    assert row is not None
+    assert (row.contest_state, row.contest_completed, row.completed_at) == ("CANCELLED", 1, None)
     assert db.get_recently_completed_contest("NBA", now=moment) is None
 
 
@@ -165,7 +165,9 @@ def test_unavailable_results_are_skipped_gracefully(conn, sender, insert_contest
     make_processor(results=results, sender=sender, presence=None).run(conn)  # must not raise
 
     # Nothing updated because the read failed.
-    assert ContestDatabase.from_connection(conn).get_contest_state(1) == ("UPCOMING", 0)
+    row = ContestDatabase.from_connection(conn).get_contest_by_id(1)
+    assert row is not None
+    assert (row.contest_state, row.contest_completed) == ("UPCOMING", 0)
 
 
 def test_fetched_contest_state_is_normalised_and_unfinished_statuses_are_dropped(make_results, detail):

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.vip_lineups import DkHttpPort
 
 
@@ -30,16 +30,10 @@ class SnapshotDkPort(DkHttpPort, Protocol):
 
 
 class SnapshotContestDbPort(Protocol):
-    """Contest database reads the collector makes."""
+    """Contest database reads the collector makes: the full row by ID and the live candidates in selection order."""
 
     def get_contest_by_id(self, dk_id: int, /) -> ContestRow | None: ...
-    def get_live_contest(self, sport: str, entry_fee: int, keyword: str, /) -> tuple | None: ...
     def get_live_contest_candidates(
         self, sport: str, /, *, entry_fee: int, keyword: str, limit: int
-    ) -> list[tuple]: ...
-    def get_contest_state(self, dk_id: int, /) -> tuple[str | None, int | None] | None: ...
-    def get_contest_completed_at(self, dk_id: int, /) -> str | None: ...
-    def get_contest_contract_metadata(
-        self, dk_id: int, /
-    ) -> tuple[int | None, int | None, int | None, int | None] | None: ...
+    ) -> list[LiveContestCandidate]: ...
     def close(self) -> None: ...

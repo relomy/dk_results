@@ -1,11 +1,12 @@
 """Contest edges through the collector seam: candidates, state, DK detail fallback, payouts, own DB."""
 
 import sqlite3
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
-from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
 
 _ROW = ContestRow(
@@ -36,14 +37,14 @@ def test_primary_live_selection_summarizes_the_top_candidates_in_priority_order(
     monkeypatch, tmp_path, make_contest_db, make_dk
 ) -> None:
     candidates = [
-        (6, "fee-low", 1, "2026-01-04T12:00:00", 900, 1),
-        (5, "prio-0-small", 5, "2026-01-04T12:00:00", 10, 0),
-        (4, "prio-0-big-fee", 20, "2026-01-04T12:00:00", 10, 0),
-        (3, "prio-0-many", 5, "2026-01-04T12:00:00", 500, 0),
-        (2, "tie-a", 5, None, 10, 0),
-        (7, "fee-high", 50, "2026-01-04T12:00:00", 1, 1),
+        LiveContestCandidate(6, "fee-low", 1, "2026-01-04T12:00:00", 900, 1),
+        LiveContestCandidate(5, "prio-0-small", 5, "2026-01-04T12:00:00", 10, 0),
+        LiveContestCandidate(4, "prio-0-big-fee", 20, "2026-01-04T12:00:00", 10, 0),
+        LiveContestCandidate(3, "prio-0-many", 5, "2026-01-04T12:00:00", 500, 0),
+        LiveContestCandidate(2, "tie-a", 5, None, 10, 0),
+        LiveContestCandidate(7, "fee-high", 50, "2026-01-04T12:00:00", 1, 1),
     ]
-    db = make_contest_db(by_id=_ROW, live=(321,), candidates=candidates)
+    db = make_contest_db(by_id=_ROW, candidates=candidates)
 
     raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=db, contest_id=None)
 
@@ -94,35 +95,30 @@ def test_explicit_id_selection_reason_names_only_the_contest_id(
         (("  ", None), None),
     ],
 )
-def test_contest_state_is_normalized_from_the_db_state_row(
+def test_contest_state_is_normalized_from_the_db_row(
     monkeypatch, tmp_path, make_contest_db, make_dk, db_state, expected
 ) -> None:
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=_ROW, state=db_state))
+    status, completed = db_state
+    row = replace(_ROW, contest_state=status, contest_completed=completed)
+
+    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=row))
 
     assert raw["contest"]["state"] == expected
 
 
-def test_blank_contract_metadata_keeps_the_row_capacity_and_per_user_limit(
-    monkeypatch, tmp_path, make_contest_db, make_dk
-) -> None:
-    row = ContestRow(
-        dk_id=321,
-        name="C",
-        draft_group=8,
-        positions_paid=10,
-        start_date="2026-01-04",
-        entry_fee=5,
-        entries=100,
-        max_entries_per_user=150,
-    )
-    db = make_contest_db(by_id=row, contract=(None, "", None, 40))
+def test_primary_live_selection_raises_without_a_db(monkeypatch, tmp_path, make_dk) -> None:
+    def _unavailable():
+        raise RuntimeError("DFS_STATE_DIR is not set")
 
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=db)
+    monkeypatch.setattr(collector, "state", SimpleNamespace(contests_db_path=_unavailable))
 
-    assert raw["contest"]["max_entries"] == 100
-    assert raw["contest"]["entries"] == 100
-    assert raw["contest"]["max_entries_per_user"] == 150
-    assert raw["contest"]["prize_pool"] is None
+    with pytest.raises(RuntimeError, match="Contest DB unavailable for primary live selection"):
+        _collect(monkeypatch, tmp_path, make_dk, contest_db=None, contest_id=None)
+
+
+def test_primary_live_selection_raises_without_a_candidate(monkeypatch, tmp_path, make_contest_db, make_dk) -> None:
+    with pytest.raises(RuntimeError, match="No contest found for sport=NBA"):
+        _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=_ROW), contest_id=None)
 
 
 def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(monkeypatch, tmp_path, make_dk) -> None:

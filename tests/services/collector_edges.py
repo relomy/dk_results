@@ -5,6 +5,10 @@ scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; ne
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
 
+from dataclasses import replace
+
+from dk_results.persistence.contestdatabase import LiveContestCandidate
+
 
 class _FakeDK:
     """DraftKings edge stub: no network, records the salary path it was handed."""
@@ -45,16 +49,38 @@ class _FakeDK:
         return self._draftables
 
 
+def _stored_row(row, *, state=None, contract=None, completed_at=None):
+    """``row`` as ``ContestDatabase.get_contest_by_id`` returns it, given the stored columns.
+
+    The pinning tests from relomy/dk_results#330 describe the contest DB as stored columns:
+    ``state`` is (status, completed) and ``contract`` is (total_prizes, entries, max_entry_count,
+    entry_count). The by-ID read carries them on the row; new tests build the full row instead.
+    """
+    changes = {}
+    if state:
+        changes["contest_state"], changes["contest_completed"] = state
+    if contract:
+        changes["prize_pool"], changes["entries"], changes["max_entries_per_user"], _entry_count = contract
+    if completed_at is not None:
+        changes["completed_at"] = completed_at
+    return replace(row, **changes)
+
+
 class _FakeContestDB:
-    """In-memory ContestDatabase edge stub."""
+    """In-memory ContestDatabase edge stub serving the snapshot contest DB port: one row and the candidates.
+
+    ``state``, ``contract`` and ``completed_at`` are folded into ``by_id`` (see ``_stored_row``);
+    ``live`` is accepted and unused, since live selection takes the first candidate.
+    """
 
     def __init__(self, *, by_id=None, candidates=None, live=None, state=None, contract=None, completed_at=None):
-        self._by_id = by_id
-        self._completed_at = completed_at
-        self._candidates = candidates or []
-        self._live = live
-        self._state = state
-        self._contract = contract
+        del live
+        self._by_id = (
+            None if by_id is None else _stored_row(by_id, state=state, contract=contract, completed_at=completed_at)
+        )
+        self._candidates = [
+            c if isinstance(c, LiveContestCandidate) else LiveContestCandidate(*c) for c in candidates or []
+        ]
         self.closed = False
 
     def get_live_contest_candidates(self, _name, entry_fee=None, keyword=None, limit=None):
@@ -62,18 +88,6 @@ class _FakeContestDB:
 
     def get_contest_by_id(self, _contest_id):
         return self._by_id
-
-    def get_live_contest(self, _name, _min_fee, _keyword):
-        return self._live
-
-    def get_contest_state(self, _dk_id):
-        return self._state
-
-    def get_contest_contract_metadata(self, _dk_id):
-        return self._contract
-
-    def get_contest_completed_at(self, _dk_id):
-        return self._completed_at
 
     def close(self):
         self.closed = True

@@ -6,7 +6,7 @@ import pytest
 from persistence.builders import insert_contest
 
 from dk_results.domain.contest import Contest
-from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 
 
 def test_get_live_contest_prefers_entry_fee_at_or_above_min(contest_db):
@@ -253,24 +253,6 @@ def test_get_next_upcoming_contest_any_sqlite_error(monkeypatch, boom_conn):
         original_conn.close()
 
 
-def test_get_contest_by_id_returns_row(contest_db):
-    insert_contest(contest_db, dk_id=55, sport="NBA", entry_fee=25, entries=123)
-    row = contest_db.get_contest_by_id(55)
-
-    assert row == ContestRow(
-        dk_id=55,
-        name="Contest",
-        draft_group=1,
-        positions_paid=None,
-        start_date="2024-01-01 00:00:00",
-        entry_fee=25,
-        entries=123,
-    )
-    # The four detail-only fields default to None for a by-id DB read.
-    assert row.contest_state is None
-    assert row.prize_pool is None
-
-
 def test_get_live_contest_logs_key_value(contest_db, caplog):
     insert_contest(
         contest_db,
@@ -291,38 +273,36 @@ def test_get_live_contest_logs_key_value(contest_db, caplog):
     assert not any(r.getMessage().startswith("returning (") for r in caplog.records)
 
 
-def test_get_live_contest_candidates_returns_stable_order(contest_db):
-    insert_contest(
-        contest_db,
-        dk_id=101,
-        sport="NBA",
-        entry_fee=10,
-        entries=200,
-        start_date="2024-01-01 01:00:00",
-    )
-    insert_contest(
-        contest_db,
-        dk_id=102,
-        sport="NBA",
-        entry_fee=30,
-        entries=100,
-        start_date="2024-01-01 01:00:00",
-    )
-    insert_contest(
-        contest_db,
-        dk_id=103,
-        sport="NBA",
-        entry_fee=30,
-        entries=150,
-        start_date="2024-01-01 01:00:00",
-    )
+def test_get_live_contest_candidates_returns_typed_candidates_in_selection_order(contest_db):
+    insert_contest(contest_db, dk_id=101, entry_fee=10, entries=200, start_date="2024-01-01 01:00:00")
+    insert_contest(contest_db, dk_id=102, entry_fee=30, entries=100, start_date="2024-01-01 01:00:00")
+    insert_contest(contest_db, dk_id=103, entry_fee=30, entries=150, start_date="2024-01-01 01:00:00")
+    # Ties on fee and entries fall to start_date desc, then dk_id desc.
+    insert_contest(contest_db, dk_id=104, entry_fee=30, entries=100, start_date="2024-01-01 00:00:00")
+    insert_contest(contest_db, dk_id=105, entry_fee=30, entries=100, start_date="2024-01-01 01:00:00")
 
-    rows = contest_db.get_live_contest_candidates("NBA", entry_fee=25, limit=5)
-    assert rows == [
-        (103, "Contest", 30, "2024-01-01 01:00:00", 150, 0),
-        (102, "Contest", 30, "2024-01-01 01:00:00", 100, 0),
-        (101, "Contest", 10, "2024-01-01 01:00:00", 200, 1),
+    candidates = contest_db.get_live_contest_candidates("NBA", entry_fee=25, limit=5)
+
+    def candidate(dk_id, entry_fee, start_date, entries, priority):
+        return LiveContestCandidate(dk_id, "Contest", entry_fee, start_date, entries, priority)
+
+    assert candidates == [
+        candidate(103, 30, "2024-01-01 01:00:00", 150, 0),
+        candidate(105, 30, "2024-01-01 01:00:00", 100, 0),
+        candidate(102, 30, "2024-01-01 01:00:00", 100, 0),
+        candidate(104, 30, "2024-01-01 00:00:00", 100, 0),
+        candidate(101, 10, "2024-01-01 01:00:00", 200, 1),
     ]
+
+
+def test_first_live_contest_candidate_is_the_live_contest(contest_db):
+    insert_contest(contest_db, dk_id=1, entry_fee=10, entries=900)
+    insert_contest(contest_db, dk_id=2, entry_fee=30, entries=100, start_date="2023-12-31 00:00:00")
+    insert_contest(contest_db, dk_id=3, entry_fee=30, entries=100)
+
+    first = contest_db.get_live_contest_candidates("NBA", entry_fee=25)[0]
+
+    assert (first.dk_id, contest_db.get_live_contest("NBA", entry_fee=25)[0]) == (3, 3)
 
 
 def test_from_connection_shares_the_connection():
@@ -368,10 +348,9 @@ def test_update_contest_writes_fields(contest_db):
 
     contest_db.update_contest(1, positions_paid=42, status="COMPLETED", completed=1, now=_T0)
 
-    assert contest_db.get_contest_state(1) == ("COMPLETED", 1)
     row = contest_db.get_contest_by_id(1)
     assert row is not None
-    assert row.positions_paid == 42
+    assert (row.positions_paid, row.contest_state, row.contest_completed) == (42, "COMPLETED", 1)
 
 
 def test_update_contest_handles_error(caplog, boom_conn):
@@ -383,7 +362,6 @@ def test_update_contest_handles_error(caplog, boom_conn):
 
 _GUARDED_ON_ERROR = {
     "get_standings_cash_snapshot": (lambda db: db.get_standings_cash_snapshot(1), None, False),
-    "get_contest_completed_at": (lambda db: db.get_contest_completed_at(1), None, False),
     "persist_standings_cash_snapshot": (lambda db: db.persist_standings_cash_snapshot(1, 1, 1.0, []), None, True),
 }
 
@@ -458,11 +436,8 @@ _SQLITE_ERROR_CALLS = {
     "get_incomplete_contests": lambda db: db.get_incomplete_contests(),
     "update_contest": lambda db: db.update_contest(1, positions_paid=1, status="LIVE", completed=0, now=_T0),
     "get_contest_by_id": lambda db: db.get_contest_by_id(1),
-    "get_contest_state": lambda db: db.get_contest_state(1),
-    "get_contest_contract_metadata": lambda db: db.get_contest_contract_metadata(1),
     "get_live_contest_candidates": lambda db: db.get_live_contest_candidates("NBA"),
     "get_standings_cash_snapshot": lambda db: db.get_standings_cash_snapshot(1),
-    "get_contest_completed_at": lambda db: db.get_contest_completed_at(1),
 }
 
 
@@ -626,23 +601,39 @@ def test_ensure_schema_adds_completed_at_to_preexisting_database_file(tmp_path):
         db.close()
 
 
-def test_contest_completed_at_reads_the_stored_stamp_in_snapshot_format(contest_db):
-    insert_contest(contest_db, dk_id=1)
-    _complete(contest_db, 1, _T0)
+def test_get_contest_by_id_returns_the_full_row_with_state_metadata_and_completed_at(contest_db):
+    insert_contest(contest_db, dk_id=55, entry_fee=5, entries=123, total_prizes=450, max_entry_count=3)
+    _complete(contest_db, 55, _T0)
 
-    assert contest_db.get_contest_completed_at(1) == "2026-10-10T12:00:00Z"
+    assert contest_db.get_contest_by_id(55) == ContestRow(
+        dk_id=55,
+        name="Contest",
+        draft_group=1,
+        positions_paid=10,
+        start_date="2024-01-01 00:00:00",
+        entry_fee=5,
+        entries=123,
+        contest_state="COMPLETED",
+        contest_completed=1,
+        prize_pool=450,
+        max_entries_per_user=3,
+        completed_at="2026-10-10T12:00:00Z",
+    )
 
 
 @pytest.mark.parametrize("status", ["LIVE", "CANCELLED"])
-def test_contest_completed_at_is_none_without_a_stamp(contest_db, status):
+def test_get_contest_by_id_has_no_completed_at_without_a_stamp(contest_db, status):
     insert_contest(contest_db, dk_id=1)
     _complete(contest_db, 1, _T0, status=status)
 
-    assert contest_db.get_contest_completed_at(1) is None
+    row = contest_db.get_contest_by_id(1)
+
+    assert row is not None
+    assert (row.contest_state, row.contest_completed, row.completed_at) == (status, 1, None)
 
 
-def test_contest_completed_at_is_none_for_an_unknown_contest(contest_db):
-    assert contest_db.get_contest_completed_at(999) is None
+def test_get_contest_by_id_is_none_for_an_unknown_contest(contest_db):
+    assert contest_db.get_contest_by_id(999) is None
 
 
 def test_update_contest_rejects_naive_now(contest_db):

@@ -29,14 +29,13 @@ def _format_utc(moment: datetime.datetime) -> str:
 
 @dataclass(frozen=True)
 class ContestRow:
-    """A single contest row as read by :meth:`ContestDatabase.get_contest_by_id`.
+    """A single contest read by ID, complete whatever its source (ADR-0006).
 
-    The seven leading fields mirror that query's ``SELECT`` order. The four trailing
-    fields carry contract/state metadata that only the DraftKings-detail constructor
-    (``_contest_row_from_detail`` in the snapshot collector) populates; a plain by-id
-    DB read leaves them ``None``. Field values are the heterogeneous scalars SQLite and
-    the DK payload return, so they stay ``Any`` — the win here is the *named*, ordered
-    shape replacing positional tuple indexing.
+    :meth:`ContestDatabase.get_contest_by_id` fills every field from the ``contests``
+    row, in that query's ``SELECT`` order; the snapshot collector's DraftKings-detail
+    constructor fills the same fields from a contest detail, which has no
+    ``completed_at``. Field values are the heterogeneous scalars SQLite and the DK
+    payload return, so they stay ``Any``.
     """
 
     dk_id: Any
@@ -50,20 +49,22 @@ class ContestRow:
     contest_completed: Any = None
     prize_pool: Any = None
     max_entries_per_user: Any = None
+    completed_at: str | None = None
 
-    @classmethod
-    def from_db_row(cls, row: tuple) -> "ContestRow":
-        """Build a row from ``get_contest_by_id``'s 7-column result."""
-        dk_id, name, draft_group, positions_paid, start_date, entry_fee, entries = row[:7]
-        return cls(
-            dk_id=dk_id,
-            name=name,
-            draft_group=draft_group,
-            positions_paid=positions_paid,
-            start_date=start_date,
-            entry_fee=entry_fee,
-            entries=entries,
-        )
+
+@dataclass(frozen=True)
+class LiveContestCandidate:
+    """One live contest from :meth:`ContestDatabase.get_live_contest_candidates`, in selection order.
+
+    ``selection_priority`` is 0 at or above the minimum entry fee, else 1.
+    """
+
+    dk_id: Any
+    name: Any
+    entry_fee: Any
+    start_date: Any
+    entries: Any
+    selection_priority: int
 
 
 @dataclass(frozen=True)
@@ -572,68 +573,37 @@ class ContestDatabase:
 
     def get_contest_by_id(self, dk_id: int) -> ContestRow | None:
         """
-        Get one contest by dk_id.
+        Get one contest by dk_id, with its state, completion, prize pool, per-user
+        entry limit and ``completed_at`` stamp.
 
         Returns:
-            ContestRow | None: the typed contest row, or None if absent / on SQLite error.
+            ContestRow | None: the full contest row, or None if absent / on SQLite error.
         """
         cur = self.conn.cursor()
         try:
             sql = (
-                "SELECT dk_id, name, draft_group, positions_paid, start_date, entry_fee, entries "
+                "SELECT dk_id, name, draft_group, positions_paid, start_date, entry_fee, entries, "
+                "       status, completed, total_prizes, max_entry_count, completed_at "
                 "FROM contests "
                 "WHERE dk_id=? "
                 "LIMIT 1"
             )
             cur.execute(sql, (dk_id,))
             row = cur.fetchone()
-            return ContestRow.from_db_row(row) if row is not None else None
+            return ContestRow(*row) if row is not None else None
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_contest_by_id()")
             return None
 
-    def get_contest_state(self, dk_id: int) -> tuple[str | None, int | None] | None:
-        """Fetch state and completion flags for one contest."""
-        cur = self.conn.cursor()
-        try:
-            sql = "SELECT status, completed FROM contests WHERE dk_id=? LIMIT 1"
-            cur.execute(sql, (dk_id,))
-            row = cur.fetchone()
-            if row is None:
-                return None
-            status_value = row[0]
-            completed_value = row[1]
-            return status_value, completed_value
-        except sqlite3.Error:
-            self.logger.exception("sqlite error in get_contest_state()")
-            return None
-
-    def get_contest_contract_metadata(self, dk_id: int) -> tuple[int | None, int | None, int | None, int | None] | None:
-        """Fetch metadata needed for canonical contest contract fields."""
-        cur = self.conn.cursor()
-        try:
-            sql = "SELECT total_prizes, entries, max_entry_count, entry_count FROM contests WHERE dk_id=? LIMIT 1"
-            cur.execute(sql, (dk_id,))
-            row = cur.fetchone()
-            if row is None:
-                return None
-            total_prizes = row[0]
-            entries = row[1]
-            max_entry_count = row[2]
-            entry_count = row[3]
-            return total_prizes, entries, max_entry_count, entry_count
-        except sqlite3.Error:
-            self.logger.exception("sqlite error in get_contest_contract_metadata()")
-            return None
-
     def get_live_contest_candidates(
         self, sport: str, entry_fee: int = 25, keyword: str = "%", limit: int = 5
-    ) -> list[tuple]:
+    ) -> list[LiveContestCandidate]:
         """
-        Get top-N candidate contests for deterministic selection transparency.
+        Get the top-N live contests in selection order; the first is the one
+        ``get_live_contest`` returns.
 
         Returns:
-            list[tuple]: (dk_id, name, entry_fee, start_date, entries, selection_priority)
+            list[LiveContestCandidate]: empty when none match or on SQLite error.
         """
         cur = self.conn.cursor()
         try:
@@ -649,7 +619,7 @@ class ContestDatabase:
                 "LIMIT ?"
             )
             cur.execute(sql, (entry_fee, sport, keyword, limit))
-            return cur.fetchall()
+            return [LiveContestCandidate(*row) for row in cur.fetchall()]
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_live_contest_candidates()")
             return []
@@ -686,18 +656,3 @@ class ContestDatabase:
         first = rows[0]
         statuses = [VipCashStatus(vip_name=row[2], rank=row[3], points=row[4]) for row in rows if row[2] is not None]
         return StandingsCashSnapshot(cash_line=(first[0], first[1]), vip_statuses=statuses)
-
-    @_sqlite_guard()
-    def get_contest_completed_at(self, dk_id: int) -> str | None:
-        """
-        Fetch the stored ``completed_at`` stamp (UTC text) for a contest.
-
-        Returns:
-            str | None: The stamp, or None when the contest is unknown, was never
-                stamped (not completed, cancelled, or completed before the column
-                existed) or on SQLite error.
-        """
-        cur = self.conn.cursor()
-        cur.execute('SELECT "completed_at" FROM "contests" WHERE "dk_id"=? LIMIT 1', (dk_id,))
-        row = cur.fetchone()
-        return row[0] if row is not None and row[0] else None
