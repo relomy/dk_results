@@ -13,7 +13,7 @@ import requests
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
-from tests.services.collector_edges import _FakeContestDB
+from tests.services.conftest import _FakeContestDB
 
 
 class _NflDraftKings:

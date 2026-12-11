@@ -4,7 +4,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from tests.services.collector_edges import STANDINGS_HEADER
+from tests.services.conftest import STANDINGS_HEADER
 
 
 def _field_user(

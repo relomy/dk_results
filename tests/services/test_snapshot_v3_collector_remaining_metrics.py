@@ -8,7 +8,7 @@ import pytest
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from tests.services.collector_edges import _FakeDK
+from tests.services.conftest import _FakeDK
 
 
 class _RemainingMetricsDK(_FakeDK):

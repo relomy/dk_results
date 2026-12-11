@@ -6,7 +6,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from tests.services.collector_edges import STANDINGS_HEADER, _FakeDK
+from tests.services.conftest import STANDINGS_HEADER, _FakeDK
 
 
 def _sc_row(draftable_id, name="Player", **overrides) -> dict:

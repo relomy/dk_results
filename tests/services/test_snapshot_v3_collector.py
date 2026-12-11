@@ -5,7 +5,7 @@ import pytest
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from tests.services.collector_edges import STANDINGS_HEADER
+from tests.services.conftest import STANDINGS_HEADER
 
 
 def test_collect_snapshot_runs_end_to_end_through_injected_fakes(make_sources, make_contest_db, make_dk) -> None:

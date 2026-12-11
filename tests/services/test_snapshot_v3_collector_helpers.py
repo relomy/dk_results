@@ -8,7 +8,6 @@ from dk_results.services.snapshot_v3.source_bundle import (
     _build_vip_points_by_entry,
     _compute_ownership_remaining_total,
 )
-from tests.services.collector_edges import _FakeDK
 
 
 def test_fetch_leaderboard_payouts_maps_entries(make_dk) -> None:
@@ -34,8 +33,8 @@ def test_fetch_leaderboard_payouts_reads_real_envelope_and_ignores_legacy_keys(m
     assert _fetch_leaderboard_payouts(make_dk(leaderboard=legacy), 5) == {}
 
 
-def test_fetch_leaderboard_payouts_returns_empty_on_error() -> None:
-    class _Boom(_FakeDK):
+def test_fetch_leaderboard_payouts_returns_empty_on_error(make_dk) -> None:
+    class _Boom(make_dk):
         def get_leaderboard(self, contest_id, *, timeout=None):
             raise RuntimeError("unavailable")
 

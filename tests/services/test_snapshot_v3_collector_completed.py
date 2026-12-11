@@ -4,7 +4,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from tests.services.collector_edges import STANDINGS_HEADER, _FakeDK
+from tests.services.conftest import STANDINGS_HEADER, _FakeDK
 
 
 def test_collect_reads_standings_and_draftables_for_a_completed_contest(make_sources, make_contest_db, make_dk) -> None:

@@ -5,7 +5,7 @@ import json
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.vip_normalize import _build_unique_name_to_player_key_from_vip_lineups
-from tests.services.collector_edges import STANDINGS_HEADER
+from tests.services.conftest import STANDINGS_HEADER
 
 _POOL = [
     ["PG", "Alpha", "101", "PG", "9000", "In Progress", "BOS"],
