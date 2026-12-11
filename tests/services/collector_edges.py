@@ -105,4 +105,3 @@ class _FakeContestDB:
 
     def close(self):
         self.closed = True
-
