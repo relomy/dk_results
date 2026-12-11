@@ -6,13 +6,11 @@ The mid-slate DraftKings payloads are reused; only the contest resolution differ
 from __future__ import annotations
 
 import tempfile
-from contextlib import ExitStack
 from typing import Any
-from unittest.mock import patch
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import _FakeContestDB
+from tests.services.collector_edges import _FakeContestDB, patched_collector
 from tests.services.scenario_nfl_mid_slate import (
     _NFL_ENTRIES,
     _NFL_STANDINGS_LIMIT,
@@ -63,15 +61,13 @@ def _nfl_live_selection_bundle() -> dict[str, Any]:
         _nfl_leaderboard(),
         {entry: _nfl_scorecards(lineup) for entry, lineup in vip_lineups.items()},
     )
-    real_collect = collector._collect_source_snapshot
-    with ExitStack() as stack:
-        stack.enter_context(patch.object(collector, "SALARY_DIR", stack.enter_context(tempfile.TemporaryDirectory())))
-        stack.enter_context(patch.object(collector, "load_vips", lambda: list(_NFL_VIPS)))
-        stack.enter_context(
-            patch.object(
-                collector,
-                "_collect_source_snapshot",
-                lambda **kwargs: real_collect(dk=dk, contest_db=_live_contest_db(), **kwargs),
-            )
-        )
+    with (
+        tempfile.TemporaryDirectory() as salary_dir,
+        patched_collector(
+            dk=dk,
+            make_contest_db=_live_contest_db,
+            salary_dir=salary_dir,
+            load_vips=lambda: list(_NFL_VIPS),
+        ),
+    ):
         return collector.collect_snapshot(sport="NFL", contest_id=None, standings_limit=_NFL_STANDINGS_LIMIT).bundle

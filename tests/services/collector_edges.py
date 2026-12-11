@@ -5,7 +5,13 @@ scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; ne
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
 
+from collections.abc import Callable, Generator
+from contextlib import ExitStack, contextmanager
+from typing import Any
+from unittest.mock import patch
+
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3 import collector
 
 
 class _FakeDK:
@@ -65,3 +71,33 @@ class _FakeContestDB:
 
     def close(self):
         self.closed = True
+
+
+@contextmanager
+def patched_collector(
+    *,
+    dk: Any,
+    make_contest_db: Callable[[], Any],
+    salary_dir: str,
+    load_vips: Callable[[], list] = list,
+    **patches: Any,
+) -> Generator[None]:
+    """Inject ``dk`` and a fresh contest DB into every ``collector._collect_source_snapshot`` call.
+
+    Patches ``collector.SALARY_DIR``, ``collector.load_vips`` and any extra ``patches`` (by collector attribute
+    name) for the duration of the block. ``make_contest_db`` runs once per collect call, as the scenarios did.
+    """
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(collector, "SALARY_DIR", salary_dir))
+        stack.enter_context(patch.object(collector, "load_vips", load_vips))
+        for name, value in patches.items():
+            stack.enter_context(patch.object(collector, name, value))
+        real_collect = collector._collect_source_snapshot
+        stack.enter_context(
+            patch.object(
+                collector,
+                "_collect_source_snapshot",
+                lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(), **kwargs),
+            )
+        )
+        yield

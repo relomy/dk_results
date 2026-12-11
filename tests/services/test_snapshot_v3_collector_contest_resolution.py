@@ -9,6 +9,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
+from tests.services.collector_edges import patched_collector
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 
 _CANDIDATES = [
@@ -17,9 +18,8 @@ _CANDIDATES = [
 ]
 
 
-def _collect(monkeypatch, tmp_path, *, dk, contest_db, contest_id):
+def _collect(tmp_path, *, dk, contest_db, contest_id):
     """``collect_snapshot`` with the DraftKings and contest DB edges injected and standings parsing stubbed."""
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
     results = SimpleNamespace(
         vip_list=[],
         players={},
@@ -30,18 +30,18 @@ def _collect(monkeypatch, tmp_path, *, dk, contest_db, contest_id):
         min_cash_pts=0.0,
         non_cashing_players={},
     )
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
-    real_collect = collector._collect_source_snapshot
-    monkeypatch.setattr(
-        collector, "_collect_source_snapshot", lambda **kwargs: real_collect(dk=dk, contest_db=contest_db, **kwargs)
-    )
-    return collector.collect_snapshot(sport="NBA", contest_id=contest_id).bundle
+    with patched_collector(
+        dk=dk,
+        make_contest_db=lambda: contest_db,
+        salary_dir=str(tmp_path),
+        parse_contest_standings=lambda *a, **k: results,
+        fetch_vip_lineups=lambda *a, **k: [],
+    ):
+        return collector.collect_snapshot(sport="NBA", contest_id=contest_id).bundle
 
 
 def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(
-    monkeypatch, tmp_path, make_contest_db, make_dk
+    tmp_path, make_contest_db, make_dk
 ) -> None:
     row = ContestRow(
         dk_id=321,
@@ -59,7 +59,7 @@ def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(
     )
     db = make_contest_db(by_id=row, candidates=_CANDIDATES)
 
-    bundle = _collect(monkeypatch, tmp_path, dk=make_dk(), contest_db=db, contest_id=321)
+    bundle = _collect(tmp_path, dk=make_dk(), contest_db=db, contest_id=321)
 
     assert bundle["contest"] == {
         "contest_id": 321,
@@ -90,7 +90,7 @@ def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(
 
 @pytest.mark.parametrize("db_misses", [False, True], ids=["no_db", "db_miss"])
 def test_contest_detail_fallback_turns_empty_prize_pool_and_per_user_limit_into_none(
-    monkeypatch, tmp_path, make_contest_db, make_dk, db_misses
+    tmp_path, make_contest_db, make_dk, db_misses
 ) -> None:
     detail = {
         "contestDetail": {
@@ -110,7 +110,7 @@ def test_contest_detail_fallback_turns_empty_prize_pool_and_per_user_limit_into_
     }
     db = make_contest_db(by_id=None) if db_misses else None
 
-    bundle = _collect(monkeypatch, tmp_path, dk=make_dk(detail=detail), contest_db=db, contest_id=999)
+    bundle = _collect(tmp_path, dk=make_dk(detail=detail), contest_db=db, contest_id=999)
 
     assert bundle["contest"] == {
         "contest_id": 999,
