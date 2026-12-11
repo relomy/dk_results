@@ -226,8 +226,7 @@ def _fetch_vip_lineups_for_contest(
     return [lineup.to_dict() for lineup in lineups], scorecard_facts_by_draftable_id(lineups)
 
 
-def _resolve_contest_standings(
-    standings: ContestStandings | None,
+def _parse_contest_standings(
     *,
     sport_cls: type[Sport],
     salary_path: str,
@@ -235,8 +234,6 @@ def _resolve_contest_standings(
     positions_paid: Any,
     vips: list[str],
 ) -> ContestStandings:
-    if standings is not None:
-        return standings
     with open(salary_path, newline="", encoding="utf-8") as salary_file:
         salary_rows = list(csv.reader(salary_file))
     return parse_contest_standings(sport_cls, salary_rows, standings_rows, positions_paid=positions_paid, vips=vips)
@@ -248,14 +245,13 @@ def _collect_source_snapshot(
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     sources: SnapshotSources | None = None,
-    standings: ContestStandings | None = None,
 ) -> dict[str, Any]:
-    """Collect from ``sources`` (today's production sources when None), optionally using already-parsed standings."""
+    """Collect from ``sources``; None builds today's production sources."""
     with ExitStack() as stack:
         if sources is None:
             sources = stack.enter_context(production_sources())
         return _collect_from_sources(
-            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources, standings=standings
+            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
         )
 
 
@@ -265,7 +261,6 @@ def _collect_from_sources(
     contest_id: int | None,
     standings_limit: int,
     sources: SnapshotSources,
-    standings: ContestStandings | None,
 ) -> dict[str, Any]:
     sport_cls = _sport_choices()[sport.upper()]
     dk = sources.dk
@@ -284,8 +279,7 @@ def _collect_from_sources(
     leaderboard_payout_by_entry = _fetch_leaderboard_payouts(dk, dk_id)
 
     vips = sources.vips
-    results = _resolve_contest_standings(
-        standings,
+    results = _parse_contest_standings(
         sport_cls=sport_cls,
         salary_path=salary_path,
         standings_rows=standings_rows,
