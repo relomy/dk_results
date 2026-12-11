@@ -1,5 +1,9 @@
 # A typed `ContestRow` at the `get_contest_by_id` read
 
+> **Superseded in part by the full-row update below.** The Consequence section's
+> by-id DB read that leaves the trailing fields `None` is historical design. The
+> read now returns the full row, including `completed_at`.
+
 `ContestDatabase.get_contest_by_id` now returns a frozen `ContestRow` dataclass
 instead of a bare positional tuple, and the snapshot collector's
 `_contest_row_from_detail` builds the same type. This removes the `len()`/magic-index
@@ -29,3 +33,22 @@ constructor and default to `None` on a by-id DB read — the shape is a superset
 the DB query so both sources produce one type. Scalar fields stay `Any`: the values
 are the heterogeneous scalars SQLite and the DK payload return, and the win is the
 *named, ordered* shape, not per-field precision.
+
+## Update: full row at the by-id read (issue #331, 2026-12-10)
+
+`get_contest_by_id` now selects `status`, `completed`, `total_prizes`, `max_entry_count`
+and `completed_at` as well, and fills `contest_state`, `contest_completed`,
+`prize_pool`, `max_entries_per_user` and a new trailing `completed_at` field. A
+`ContestRow` is complete whichever source built it: the DraftKings-detail constructor
+fills the same fields, except `completed_at`, which a detail does not carry. Its
+`_first_not_blank` already turns blank prize-pool and per-user values into `None`,
+and the database columns are `INTEGER NOT NULL`, so no normalisation sits between
+either source and the snapshot.
+
+The snapshot collector's contest DB port therefore shrinks to three methods: this
+read, `get_live_contest_candidates` and `close`. The candidates read returns
+`LiveContestCandidate` rows, a second named projection, in selection order, so the
+primary live contest is its first entry. The separate state, contract-metadata and
+`completed_at` reads, and the collector's merge of their results over the row, are
+gone. `get_live_contest` and its other projections are unchanged and stay tuples.
+ADR-0015 still holds: the collector emits the stored `completed_at`.

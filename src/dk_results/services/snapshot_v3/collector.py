@@ -19,7 +19,7 @@ from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings as Draftkings
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.paths import repo_file
-from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contest_selection import (
     CANDIDATE_LIMIT,
@@ -88,9 +88,9 @@ def _leaderboard_payout_map(payload: dict[str, Any]) -> dict[str, int]:
 
 def _resolve_selected_contest(
     *,
-    sport_cls: type[Sport],
     contest_db: SnapshotContestDbPort | None,
     contest_id: int | None,
+    candidates: list[LiveContestCandidate],
     dk: SnapshotDkPort,
 ) -> tuple[str, ContestRow | None]:
     if contest_id is not None:
@@ -103,47 +103,9 @@ def _resolve_selected_contest(
 
     if contest_db is None:
         raise RuntimeError("Contest DB unavailable for primary live selection")
-    live = contest_db.get_live_contest(sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword)
-    selected = contest_db.get_contest_by_id(int(live[0])) if live else None
+    # The candidates come back in selection order, so the first is the primary live contest.
+    selected = contest_db.get_contest_by_id(int(candidates[0].dk_id)) if candidates else None
     return "primary_live", selected
-
-
-def _resolve_contest_db_overrides(contest_db: SnapshotContestDbPort | None, selected: ContestRow) -> dict[str, Any]:
-    contest_state = selected.contest_state
-    contest_completed = selected.contest_completed
-    prize_pool = selected.prize_pool if selected.prize_pool not in (None, "") else None
-    max_entries = selected.entries
-    max_entries_per_user = selected.max_entries_per_user if selected.max_entries_per_user not in (None, "") else None
-    completed_at: str | None = None
-    if contest_db is None:
-        return {
-            "contest_state": contest_state,
-            "contest_completed": contest_completed,
-            "prize_pool": prize_pool,
-            "max_entries": max_entries,
-            "max_entries_per_user": max_entries_per_user,
-            "completed_at": completed_at,
-        }
-
-    state_row = contest_db.get_contest_state(int(selected.dk_id))
-    if state_row:
-        contest_state, contest_completed = state_row
-    completed_at = contest_db.get_contest_completed_at(int(selected.dk_id))
-    contract_metadata = contest_db.get_contest_contract_metadata(int(selected.dk_id))
-    if contract_metadata:
-        prize_pool, contest_capacity, per_user_limit, _db_entry_count = contract_metadata
-        if contest_capacity not in (None, ""):
-            max_entries = contest_capacity
-        if per_user_limit not in (None, ""):
-            max_entries_per_user = per_user_limit
-    return {
-        "contest_state": contest_state,
-        "contest_completed": contest_completed,
-        "prize_pool": prize_pool,
-        "max_entries": max_entries,
-        "max_entries_per_user": max_entries_per_user,
-        "completed_at": completed_at,
-    }
 
 
 def _select_contest(
@@ -153,38 +115,22 @@ def _select_contest(
     contest_id: int | None,
     dk: SnapshotDkPort,
 ) -> _ResolvedContest:
-    """Resolve which contest to snapshot and merge its DB/detail metadata."""
-    candidate_rows: list[tuple] = []
+    """Resolve which contest to snapshot: a full ContestRow from the DB, else from its DraftKings detail."""
+    candidates: list[LiveContestCandidate] = []
     if contest_db is not None:
-        candidate_rows = contest_db.get_live_contest_candidates(
+        candidates = contest_db.get_live_contest_candidates(
             sport_cls.name,
             entry_fee=sport_cls.sheet_min_entry_fee,
             keyword=sport_cls.keyword,
             limit=CANDIDATE_LIMIT,
         )
 
-    mode, selected = _resolve_selected_contest(sport_cls=sport_cls, contest_db=contest_db, contest_id=contest_id, dk=dk)
+    mode, selected = _resolve_selected_contest(
+        contest_db=contest_db, contest_id=contest_id, candidates=candidates, dk=dk
+    )
     if not selected:
         raise RuntimeError(f"No contest found for sport={sport_cls.name}")
-
-    overrides = _resolve_contest_db_overrides(contest_db, selected)
-
-    return _ResolvedContest(
-        mode=mode,
-        candidate_rows=candidate_rows,
-        dk_id=selected.dk_id,
-        contest_name=selected.name,
-        draft_group=selected.draft_group,
-        positions_paid=selected.positions_paid,
-        start_date=selected.start_date,
-        entry_fee=selected.entry_fee,
-        contest_state=overrides["contest_state"],
-        contest_completed=overrides["contest_completed"],
-        prize_pool=overrides["prize_pool"],
-        max_entries=overrides["max_entries"],
-        max_entries_per_user=overrides["max_entries_per_user"],
-        completed_at=overrides["completed_at"],
-    )
+    return _ResolvedContest(mode=mode, candidates=candidates, contest=selected)
 
 
 def _fetch_leaderboard_payouts(dk: SnapshotDkPort, dk_id: Any) -> dict[str, int]:
@@ -291,8 +237,8 @@ def _collect_source_snapshot(
             contest_id=contest_id,
             dk=dk,
         )
-        dk_id = resolved.dk_id
-        draft_group = resolved.draft_group
+        dk_id = resolved.contest.dk_id
+        draft_group = resolved.contest.draft_group
         logger.info("selected contest id=%s mode=%s", dk_id, resolved.mode)
 
         now_et = datetime.datetime.now(ZoneInfo("America/New_York"))
@@ -310,7 +256,7 @@ def _collect_source_snapshot(
             sport_cls=sport_cls,
             salary_path=salary_path,
             standings_rows=standings_rows,
-            positions_paid=resolved.positions_paid,
+            positions_paid=resolved.contest.positions_paid,
             vips=vips,
         )
 

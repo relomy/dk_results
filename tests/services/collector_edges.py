@@ -1,9 +1,17 @@
 """The snapshot_v3 collector edge stubs that cannot be fixtures.
 
-``_FakeDK`` is subclassed at module scope by several collector tests, and
-``snapshot_scenarios.py`` builds ``_FakeContestDB`` outside pytest; neither can reach a
+``_FakeDK`` is subclassed at module scope by several collector tests, and the golden
+scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; neither can reach a
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
+
+from collections.abc import Callable, Generator
+from contextlib import ExitStack, contextmanager
+from typing import Any
+from unittest.mock import patch
+
+from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3 import collector
 
 
 class _FakeDK:
@@ -46,15 +54,13 @@ class _FakeDK:
 
 
 class _FakeContestDB:
-    """In-memory ContestDatabase edge stub."""
+    """In-memory ContestDatabase edge stub serving the snapshot contest DB port: one full row and the candidates."""
 
-    def __init__(self, *, by_id=None, candidates=None, live=None, state=None, contract=None, completed_at=None):
+    def __init__(
+        self, *, by_id: ContestRow | None = None, candidates: list[LiveContestCandidate] | None = None
+    ) -> None:
         self._by_id = by_id
-        self._completed_at = completed_at
-        self._candidates = candidates or []
-        self._live = live
-        self._state = state
-        self._contract = contract
+        self._candidates = list(candidates or [])
         self.closed = False
 
     def get_live_contest_candidates(self, _name, entry_fee=None, keyword=None, limit=None):
@@ -63,17 +69,35 @@ class _FakeContestDB:
     def get_contest_by_id(self, _contest_id):
         return self._by_id
 
-    def get_live_contest(self, _name, _min_fee, _keyword):
-        return self._live
-
-    def get_contest_state(self, _dk_id):
-        return self._state
-
-    def get_contest_contract_metadata(self, _dk_id):
-        return self._contract
-
-    def get_contest_completed_at(self, _dk_id):
-        return self._completed_at
-
     def close(self):
         self.closed = True
+
+
+@contextmanager
+def patched_collector(
+    *,
+    dk: Any,
+    make_contest_db: Callable[[], Any],
+    salary_dir: str,
+    load_vips: Callable[[], list] = list,
+    **patches: Any,
+) -> Generator[None]:
+    """Inject ``dk`` and a fresh contest DB into every ``collector._collect_source_snapshot`` call.
+
+    Patches ``collector.SALARY_DIR``, ``collector.load_vips`` and any extra ``patches`` (by collector attribute
+    name) for the duration of the block. ``make_contest_db`` runs once per collect call, as the scenarios did.
+    """
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(collector, "SALARY_DIR", salary_dir))
+        stack.enter_context(patch.object(collector, "load_vips", load_vips))
+        for name, value in patches.items():
+            stack.enter_context(patch.object(collector, name, value))
+        real_collect = collector._collect_source_snapshot
+        stack.enter_context(
+            patch.object(
+                collector,
+                "_collect_source_snapshot",
+                lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(), **kwargs),
+            )
+        )
+        yield

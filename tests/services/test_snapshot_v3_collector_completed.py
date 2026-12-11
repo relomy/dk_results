@@ -29,9 +29,17 @@ def test_collect_reads_standings_and_draftables_for_a_completed_contest(
     monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
     monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
     row = ContestRow(
-        dk_id=321, name="C", draft_group=8, positions_paid=10, start_date="2026-01-04", entry_fee=5, entries=100
+        dk_id=321,
+        name="C",
+        draft_group=8,
+        positions_paid=10,
+        start_date="2026-01-04",
+        entry_fee=5,
+        entries=100,
+        contest_state="COMPLETED",
+        contest_completed=1,
     )
-    db = make_contest_db(by_id=row, state=("COMPLETED", 1))
+    db = make_contest_db(by_id=row)
     dk = make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
 
     raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, dk=dk, contest_db=db)
@@ -69,10 +77,20 @@ def _collect_contest_with_state(monkeypatch, tmp_path, make_contest_db, *, state
     monkeypatch.setattr(collector, "load_vips", list)
     monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
     monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
+    status, completed = state
     row = ContestRow(
-        dk_id=321, name="Contest", draft_group=8, positions_paid=10, start_date="2026-01-04", entry_fee=5, entries=100
+        dk_id=321,
+        name="Contest",
+        draft_group=8,
+        positions_paid=10,
+        start_date="2026-01-04",
+        entry_fee=5,
+        entries=100,
+        contest_state=status,
+        contest_completed=completed,
+        completed_at=completed_at,
     )
-    db = make_contest_db(by_id=row, state=state, completed_at=completed_at)
+    db = make_contest_db(by_id=row)
     dk = _StandingsRecordingDK(standings_rows=[["header"], ["row"]], leaderboard={})
     raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, dk=dk, contest_db=db)
     return raw, dk

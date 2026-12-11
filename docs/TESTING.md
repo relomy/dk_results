@@ -80,9 +80,13 @@ UPDATE_GOLDENS=1 uv run pytest tests/services/test_snapshot_v3_goldens.py
 
 The `nfl_mid_slate` bundle is itself produced by the real collector from stubbed DraftKings
 payloads (standings CSV rows, scorecards, leaderboard), so prod-shaped input quirks reach the golden.
+`nfl_live_selection` reuses those payloads but selects its contest by live selection, with state,
+metadata and `completed_at` read from a stubbed contest DB. The envelope carries no candidate
+summary, so its order is pinned in `test_snapshot_v3_collector_contest_resolution.py`.
 
 To add a scenario, write one bundle builder and add one `Scenario` entry to
 `SCENARIOS` in `tests/services/snapshot_scenarios.py`, then run the command above.
+Builders that drive the real collector live in their own `tests/services/scenario_<name>.py`.
 
 ## dfs-common is a git dependency
 

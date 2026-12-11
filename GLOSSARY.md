@@ -138,7 +138,7 @@ The single boundary for reading and writing contest rows in SQLite (live, upcomi
 _Avoid_: NotificationStore (owns notification/presence rows, not contests); ContestResultsPort (live DraftKings readouts, not stored rows).
 
 **ContestRow**:
-The named, frozen shape of one contest read by ID, from `ContestDatabase` or from a DraftKings contest detail. See ADR-0006.
+The named, frozen shape of one contest read by ID, complete with state, completion, prize pool, per-user entry limit and `completed_at`, from `ContestDatabase` or from a DraftKings contest detail. See ADR-0006.
 
 ### Runtime configuration
 
@@ -178,7 +178,7 @@ A VipPresence result: `present`, `absent`, `unknown`, or `unknown_capped`. `unkn
 
 **ContestResultsPort**:
 The seam through which the completion workflow reads one contest's live DraftKings readouts — state, entrants, leaderboard — by `dk_id`.
-_Avoid_: Lobby feed (the anonymous per-sport listing of new contests); stored contest state (`ContestDatabase.get_contest_state`).
+_Avoid_: Lobby feed (the anonymous per-sport listing of new contests); stored contest state (the `ContestRow` from `ContestDatabase.get_contest_by_id`).
 
 **Announcement**:
 The shared visual chrome (sport emoji, header line, bulleted detail lines, inline sheet link) every push notification, and the `!contests`/`!live` bot commands, render through. Module: `discord_announcements.py`. See ADR-0010.
