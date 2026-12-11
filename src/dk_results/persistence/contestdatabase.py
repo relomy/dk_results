@@ -311,46 +311,37 @@ class ContestDatabase:
         Returns:
             tuple | None: (dk_id, name, draft_group, positions_paid, start_date) if found, else None.
         """
-        cur = self.conn.cursor()
         try:
-            base_sql = (
-                "SELECT dk_id, name, draft_group, positions_paid, start_date "
-                "FROM contests "
-                "WHERE sport=? "
-                "  AND name LIKE ? "
-                "  AND start_date <= datetime('now', 'localtime') "
-                "  AND completed=0 "
+            rows = self._select_live(
+                "dk_id, name, draft_group, positions_paid, start_date", sport, entry_fee, keyword, 1
             )
-
-            ordering = " ORDER BY entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT 1"
-
-            cur.execute(base_sql + "  AND entry_fee >= ?" + ordering, (sport, keyword, entry_fee))
-            row = cur.fetchone()
-            if row:
-                self.logger.debug(
-                    "contest_lookup contest_id=%s name=%r draft_group=%s positions_paid=%s start=%r",
-                    row[0],
-                    row[1],
-                    row[2],
-                    row[3],
-                    row[4],
-                )
-                return row
-
-            cur.execute(base_sql + "  AND entry_fee < ?" + ordering, (sport, keyword, entry_fee))
-            row = cur.fetchone()
-            if row:
-                self.logger.debug(
-                    "contest_lookup contest_id=%s name=%r draft_group=%s positions_paid=%s start=%r",
-                    row[0],
-                    row[1],
-                    row[2],
-                    row[3],
-                    row[4],
-                )
-            return row
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_live_contest() (%s)", self.sqlite_path)
+            return None
+        if not rows:
+            return None
+        row = rows[0][:-1]
+        self.logger.debug(
+            "contest_lookup contest_id=%s name=%r draft_group=%s positions_paid=%s start=%r",
+            *row,
+        )
+        return row
+
+    def _select_live(self, columns: str, sport: str, entry_fee: int, keyword: str, limit: int) -> list[tuple]:
+        """
+        The live-contest selection both live reads share (issue #333): ``columns``
+        plus a trailing ``selection_priority`` (0 at or above ``entry_fee``, else 1),
+        for up to ``limit`` live contests in selection order.
+        """
+        cur = self.conn.cursor()
+        cur.execute(
+            f"SELECT {columns}, CASE WHEN entry_fee >= ? THEN 0 ELSE 1 END AS selection_priority "
+            "FROM contests "
+            "WHERE sport=? AND name LIKE ? AND start_date <= datetime('now', 'localtime') AND completed=0 "
+            "ORDER BY selection_priority ASC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT ?",
+            (entry_fee, sport, keyword, limit),
+        )
+        return cur.fetchall()
 
     def get_live_contests(
         self, sports: list[str] | None = None, entry_fee: int = 25, keyword: str = "%"
@@ -605,21 +596,9 @@ class ContestDatabase:
         Returns:
             list[LiveContestCandidate]: empty when none match or on SQLite error.
         """
-        cur = self.conn.cursor()
         try:
-            sql = (
-                "SELECT dk_id, name, entry_fee, start_date, entries, "
-                "       CASE WHEN entry_fee >= ? THEN 0 ELSE 1 END AS selection_priority "
-                "FROM contests "
-                "WHERE sport=? "
-                "  AND name LIKE ? "
-                "  AND start_date <= datetime('now', 'localtime') "
-                "  AND completed=0 "
-                "ORDER BY selection_priority ASC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC "
-                "LIMIT ?"
-            )
-            cur.execute(sql, (entry_fee, sport, keyword, limit))
-            return [LiveContestCandidate(*row) for row in cur.fetchall()]
+            rows = self._select_live("dk_id, name, entry_fee, start_date, entries", sport, entry_fee, keyword, limit)
+            return [LiveContestCandidate(*row) for row in rows]
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_live_contest_candidates()")
             return []
