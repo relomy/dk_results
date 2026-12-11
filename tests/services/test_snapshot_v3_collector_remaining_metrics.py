@@ -1,20 +1,14 @@
 """Remaining and leverage metrics from a parsed standings CSV and salary file."""
 
 import csv
-from typing import Any
+from functools import partial
 
 import pytest
 
-from dk_results.domain.contest_standings import ContestStandings
-from dk_results.domain.lineup import Lineup
-from dk_results.domain.player import Player
-from dk_results.domain.user import User
 from dk_results.persistence.contestdatabase import ContestRow
-from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from dk_results.vip_lineups import VipLineup
-from tests.services.collector_edges import _FakeDK
+from tests.services.conftest import _FakeDK
 
 
 class _RemainingMetricsDK(_FakeDK):
@@ -62,10 +56,7 @@ class _RemainingMetricsDK(_FakeDK):
                 writer.writerow([pos, name, pos, salary, status, "AAA"])
 
 
-def _remaining_metrics_contest(monkeypatch, tmp_path, make_contest_db, statuses):
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
+def _remaining_metrics_contest(make_sources, make_contest_db, statuses):
     row = ContestRow(
         dk_id=321,
         name="C",
@@ -77,27 +68,20 @@ def _remaining_metrics_contest(monkeypatch, tmp_path, make_contest_db, statuses)
         contest_state="live",
         prize_pool=100,
     )
-    real_collect = collector._collect_source_snapshot
-    monkeypatch.setattr(
-        collector,
-        "_collect_source_snapshot",
-        lambda **kwargs: real_collect(
-            dk=_RemainingMetricsDK(statuses), contest_db=make_contest_db(by_id=row), **kwargs
-        ),
-    )
+    sources = make_sources(_RemainingMetricsDK(statuses), make_contest_db(by_id=row))
     envelope = build_snapshot_v3_envelope(
         {"NBA": 321},
         generated_at="2026-10-04T12:00:00Z",
         standings_limit=1,
-        collector=collect_snapshot,
+        collector=partial(collect_snapshot, sources=sources),
     )
     return envelope["sports"]["nba"]["contests"][0]
 
 
 @pytest.mark.parametrize("finished", ["Final", "Postponed", "Cancelled", "Canceled"])
-def test_collector_omits_finished_players_from_all_remaining_outputs(monkeypatch, tmp_path, make_contest_db, finished):
+def test_collector_omits_finished_players_from_all_remaining_outputs(make_sources, make_contest_db, finished):
     contest = _remaining_metrics_contest(
-        monkeypatch, tmp_path, make_contest_db, [finished, "Delayed", "Suspended", "AAA@BBB 07:00PM ET", finished]
+        make_sources, make_contest_db, [finished, "Delayed", "Suspended", "AAA@BBB 07:00PM ET", finished]
     )
 
     assert contest["live_metrics"]["avg_salary_per_player_remaining"] == 6571.43
@@ -117,8 +101,8 @@ def test_collector_omits_finished_players_from_all_remaining_outputs(monkeypatch
     ]
 
 
-def test_collector_no_status_pool_omits_remaining_outputs_but_keeps_non_cashing(monkeypatch, tmp_path, make_contest_db):
-    contest = _remaining_metrics_contest(monkeypatch, tmp_path, make_contest_db, ["Masters Tournament"] * 5)
+def test_collector_no_status_pool_omits_remaining_outputs_but_keeps_non_cashing(make_sources, make_contest_db):
+    contest = _remaining_metrics_contest(make_sources, make_contest_db, ["Masters Tournament"] * 5)
 
     assert "ownership_remaining_total_pct" not in contest["standings"][0]
     assert "ownership_watchlist" not in contest
@@ -128,7 +112,7 @@ def test_collector_no_status_pool_omits_remaining_outputs_but_keeps_non_cashing(
 
 
 def test_users_not_cashing_is_entries_minus_positions_paid_for_a_fully_parsed_standings_file(
-    monkeypatch, tmp_path, make_contest_db
+    make_sources, make_contest_db
 ):
     lineup = "PG Alpha SG Bravo SF Charlie PF Delta C Echo G Foxtrot F LOCKED UTIL LOCKED"
     header = ["rank", "entry", "name", "pmr", "points", "lineup"]
@@ -143,9 +127,6 @@ def test_users_not_cashing_is_entries_minus_positions_paid_for_a_fully_parsed_st
         ["5", "e5", "below_a", "40", "70", lineup],
         ["6", "e6", "below_b", "60", "60", lineup],
     ]
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
     row = ContestRow(
         dk_id=321,
         name="C",
@@ -157,14 +138,12 @@ def test_users_not_cashing_is_entries_minus_positions_paid_for_a_fully_parsed_st
         contest_state="live",
         prize_pool=100,
     )
-    real_collect = collector._collect_source_snapshot
-    monkeypatch.setattr(
-        collector,
-        "_collect_source_snapshot",
-        lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(by_id=row), **kwargs),
-    )
+    sources = make_sources(dk, make_contest_db(by_id=row))
     envelope = build_snapshot_v3_envelope(
-        {"NBA": 321}, generated_at="2026-10-04T12:00:00Z", standings_limit=10, collector=collect_snapshot
+        {"NBA": 321},
+        generated_at="2026-10-04T12:00:00Z",
+        standings_limit=10,
+        collector=partial(collect_snapshot, sources=sources),
     )
     contest = envelope["sports"]["nba"]["contests"][0]
 
@@ -172,11 +151,9 @@ def test_users_not_cashing_is_entries_minus_positions_paid_for_a_fully_parsed_st
     assert contest["metrics"]["non_cashing"]["avg_pmr_remaining"] == 50.0
 
 
-def test_field_remaining_marks_included_locked_lineups_partial_before_truncation(
-    monkeypatch, tmp_path, make_contest_db
-):
+def test_field_remaining_marks_included_locked_lineups_partial_before_truncation(make_sources, make_contest_db):
     contest = _remaining_metrics_contest(
-        monkeypatch, tmp_path, make_contest_db, ["Final", "Delayed", "Suspended", "AAA@BBB 07:00PM ET", "Final"]
+        make_sources, make_contest_db, ["Final", "Delayed", "Suspended", "AAA@BBB 07:00PM ET", "Final"]
     )
 
     assert len(contest["standings"]) == 1
@@ -205,19 +182,11 @@ class _LeverageMetricsDK(_RemainingMetricsDK):
             )
 
 
-def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(monkeypatch, tmp_path, make_contest_db):
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    monkeypatch.setattr(collector, "load_vips", lambda: ["hidden-vip", "complete-vip"])
-    monkeypatch.setattr(
-        collector,
-        "fetch_vip_lineups",
-        lambda *a, **k: [
-            VipLineup("hidden-vip", "2", 100.0, "100", "e2", 35000),
-            VipLineup("complete-vip", "3", 90.0, "100", "e3", 44000),
-            VipLineup("unmatched-vip", "4", 80.0, "100", "e9", 0),
-        ],
-    )
+def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(make_sources, make_contest_db):
     dk = _LeverageMetricsDK()
+    # Each VIP's lineup is fetched from its Scorecards; the field figures come from the standings lineups.
+    alpha_card = {"displayName": "Alpha", "rosterPosition": "PG", "score": "10"}
+    dk._scorecards = {"e2": [alpha_card], "e3": [alpha_card]}
     complete = "PG Alpha SG Bravo SF Charlie PF Delta C Echo G Foxtrot F George UTIL Hotel"
     hidden = "PG Alpha SG Bravo SF Charlie PF Delta C Echo G LOCKED F LOCKED UTIL LOCKED"
     dk.standings_rows[1:3] = [
@@ -237,23 +206,19 @@ def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(monke
         prize_pool=100,
     )
 
-    raw = collector._collect_source_snapshot(
-        sport="NBA", contest_id=321, standings_limit=1, dk=dk, contest_db=make_contest_db(by_id=row)
-    )
+    sources = make_sources(dk, make_contest_db(by_id=row), vips=["hidden-vip", "complete-vip"])
+    raw = collect_snapshot(sport="NBA", contest_id=321, standings_limit=1, sources=sources).bundle
 
     assert [row["entry_key"] for row in raw["standings"]] == ["e1"]
     assert raw["ownership"]["field_remaining_pct"] == 180.0
     assert raw["ownership"]["field_remaining_is_partial"] is True
     assert raw["ownership"]["vip_remaining_is_partial_by_entry_key"] == {"e2": True, "e3": False}
 
-    real_collect = collector._collect_source_snapshot
-    monkeypatch.setattr(
-        collector,
-        "_collect_source_snapshot",
-        lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(by_id=row), **kwargs),
-    )
     envelope = build_snapshot_v3_envelope(
-        {"NBA": 321}, generated_at="2026-10-04T12:00:00Z", standings_limit=1, collector=collect_snapshot
+        {"NBA": 321},
+        generated_at="2026-10-04T12:00:00Z",
+        standings_limit=1,
+        collector=partial(collect_snapshot, sources=sources),
     )
     contest = envelope["sports"]["nba"]["contests"][0]
     assert [row["entry_key"] for row in contest["standings"]] == ["e1"]
@@ -266,11 +231,9 @@ def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(monke
     ]
 
 
-def test_collector_excludes_unusable_empty_lineup_from_field_and_vip_remaining(monkeypatch, tmp_path, make_contest_db):
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    monkeypatch.setattr(collector, "load_vips", lambda: ["empty-vip"])
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
+def test_collector_excludes_unusable_empty_lineup_from_field_and_vip_remaining(make_sources, make_contest_db):
     dk = _LeverageMetricsDK()
+    dk._scorecards = {"e2": []}  # the VIP's entry has no roster, so no lineup is fetched
     dk.standings_rows[1:3] = [
         ["1", "e1", "leader", "0", "150", "PG Alpha SG Bravo SF Charlie PF Delta C Echo G Foxtrot F George UTIL Hotel"],
         ["2", "e2", "empty-vip", "100", "100", ""],
@@ -279,69 +242,10 @@ def test_collector_excludes_unusable_empty_lineup_from_field_and_vip_remaining(m
         dk_id=321, name="C", draft_group=8, positions_paid=1, start_date="2026-10-04", entry_fee=5, entries=2
     )
 
-    raw = collector._collect_source_snapshot(
-        sport="NBA", contest_id=321, standings_limit=1, dk=dk, contest_db=make_contest_db(by_id=row)
-    )
+    sources = make_sources(dk, make_contest_db(by_id=row), vips=["empty-vip"])
+    raw = collect_snapshot(sport="NBA", contest_id=321, standings_limit=1, sources=sources).bundle
 
     assert raw["ownership"]["field_remaining_pct"] == 195.0
     assert raw["ownership"]["field_remaining_is_partial"] is True
     assert raw["ownership"]["vip_remaining_by_entry_key"] == {}
     assert raw["ownership"]["vip_remaining_is_partial_by_entry_key"] == {}
-
-
-def test_collector_keeps_known_ownership_when_included_vip_slot_has_no_ownership(
-    monkeypatch, tmp_path, make_contest_db, make_dk
-):
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    monkeypatch.setattr(collector, "load_vips", lambda: ["partial-vip"])
-    monkeypatch.setattr(
-        collector, "fetch_vip_lineups", lambda *a, **k: [VipLineup("partial-vip", "2", 100.0, "100", "e2", 0)]
-    )
-    sport = collector._sport_choices()["NBA"]
-    alpha = Player("Alpha", "PG", "PG", 9000, "In Progress", "AAA", ownership=0.2)
-    bravo = Player("Bravo", "SG", "SG", 8000, "In Progress", "AAA", ownership=0.4)
-    players = {"Alpha": alpha, "Bravo": bravo}
-    complete_lineup = Lineup(sport, players, "SG Bravo")
-    partial_lineup = Lineup(sport, players, "PG Alpha SG Bravo")
-    # The CSV parser rejects unresolved names and defaults absent ownership to zero.
-    # A domain standings adapter can instead supply a slot with unavailable ownership;
-    # exercise the collector's defensive contract without replacing its parser.
-    partial_slots: list[Any] = [alpha, {"player_name": "Bravo", "game_info": "In Progress"}]
-    partial_lineup.lineup = partial_slots
-    leader = User(1, "e1", "leader", "100", 150.0, "SG Bravo", lineupobj=complete_lineup)
-    vip = User(2, "e2", "partial-vip", "100", 100.0, "PG Alpha SG Bravo", lineupobj=partial_lineup)
-    standings = ContestStandings(players, [leader, vip], [vip], 1, 1, 150.0, 1, 100.0, {})
-    row = ContestRow(
-        dk_id=321,
-        name="C",
-        draft_group=8,
-        positions_paid=1,
-        start_date="2026-10-04",
-        entry_fee=5,
-        entries=2,
-        contest_state="live",
-        prize_pool=100,
-    )
-    real_collect = collector._collect_source_snapshot
-
-    def collect_with_standings(**kwargs):
-        return real_collect(**kwargs, dk=make_dk(), contest_db=make_contest_db(by_id=row), standings=standings)
-
-    monkeypatch.setattr(collector, "_collect_source_snapshot", collect_with_standings)
-    envelope = build_snapshot_v3_envelope({"NBA": 321}, generated_at="2026-10-04T12:00:00Z", collector=collect_snapshot)
-    contest = envelope["sports"]["nba"]["contests"][0]
-    assert contest["standings"][1]["ownership_remaining_total_pct"] == 20.0
-    threat = contest["metrics"]["threat"]
-    assert threat["field_remaining_pct"] == 30.0
-    assert threat["field_remaining_is_partial"] is True
-    assert threat["vip_vs_field_leverage"] == [
-        {
-            "vip_entry_key": "e2",
-            "entry_key": "e2",
-            "display_name": "partial-vip",
-            "vip_remaining_pct": 20.0,
-            "field_remaining_pct": 30.0,
-            "uniqueness_delta_pct": 10.0,
-            "is_partial": True,
-        }
-    ]

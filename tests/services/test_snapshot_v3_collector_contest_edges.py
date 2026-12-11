@@ -1,40 +1,28 @@
-"""Contest edges through the collector seam: candidates, state, DK detail fallback, payouts, own DB."""
+"""Contest edges through the collector seam: candidates, state, DK detail fallback, payouts, the contest DB."""
 
+import datetime
 import sqlite3
 from dataclasses import replace
-from types import SimpleNamespace
 
 import pytest
 
-from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.paths import repo_file
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
+from dk_results.services.snapshot_v3.ports import SnapshotSources
 
 _ROW = ContestRow(
     dk_id=321, name="C", draft_group=8, positions_paid=10, start_date="2026-01-04", entry_fee=5, entries=100
 )
 
 
-def _collect(monkeypatch, tmp_path, make_dk, *, contest_db, dk=None, contest_id=321):
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    results = SimpleNamespace(
-        vip_list=[],
-        players={},
-        users=[],
-        non_cashing_users=0,
-        non_cashing_avg_pmr=None,
-        min_rank=0,
-        min_cash_pts=0.0,
-        non_cashing_players={},
-    )
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
+def _collect(make_sources, make_dk, *, contest_db, dk=None, contest_id=321):
     dk = dk or make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
-    return collector._collect_source_snapshot(sport="NBA", contest_id=contest_id, dk=dk, contest_db=contest_db)
+    return collector.collect_snapshot(sport="NBA", contest_id=contest_id, sources=make_sources(dk, contest_db)).bundle
 
 
 def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order(
-    monkeypatch, tmp_path, make_contest_db, make_dk
+    make_sources, make_contest_db, make_dk
 ) -> None:
     # The candidates read's order: priority, fee desc, entries desc, start_date desc (NULL last), dk_id desc.
     candidates = [
@@ -47,7 +35,7 @@ def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order
     ]
     db = make_contest_db(by_id=_ROW, candidates=candidates)
 
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=db, contest_id=None)
+    raw = _collect(make_sources, make_dk, contest_db=db, contest_id=None)
 
     # prio-0-small and tie-a tie on priority, fee and entries; the read's order stands, not dk_id.
     assert [c["name"] for c in raw["candidates"]] == [
@@ -65,20 +53,18 @@ def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order
         "start_time_utc": "2026-01-04T17:00:00Z",
         "selection_priority": 0,
     }
-    reason = raw["selection"]["reason"]
+    reason = raw["selection_reason"]
     assert reason["mode"] == "primary_live"
     assert reason["criteria"]["sport"] == "NBA"
     assert reason["criteria"]["keyword"] == collector._sport_choices()["NBA"].keyword
     assert reason["selected_from_candidate_count"] == 6
 
 
-def test_explicit_id_selection_reason_names_only_the_contest_id(
-    monkeypatch, tmp_path, make_contest_db, make_dk
-) -> None:
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=_ROW))
+def test_explicit_id_selection_reason_names_only_the_contest_id(make_sources, make_contest_db, make_dk) -> None:
+    raw = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=_ROW))
 
-    assert raw["selection"]["reason"]["mode"] == "explicit_id"
-    assert raw["selection"]["reason"]["criteria"] == {"contest_id": "321"}
+    assert raw["selection_reason"]["mode"] == "explicit_id"
+    assert raw["selection_reason"]["criteria"] == {"contest_id": "321"}
     assert raw["candidates"] == []
 
 
@@ -98,31 +84,32 @@ def test_explicit_id_selection_reason_names_only_the_contest_id(
     ],
 )
 def test_contest_state_is_normalized_from_the_db_row(
-    monkeypatch, tmp_path, make_contest_db, make_dk, status, completed, expected
+    make_sources, make_contest_db, make_dk, status, completed, expected
 ) -> None:
     row = replace(_ROW, contest_state=status, contest_completed=completed)
 
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=row))
+    raw = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
 
     assert raw["contest"]["state"] == expected
 
 
-def test_primary_live_selection_raises_without_a_db(monkeypatch, tmp_path, make_dk) -> None:
-    def _unavailable():
-        raise RuntimeError("DFS_STATE_DIR is not set")
-
-    monkeypatch.setattr(collector, "state", SimpleNamespace(contests_db_path=_unavailable))
+def test_sources_without_a_db_never_open_the_configured_one(monkeypatch, tmp_path, make_dk) -> None:
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
+    sources = SnapshotSources(
+        dk=make_dk(), contest_db=None, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=[]
+    )
 
     with pytest.raises(RuntimeError, match="Contest DB unavailable for primary live selection"):
-        _collect(monkeypatch, tmp_path, make_dk, contest_db=None, contest_id=None)
+        collector.collect_snapshot(sport="NBA", sources=sources)
+    assert list(tmp_path.iterdir()) == []  # no contests.db was opened (sqlite creates the file on open)
 
 
-def test_primary_live_selection_raises_without_a_candidate(monkeypatch, tmp_path, make_contest_db, make_dk) -> None:
+def test_primary_live_selection_raises_without_a_candidate(make_sources, make_contest_db, make_dk) -> None:
     with pytest.raises(RuntimeError, match="No contest found for sport=NBA"):
-        _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=_ROW), contest_id=None)
+        _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=_ROW), contest_id=None)
 
 
-def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(monkeypatch, tmp_path, make_dk) -> None:
+def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(make_sources, make_dk) -> None:
     detail = {
         "contestDetail": {
             "name": "FromDetail",
@@ -139,7 +126,7 @@ def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(mon
     }
     dk = make_dk(detail=detail, standings_rows=[["header"], ["row"]], leaderboard={})
 
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=None, dk=dk, contest_id=999)
+    raw = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
 
     fields = ("contest_id", "name", "draft_group", "start_time_utc", "positions_paid", "prize_pool")
     assert {key: raw["contest"][key] for key in fields} == {
@@ -159,14 +146,14 @@ def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(mon
     assert raw["candidates"] == []
 
 
-def test_contest_detail_with_no_prize_or_per_user_keys_leaves_them_none(monkeypatch, tmp_path, make_dk) -> None:
+def test_contest_detail_with_no_prize_or_per_user_keys_leaves_them_none(make_sources, make_dk) -> None:
     dk = make_dk(
         detail={"contestDetail": {"name": "Bare", "draftGroupId": 9}},
         standings_rows=[["header"], ["row"]],
         leaderboard={},
     )
 
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=None, dk=dk, contest_id=999)
+    raw = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
 
     assert raw["contest"]["name"] == "Bare"
     assert raw["contest"]["prize_pool"] is None
@@ -197,41 +184,50 @@ def test_leaderboard_payouts_are_empty_for_a_malformed_payload(make_dk, payload)
     assert collector._fetch_leaderboard_payouts(dk, 5) == {}
 
 
-def test_collector_opens_and_closes_its_own_db_from_the_state_path(
-    monkeypatch, tmp_path, make_contest_db, make_dk
+def test_production_sources_open_the_contest_db_under_the_state_dir_and_close_it_on_exit(
+    monkeypatch, tmp_path, make_dk
 ) -> None:
-    opened: list[str] = []
-    db = make_contest_db(by_id=_ROW)
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
 
-    def _open(path):
-        opened.append(path)
-        return db
+    with collector.production_sources(dk=make_dk()) as sources:
+        db = sources.contest_db
+        assert isinstance(db, ContestDatabase)
+        assert db.sqlite_path == str(tmp_path / "contests.db")
+        assert db.conn.execute("select 1").fetchone() == (1,)
+        assert (sources.salary_dir, sources.now().utcoffset()) == (repo_file("salary"), datetime.timedelta(0))
 
-    monkeypatch.setattr(collector, "state", SimpleNamespace(contests_db_path=lambda: tmp_path / "contests.db"))
-    monkeypatch.setattr(collector, "ContestDatabase", _open)
-
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=None)
-
-    assert opened == [str(tmp_path / "contests.db")]
-    assert raw["contest"]["contest_id"] == 321
-    assert db.closed is True  # a DB the collector opened itself is closed
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        db.conn.execute("select 1")
 
 
-@pytest.mark.parametrize(
-    "error",
-    [OSError("no state dir"), RuntimeError("DFS_STATE_DIR is not set"), sqlite3.OperationalError("unable to open")],
-    ids=["os_error", "state_dir_unset", "sqlite_error"],
-)
-def test_collector_runs_without_a_db_when_opening_it_fails(monkeypatch, tmp_path, make_dk, error) -> None:
-    def _unavailable():
-        raise error
+@pytest.mark.parametrize("unopenable", ["parent_dir_missing", "db_path_is_a_dir"])
+def test_production_sources_have_no_db_when_it_fails_to_open(monkeypatch, tmp_path, make_dk, unopenable) -> None:
+    if unopenable == "parent_dir_missing":
+        (tmp_path / "not_a_dir").touch()  # the state dir's parent is a file, so the dir can't be made (OSError)
+        state_dir = tmp_path / "not_a_dir" / "state"
+    else:
+        (tmp_path / "contests.db").mkdir()  # sqlite can't open a directory (sqlite3.Error)
+        state_dir = tmp_path
+    monkeypatch.setenv("DFS_STATE_DIR", str(state_dir))
 
-    monkeypatch.setattr(collector, "state", SimpleNamespace(contests_db_path=_unavailable))
-    dk = make_dk(
-        detail={"contestDetail": {"name": "FromDetail", "draftGroupId": 9}}, standings_rows=[["header"], ["row"]]
-    )
+    with collector.production_sources(dk=make_dk()) as sources:
+        assert sources.contest_db is None
 
-    raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=None, dk=dk, contest_id=999)
 
-    assert raw["contest"]["name"] == "FromDetail"
-    assert raw["candidates"] == []
+def test_production_sources_have_no_db_when_no_state_dir_is_configured(monkeypatch, make_dk) -> None:
+    monkeypatch.delenv("DFS_STATE_DIR", raising=False)  # contests_db_path raises RuntimeError
+
+    with collector.production_sources(dk=make_dk()) as sources:
+        assert sources.contest_db is None
+
+
+def test_production_sources_keep_a_falsy_dk_client(monkeypatch, make_dk) -> None:
+    class _EmptyDK(make_dk):
+        def __len__(self) -> int:
+            return 0
+
+    dk = _EmptyDK()
+    monkeypatch.delenv("DFS_STATE_DIR", raising=False)
+
+    with collector.production_sources(dk=dk) as sources:
+        assert sources.dk is dk

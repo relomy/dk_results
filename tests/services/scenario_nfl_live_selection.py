@@ -6,13 +6,16 @@ The mid-slate DraftKings payloads are reused; only the contest resolution differ
 from __future__ import annotations
 
 import tempfile
+from pathlib import Path
 from typing import Any
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import _FakeContestDB, patched_collector
+from dk_results.services.snapshot_v3.collector import collect_snapshot
+from dk_results.services.snapshot_v3.ports import SnapshotSources
+from tests.services.conftest import _FakeContestDB
 from tests.services.scenario_nfl_mid_slate import (
     _NFL_ENTRIES,
+    _NFL_NOW,
     _NFL_STANDINGS_LIMIT,
     _NFL_VIPS,
     _nfl_leaderboard,
@@ -61,13 +64,14 @@ def _nfl_live_selection_bundle() -> dict[str, Any]:
         _nfl_leaderboard(),
         {entry: _nfl_scorecards(lineup) for entry, lineup in vip_lineups.items()},
     )
-    with (
-        tempfile.TemporaryDirectory() as salary_dir,
-        patched_collector(
+    with tempfile.TemporaryDirectory() as salary_dir:
+        sources = SnapshotSources(
             dk=dk,
-            make_contest_db=_live_contest_db,
-            salary_dir=salary_dir,
-            load_vips=lambda: list(_NFL_VIPS),
-        ),
-    ):
-        return collector.collect_snapshot(sport="NFL", contest_id=None, standings_limit=_NFL_STANDINGS_LIMIT).bundle
+            contest_db=_live_contest_db(),
+            now=lambda: _NFL_NOW,
+            salary_dir=Path(salary_dir),
+            vips=list(_NFL_VIPS),
+        )
+        return collect_snapshot(
+            sport="NFL", contest_id=None, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources
+        ).bundle

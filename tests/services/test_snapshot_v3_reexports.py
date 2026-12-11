@@ -28,4 +28,5 @@ def test_collector_declares_its_public_names() -> None:
         "FieldRemaining",
         "collect_raw_bundle",
         "collect_snapshot",
+        "production_sources",
     ]

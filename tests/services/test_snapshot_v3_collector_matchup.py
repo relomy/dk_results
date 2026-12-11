@@ -1,28 +1,15 @@
 """players[].matchup from draftables through the injectable seam."""
 
 import logging
-from types import SimpleNamespace
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
+from dk_results.services.snapshot_v3.collector import collect_snapshot
 from tests.domain.draftables_payloads import cfb_payload, golf_payload
 
 
-def _collect_players(monkeypatch, tmp_path, make_contest_db, *, sport, players, dk) -> list[dict]:
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
-    results = SimpleNamespace(
-        vip_list=[],
-        players={player.name: player for player in players},
-        users=[],
-        non_cashing_users=0,
-        non_cashing_avg_pmr=None,
-        min_rank=0,
-        min_cash_pts=0.0,
-        non_cashing_players={},
-    )
-    monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
+def _collect_players(make_sources, make_contest_db, *, sport, salary_rows, dk) -> list[dict]:
+    dk.salary_rows = salary_rows
     row = ContestRow(
         dk_id=321,
         name="Contest",
@@ -32,22 +19,22 @@ def _collect_players(monkeypatch, tmp_path, make_contest_db, *, sport, players, 
         entry_fee=5,
         entries=100,
     )
-    raw = collector._collect_source_snapshot(sport=sport, contest_id=321, dk=dk, contest_db=make_contest_db(by_id=row))
-    return raw["players"]
+    bundle = collect_snapshot(sport=sport, contest_id=321, sources=make_sources(dk, make_contest_db(by_id=row))).bundle
+    return bundle["players"]
 
 
 def test_players_get_opponent_from_draftables_before_during_and_after_their_game(
-    monkeypatch, tmp_path, make_contest_db, make_dk, salary_player, by_name
+    make_sources, make_contest_db, make_dk, salary_row, by_name
 ) -> None:
     dk = make_dk(draftables=cfb_payload())
-    players = [
-        salary_player("Kamario Taylor", "MSST", "Final", "44324334"),
-        salary_player("Keelon Russell", "BAMA", "Final", "44324318"),
-        salary_player("Jamal Roberts", "MIZZ", "In-Progress", "44324599"),
-        salary_player("Jadan Baugh", "UF", "UF@MIZZ 10/03/2026 03:30PM ET", "44324584"),
+    salary_rows = [
+        salary_row("Kamario Taylor", "MSST", "Final", "44324334"),
+        salary_row("Keelon Russell", "BAMA", "Final", "44324318"),
+        salary_row("Jamal Roberts", "MIZZ", "In-Progress", "44324599"),
+        salary_row("Jadan Baugh", "UF", "UF@MIZZ 10/03/2026 03:30PM ET", "44324584"),
     ]
 
-    rows = by_name(_collect_players(monkeypatch, tmp_path, make_contest_db, sport="CFB", players=players, dk=dk))
+    rows = by_name(_collect_players(make_sources, make_contest_db, sport="CFB", salary_rows=salary_rows, dk=dk))
 
     assert rows["Kamario Taylor"]["matchup"] == "vs. BAMA"
     assert rows["Keelon Russell"]["matchup"] == "at MSST"
@@ -58,45 +45,43 @@ def test_players_get_opponent_from_draftables_before_during_and_after_their_game
     assert dk.draftables_requests == [154161]  # one draftables request for the sport
 
 
-def test_golf_players_have_no_matchup(monkeypatch, tmp_path, make_contest_db, make_dk, salary_player) -> None:
+def test_golf_players_have_no_matchup(make_sources, make_contest_db, make_dk, salary_row) -> None:
     dk = make_dk(draftables=golf_payload())
-    players = [
-        salary_player("Benjamin James", "Golf", "Bank of Utah Championship", "44384982"),
-        salary_player("Jackson Koivun", "Golf", "In-Progress", "44384983"),
+    salary_rows = [
+        salary_row("Benjamin James", "Golf", "Bank of Utah Championship", "44384982"),
+        salary_row("Jackson Koivun", "Golf", "In-Progress", "44384983"),
     ]
 
-    rows = _collect_players(monkeypatch, tmp_path, make_contest_db, sport="GOLF", players=players, dk=dk)
+    rows = _collect_players(make_sources, make_contest_db, sport="GOLF", salary_rows=salary_rows, dk=dk)
 
     assert [row["name"] for row in rows] == ["Benjamin James", "Jackson Koivun"]
     assert all("matchup" not in row for row in rows)
 
 
 def test_player_missing_from_draftables_has_no_matchup(
-    monkeypatch, tmp_path, make_contest_db, make_dk, salary_player, by_name
+    make_sources, make_contest_db, make_dk, salary_row, by_name
 ) -> None:
     dk = make_dk(draftables=cfb_payload())
-    players = [
-        salary_player("Kamario Taylor", "MSST", "Final", "44324334"),
-        salary_player("Not In Payload", "MSST", "Final", "99999999"),
-        salary_player("No Salary ID", "MSST", "Final", None),
+    salary_rows = [
+        salary_row("Kamario Taylor", "MSST", "Final", "44324334"),
+        salary_row("Not In Payload", "MSST", "Final", "99999999"),
+        salary_row("No Salary ID", "MSST", "Final", None),
     ]
 
-    rows = by_name(_collect_players(monkeypatch, tmp_path, make_contest_db, sport="CFB", players=players, dk=dk))
+    rows = by_name(_collect_players(make_sources, make_contest_db, sport="CFB", salary_rows=salary_rows, dk=dk))
 
     assert rows["Kamario Taylor"]["matchup"] == "vs. BAMA"
     assert "matchup" not in rows["Not In Payload"]
     assert "matchup" not in rows["No Salary ID"]
 
 
-def test_player_on_neither_competition_team_has_no_matchup(
-    monkeypatch, tmp_path, make_contest_db, make_dk, salary_player
-) -> None:
+def test_player_on_neither_competition_team_has_no_matchup(make_sources, make_contest_db, make_dk, salary_row) -> None:
     payload = cfb_payload()
     payload["draftables"][2]["teamAbbreviation"] = "UGA"  # 44324334
     dk = make_dk(draftables=payload)
-    players = [salary_player("Kamario Taylor", "UGA", "Final", "44324334")]
+    salary_rows = [salary_row("Kamario Taylor", "UGA", "Final", "44324334")]
 
-    rows = _collect_players(monkeypatch, tmp_path, make_contest_db, sport="CFB", players=players, dk=dk)
+    rows = _collect_players(make_sources, make_contest_db, sport="CFB", salary_rows=salary_rows, dk=dk)
 
     assert "matchup" not in rows[0]
 
@@ -112,18 +97,18 @@ def _fail_validation():
 
 
 def test_failed_draftables_read_logs_one_warning_and_snapshot_still_builds(
-    monkeypatch, tmp_path, caplog, make_contest_db, make_dk, salary_player
+    make_sources, caplog, make_contest_db, make_dk, salary_row
 ) -> None:
-    players = [
-        salary_player("Kamario Taylor", "MSST", "Final", "44324334"),
-        salary_player("Jadan Baugh", "UF", "UF@MIZZ 10/03/2026 03:30PM ET", "44324584"),
+    salary_rows = [
+        salary_row("Kamario Taylor", "MSST", "Final", "44324334"),
+        salary_row("Jadan Baugh", "UF", "UF@MIZZ 10/03/2026 03:30PM ET", "44324584"),
     ]
     cases = [make_dk(draftables_error=_fail_http()), make_dk(draftables=_fail_validation())]
 
     for dk in cases:
         caplog.clear()
         with caplog.at_level(logging.WARNING, logger=collector.logger.name):
-            rows = _collect_players(monkeypatch, tmp_path, make_contest_db, sport="CFB", players=players, dk=dk)
+            rows = _collect_players(make_sources, make_contest_db, sport="CFB", salary_rows=salary_rows, dk=dk)
 
         assert [row["name"] for row in rows] == ["Jadan Baugh", "Kamario Taylor"]
         assert all("matchup" not in row for row in rows)

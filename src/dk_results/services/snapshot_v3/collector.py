@@ -5,9 +5,11 @@ from __future__ import annotations
 import csv
 import datetime
 import logging
-import os
 import sqlite3
+from collections.abc import Generator
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -26,7 +28,7 @@ from dk_results.services.snapshot_v3.contest_selection import (
     _contest_row_from_detail,
     _ResolvedContest,
 )
-from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort
+from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 from dk_results.services.snapshot_v3.source_bundle import (
     FieldRemaining,
     _assemble_source_bundle,
@@ -43,7 +45,7 @@ from dk_results.services.snapshot_v3.vip_normalize import (
 from dk_results.vip_lineups import build_vip_entries, fetch_vip_lineups, load_vips, scorecard_facts_by_draftable_id
 
 # FieldRemaining is imported from source_bundle and re-exported: the public name from the original path.
-__all__ = ["CollectedSnapshot", "FieldRemaining", "collect_raw_bundle", "collect_snapshot"]
+__all__ = ["CollectedSnapshot", "FieldRemaining", "collect_raw_bundle", "collect_snapshot", "production_sources"]
 
 logger = logging.getLogger(__name__)
 
@@ -155,13 +157,37 @@ def _fetch_matchups(dk: SnapshotDkPort, draft_group: Any) -> dict[str, str | Non
     return {}
 
 
-def _open_contest_db(contest_db: SnapshotContestDbPort | None) -> tuple[SnapshotContestDbPort | None, bool]:
-    if contest_db is not None:
-        return contest_db, False
+def _open_contest_db() -> ContestDatabase | None:
+    """The contest DB at the configured state path; None when no path is configured or it fails to open."""
     try:
-        return ContestDatabase(str(state.contests_db_path())), True
+        return ContestDatabase(str(state.contests_db_path()))
     except (RuntimeError, OSError, sqlite3.Error):
-        return None, False
+        return None
+
+
+def _system_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC)
+
+
+@contextmanager
+def production_sources(*, dk: SnapshotDkPort | None = None) -> Generator[SnapshotSources]:
+    """Today's production sources: the only code that opens the contest DB, which it closes on exit.
+
+    The contest DB is None when no state path is configured or it fails to open. ``dk`` defaults to the
+    real DraftKings client; the clock is the system clock, the salary dir and VIP list the configured ones.
+    """
+    contest_db = _open_contest_db()
+    try:
+        yield SnapshotSources(
+            dk=Draftkings() if dk is None else dk,
+            contest_db=contest_db,
+            now=_system_now,
+            salary_dir=Path(SALARY_DIR),
+            vips=load_vips(),
+        )
+    finally:
+        if contest_db is not None:
+            contest_db.close()
 
 
 def _download_standings_rows(dk: SnapshotDkPort, dk_id: Any) -> list[list[str]]:
@@ -199,8 +225,7 @@ def _fetch_vip_lineups_for_contest(
     return [lineup.to_dict() for lineup in lineups], scorecard_facts_by_draftable_id(lineups)
 
 
-def _resolve_contest_standings(
-    standings: ContestStandings | None,
+def _parse_contest_standings(
     *,
     sport_cls: type[Sport],
     salary_path: str,
@@ -208,101 +233,82 @@ def _resolve_contest_standings(
     positions_paid: Any,
     vips: list[str],
 ) -> ContestStandings:
-    if standings is not None:
-        return standings
     with open(salary_path, newline="", encoding="utf-8") as salary_file:
         salary_rows = list(csv.reader(salary_file))
     return parse_contest_standings(sport_cls, salary_rows, standings_rows, positions_paid=positions_paid, vips=vips)
 
 
-def _collect_source_snapshot(
+def _collect_from_sources(
     *,
     sport: str,
-    contest_id: int | None = None,
-    standings_limit: int = DEFAULT_STANDINGS_LIMIT,
-    dk: SnapshotDkPort | None = None,
-    contest_db: SnapshotContestDbPort | None = None,
-    standings: ContestStandings | None = None,
+    contest_id: int | None,
+    standings_limit: int,
+    sources: SnapshotSources,
 ) -> dict[str, Any]:
-    """Collect behind injectable edges, optionally using already-parsed standings."""
-    sport_map = _sport_choices()
-    sport_cls = sport_map[sport.upper()]
-    contest_db, owns_db = _open_contest_db(contest_db)
+    sport_cls = _sport_choices()[sport.upper()]
+    dk = sources.dk
+    resolved = _select_contest(sport_cls=sport_cls, contest_db=sources.contest_db, contest_id=contest_id, dk=dk)
+    dk_id = resolved.contest.dk_id
+    draft_group = resolved.contest.draft_group
+    logger.info("selected contest id=%s mode=%s", dk_id, resolved.mode)
 
-    try:
-        dk = dk or Draftkings()
-        resolved = _select_contest(
-            sport_cls=sport_cls,
-            contest_db=contest_db,
-            contest_id=contest_id,
-            dk=dk,
-        )
-        dk_id = resolved.contest.dk_id
-        draft_group = resolved.contest.draft_group
-        logger.info("selected contest id=%s mode=%s", dk_id, resolved.mode)
+    now_et = sources.now().astimezone(ZoneInfo("America/New_York"))
+    salary_path = str(sources.salary_dir / f"DKSalaries_{sport_cls.name}_{now_et:%A}.csv")
+    if draft_group:
+        dk.download_salary_csv(sport_cls.name, draft_group, salary_path)
+    matchups = _fetch_matchups(dk, draft_group)
 
-        now_et = datetime.datetime.now(ZoneInfo("America/New_York"))
-        salary_path = os.path.join(SALARY_DIR, f"DKSalaries_{sport_cls.name}_{now_et:%A}.csv")
-        if draft_group:
-            dk.download_salary_csv(sport_cls.name, draft_group, salary_path)
-        matchups = _fetch_matchups(dk, draft_group)
+    standings_rows = _download_standings_rows(dk, dk_id)
+    leaderboard_payout_by_entry = _fetch_leaderboard_payouts(dk, dk_id)
 
-        standings_rows = _download_standings_rows(dk, dk_id)
-        leaderboard_payout_by_entry = _fetch_leaderboard_payouts(dk, dk_id)
+    results = _parse_contest_standings(
+        sport_cls=sport_cls,
+        salary_path=salary_path,
+        standings_rows=standings_rows,
+        positions_paid=resolved.contest.positions_paid,
+        vips=sources.vips,
+    )
 
-        vips = load_vips()
-        results = _resolve_contest_standings(
-            standings,
-            sport_cls=sport_cls,
-            salary_path=salary_path,
-            standings_rows=standings_rows,
-            positions_paid=resolved.contest.positions_paid,
-            vips=vips,
-        )
+    vip_entries = build_vip_entries(results.vip_list)
+    player_salary_map = {name: player.salary for name, player in results.players.items()}
+    vip_lineups, scorecard_facts = _fetch_vip_lineups_for_contest(
+        dk, dk_id, draft_group, sources.vips, vip_entries, player_salary_map
+    )
 
-        vip_entries = build_vip_entries(results.vip_list)
-        player_salary_map = {name: player.salary for name, player in results.players.items()}
-        vip_lineups, scorecard_facts = _fetch_vip_lineups_for_contest(
-            dk, dk_id, draft_group, vips, vip_entries, player_salary_map
-        )
+    vip_lookup = {vip.name for vip in results.vip_list}
+    vip_points_by_entry = _build_vip_points_by_entry(vip_lineups, results.vip_list)
 
-        vip_lookup = {vip.name for vip in results.vip_list}
-        vip_points_by_entry = _build_vip_points_by_entry(vip_lineups, results.vip_list)
+    metrics = _build_source_metrics(
+        results,
+        leaderboard_payout_by_entry=leaderboard_payout_by_entry,
+        vip_lookup=vip_lookup,
+        vip_points_by_entry=vip_points_by_entry,
+        matchups=matchups,
+        scorecard_facts=scorecard_facts,
+        standings_limit=standings_limit,
+    )
 
-        metrics = _build_source_metrics(
-            results,
-            leaderboard_payout_by_entry=leaderboard_payout_by_entry,
-            vip_lookup=vip_lookup,
-            vip_points_by_entry=vip_points_by_entry,
-            matchups=matchups,
-            scorecard_facts=scorecard_facts,
-            standings_limit=standings_limit,
-        )
-
-        return _assemble_source_bundle(
-            sport_cls=sport_cls,
-            resolved=resolved,
-            dk_id=dk_id,
-            draft_group=draft_group,
-            cash_line=metrics["cash_line"],
-            vip_lineups=vip_lineups,
-            players=metrics["players"],
-            ownership_remaining_total=metrics["ownership_remaining_total"],
-            field_remaining=metrics["field_remaining"],
-            vip_remaining_by_entry_key=metrics["vip_remaining_by_entry_key"],
-            vip_remaining_is_partial_by_entry_key=metrics["vip_remaining_is_partial_by_entry_key"],
-            avg_salary_per_player_remaining=metrics["avg_salary_per_player_remaining"],
-            non_cashing_user_count=results.non_cashing_users,
-            non_cashing_avg_pmr=results.non_cashing_avg_pmr,
-            watchlist_entries=metrics["watchlist_entries"],
-            top_remaining_players=metrics["top_remaining_players"],
-            train_clusters=metrics["train_clusters"],
-            standings=metrics["standings"],
-            truncation=metrics["truncation"],
-        )
-    finally:
-        if owns_db and contest_db is not None:
-            contest_db.close()
+    return _assemble_source_bundle(
+        sport_cls=sport_cls,
+        resolved=resolved,
+        dk_id=dk_id,
+        draft_group=draft_group,
+        cash_line=metrics["cash_line"],
+        vip_lineups=vip_lineups,
+        players=metrics["players"],
+        ownership_remaining_total=metrics["ownership_remaining_total"],
+        field_remaining=metrics["field_remaining"],
+        vip_remaining_by_entry_key=metrics["vip_remaining_by_entry_key"],
+        vip_remaining_is_partial_by_entry_key=metrics["vip_remaining_is_partial_by_entry_key"],
+        avg_salary_per_player_remaining=metrics["avg_salary_per_player_remaining"],
+        non_cashing_user_count=results.non_cashing_users,
+        non_cashing_avg_pmr=results.non_cashing_avg_pmr,
+        watchlist_entries=metrics["watchlist_entries"],
+        top_remaining_players=metrics["top_remaining_players"],
+        train_clusters=metrics["train_clusters"],
+        standings=metrics["standings"],
+        truncation=metrics["truncation"],
+    )
 
 
 def _build_collected_bundle(
@@ -337,22 +343,23 @@ def collect_snapshot(
     sport: str,
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
+    sources: SnapshotSources | None = None,
 ) -> CollectedSnapshot:
-    raw = _collect_source_snapshot(
-        sport=sport,
-        contest_id=contest_id,
-        standings_limit=standings_limit,
-    )
+    """Collect one contest's normalized bundle from ``sources``; None builds today's production sources."""
+    with ExitStack() as stack:
+        if sources is None:
+            sources = stack.enter_context(production_sources())
+        raw = _collect_from_sources(
+            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
+        )
 
     standings = list(raw.get("standings") or [])
-    players, unique_name_to_player_key = _normalize_players(
-        list(raw.get("players") or []),
-        str(raw.get("sport") or sport),
-    )
+    bundle_sport = str(raw.get("sport") or sport)
+    players, unique_name_to_player_key = _normalize_players(list(raw.get("players") or []), bundle_sport)
     vip_lineups = _normalize_vip_lineup_rows(
         list(raw.get("vip_lineups") or []),
         standings,
-        str(raw.get("sport") or sport),
+        bundle_sport,
         unique_name_to_player_key,
     )
     unique_name_to_player_key = _merge_unique_name_to_player_keys(

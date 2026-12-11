@@ -3,13 +3,13 @@
 These pin today's output so the snapshot DB port refactor (relomy/dk_results#329) is proven byte-identical.
 """
 
-from types import SimpleNamespace
+import datetime
 
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import patched_collector
+from dk_results.services.snapshot_v3.collector import collect_snapshot
+from dk_results.services.snapshot_v3.ports import SnapshotSources
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 
 _CANDIDATES = [
@@ -19,25 +19,11 @@ _CANDIDATES = [
 
 
 def _collect(tmp_path, *, dk, contest_db, contest_id):
-    """``collect_snapshot`` with the DraftKings and contest DB edges injected and standings parsing stubbed."""
-    results = SimpleNamespace(
-        vip_list=[],
-        players={},
-        users=[],
-        non_cashing_users=0,
-        non_cashing_avg_pmr=None,
-        min_rank=0,
-        min_cash_pts=0.0,
-        non_cashing_players={},
+    """``collect_snapshot`` with the DraftKings and contest DB edges passed as sources."""
+    sources = SnapshotSources(
+        dk=dk, contest_db=contest_db, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=[]
     )
-    with patched_collector(
-        dk=dk,
-        make_contest_db=lambda: contest_db,
-        salary_dir=str(tmp_path),
-        parse_contest_standings=lambda *a, **k: results,
-        fetch_vip_lineups=lambda *a, **k: [],
-    ):
-        return collector.collect_snapshot(sport="NBA", contest_id=contest_id).bundle
+    return collect_snapshot(sport="NBA", contest_id=contest_id, sources=sources).bundle
 
 
 def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(

@@ -1,33 +1,14 @@
 """Completed contests: read like live ones, and carry completed_at only when stamped."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
-from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import _FakeDK
+from dk_results.services.snapshot_v3.collector import collect_snapshot
+from tests.services.conftest import STANDINGS_HEADER, _FakeDK
 
 
-def test_collect_reads_standings_and_draftables_for_a_completed_contest(
-    monkeypatch, tmp_path, make_contest_db, make_dk, field_user
-) -> None:
+def test_collect_reads_standings_and_draftables_for_a_completed_contest(make_sources, make_contest_db, make_dk) -> None:
     """A completed contest (the completion-window fallback) is read like a live one."""
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    users = [field_user(1, "e1", 0.10), field_user(2, "e2", 0.20)]
-    results = SimpleNamespace(
-        vip_list=[],
-        players={},
-        users=users,
-        non_cashing_users=0,
-        non_cashing_avg_pmr=None,
-        min_rank=0,
-        min_cash_pts=0.0,
-        non_cashing_players={},
-    )
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
     row = ContestRow(
         dk_id=321,
         name="C",
@@ -40,9 +21,10 @@ def test_collect_reads_standings_and_draftables_for_a_completed_contest(
         contest_completed=1,
     )
     db = make_contest_db(by_id=row)
-    dk = make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
+    standings_rows = [STANDINGS_HEADER, ["1", "e1", "u1", "0", "10", ""], ["2", "e2", "u2", "0", "10", ""]]
+    dk = make_dk(standings_rows=standings_rows, leaderboard={})
 
-    raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, dk=dk, contest_db=db)
+    raw = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db)).bundle
 
     assert raw["contest"]["state"] == "completed"
     assert [row["entry_key"] for row in raw["standings"]] == ["e1", "e2"]
@@ -62,21 +44,7 @@ class _StandingsRecordingDK(_FakeDK):
         )
 
 
-def _collect_contest_with_state(monkeypatch, tmp_path, make_contest_db, *, state, completed_at):
-    monkeypatch.setattr(collector, "SALARY_DIR", str(tmp_path))
-    results = SimpleNamespace(
-        vip_list=[],
-        players={},
-        users=[],
-        non_cashing_users=0,
-        non_cashing_avg_pmr=None,
-        min_rank=0,
-        min_cash_pts=0.0,
-        non_cashing_players={},
-    )
-    monkeypatch.setattr(collector, "load_vips", list)
-    monkeypatch.setattr(collector, "parse_contest_standings", lambda *a, **k: results)
-    monkeypatch.setattr(collector, "fetch_vip_lineups", lambda *a, **k: [])
+def _collect_contest_with_state(make_sources, make_contest_db, *, state, completed_at):
     status, completed = state
     row = ContestRow(
         dk_id=321,
@@ -92,15 +60,15 @@ def _collect_contest_with_state(monkeypatch, tmp_path, make_contest_db, *, state
     )
     db = make_contest_db(by_id=row)
     dk = _StandingsRecordingDK(standings_rows=[["header"], ["row"]], leaderboard={})
-    raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, dk=dk, contest_db=db)
+    raw = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db)).bundle
     return raw, dk
 
 
 def test_completed_contest_carries_its_stored_completed_at_and_still_reads_standings(
-    monkeypatch, tmp_path, make_contest_db
+    make_sources, make_contest_db
 ) -> None:
     raw, dk = _collect_contest_with_state(
-        monkeypatch, tmp_path, make_contest_db, state=("COMPLETED", 1), completed_at="2026-10-10T12:00:00Z"
+        make_sources, make_contest_db, state=("COMPLETED", 1), completed_at="2026-10-10T12:00:00Z"
     )
 
     assert raw["contest"]["state"] == "completed"
@@ -119,10 +87,8 @@ def test_completed_contest_carries_its_stored_completed_at_and_still_reads_stand
     ],
 )
 def test_completed_at_key_is_absent_unless_the_contest_is_completed_and_stamped(
-    monkeypatch, tmp_path, make_contest_db, state, completed_at
+    make_sources, make_contest_db, state, completed_at
 ) -> None:
-    raw, _dk = _collect_contest_with_state(
-        monkeypatch, tmp_path, make_contest_db, state=state, completed_at=completed_at
-    )
+    raw, _dk = _collect_contest_with_state(make_sources, make_contest_db, state=state, completed_at=completed_at)
 
     assert "completed_at" not in raw["contest"]

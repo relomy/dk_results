@@ -40,7 +40,7 @@ in the PR's evidence. The command and its comparison rules are in
   every gap is explained. Tests land first; for a pure move, in a separate first
   commit.
 - **Pure move**: keep public entry points in the original module, leave
-  patched names where tests patch them (for example `collector.load_vips`), and
+  patched names where tests patch them (for example `db_main.load_vips`), and
   keep moved helpers' names (a rename changes
   `check-pure-move`'s key). On the move commit alone, run the pure-move check
   against the preceding commit so every moved function matches. It compares line

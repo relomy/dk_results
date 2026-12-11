@@ -195,6 +195,10 @@ The canonical schema-3 multi-sport JSON envelope produced for downstream consume
 **Snapshot collector**:
 The collect step of the snapshot pipeline: resolves one contest and gathers its DraftKings and `ContestDatabase` data into one frozen bundle for derive and build. Module: `services/snapshot_v3/collector.py` (IO and orchestration); its pure parts are in `contest_selection.py`, `sections.py`, `source_bundle.py` and `vip_normalize.py`.
 
+**`SnapshotSources`**:
+Everything the **Snapshot collector** reads from outside, passed to `collect_snapshot` as one frozen value: the DraftKings and contest DB ports, a `now` clock, the salary directory and the VIP list. Omitted, the collector builds today's production sources (`production_sources`). Tests pass fakes and values here; the standings parser and VIP lineup fetcher still run for real. Module: `services/snapshot_v3/ports.py`.
+_Avoid_: patching collector module globals (`SALARY_DIR`, `load_vips`, the internal collect function).
+
 **Object store**:
 The keyed JSON store the feed loads into and the dashboard reads from. Modules: `feed/object_store.py`, `feed/r2.py`.
 _Avoid_: `wrangler` (rejected in ADR-0007); the dashboard's HTTP API (a separate read edge — the feed writes object keys, not `/api/*`).
