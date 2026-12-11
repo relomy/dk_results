@@ -1,7 +1,7 @@
 """The snapshot_v3 collector edge stubs that cannot be fixtures.
 
-``_FakeDK`` is subclassed at module scope by several collector tests, and
-``snapshot_scenarios.py`` builds ``_FakeContestDB`` outside pytest; neither can reach a
+``_FakeDK`` is subclassed at module scope by several collector tests, and the golden
+scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; neither can reach a
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
 
