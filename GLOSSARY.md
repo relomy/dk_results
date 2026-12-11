@@ -143,7 +143,7 @@ The named, frozen shape of one contest read by ID, complete with state, completi
 ### Runtime configuration
 
 **Runtime bootstrap**:
-The one startup operation each executable performs: load the repository `.env` without overriding a non-empty process value, resolve repository configuration, and apply values only where the process environment is unset or empty. Library imports do not perform it. Module: `config.py`; see ADR-0009 (runtime bootstrap).
+The one startup operation each executable performs: load the repository `.env` without overriding a non-empty process value, resolve repository configuration, and apply values only where the process environment is unset or empty. Library imports do not perform it. Module: `config.py`; see ADR-0020 (runtime bootstrap).
 _Avoid_: the redundant `dotenv` package; per-entry-point dotenv setup; import-time configuration.
 
 **Runtime settings**:

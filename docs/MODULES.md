@@ -195,7 +195,7 @@ to a deep module, as the sheet pipeline did with `SportProcessor`.
   `config.json` and defaults, parses sheet-gid and warning-schedule YAML, and
   owns runtime bootstrap. Executables load repository configuration once and
   pass frozen `RuntimeSettings` inward; imports do not configure the process
-  (ADR-0009).
+  (ADR-0020).
 - **Contest persistence:** `ContestDatabase` is the deep SQLite boundary for
   contest rows and is injected into workflows. It owns reads for live, upcoming,
   incomplete, and completion state, plus contest synchronization and standings
