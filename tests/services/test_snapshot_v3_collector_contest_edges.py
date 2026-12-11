@@ -83,24 +83,23 @@ def test_explicit_id_selection_reason_names_only_the_contest_id(
 
 
 @pytest.mark.parametrize(
-    ("db_state", "expected"),
+    ("status", "completed", "expected"),
     [
-        (("In Progress", 0), "live"),
-        (("started", 0), "live"),
-        (("Final", 0), "completed"),
-        (("anything", "true"), "completed"),
-        (("Canceled", 0), "cancelled"),
-        (("open", 0), "upcoming"),
-        (("Scheduled", 0), "upcoming"),
-        (("mystery", 0), None),
-        ((None, 0), None),
-        (("  ", None), None),
+        ("In Progress", 0, "live"),
+        ("started", 0, "live"),
+        ("Final", 0, "completed"),
+        ("anything", "true", "completed"),
+        ("Canceled", 0, "cancelled"),
+        ("open", 0, "upcoming"),
+        ("Scheduled", 0, "upcoming"),
+        ("mystery", 0, None),
+        (None, 0, None),
+        ("  ", None, None),
     ],
 )
 def test_contest_state_is_normalized_from_the_db_row(
-    monkeypatch, tmp_path, make_contest_db, make_dk, db_state, expected
+    monkeypatch, tmp_path, make_contest_db, make_dk, status, completed, expected
 ) -> None:
-    status, completed = db_state
     row = replace(_ROW, contest_state=status, contest_completed=completed)
 
     raw = _collect(monkeypatch, tmp_path, make_dk, contest_db=make_contest_db(by_id=row))
