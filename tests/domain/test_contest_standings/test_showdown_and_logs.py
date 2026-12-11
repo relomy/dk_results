@@ -4,9 +4,11 @@ import logging
 import pytest
 
 from dk_results.domain.contest_standings import parse_contest_standings
-from dk_results.domain.sport import NFLShowdownSport, NFLSport
+from dk_results.domain.sport import NBAShowdownSport, NFLShowdownSport, NFLSport
 
 from .helpers import (
+    _nba_showdown_salary,
+    _nba_showdown_standings,
     _salary_rows,
     _showdown_salary,
     _showdown_salary_with_dst,
@@ -197,3 +199,39 @@ def test_top_showdown_captains_logs_nothing_for_other_sports(caplog):
         )
 
     assert caplog.records == []
+
+
+def test_nba_showdown_resolves_same_player_as_captain_and_as_util():
+    standings = parse_contest_standings(
+        NBAShowdownSport,
+        _nba_showdown_salary(),
+        _nba_showdown_standings(),
+        positions_paid=1,
+        vips=["VIP"],
+    )
+
+    assert [user.name for user in standings.vip_list] == ["VIP"]
+    slots_by_user = {
+        user.name: [(slot.pos, slot.name) for slot in user.lineupobj.lineup]
+        for user in standings.users
+        if user.lineupobj is not None
+    }
+    # Slots come back in roster order, then by name.
+    assert slots_by_user == {
+        "VIP": [
+            ("CPT", "Victor Wembanyama"),
+            ("UTIL", "Baylor Scheierman"),
+            ("UTIL", "Carter Bryant"),
+            ("UTIL", "Jayson Tatum"),
+            ("UTIL", "Neemias Queta"),
+            ("UTIL", "Paul George"),
+        ],
+        "other": [
+            ("CPT", "Jayson Tatum"),
+            ("UTIL", "Baylor Scheierman"),
+            ("UTIL", "Carter Bryant"),
+            ("UTIL", "Neemias Queta"),
+            ("UTIL", "Paul George"),
+            ("UTIL", "Victor Wembanyama"),
+        ],
+    }

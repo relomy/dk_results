@@ -73,6 +73,61 @@ def _showdown_salary_with_dst():
     ]
 
 
+NBA_SHOWDOWN_PLAYERS = (
+    "Victor Wembanyama",
+    "Jayson Tatum",
+    "Paul George",
+    "Neemias Queta",
+    "Baylor Scheierman",
+    "Carter Bryant",
+)
+
+
+def _nba_showdown_salary():
+    # DKSalaries_NBAShowdown layout: every player listed twice, once priced
+    # for CPT and once for UTIL, each with its own ID.
+    header = [
+        "Position",
+        "Name + ID",
+        "Name",
+        "ID",
+        "Roster Position",
+        "Salary",
+        "Game Info",
+        "TeamAbbrev",
+        "AvgPointsPerGame",
+    ]
+    rows = [header]
+    for index, name in enumerate(NBA_SHOWDOWN_PLAYERS):
+        util_salary = 13000 - index * 1800
+        for slot, draftable_id, salary in (
+            ("CPT", 100 + index, util_salary * 3 // 2),
+            ("UTIL", 200 + index, util_salary),
+        ):
+            rows.append(
+                ["F", f"{name} ({draftable_id})", name, str(draftable_id), slot, str(salary), "SAS@BOS", "SAS", "30"]
+            )
+    return rows
+
+
+def _nba_showdown_standings():
+    # Two lineups sharing all six players: Wembanyama is Captain in the
+    # first and UTIL in the second, Tatum the reverse.
+    first = (
+        "CPT Victor Wembanyama UTIL Jayson Tatum UTIL Paul George "
+        "UTIL Neemias Queta UTIL Baylor Scheierman UTIL Carter Bryant "
+    )
+    second = (
+        "CPT Jayson Tatum UTIL Victor Wembanyama UTIL Paul George "
+        "UTIL Neemias Queta UTIL Baylor Scheierman UTIL Carter Bryant "
+    )
+    return [
+        ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup"],
+        ["1", "1", "VIP", "0", "200", first],
+        ["2", "2", "other", "0", "100", second],
+    ]
+
+
 def _showdown_standings_with_trailing_space():
     # Trimmed from the real contest-standings-195677858.csv: DraftKings ends
     # the Lineup field with a trailing space after its last slot.

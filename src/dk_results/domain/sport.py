@@ -223,9 +223,27 @@ class NBASport(Sport):
     dub_min_entry_fee = 2
     dub_min_entries = 100
 
+    # Classic only (70) — excludes Showdown (81), Tiers (73), Points (343) and
+    # other special game types, which would otherwise be parsed with the
+    # classic layout. Suffix rules are unconstrained, so "(Night)" still passes.
+    contest_restraint_game_type_id = 70
+
     # optimizer
     positions = ("PG", "SG", "SF", "PF", "C", "G", "F", "UTIL")
     allow_optimizer = True
+
+
+class NBAShowdownSport(Sport):
+    """NBA showdown sport configuration (added by hand, one-off contests)."""
+
+    name = "NBAShowdown"
+
+    draftkings_sport = "NBA"
+    contest_restraint_game_type_id = 81
+
+    # CPT + 5 UTIL, from a real DraftKings lineup builder. Optimizer stays off
+    # (inherits the opt-in default): the CPT multiplier is not modelled. See ADR-0005.
+    positions = ("CPT", "UTIL", "UTIL", "UTIL", "UTIL", "UTIL")
 
 
 class CFBSport(Sport):
