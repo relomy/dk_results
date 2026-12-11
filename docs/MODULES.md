@@ -87,8 +87,9 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   contest DB and closes it on exit. Tests pass fakes and values there and patch
   no collector module global; the standings parser and VIP lineup fetcher run
   for real on what the fake DraftKings client serves. The collector returns a
-  frozen `CollectedSnapshot` for derive and build. It reads each sport's draftables once to set player `matchup` by
-  draftable ID; a failed read logs one warning and omits `matchup`.
+  frozen `CollectedSnapshot` for derive and build. It reads each sport's
+  draftables once to set player `matchup` by draftable ID; a failed read logs
+  one warning and omits `matchup`.
 - **Validation boundary:** `validate.py` is the interface for blocking
   `validate_v3_envelope` and non-blocking `collect_presence_warnings`. It
   dispatches to `validate_shape.py`, `validate_metrics.py`, `validate_values.py`,
