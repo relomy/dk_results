@@ -8,6 +8,7 @@ import logging
 
 import pytest
 
+from dk_results.bot.discord_rest import DiscordSendError
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT
 
 # Each case is the keyword arguments of ``soft_finish_pair`` that spoil NBA's (dk_id 1) turn.
@@ -88,3 +89,40 @@ def warning_pair(conn, sender, sports, scenario, clock_at, insert_contest, detai
 def test_warnings_move_on_to_the_next_sport(warning_pair, nba_start):
     messages = warning_pair(nba_start=nba_start)
     assert [m.splitlines()[0] for m in messages] == ["Contest starting soon (25m): 🏟️ MLB — Second"]
+
+
+class FailsFirstPost:
+    """A sender whose first post raises, then records what follows."""
+
+    def __init__(self, error):
+        self.messages = []
+        self._error = error
+        self._posts = 0
+
+    def send_message(self, message):
+        self._posts += 1
+        if self._posts == 1:
+            raise self._error
+        self.messages.append(message)
+
+
+def test_a_failed_warning_is_logged_unrecorded_and_the_next_sport_is_still_announced(
+    conn, sports, scenario, clock_at, insert_contest, detail, make_results, make_processor, stored_events, caplog
+):
+    insert_contest(dk_id=1, sport="NBA", name="First", start_date=scenario.far_start)
+    insert_contest(dk_id=2, sport="MLB", name="Second", start_date=scenario.far_start)
+    sender = FailsFirstPost(DiscordSendError(503, "unavailable"))
+    processor = make_processor(
+        results=make_results(detail=detail(status="UPCOMING")),
+        sender=sender,
+        sport_choices=sports,
+        warning_schedule=[25],
+        now=clock_at(scenario.far_now),
+    )
+    with caplog.at_level(logging.ERROR):
+        processor.run(conn)
+    assert [m.splitlines()[0] for m in sender.messages] == ["Contest starting soon (25m): 🏟️ MLB — Second"]
+    assert stored_events(1) == []
+    assert stored_events(2) == ["warning:25"]
+    [failure] = [r for r in caplog.records if r.getMessage() == "warning announcement failed for NBA dk_id=1 (25m)"]
+    assert failure.exc_info is not None

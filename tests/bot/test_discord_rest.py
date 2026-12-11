@@ -1,34 +1,123 @@
 import pytest
 import requests
 
-from dk_results.bot.discord_rest import DiscordRest
+from dk_results.bot.discord_rest import DiscordRest, DiscordSendError
+
+URL = "https://discord.com/api/v10/channels/123/messages"
+HEADERS = {"Authorization": "Bot tok"}
 
 
-def test_send_message_posts(monkeypatch):
-    captured = {}
-
-    def fake_post(url, json, headers, timeout):
-        captured["url"] = url
-        captured["json"] = json
-        captured["headers"] = headers
-        captured["timeout"] = timeout
-
-    monkeypatch.setattr("dk_results.bot.discord_rest.requests.post", fake_post)
-
-    client = DiscordRest("tok", 123)
-    client.send_message("hello")
-
-    assert captured["url"] == "https://discord.com/api/v10/channels/123/messages"
-    assert captured["json"] == {"content": "hello"}
-    assert captured["headers"] == {"Authorization": "Bot tok"}
-    assert captured["timeout"] == 15
+def _client(post, sleeps):
+    return DiscordRest("tok", 123, post=post, sleep=sleeps.append)
 
 
-def test_send_message_propagates_timeout(monkeypatch):
-    def fake_post(url, json, headers, timeout):
-        raise requests.Timeout("slow")
+def test_send_message_posts(make_post, sleeps):
+    post = make_post()
 
-    monkeypatch.setattr("dk_results.bot.discord_rest.requests.post", fake_post)
+    _client(post, sleeps).send_message("hello")
+
+    assert post.requests == [{"url": URL, "json": {"content": "hello"}, "headers": HEADERS, "timeout": 15}]
+    assert sleeps == []
+
+
+def test_send_message_propagates_timeout(make_post, sleeps):
+    post = make_post(requests.Timeout("slow"))
 
     with pytest.raises(requests.Timeout):
-        DiscordRest("tok", 123).send_message("hello")
+        _client(post, sleeps).send_message("hello")
+
+
+def test_send_message_raises_on_http_error(make_post, make_response, sleeps):
+    post = make_post(
+        make_response(403, {"message": "Missing Access", "code": 50001}, text='{"message": "Missing Access"}')
+    )
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        _client(post, sleeps).send_message("hello")
+
+    assert str(excinfo.value) == 'Discord message post failed (status=403): {"message": "Missing Access"}'
+    assert excinfo.value.status_code == 403
+    assert len(post.requests) == 1
+    assert sleeps == []
+
+
+def test_send_message_retries_429_after_retry_after(make_post, make_response, sleeps):
+    limited = make_response(429, {"message": "You are being rate limited.", "retry_after": 1.25, "global": False})
+    post = make_post(limited, make_response(200))
+
+    _client(post, sleeps).send_message("hello")
+
+    sent = {"url": URL, "json": {"content": "hello"}, "headers": HEADERS, "timeout": 15}
+    assert post.requests == [sent, sent]
+    assert sleeps == [1.25]
+
+
+def test_send_message_gives_up_after_three_rate_limited_attempts(make_post, make_response, sleeps):
+    limited = make_response(429, {"retry_after": 0.5}, text='{"retry_after": 0.5}')
+    post = make_post(limited)
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        _client(post, sleeps).send_message("hello")
+
+    assert str(excinfo.value) == 'Discord message post failed (status=429): {"retry_after": 0.5}'
+    assert len(post.requests) == 3
+    assert sleeps == [0.5, 0.5]
+
+
+def test_send_message_waits_one_second_when_429_has_no_retry_after(make_post, make_response, sleeps):
+    post = make_post(make_response(429, text="<html>rate limited</html>"), make_response(200))
+
+    _client(post, sleeps).send_message("hello")
+
+    assert len(post.requests) == 2
+    assert sleeps == [1.0]
+
+
+def _contents(post):
+    return [request["json"]["content"] for request in post.requests]
+
+
+def test_send_message_splits_long_message_at_paragraphs(make_post, sleeps):
+    post = make_post()
+    a, b, c = "a" * 800, "b" * 800, "c" * 800
+
+    _client(post, sleeps).send_message(f"{a}\n\n{b}\n\n{c}")
+
+    assert _contents(post) == [f"{a}\n\n{b}", c]
+    assert {request["url"] for request in post.requests} == {URL}
+
+
+def test_send_message_sends_1900_characters_as_one_piece(make_post, sleeps):
+    post = make_post()
+    message = "x" * 1000 + "\n\n" + "y" * 898
+
+    _client(post, sleeps).send_message(message)
+
+    assert _contents(post) == [message]
+
+
+def test_send_message_splits_long_paragraph_at_lines(make_post, sleeps):
+    post = make_post()
+    lines = ["a" * 700, "b" * 700, "c" * 700]
+
+    _client(post, sleeps).send_message("\n".join(lines))
+
+    assert _contents(post) == ["a" * 700 + "\n" + "b" * 700, "c" * 700]
+
+
+def test_send_message_cuts_long_line_every_1900_characters(make_post, sleeps):
+    post = make_post()
+
+    _client(post, sleeps).send_message("z" * 4000 + "\nend")
+
+    assert _contents(post) == ["z" * 1900, "z" * 1900, "z" * 200 + "\nend"]
+
+
+def test_send_message_stops_at_failed_piece(make_post, make_response, sleeps):
+    post = make_post(make_response(200), make_response(500, text="server error"), make_response(200))
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        _client(post, sleeps).send_message("a" * 1800 + "\n\n" + "b" * 1800 + "\n\n" + "c" * 1800)
+
+    assert str(excinfo.value) == "Discord message post failed (status=500): server error"
+    assert _contents(post) == ["a" * 1800, "b" * 1800]
