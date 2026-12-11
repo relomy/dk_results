@@ -18,17 +18,13 @@ class RecordingClient(SheetClient):
         self.values_by_range = values_by_range or {}
         self.calls: list[tuple[Any, ...]] = []
         self.write_values_calls: list[tuple[list[list[Any]], str, str]] = []
-        self.write_values_with_format_calls: list[
-            tuple[list[list[Any]], str, list[tuple[str, NumberFormat]], str]
-        ] = []
+        self.write_values_with_format_calls: list[tuple[list[list[Any]], str, list[tuple[str, NumberFormat]], str]] = []
 
     def get_values(self, cell_range: str) -> list[list[Any]]:
         self.calls.append(("get_values", cell_range))
         return self.values_by_range.get(cell_range, [])
 
-    def write_values(
-        self, values: list[list[Any]], cell_range: str, value_input_option: str = "<default>"
-    ) -> None:
+    def write_values(self, values: list[list[Any]], cell_range: str, value_input_option: str = "<default>") -> None:
         self.calls.append(("write_values", cell_range))
         self.write_values_calls.append((values, cell_range, value_input_option))
 
@@ -278,15 +274,11 @@ def test_write_vip_lineups_writes_values_with_format():
     )
 
     assert client.write_values_calls == []
-    assert len(client.write_values_with_format_calls) == 1
-    values, cell_range, formats, value_input_option = client.write_values_with_format_calls[0]
+    [(values, cell_range, formats, value_input_option)] = client.write_values_with_format_calls
     # Block has no players: user row (3), header row (4), footer row (5),
-    # blank separator (6) -> NBA!J3:W6.
-    assert cell_range == "NBA!J3:W6"
-    assert value_input_option == "USER_ENTERED"
-    assert len(values) == 4
-    assert all(type(row) is list for row in values)
-    assert type(formats) is list
+    # blank separator (6) -> NBA!J3:W6. Rows and formats are lists, USER_ENTERED.
+    assert (cell_range, value_input_option, len(values)) == ("NBA!J3:W6", "USER_ENTERED", 4)
+    assert set(map(type, values)) | {type(formats)} == {list}
     assert formats == [("M5", NumberFormat.CURRENCY), ("N5", NumberFormat.DECIMAL(1))]
 
 
@@ -310,12 +302,11 @@ def test_write_vip_lineups_translates_format_plan_to_absolute_ranges():
 
     assert len(client.write_values_with_format_calls) == 1
     values, cell_range, formats, value_input_option = client.write_values_with_format_calls[0]
-    assert value_input_option == "USER_ENTERED"
 
     # Rows: 0=user(J3), 1=header(J4), 2=Alpha(J5), 3=footer(J6), 4=blank(J7).
     # Column offsets from the block's start column (J): Own=2(L), Salary=3(M),
     # Pts=4(N), Value=5(O). The footer row has no Value cell.
-    assert cell_range == "NBA!J3:W7"
+    assert (cell_range, value_input_option) == ("NBA!J3:W7", "USER_ENTERED")
     assert formats == [
         ("L5", NumberFormat.PERCENT),
         ("M5", NumberFormat.CURRENCY),
