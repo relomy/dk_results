@@ -168,8 +168,7 @@ converts them to `Contest` values. `draft_group_filter.py` owns the `Draft Group
 Filter`'s sport-specific qualification rules, including suffix, start-window,
 and NFLShowdown behavior (ADR-0012, ADR-0013, ADR-0017), behind
 `filter_draft_groups(groups, sport) -> list[int]`. `contest_filter.py` owns the
-separate double-up selection concern. `formatting.py` exposes
-`format_discord_messages(contests)` for local operator visibility. `common.py`
+separate double-up selection concern. `common.py`
 centralizes date validity, salary-date, and time-window helpers.
 
 ## 7. Bot (`bot/`)
