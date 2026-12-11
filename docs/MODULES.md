@@ -132,11 +132,12 @@ considered, and a non-cash `payoutType` never counts.
 
 ## 4. Google Sheets tier
 
-`DfsSheetService` is the concrete `SheetPort` adapter. It uses
-`DfsSheetRepository`, a thin data-access wrapper around `dfs_common`'s
-`SheetClient`; `sheets_service.py` composes them for entry points. The service
-owns sheet reads and writes: clearing standings/lineups, writing player and VIP
-lineup grids, updating contest metadata, and reading sheet players and IDs.
+`DfsSheetService` is the concrete `SheetPort` adapter. It calls `dfs_common`'s
+`SheetClient` directly, writing every grid as lists with `USER_ENTERED`;
+`sheets_service.py` builds the client and service for entry points
+(`build_dfs_sheet_service`, `fetch_sheet_gids`). The service owns sheet reads
+and writes: clearing standings/lineups, writing player and VIP lineup grids,
+updating contest metadata, and reading sheet players and IDs.
 
 **Format plan.** `build_values_for_vip_lineup` and `players_to_values` return
 their value grids with `CellFormat(row, col, number_format)` entries, and
@@ -167,8 +168,7 @@ converts them to `Contest` values. `draft_group_filter.py` owns the `Draft Group
 Filter`'s sport-specific qualification rules, including suffix, start-window,
 and NFLShowdown behavior (ADR-0012, ADR-0013, ADR-0017), behind
 `filter_draft_groups(groups, sport) -> list[int]`. `contest_filter.py` owns the
-separate double-up selection concern. `formatting.py` exposes
-`format_discord_messages(contests)` for local operator visibility. `common.py`
+separate double-up selection concern. `common.py`
 centralizes date validity, salary-date, and time-window helpers.
 
 ## 7. Bot (`bot/`)

@@ -7,6 +7,7 @@ from requests.cookies import RequestsCookieJar
 
 import dk_results.cli.find_new_double_ups as find_mod
 from dk_results.cli.find_new_double_ups import (
+    _format_new_double_ups_log,
     _init_runtime,
     parse_args,
     process_sport,
@@ -15,7 +16,6 @@ from dk_results.cli.find_new_double_ups import (
 )
 from dk_results.domain.contest import Contest
 from dk_results.domain.sport import NFLSport, Sport
-from dk_results.lobby.formatting import format_discord_messages
 from dk_results.persistence.contestdatabase import ContestDatabase
 
 
@@ -174,10 +174,22 @@ def test_set_quiet_verbosity():
     set_quiet_verbosity()
 
 
-def test_format_discord_messages():
+def test_format_new_double_ups_log():
     contests = [Contest.from_lobby(_contest_payload(1), "NBA")]
-    msg = format_discord_messages(contests)
+    msg = _format_new_double_ups_log(contests)
     assert "New dub found!" in msg
+
+
+def test_format_new_double_ups_log_text_is_exact():
+    contests = [
+        Contest.from_lobby(_contest_payload(1), "NBA"),
+        Contest.from_lobby(_contest_payload(2), "NBA"),
+    ]
+    assert _format_new_double_ups_log(contests) == (
+        "New dub found! [2023-11-14] Name: Contest ID: 1 Entry Fee: 10 Entries: 200\n"
+        "New dub found! [2023-11-14] Name: Contest ID: 2 Entry Fee: 10 Entries: 200"
+    )
+    assert _format_new_double_ups_log([]) == ""
 
 
 def test_process_sport_invalid_name(monkeypatch):

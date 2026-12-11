@@ -14,7 +14,6 @@ from dk_results.domain.contest import Contest
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.lobby.contest_filter import filter_double_ups
 from dk_results.lobby.fetch import DEFAULT_HEADERS, LOBBY_URL_TEMPLATE, get_dk_lobby, requests_fetch_json
-from dk_results.lobby.formatting import format_discord_messages
 from dk_results.lobby.parsing import build_draft_group_start_map
 from dk_results.logging import configure_logging
 from dk_results.persistence.contestdatabase import ContestDatabase
@@ -48,6 +47,15 @@ def _upsert_contests(items: list[Contest]) -> None:
     contests.upsert_contests(
         state.contests_db_path(),
         [_contest_to_row(contest) for contest in items],
+    )
+
+
+def _format_new_double_ups_log(contests: list[Contest]) -> str:
+    """Format the operator log line for newly discovered contests (not sent to Discord)."""
+    return "\n".join(
+        f"New dub found! [{c.start_dt:%Y-%m-%d}] Name: {c.name} ID: {c.id} "
+        f"Entry Fee: {c.entry_fee} Entries: {c.entries}"
+        for c in contests
     )
 
 
@@ -132,7 +140,7 @@ def process_sport(
     new_contest_ids = db.compare_contests(double_ups)
     if new_contest_ids:
         matching_contests = [c for c in contests if c.id in new_contest_ids]
-        logger.info(format_discord_messages(matching_contests))
+        logger.info(_format_new_double_ups_log(matching_contests))
         _upsert_contests(matching_contests)
         send_discord_notification(bot, sport_obj.name, matching_contests)
 
