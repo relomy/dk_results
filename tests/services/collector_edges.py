@@ -5,22 +5,36 @@ scenario modules (``scenario_*.py``) build ``_FakeContestDB`` outside pytest; ne
 fixture. ``conftest.py`` exposes both as factory fixtures for everything else.
 """
 
-from collections.abc import Callable, Generator
-from contextlib import ExitStack, contextmanager
-from typing import Any
-from unittest.mock import patch
+import datetime
+from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
+from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 
 
 class _FakeDK:
-    """DraftKings edge stub: no network, records the salary path it was handed."""
+    """DraftKings edge stub: no network, records the salary path it was handed.
 
-    def __init__(self, *, detail=None, leaderboard=None, standings_rows=None, draftables=None, draftables_error=None):
+    Serves standings CSV rows and, for VIP lineups, the Scorecards of each entry key in ``scorecards``.
+    """
+
+    def __init__(
+        self,
+        *,
+        detail=None,
+        leaderboard=None,
+        standings_rows=None,
+        scorecards: Mapping[str, list[dict]] = MappingProxyType({}),
+        draftables=None,
+        draftables_error=None,
+    ):
         self._detail = detail or {}
         self._leaderboard = leaderboard if leaderboard is not None else {}
         self.standings_rows = standings_rows if standings_rows is not None else [["header"], ["row"]]
+        self._scorecards = scorecards
         self.salary_path = None
         self._draftables = draftables if draftables is not None else {"draftables": [], "competitions": []}
         self._draftables_error = draftables_error
@@ -41,7 +55,9 @@ class _FakeDK:
         return self.standings_rows
 
     def get_entry(self, draft_group, entry_key, *, timeout=None, session=None):
-        raise AssertionError("this fake serves no VIP entries; use a subclass that does")
+        if entry_key not in self._scorecards:
+            raise AssertionError(f"this fake serves no VIP entry {entry_key!r}; pass its scorecards")
+        return {"entries": [{"roster": {"scorecards": self._scorecards[entry_key]}}]}
 
     def clone_auth_to(self, target_session):
         return None
@@ -73,31 +89,16 @@ class _FakeContestDB:
         self.closed = True
 
 
-@contextmanager
-def patched_collector(
-    *,
-    dk: Any,
-    make_contest_db: Callable[[], Any],
-    salary_dir: str,
-    load_vips: Callable[[], list] = list,
-    **patches: Any,
-) -> Generator[None]:
-    """Inject ``dk`` and a fresh contest DB into every ``collector._collect_source_snapshot`` call.
+def patched_global_sources(dk: SnapshotDkPort, contest_db: SnapshotContestDbPort | None) -> SnapshotSources:
+    """Transitional until relomy/dk_results#344: sources from the collector globals a test still patches.
 
-    Patches ``collector.SALARY_DIR``, ``collector.load_vips`` and any extra ``patches`` (by collector attribute
-    name) for the duration of the block. ``make_contest_db`` runs once per collect call, as the scenarios did.
+    Tests that patch ``collector.SALARY_DIR`` and ``collector.load_vips`` and call the internal collect
+    function hand it those values through this; #344 moves them onto ``collect_snapshot`` with ``sources``.
     """
-    with ExitStack() as stack:
-        stack.enter_context(patch.object(collector, "SALARY_DIR", salary_dir))
-        stack.enter_context(patch.object(collector, "load_vips", load_vips))
-        for name, value in patches.items():
-            stack.enter_context(patch.object(collector, name, value))
-        real_collect = collector._collect_source_snapshot
-        stack.enter_context(
-            patch.object(
-                collector,
-                "_collect_source_snapshot",
-                lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(), **kwargs),
-            )
-        )
-        yield
+    return SnapshotSources(
+        dk=dk,
+        contest_db=contest_db,
+        now=lambda: datetime.datetime.now(datetime.UTC),
+        salary_dir=Path(collector.SALARY_DIR),
+        vips=collector.load_vips(),
+    )

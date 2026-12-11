@@ -14,7 +14,7 @@ from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from dk_results.vip_lineups import VipLineup
-from tests.services.collector_edges import _FakeDK
+from tests.services.collector_edges import _FakeDK, patched_global_sources
 
 
 class _RemainingMetricsDK(_FakeDK):
@@ -81,8 +81,8 @@ def _remaining_metrics_contest(monkeypatch, tmp_path, make_contest_db, statuses)
     monkeypatch.setattr(
         collector,
         "_collect_source_snapshot",
-        lambda **kwargs: real_collect(
-            dk=_RemainingMetricsDK(statuses), contest_db=make_contest_db(by_id=row), **kwargs
+        lambda *, sources=None, **kwargs: real_collect(
+            sources=patched_global_sources(_RemainingMetricsDK(statuses), make_contest_db(by_id=row)), **kwargs
         ),
     )
     envelope = build_snapshot_v3_envelope(
@@ -161,7 +161,9 @@ def test_users_not_cashing_is_entries_minus_positions_paid_for_a_fully_parsed_st
     monkeypatch.setattr(
         collector,
         "_collect_source_snapshot",
-        lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(by_id=row), **kwargs),
+        lambda *, sources=None, **kwargs: real_collect(
+            sources=patched_global_sources(dk, make_contest_db(by_id=row)), **kwargs
+        ),
     )
     envelope = build_snapshot_v3_envelope(
         {"NBA": 321}, generated_at="2026-10-04T12:00:00Z", standings_limit=10, collector=collect_snapshot
@@ -238,7 +240,7 @@ def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(monke
     )
 
     raw = collector._collect_source_snapshot(
-        sport="NBA", contest_id=321, standings_limit=1, dk=dk, contest_db=make_contest_db(by_id=row)
+        sport="NBA", contest_id=321, standings_limit=1, sources=patched_global_sources(dk, make_contest_db(by_id=row))
     )
 
     assert [row["entry_key"] for row in raw["standings"]] == ["e1"]
@@ -250,7 +252,9 @@ def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(monke
     monkeypatch.setattr(
         collector,
         "_collect_source_snapshot",
-        lambda **kwargs: real_collect(dk=dk, contest_db=make_contest_db(by_id=row), **kwargs),
+        lambda *, sources=None, **kwargs: real_collect(
+            sources=patched_global_sources(dk, make_contest_db(by_id=row)), **kwargs
+        ),
     )
     envelope = build_snapshot_v3_envelope(
         {"NBA": 321}, generated_at="2026-10-04T12:00:00Z", standings_limit=1, collector=collect_snapshot
@@ -280,7 +284,7 @@ def test_collector_excludes_unusable_empty_lineup_from_field_and_vip_remaining(m
     )
 
     raw = collector._collect_source_snapshot(
-        sport="NBA", contest_id=321, standings_limit=1, dk=dk, contest_db=make_contest_db(by_id=row)
+        sport="NBA", contest_id=321, standings_limit=1, sources=patched_global_sources(dk, make_contest_db(by_id=row))
     )
 
     assert raw["ownership"]["field_remaining_pct"] == 195.0
@@ -324,8 +328,10 @@ def test_collector_keeps_known_ownership_when_included_vip_slot_has_no_ownership
     )
     real_collect = collector._collect_source_snapshot
 
-    def collect_with_standings(**kwargs):
-        return real_collect(**kwargs, dk=make_dk(), contest_db=make_contest_db(by_id=row), standings=standings)
+    def collect_with_standings(*, sources=None, **kwargs):
+        return real_collect(
+            **kwargs, sources=patched_global_sources(make_dk(), make_contest_db(by_id=row)), standings=standings
+        )
 
     monkeypatch.setattr(collector, "_collect_source_snapshot", collect_with_standings)
     envelope = build_snapshot_v3_envelope({"NBA": 321}, generated_at="2026-10-04T12:00:00Z", collector=collect_snapshot)

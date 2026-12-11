@@ -9,6 +9,7 @@ from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from dk_results.vip_lineups import VipLineup, VipPlayer
+from tests.services.collector_edges import patched_global_sources
 
 
 def _typed_vip_lineup() -> VipLineup:
@@ -104,7 +105,9 @@ def _collect_typed_vip_bundle(
     monkeypatch.setattr(
         collector,
         "_collect_source_snapshot",
-        lambda **kwargs: real_collect(dk=make_dk(), contest_db=make_contest_db(by_id=row), **kwargs),
+        lambda *, sources=None, **kwargs: real_collect(
+            sources=patched_global_sources(make_dk(), make_contest_db(by_id=row)), **kwargs
+        ),
     )
 
     kwargs = {} if standings_limit is None else {"standings_limit": standings_limit}

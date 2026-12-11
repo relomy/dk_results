@@ -7,7 +7,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import _FakeDK
+from tests.services.collector_edges import _FakeDK, patched_global_sources
 
 
 def _sc_row(draftable_id, name="Player", **overrides) -> dict:
@@ -69,7 +69,9 @@ def _collect_with_scorecards(monkeypatch, tmp_path, make_contest_db, by_name, *,
         entry_fee=5,
         entries=100,
     )
-    raw = collector._collect_source_snapshot(sport="NFL", contest_id=321, dk=dk, contest_db=make_contest_db(by_id=row))
+    raw = collector._collect_source_snapshot(
+        sport="NFL", contest_id=321, sources=patched_global_sources(dk, make_contest_db(by_id=row))
+    )
     return by_name(raw["players"]), dk, raw
 
 

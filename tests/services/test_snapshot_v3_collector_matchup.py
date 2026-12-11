@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
 from tests.domain.draftables_payloads import cfb_payload, golf_payload
+from tests.services.collector_edges import patched_global_sources
 
 
 def _collect_players(monkeypatch, tmp_path, make_contest_db, *, sport, players, dk) -> list[dict]:
@@ -32,7 +33,9 @@ def _collect_players(monkeypatch, tmp_path, make_contest_db, *, sport, players, 
         entry_fee=5,
         entries=100,
     )
-    raw = collector._collect_source_snapshot(sport=sport, contest_id=321, dk=dk, contest_db=make_contest_db(by_id=row))
+    raw = collector._collect_source_snapshot(
+        sport=sport, contest_id=321, sources=patched_global_sources(dk, make_contest_db(by_id=row))
+    )
     return raw["players"]
 
 

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import csv
+import datetime
 import tempfile
+from pathlib import Path
 from typing import Any
 
 import requests
 
 from dk_results.persistence.contestdatabase import ContestRow
-from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import _FakeContestDB, patched_collector
+from dk_results.services.snapshot_v3.collector import collect_snapshot
+from dk_results.services.snapshot_v3.ports import SnapshotSources
+from tests.services.collector_edges import _FakeContestDB
 
 
 class _NflDraftKings:
@@ -206,6 +209,7 @@ _NFL_ENTRIES = (
     ("18", "e18", "eighteenth", "600", "80.0", "C"),
 )
 _NFL_STANDINGS_LIMIT = 6
+_NFL_NOW = datetime.datetime(2026, 10, 4, 17, 0, tzinfo=datetime.UTC)  # mid-slate: 13:00 in New York
 _NFL_CASH_PAYOUTS = {"e10": "50.00", "e11": "50.00"}  # tied at the line: positions 10 and 11 share one $100 payout
 
 
@@ -301,13 +305,14 @@ def _nfl_mid_slate_bundle() -> dict[str, Any]:
         _nfl_leaderboard(),
         {entry: _nfl_scorecards(lineup) for entry, lineup in vip_lineups.items()},
     )
-    with (
-        tempfile.TemporaryDirectory() as salary_dir,
-        patched_collector(
+    with tempfile.TemporaryDirectory() as salary_dir:
+        sources = SnapshotSources(
             dk=dk,
-            make_contest_db=lambda: _FakeContestDB(by_id=row),
-            salary_dir=salary_dir,
-            load_vips=lambda: list(_NFL_VIPS),
-        ),
-    ):
-        return collector.collect_snapshot(sport="NFL", contest_id=300400, standings_limit=_NFL_STANDINGS_LIMIT).bundle
+            contest_db=_FakeContestDB(by_id=row),
+            now=lambda: _NFL_NOW,
+            salary_dir=Path(salary_dir),
+            vips=list(_NFL_VIPS),
+        )
+        return collect_snapshot(
+            sport="NFL", contest_id=300400, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources
+        ).bundle

@@ -6,7 +6,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
-from tests.services.collector_edges import _FakeDK
+from tests.services.collector_edges import _FakeDK, patched_global_sources
 
 
 def test_collect_reads_standings_and_draftables_for_a_completed_contest(
@@ -42,7 +42,7 @@ def test_collect_reads_standings_and_draftables_for_a_completed_contest(
     db = make_contest_db(by_id=row)
     dk = make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
 
-    raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, dk=dk, contest_db=db)
+    raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, sources=patched_global_sources(dk, db))
 
     assert raw["contest"]["state"] == "completed"
     assert [row["entry_key"] for row in raw["standings"]] == ["e1", "e2"]
@@ -92,7 +92,7 @@ def _collect_contest_with_state(monkeypatch, tmp_path, make_contest_db, *, state
     )
     db = make_contest_db(by_id=row)
     dk = _StandingsRecordingDK(standings_rows=[["header"], ["row"]], leaderboard={})
-    raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, dk=dk, contest_db=db)
+    raw = collector._collect_source_snapshot(sport="NBA", contest_id=321, sources=patched_global_sources(dk, db))
     return raw, dk
 
 

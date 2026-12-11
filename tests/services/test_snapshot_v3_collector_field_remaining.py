@@ -6,6 +6,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
+from tests.services.collector_edges import patched_global_sources
 
 
 def _collect_with_users(monkeypatch, tmp_path, make_contest_db, make_dk, users, *, standings_limit, vip_list=()):
@@ -28,7 +29,10 @@ def _collect_with_users(monkeypatch, tmp_path, make_contest_db, make_dk, users, 
     )
     dk = make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
     return collector._collect_source_snapshot(
-        sport="NBA", contest_id=321, standings_limit=standings_limit, dk=dk, contest_db=make_contest_db(by_id=row)
+        sport="NBA",
+        contest_id=321,
+        standings_limit=standings_limit,
+        sources=patched_global_sources(dk, make_contest_db(by_id=row)),
     )
 
 
