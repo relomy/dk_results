@@ -99,16 +99,27 @@ def test_build_milestone_announcement_full_chrome():
     )
 
 
-def test_build_milestone_announcement_nba_showdown_uses_nba_emoji_and_role():
+def test_build_milestone_announcement_nba_showdown_uses_nba_emoji():
     msg = build_milestone_announcement(
         prefix="Contest started",
         sport_name="NBAShowdown",
-        contest_name="SAS vs BOS",
+        contest_name="NBA Showdown $25 Double Up (SAS vs BOS)",
         start_date="2026-12-11 20:00:00",
         dk_id=1,
     )
-    assert msg.startswith("Contest started: 🏀 NBAShowdown — SAS vs BOS")
-    assert DISCORD_ROLE_MAP["NBAShowdown"] == DISCORD_ROLE_MAP["NBA"]
+    assert msg == (
+        "Contest started: 🏀 NBAShowdown — NBA Showdown $25 Double Up (SAS vs BOS)\n"
+        "• 🕒 2026-12-11 20:00:00\n"
+        "• 🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)\n"
+        "• 📊 Sheet: n/a"
+    )
+
+
+def test_build_double_up_found_announcement_skips_nba_showdown():
+    # NBAShowdown contests are inserted by hand; it stays out of the role map
+    # so it never posts double-up-found announcements.
+    contest = Contest.from_lobby(_contest_payload(1, entry_fee=25, entries=91), "NBAShowdown")
+    assert build_double_up_found_announcement("NBAShowdown", [contest]) is None
 
 
 def test_build_milestone_announcement_no_relative_time_or_sheet_link():
@@ -272,7 +283,6 @@ def test_build_double_up_found_announcement_no_contests():
 def test_discord_role_map_unchanged():
     assert DISCORD_ROLE_MAP == {
         "NBA": (":basketball:", "<@&1034206287153594470>"),
-        "NBAShowdown": (":basketball:", "<@&1034206287153594470>"),
         "CFB": (":football:", "<@&1034214536544268439>"),
         "GOLF": (":golf:", "<@&1040014001452630046>"),
         "NFLShowdown": ("<:stonks:858081117876518964>", "<@&1312478274085191770>"),

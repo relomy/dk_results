@@ -499,35 +499,47 @@ def test_get_draft_groups_allows_suffixless():
     assert filter_draft_groups(response["DraftGroups"], DummySport) == [1]
 
 
-def _nba_group(draft_group_id, game_type, tag="Featured", suffix=None):
-    return {
-        "DraftGroupTag": tag,
-        "ContestStartTimeSuffix": suffix,
-        "DraftGroupId": draft_group_id,
-        "StartDateEst": "2026-12-11T20:00:00.000-05:00",
-        "ContestTypeId": game_type,
-        "GameTypeId": game_type,
-    }
+# The real NBA lobby DraftGroups of 2026-12-11 (draft group, tag, game type,
+# start, suffix). ContestTypeId equals GameTypeId on every NBA row.
+_NBA_LOBBY_2026_12_11 = (
+    (158173, "Featured", 81, "2026-12-11T20:00:00.0000000", " (SAS vs BOS)"),
+    (158174, "Featured", 193, "2026-12-11T20:00:00.0000000", " (SAS vs BOS)"),
+    (158175, "", 112, "2026-12-11T21:00:00.0000000", " (2H SAS vs BOS)"),
+    (158217, "Featured", 70, "2026-12-12T19:00:00.0000000", None),
+    (158218, "Featured", 73, "2026-12-12T19:00:00.0000000", " (NBA Tiers)"),
+    (158219, "Featured", 188, "2026-12-12T19:00:00.0000000", None),
+    (158220, "Featured", 343, "2026-12-12T19:00:00.0000000", " (Points)"),
+    (158221, "", 70, "2026-12-12T19:30:00.0000000", " (Turbo)"),
+    (158222, "", 70, "2026-12-12T20:30:00.0000000", " (Turbo)"),
+    (158223, "Featured", 70, "2026-12-12T21:30:00.0000000", " (Night)"),
+    (158224, "Featured", 188, "2026-12-12T21:30:00.0000000", " (Night)"),
+    (158225, "Featured", 81, "2026-12-12T17:00:00.0000000", " (MIL @ MEM)"),
+    (158226, "Featured", 193, "2026-12-12T17:00:00.0000000", " (MIL @ MEM)"),
+    (158227, "", 81, "2026-12-12T19:00:00.0000000", " (CHA @ WAS)"),
+    (158228, "", 81, "2026-12-12T20:30:00.0000000", " (NYK @ MIA)"),
+    (158229, "Featured", 81, "2026-12-12T22:00:00.0000000", " (ATL @ POR)"),
+    (158230, "Featured", 193, "2026-12-12T22:00:00.0000000", " (ATL @ POR)"),
+    (158231, "", 112, "2026-12-12T23:00:00.0000000", " (2H ATL @ POR)"),
+)
 
 
 def _nba_lobby():
     return [
-        _nba_group(1, 81),
-        _nba_group(2, 193),
-        _nba_group(3, 70),
-        _nba_group(4, 70, suffix="(Night)"),
-        _nba_group(5, 73),
-        _nba_group(6, 188),
-        _nba_group(7, 343),
-        _nba_group(8, 81, tag="Standard"),
-        _nba_group(9, 112, tag="Standard"),
-        _nba_group(10, 70, tag="Standard", suffix="(Turbo)"),
+        {
+            "DraftGroupTag": tag,
+            "ContestStartTimeSuffix": suffix,
+            "DraftGroupId": draft_group_id,
+            "StartDateEst": start,
+            "ContestTypeId": game_type,
+            "GameTypeId": game_type,
+        }
+        for draft_group_id, tag, game_type, start, suffix in _NBA_LOBBY_2026_12_11
     ]
 
 
 def test_filter_draft_groups_nba_keeps_only_featured_classic():
-    assert filter_draft_groups(_nba_lobby(), NBASport) == [3, 4]
+    assert filter_draft_groups(_nba_lobby(), NBASport) == [158217, 158223]
 
 
 def test_filter_draft_groups_nba_showdown_keeps_only_featured_showdown():
-    assert filter_draft_groups(_nba_lobby(), NBAShowdownSport) == [1]
+    assert filter_draft_groups(_nba_lobby(), NBAShowdownSport) == [158173, 158225, 158229]

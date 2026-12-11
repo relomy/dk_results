@@ -54,7 +54,6 @@ SPORT_EMOJI: dict[str, str] = {
 # double-up announcement at all. Intentional, existing behavior.
 DISCORD_ROLE_MAP: dict[str, tuple[str, str]] = {
     "NBA": (":basketball:", "<@&1034206287153594470>"),
-    "NBAShowdown": (":basketball:", "<@&1034206287153594470>"),
     "CFB": (":football:", "<@&1034214536544268439>"),
     "GOLF": (":golf:", "<@&1040014001452630046>"),
     "NFLShowdown": ("<:stonks:858081117876518964>", "<@&1312478274085191770>"),
