@@ -71,6 +71,33 @@ def test_dk_and_sheet_parts_no_sheet_link():
     assert sheet_part == "📊 Sheet: n/a"
 
 
+def test_dk_and_sheet_parts_dashboard_without_sheet_link():
+    _, links_part = dk_and_sheet_parts(1, "NBAShowdown", None, "https://dashboard.example")
+    assert links_part == "📈 Dashboard: [NBAShowdown](<https://dashboard.example/live/nbashowdown>)"
+
+
+def test_dk_and_sheet_parts_sheet_without_dashboard():
+    _, links_part = dk_and_sheet_parts(1, "NBA", "<https://sheet.example/1>", None)
+    assert links_part == "📊 Sheet: [NBA](<https://sheet.example/1>)"
+
+
+def test_build_milestone_announcement_dashboard_without_sheet_link():
+    msg = build_milestone_announcement(
+        prefix="Contest started",
+        sport_name="NBAShowdown",
+        contest_name="NBA Showdown $25 Double Up (SAS vs BOS)",
+        start_date="2026-12-11 20:00:00",
+        dk_id=198689267,
+        dashboard_base_url="https://dashboard.example",
+    )
+    assert msg == (
+        "Contest started: 🏀 NBAShowdown — NBA Showdown $25 Double Up (SAS vs BOS)\n"
+        "• 🕒 2026-12-11 20:00:00\n"
+        "• 🔗 DK: [198689267](<https://www.draftkings.com/contest/gamecenter/198689267#/>)\n"
+        "• 📈 Dashboard: [NBAShowdown](<https://dashboard.example/live/nbashowdown>)"
+    )
+
+
 def test_sheet_link_requires_spreadsheet_id_and_gid():
     assert sheet_link(None, {"NBA": 1}, "NBA") is None
     assert sheet_link("sheet-id", {}, "NBA") is None
