@@ -108,6 +108,60 @@ def test_golf_golden_has_no_game_status_and_omits_every_remaining_figure() -> No
     assert all("ownership_in_play_pct" not in row for row in contest["metrics"]["ownership_summary"]["per_vip"])
 
 
+def test_golf_golden_carries_live_golf_for_every_golfer_but_the_unmatched_one() -> None:
+    envelope = json.loads(_golden_path("golf").read_text())
+    (payload,) = envelope["sports"].values()
+    live_golf = {player["name"]: player.get("live_golf") for player in payload["players"]}
+
+    assert [name for name, state in live_golf.items() if state is None] == ["Sahith Theegala"]
+    not_exact = {
+        name: (state["matched_by"], state["dg_name"])
+        for name, state in live_golf.items()
+        if state and (state["matched_by"] != "exact" or "dg_name" in state)
+    }
+    assert not_exact == {
+        "Sam Stevens": ("correction", "Stevens, Samuel"),
+        "Matthew Fitzpatrick": ("fuzzy", "Fitzpatrick, Matt"),
+    }
+    assert live_golf["Viktor Hovland"] == {
+        "as_of": "2026-10-04T11:56:30Z",
+        "dg_id": 10005,
+        "matched_by": "exact",
+        "position": "WD",
+    }
+    assert live_golf["Jon Rahm"]["tee_time"] == "1:45"
+
+
+def test_golf_golden_carries_the_chances_and_no_cut_figures_with_no_cut_in_play() -> None:
+    envelope = json.loads(_golden_path("golf").read_text())
+    (payload,) = envelope["sports"].values()
+    live_golf = {player["name"]: player.get("live_golf", {}) for player in payload["players"]}
+    chances = {"win_pct", "top5_pct", "top10_pct", "top20_pct"}
+
+    assert "live_cut" not in payload
+    assert not any("make_cut_pct" in state for state in live_golf.values())
+    assert [name for name, state in live_golf.items() if chances <= state.keys()] == [
+        name for name, state in live_golf.items() if state and state["position"] != "WD"
+    ]
+    # The synthetic field has the capture's probability a hair over 1.
+    assert live_golf["Scottie Scheffler"]["top20_pct"] == 100.0
+
+
+def test_golf_assumed_cut_golden_carries_the_cut_distribution_and_make_cut_chances() -> None:
+    """Assumed, not captured: what DataGolf sends while a cut is in play is unverified."""
+    envelope = json.loads(_golden_path("golf_assumed_cut").read_text())
+    (payload,) = envelope["sports"].values()
+    live_golf = {player["name"]: player.get("live_golf", {}) for player in payload["players"]}
+    scores = [entry["score_to_par"] for entry in payload["live_cut"]["distribution"]]
+
+    assert scores == sorted(scores)
+    assert payload["live_cut"]["as_of"] == live_golf["Jon Rahm"]["as_of"]
+    assert [name for name, state in live_golf.items() if "make_cut_pct" not in state] == [
+        "Viktor Hovland",
+        "Sahith Theegala",
+    ]
+
+
 def test_zero_vip_golden_carries_field_metrics_and_no_vip_metrics() -> None:
     contest = _committed_contest("zero_vip")
 

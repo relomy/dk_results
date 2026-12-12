@@ -40,12 +40,15 @@ Beyond field types, the models reject an envelope (and fail the build) when:
   player name: VIP `players_live[].player_name`, `players[].name`,
   `metrics.non_cashing.top_remaining_players[].player_name` and
   `metrics.threat.top_swing_players[].player_name`. (`players[]` is still mostly a
-  loose section: only its `name` and the Scorecard fields are checked);
+  loose section: only its `name`, `live_golf` and the Scorecard fields are
+  checked);
 - `metrics.non_cashing.users_not_cashing` is below 1;
 - `metrics.distance_to_cash.per_vip` or `metrics.ownership_summary.per_vip` is
   empty (the metric is omitted instead);
 - `metrics.non_cashing.top_remaining_players` has more than 10 rows;
 - `contest.positions_paid` is below 1;
+- a `live_golf` `_pct` field or a `live_cut` `pct` is outside 0–100, or
+  `live_cut.distribution` is empty;
 - `contest.completed_at` is present but not a valid ISO timestamp (the validator
   also rejects `null`);
 - `metrics.non_cashing.users_not_cashing` exceeds `max_entries` minus
@@ -172,6 +175,9 @@ The remaining sections live in `docs/snapshot-schema/`:
   `avg_salary_per_player_remaining`, `non_cashing` and `threat`.
 - [Players and VIPs](snapshot-schema/players-and-vips.md): Scorecard fields on
   `players[]`, VIP lineup rows and slots, and `ownership_summary`.
+- [Live golf](snapshot-schema/live-golf.md): `players[].live_golf`, a golfer's
+  DataGolf leaderboard state and chances, how golfers are matched and when it is
+  left out, and `live_cut`, the tournament's Cut distribution.
 
 ## `presence_warnings`
 
@@ -197,7 +203,7 @@ hand-written validator, then the presence rules.
 
 These stay unruled because their blanks are legitimate: `vip_lineups`,
 `train_clusters`, golf `team`, `is_locked`, `time_remaining_minutes`,
-`value_icon`.
+`value_icon`, and [Live golf](snapshot-schema/live-golf.md).
 
 ## Breaking changes
 

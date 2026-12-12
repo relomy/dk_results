@@ -82,14 +82,22 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   **field remaining**, standings truncation, and raw bundle assembly.
 - **Collector seam:** `collect_snapshot(..., sources=...)` takes one frozen
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
-  `SnapshotContestDbPort`, a `now` clock, the salary directory and the VIP list.
-  Omitted, `production_sources` builds today's sources; it alone opens the
-  contest DB and closes it on exit. Tests pass fakes and values there and patch
-  no collector module global; the standings parser and VIP lineup fetcher run
-  for real on what the fake DraftKings client serves. The collector returns a
-  frozen `CollectedSnapshot` for derive and build. It reads each sport's
+  `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and
+  the **Live golf** source.
+  Omitted, `production_sources` builds today's sources, with no Live golf; it
+  alone opens the contest DB and closes it on exit. The pipeline opens it once
+  per build, with a new Live golf source. Tests pass fakes and values there and
+  patch no collector module global; the standings parser and VIP lineup fetcher
+  run for real on what the fake DraftKings client serves. The collector returns
+  a frozen `CollectedSnapshot` for derive and build. It reads each sport's
   draftables once to set player `matchup` by draftable ID; a failed read logs
   one warning and omits `matchup`.
+- **Live golf:** `live_golf.py` joins DataGolf's live field onto golf pool rows
+  through read_datagolf (ADR-0021), which makes the **Golfer match**, and gives
+  the golf sport payload its **Cut distribution** (`live_cut`). `LiveGolfSource`
+  fetches at most once and is fail-soft; the pipeline builds one per snapshot
+  build, so every golf sport payload shares it. It owns the 50% match-rate gate,
+  applied to each golf payload's pool.
 - **Validation boundary:** `validate.py` is the interface for blocking
   `validate_v3_envelope` and non-blocking `collect_presence_warnings`. It
   dispatches to `validate_shape.py`, `validate_metrics.py`, `validate_values.py`,

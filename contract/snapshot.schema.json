@@ -175,6 +175,28 @@
       "title":"ContestMetrics",
       "type":"object"
     },
+    "CutScore":{
+      "additionalProperties":false,
+      "description":"DataGolf's probability that the cut falls at one score to par.",
+      "properties":{
+        "pct":{
+          "maximum":100,
+          "minimum":0,
+          "title":"Pct",
+          "type":"number"
+        },
+        "score_to_par":{
+          "title":"Score To Par",
+          "type":"number"
+        }
+      },
+      "required":[
+        "score_to_par",
+        "pct"
+      ],
+      "title":"CutScore",
+      "type":"object"
+    },
     "DistanceToCash":{
       "additionalProperties":false,
       "description":"Per-VIP distance to the cash line; present only when some VIP can be measured.",
@@ -230,6 +252,129 @@
         "points_delta"
       ],
       "title":"DistanceToCashVip",
+      "type":"object"
+    },
+    "LiveCut":{
+      "additionalProperties":false,
+      "description":"A golf tournament's Cut distribution.",
+      "properties":{
+        "as_of":{
+          "description":"DataGolf's update time, ISO 8601 UTC.",
+          "title":"As Of",
+          "type":"string"
+        },
+        "distribution":{
+          "description":"Sorted by score_to_par, ascending.",
+          "items":{
+            "$ref":"#/$defs/CutScore"
+          },
+          "minItems":1,
+          "title":"Distribution",
+          "type":"array"
+        }
+      },
+      "required":[
+        "distribution",
+        "as_of"
+      ],
+      "title":"LiveCut",
+      "type":"object"
+    },
+    "LiveGolf":{
+      "additionalProperties":false,
+      "description":"DataGolf's Live golf for one golfer: the in-tournament leaderboard state and chances of a Golfer match.",
+      "properties":{
+        "as_of":{
+          "description":"DataGolf's update time, ISO 8601 UTC.",
+          "title":"As Of",
+          "type":"string"
+        },
+        "dg_id":{
+          "description":"DataGolf's golfer id, present whenever DataGolf sends it.",
+          "title":"Dg Id",
+          "type":"integer"
+        },
+        "dg_name":{
+          "description":"DataGolf's name as sent; present exactly when matched_by is not exact.",
+          "title":"Dg Name",
+          "type":"string"
+        },
+        "make_cut_pct":{
+          "description":"Chance of making the cut; only while a cut is in play.",
+          "maximum":100,
+          "minimum":0,
+          "title":"Make Cut Pct",
+          "type":"number"
+        },
+        "matched_by":{
+          "description":"How the Golfer match was made.",
+          "enum":[
+            "exact",
+            "correction",
+            "fuzzy"
+          ],
+          "title":"Matched By",
+          "type":"string"
+        },
+        "position":{
+          "description":"Leaderboard position as sent: \"3\", \"T63\", \"WD\".",
+          "title":"Position",
+          "type":"string"
+        },
+        "score_to_par":{
+          "description":"Total score to par.",
+          "title":"Score To Par",
+          "type":"number"
+        },
+        "tee_time":{
+          "description":"Tee time as sent, for a golfer who has not started; never with thru.",
+          "title":"Tee Time",
+          "type":"string"
+        },
+        "thru":{
+          "description":"Holes completed today as sent: \"F\", \"9\".",
+          "title":"Thru",
+          "type":"string"
+        },
+        "today":{
+          "description":"Today's score to par.",
+          "title":"Today",
+          "type":"number"
+        },
+        "top10_pct":{
+          "description":"Chance of a top-10 finish.",
+          "maximum":100,
+          "minimum":0,
+          "title":"Top10 Pct",
+          "type":"number"
+        },
+        "top20_pct":{
+          "description":"Chance of a top-20 finish.",
+          "maximum":100,
+          "minimum":0,
+          "title":"Top20 Pct",
+          "type":"number"
+        },
+        "top5_pct":{
+          "description":"Chance of a top-5 finish.",
+          "maximum":100,
+          "minimum":0,
+          "title":"Top5 Pct",
+          "type":"number"
+        },
+        "win_pct":{
+          "description":"Chance of winning.",
+          "maximum":100,
+          "minimum":0,
+          "title":"Win Pct",
+          "type":"number"
+        }
+      },
+      "required":[
+        "as_of",
+        "matched_by"
+      ],
+      "title":"LiveGolf",
       "type":"object"
     },
     "LiveMetrics":{
@@ -431,6 +576,10 @@
           "title":"Contests",
           "type":"array"
         },
+        "live_cut":{
+          "$ref":"#/$defs/LiveCut",
+          "description":"Present on a golf sport payload while a cut is in play."
+        },
         "players":{
           "items":{
             "$ref":"#/$defs/SportPlayer"
@@ -467,8 +616,12 @@
     },
     "SportPlayer":{
       "additionalProperties":true,
-      "description":"One row of a sport payload's `players`.\n\nNot typed field by field yet, except the Scorecard fields below, each omitted when\nDraftKings does not supply it. A `name` it carries has no leading or trailing whitespace.",
+      "description":"One row of a sport payload's `players`.\n\nNot typed field by field yet, except `live_golf` and the Scorecard fields below, each omitted\nwhen its source does not supply it. A `name` it carries has no leading or trailing whitespace.",
       "properties":{
+        "live_golf":{
+          "$ref":"#/$defs/LiveGolf",
+          "description":"Present on a golf row whose golfer matches a DataGolf golfer."
+        },
         "rt_projection":{
           "title":"Rt Projection",
           "type":"number"

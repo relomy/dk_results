@@ -45,6 +45,11 @@ def completed_at_field(completed_at: object) -> dict[str, str]:
     return {"completed_at": str(completed_at)} if completed_at else {}
 
 
+def live_cut_field(live_cut: object) -> dict[str, object]:
+    """The ``live_cut`` sport payload key, omitted (never null) when there is no Cut distribution."""
+    return {} if live_cut is None else {"live_cut": live_cut}
+
+
 def to_float(value: Any) -> float | None:
     if isinstance(value, (int, float)):
         return float(value)

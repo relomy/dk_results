@@ -28,6 +28,8 @@ Read these when the task calls for them:
 - **Development workflow** — `docs/WORKFLOW.md`: read when choosing a branch or
   base, opening or reviewing a PR, or deciding merge procedure; it also covers
   token budget, file splitting, commit message format, and handoff report.
+- **Pi operations** — `docs/OPERATIONS.md`: read when a task touches the cron
+  jobs on the Raspberry Pi, their logs, or how a merged change is deployed there.
 
 ## Agent skills
 

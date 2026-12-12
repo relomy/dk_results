@@ -13,6 +13,9 @@ derive the latest pointer and day manifest, and load `snapshots/*`,
 reads. It runs on the existing Raspberry Pi scheduler, keeps no local state,
 and orders uploads so the latest pointer is always valid.
 
+The Pi's cron jobs, their logs and the deploy steps are in
+[`docs/OPERATIONS.md`](../OPERATIONS.md).
+
 ## The `feed` module owns only the load step and orchestration
 
 The build step (`db_main.build_live_snapshot`, which selects each sport's live

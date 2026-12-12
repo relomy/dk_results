@@ -1,8 +1,9 @@
-"""The replaceable edges the snapshot collector reads through: DraftKings and the contest DB.
+"""The replaceable edges the snapshot collector reads through: DraftKings, the contest DB and DataGolf.
 
-Both ports list only what the collector calls, so a test fake can stand in for the
-real ``DraftKings`` client or ``ContestDatabase`` and type-check against the same seam.
-``SnapshotSources`` carries them, with the clock and the config values, into ``collect_snapshot``.
+The DraftKings and contest DB ports list only what the collector calls, so a test fake can stand in
+for the real ``DraftKings`` client or ``ContestDatabase`` and type-check against the same seam; the
+DataGolf edge is the fetch behind ``LiveGolfSource``. ``SnapshotSources`` carries them, with the clock
+and the config values, into ``collect_snapshot``.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.vip_lineups import DkHttpPort
 
 
@@ -46,11 +48,11 @@ class SnapshotContestDbPort(Protocol):
 
 @dataclass(frozen=True)
 class SnapshotSources:
-    """Everything the collector reads from outside: the two ports, the clock, and two config values.
+    """Everything the collector reads from outside: the ports, the clock, and two config values.
 
     ``contest_db`` is None to run without a contest DB; the collector never opens one itself. ``now``
     returns a tz-aware datetime. ``salary_dir`` is where the salary CSV is saved and read back, and
-    ``vips`` is the loaded VIP list.
+    ``vips`` is the loaded VIP list. ``live_golf`` is None to run without Live golf.
     """
 
     dk: SnapshotDkPort
@@ -58,3 +60,4 @@ class SnapshotSources:
     now: Callable[[], datetime.datetime]
     salary_dir: Path
     vips: list[str]
+    live_golf: LiveGolfSource | None = None

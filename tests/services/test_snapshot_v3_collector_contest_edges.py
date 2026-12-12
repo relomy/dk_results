@@ -9,6 +9,7 @@ import pytest
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 
 _ROW = ContestRow(
@@ -219,6 +220,17 @@ def test_production_sources_have_no_db_when_no_state_dir_is_configured(monkeypat
 
     with collector.production_sources(dk=make_dk()) as sources:
         assert sources.contest_db is None
+
+
+def test_production_sources_have_no_live_golf_unless_given_a_source(monkeypatch, make_dk) -> None:
+    monkeypatch.delenv("DFS_STATE_DIR", raising=False)
+    live_golf = LiveGolfSource(lambda: pytest.fail("nothing here reads the live field"))
+
+    with (
+        collector.production_sources(dk=make_dk()) as bare,
+        collector.production_sources(dk=make_dk(), live_golf=live_golf) as given,
+    ):
+        assert (bare.live_golf, given.live_golf) == (None, live_golf)
 
 
 def test_production_sources_keep_a_falsy_dk_client(monkeypatch, make_dk) -> None:

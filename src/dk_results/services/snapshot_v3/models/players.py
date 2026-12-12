@@ -4,19 +4,40 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import StrictStr, model_validator
+from pydantic import Field, StrictInt, StrictStr, model_validator
 
-from dk_results.services.snapshot_v3.models.base import LooseSection, omittable
+from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.names import PADDED_NAME_MESSAGE, is_padded
-from dk_results.services.snapshot_v3.models.numbers import FiniteFloat
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, Percentage
+
+
+class LiveGolf(ContractModel):
+    """DataGolf's Live golf for one golfer: the in-tournament leaderboard state and chances of a Golfer match."""
+
+    as_of: StrictStr = Field(description="DataGolf's update time, ISO 8601 UTC.")
+    matched_by: Literal["exact", "correction", "fuzzy"] = Field(description="How the Golfer match was made.")
+    dg_id: StrictInt = omittable("DataGolf's golfer id, present whenever DataGolf sends it.")
+    dg_name: StrictStr = omittable("DataGolf's name as sent; present exactly when matched_by is not exact.")
+    position: StrictStr = omittable('Leaderboard position as sent: "3", "T63", "WD".')
+    score_to_par: FiniteFloat = omittable("Total score to par.")
+    today: FiniteFloat = omittable("Today's score to par.")
+    thru: StrictStr = omittable('Holes completed today as sent: "F", "9".')
+    tee_time: StrictStr = omittable("Tee time as sent, for a golfer who has not started; never with thru.")
+    make_cut_pct: Percentage = omittable("Chance of making the cut; only while a cut is in play.")
+    win_pct: Percentage = omittable("Chance of winning.")
+    top5_pct: Percentage = omittable("Chance of a top-5 finish.")
+    top10_pct: Percentage = omittable("Chance of a top-10 finish.")
+    top20_pct: Percentage = omittable("Chance of a top-20 finish.")
 
 
 class SportPlayer(LooseSection):
     """One row of a sport payload's `players`.
 
-    Not typed field by field yet, except the Scorecard fields below, each omitted when
-    DraftKings does not supply it. A `name` it carries has no leading or trailing whitespace.
+    Not typed field by field yet, except `live_golf` and the Scorecard fields below, each omitted
+    when its source does not supply it. A `name` it carries has no leading or trailing whitespace.
     """
+
+    live_golf: LiveGolf = omittable("Present on a golf row whose golfer matches a DataGolf golfer.")
 
     rt_projection: FiniteFloat = omittable()
     stats_text: StrictStr = omittable()
