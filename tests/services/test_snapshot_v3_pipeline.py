@@ -9,47 +9,12 @@ from tests.services.conftest import live_bundle
 from tests.services.snapshot_scenarios import PRODUCER_COMMIT
 
 
-def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(monkeypatch) -> None:
-    build_calls: list[tuple[str, str]] = []
+def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports() -> None:
+    collect_calls: list[tuple[str, int | None, int]] = []
 
     def _fake_collect(*, sport, contest_id, standings_limit):
-        return live_bundle(sport=sport.lower(), contest_id=str(contest_id or sport))
-
-    def _fake_build_sport_payload(raw_bundle, *, derived, generated_at):
-        build_calls.append((str(raw_bundle["sport"]).upper(), generated_at))
-        return {
-            "status": "ok",
-            "updated_at": generated_at,
-            "players": [],
-            "primary_contest": {
-                "contest_id": str(raw_bundle["contest"]["contest_id"]),
-                "contest_key": f"{str(raw_bundle['sport']).lower()}:{raw_bundle['contest']['contest_id']}",
-                "selection_reason": {"mode": "explicit_id"},
-                "selected_at": generated_at,
-            },
-            "contests": [
-                {
-                    "contest_id": str(raw_bundle["contest"]["contest_id"]),
-                    "contest_key": f"{str(raw_bundle['sport']).lower()}:{raw_bundle['contest']['contest_id']}",
-                    "name": f"{raw_bundle['sport']} Contest",
-                    "sport": str(raw_bundle["sport"]).lower(),
-                    "contest_type": "classic",
-                    "start_time": generated_at,
-                    "state": "live",
-                    "entry_fee_cents": 1000,
-                    "prize_pool_cents": 100000,
-                    "currency": "USD",
-                    "max_entries": 100,
-                    "max_entries_per_user": None,
-                    "standings": [],
-                    "vip_lineups": [],
-                    "train_clusters": [],
-                }
-            ],
-        }
-
-    monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.build_sport_payload", _fake_build_sport_payload)
-    monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.validate_v3_envelope", lambda payload: [])
+        collect_calls.append((sport, contest_id, standings_limit))
+        return live_bundle(sport=sport.lower(), contest_id=str(contest_id))
 
     envelope = build_snapshot_v3_envelope(
         {"NBA": 188080404, "GOLF": 187937165},
@@ -62,35 +27,24 @@ def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(mo
     assert envelope["snapshot_at"] == "2026-03-01T12:34:56Z"
     assert envelope["generated_at"] == "2026-03-01T12:34:56Z"
     assert list(envelope["sports"].keys()) == ["golf", "nba"]
-    assert build_calls == [
-        ("GOLF", "2026-03-01T12:34:56Z"),
-        ("NBA", "2026-03-01T12:34:56Z"),
+    assert collect_calls == [("GOLF", 187937165, 42), ("NBA", 188080404, 42)]
+    assert [(sport, payload["updated_at"]) for sport, payload in envelope["sports"].items()] == [
+        ("golf", "2026-03-01T12:34:56Z"),
+        ("nba", "2026-03-01T12:34:56Z"),
     ]
 
 
-def test_build_snapshot_v3_envelope_raises_on_validation_errors(monkeypatch) -> None:
-    def _fake_collect(*, sport, contest_id, standings_limit):
-        return live_bundle(sport=sport.lower(), contest_id=str(contest_id or "1"))
+def test_build_snapshot_v3_envelope_raises_on_validation_errors() -> None:
+    # An NFL bundle under the NBA key passes the contract models and fails the hand-written validator.
+    bundle = live_bundle(sport="nfl")
 
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.pipeline.build_sport_payload",
-        lambda raw_bundle, *, derived, generated_at: {
-            "status": "ok",
-            "updated_at": generated_at,
-            "players": [],
-            "primary_contest": {
-                "contest_id": "1",
-                "contest_key": "nba:1",
-                "selection_reason": {"mode": "explicit_id"},
-                "selected_at": generated_at,
-            },
-            "contests": [],
-        },
+    with pytest.raises(ValueError, match="Snapshot v3 validation failed: ") as excinfo:
+        build_snapshot_v3_envelope({"NBA": 900}, collector=lambda **_: bundle)
+
+    assert str(excinfo.value) == (
+        "Snapshot v3 validation failed: sports.nba.contests[0].sport must match sport key,"
+        "sports.nba.contests[0].contest_key must match sport and contest_id"
     )
-    monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.validate_v3_envelope", lambda payload: ["bad"])
-
-    with pytest.raises(ValueError, match="Snapshot v3 validation failed: bad"):
-        build_snapshot_v3_envelope({"NBA": 1}, collector=_fake_collect)
 
 
 _PLAYER_C = {"name": "Player C", "player_key": "nba:player-c", "game_status": "In Progress"}

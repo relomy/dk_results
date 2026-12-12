@@ -10,17 +10,10 @@ from typing import Any
 
 from dk_results.domain.sport import get_sport_choices
 from dk_results.services.snapshot_v3.builder import build_sport_payload
-from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot, production_sources
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contracts import SCHEMA_VERSION
-from dk_results.services.snapshot_v3.derive import (
-    derive_avg_salary_per_player_remaining,
-    derive_distance_to_cash,
-    derive_non_cashing,
-    derive_ownership_summary,
-    derive_threat,
-)
 from dk_results.services.snapshot_v3.live_golf import production_live_golf
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
@@ -44,30 +37,6 @@ def _resolved_generated_at(generated_at: str | None) -> str:
     if fallback is None:
         return datetime.datetime.now(datetime.UTC).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
     return fallback
-
-
-def _build_single_sport_payload(
-    *,
-    sport: str,
-    contest_id: int | None,
-    standings_limit: int,
-    generated_at: str,
-    collector: Callable[..., SourceBundle],
-) -> dict[str, Any]:
-    bundle = collector(
-        sport=sport,
-        contest_id=contest_id,
-        standings_limit=standings_limit,
-    )
-    raw_bundle = to_legacy_dict(bundle)
-    derived = {
-        "avg_salary_per_player_remaining": derive_avg_salary_per_player_remaining(raw_bundle),
-        "distance_to_cash": derive_distance_to_cash(raw_bundle),
-        "non_cashing": derive_non_cashing(raw_bundle),
-        "ownership_summary": derive_ownership_summary(raw_bundle),
-        "threat": derive_threat(raw_bundle),
-    }
-    return build_sport_payload(raw_bundle, derived=derived, generated_at=generated_at)
 
 
 def _production_sources_with_live_golf() -> AbstractContextManager[SnapshotSources]:
@@ -98,14 +67,12 @@ def build_snapshot_v3_envelope(
             collector = partial(collect_snapshot, sources=sources)
 
         for sport_name in sorted(selected_contests):
-            contest_id = selected_contests[sport_name]
-            sports[sport_name.lower()] = _build_single_sport_payload(
+            bundle = collector(
                 sport=sport_name,
-                contest_id=contest_id,
+                contest_id=selected_contests[sport_name],
                 standings_limit=standings_limit,
-                generated_at=resolved_generated_at,
-                collector=collector,
             )
+            sports[sport_name.lower()] = build_sport_payload(bundle, resolved_generated_at)
 
     envelope = {
         "schema_version": SCHEMA_VERSION,

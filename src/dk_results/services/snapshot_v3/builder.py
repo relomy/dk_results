@@ -1,21 +1,20 @@
-"""Build snapshot v3 sport payloads from raw and derived bundles."""
+"""Build snapshot v3 sport payloads from source bundles."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
-from dk_results.services.snapshot_v3.derive import bundle_has_game_status
-from dk_results.services.snapshot_v3.normalize import (
-    completed_at_field,
-    live_cut_field,
-    money_to_cents,
-    to_positions_paid,
+from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
+from dk_results.services.snapshot_v3.derive import (
+    bundle_has_game_status,
+    derive_avg_salary_per_player_remaining,
+    derive_distance_to_cash,
+    derive_non_cashing,
+    derive_ownership_summary,
+    derive_threat,
 )
-
-
-def _positions_paid_field(raw_contest: dict[str, Any]) -> dict[str, int]:
-    positions_paid = to_positions_paid(raw_contest.get("positions_paid"))
-    return {} if positions_paid is None else {"positions_paid": positions_paid}
+from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field, to_positions_paid
 
 
 def _cash_line_type(cash_line: dict[str, Any]) -> str:
@@ -38,149 +37,111 @@ def _cash_line_metric(cash_line: dict[str, Any]) -> dict[str, Any] | None:
     return {"cutoff_type": cutoff_type, **cutoffs}
 
 
-def _build_contest(raw_bundle: dict[str, Any], derived: dict[str, Any], generated_at: str) -> dict[str, Any]:
-    raw_contest = dict(raw_bundle.get("contest") or {})
-    sport = str(raw_contest.get("sport") or raw_bundle.get("sport") or "").lower()
-    contest_id = str(raw_contest.get("contest_id") or raw_bundle.get("selected_contest_id") or "")
-    contest = _build_contest_fields(raw_bundle, raw_contest, sport, contest_id)
-    _add_ownership_watchlist(contest, raw_bundle)
-    _add_live_metrics(contest, raw_bundle, derived, generated_at)
-    _add_derived_metrics(contest, derived, generated_at)
+def _build_contest(bundle: SourceBundle, raw_bundle: dict[str, Any], generated_at: str) -> dict[str, Any]:
+    has_game_status = bundle_has_game_status(raw_bundle)
+    contest = _build_contest_fields(bundle, has_game_status)
+    if has_game_status:
+        _add_ownership_watchlist(contest, bundle)
+    _add_live_metrics(contest, bundle, derive_avg_salary_per_player_remaining(raw_bundle), generated_at)
+    _add_derived_metrics(contest, raw_bundle, generated_at)
     return contest
 
 
-def _build_contest_fields(
-    raw_bundle: dict[str, Any], raw_contest: dict[str, Any], sport: str, contest_id: str
-) -> dict[str, Any]:
-    contest_key = f"{sport}:{contest_id}" if sport and contest_id else None
-    fields = _base_contest_fields(raw_bundle, raw_contest, sport, contest_id, contest_key)
-    fields.update(
-        {
-            "entry_fee_cents": money_to_cents(raw_contest.get("entry_fee_cents") or raw_contest.get("entry_fee")),
-            "prize_pool_cents": money_to_cents(raw_contest.get("prize_pool_cents") or raw_contest.get("prize_pool")),
-        }
-    )
-    fields.update(_positions_paid_field(raw_contest))
-    fields.update(completed_at_field(raw_contest.get("completed_at")))
-    return fields
-
-
-def _base_contest_fields(
-    raw_bundle: dict[str, Any],
-    raw_contest: dict[str, Any],
-    sport: str,
-    contest_id: str,
-    contest_key: str | None,
-) -> dict[str, Any]:
+def _build_contest_fields(bundle: SourceBundle, has_game_status: bool) -> dict[str, Any]:
+    sport, contest_id = bundle.sport, bundle.contest_id
+    positions_paid = to_positions_paid(bundle.positions_paid)
     return {
         "contest_id": contest_id,
-        "contest_key": contest_key,
-        "name": raw_contest.get("name"),
+        "contest_key": f"{sport}:{contest_id}" if sport and contest_id else None,
+        "name": bundle.name,
         "sport": sport,
-        "contest_type": raw_contest.get("contest_type") or "classic",
-        "start_time": raw_contest.get("start_time") or raw_contest.get("start_time_utc"),
-        "state": raw_contest.get("state"),
-        "currency": raw_contest.get("currency") or "USD",
-        "max_entries": raw_contest.get("max_entries") or raw_contest.get("entries"),
-        "max_entries_per_user": raw_contest.get("max_entries_per_user"),
-        "standings": _build_standings(raw_bundle),
-        "vip_lineups": list(raw_bundle.get("vip_lineups") or []),
-        "train_clusters": list(raw_bundle.get("train_clusters") or []),
+        "contest_type": "classic",
+        "start_time": bundle.start_time,
+        "state": bundle.state,
+        "currency": "USD",
+        "max_entries": bundle.max_entries,
+        "max_entries_per_user": bundle.max_entries_per_user,
+        "standings": _build_standings(bundle, has_game_status),
+        "vip_lineups": _rows(bundle.vip_lineups),
+        "train_clusters": _rows(bundle.train_clusters),
+        "entry_fee_cents": bundle.entry_fee_cents,
+        "prize_pool_cents": bundle.prize_pool_cents,
+        **({} if positions_paid is None else {"positions_paid": positions_paid}),
+        **completed_at_field(bundle.completed_at),
     }
 
 
-def _build_standings(raw_bundle: dict[str, Any]) -> list[dict[str, Any]]:
-    has_game_status = bundle_has_game_status(raw_bundle)
+def _rows(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [dict(row) for row in rows]
+
+
+def _build_standings(bundle: SourceBundle, has_game_status: bool) -> list[dict[str, Any]]:
     return [
         {
             key: value
             for key, value in row.items()
             if key != "ownership_remaining_total_pct" or (has_game_status and value is not None)
         }
-        for row in list(raw_bundle.get("standings") or [])
+        for row in bundle.standings
     ]
 
 
-def _add_ownership_watchlist(contest: dict[str, Any], raw_bundle: dict[str, Any]) -> None:
-    if not bundle_has_game_status(raw_bundle):
-        return
-    watchlist = _build_ownership_watchlist(raw_bundle)
-    if watchlist is not None:
+def _add_ownership_watchlist(contest: dict[str, Any], bundle: SourceBundle) -> None:
+    watchlist: dict[str, Any] = {"entries": _rows(bundle.watchlist_entries)}
+    if bundle.field_remaining_pct is not None:
+        watchlist["ownership_remaining_total_pct"] = bundle.field_remaining_pct
+    if watchlist["entries"] or "ownership_remaining_total_pct" in watchlist:
         contest["ownership_watchlist"] = watchlist
 
 
-def _build_ownership_watchlist(raw_bundle: dict[str, Any]) -> dict[str, Any] | None:
-    ownership = dict(raw_bundle.get("ownership") or {})
-    watchlist_entries = list(ownership.get("watchlist_entries") or [])
-    ownership_watchlist: dict[str, Any] = {
-        "entries": watchlist_entries,
-    }
-    total_pct = ownership.get("ownership_remaining_total_pct")
-    if total_pct is not None:
-        ownership_watchlist["ownership_remaining_total_pct"] = total_pct
-    if ownership_watchlist["entries"] or "ownership_remaining_total_pct" in ownership_watchlist:
-        return ownership_watchlist
-    return None
-
-
 def _add_live_metrics(
-    contest: dict[str, Any], raw_bundle: dict[str, Any], derived: dict[str, Any], generated_at: str
+    contest: dict[str, Any], bundle: SourceBundle, avg_salary_remaining: float | None, generated_at: str
 ) -> None:
     live_metrics: dict[str, Any] = {}
-    cash_line_metric = _cash_line_metric(dict(raw_bundle.get("cash_line") or {}))
+    cash_line_metric = _cash_line_metric(
+        {"cutoff_type": "positions_paid", "rank": bundle.cash_rank, "points": bundle.cash_points}
+    )
     if cash_line_metric is not None:
         live_metrics["cash_line"] = cash_line_metric
 
-    avg_salary_remaining = derived.get("avg_salary_per_player_remaining")
-    if isinstance(avg_salary_remaining, (int, float)):
-        live_metrics["avg_salary_per_player_remaining"] = float(avg_salary_remaining)
+    if avg_salary_remaining is not None:
+        live_metrics["avg_salary_per_player_remaining"] = avg_salary_remaining
 
     if live_metrics:
         live_metrics["updated_at"] = generated_at
         contest["live_metrics"] = live_metrics
 
 
-# Derived metric sections, each with the key that must be non-empty for it to be
-# emitted (None: the section itself must be non-empty).
-_DERIVED_METRIC_GATES: dict[str, str | None] = {
-    "distance_to_cash": "per_vip",
-    "non_cashing": None,
-    "ownership_summary": "per_vip",
-    "threat": None,
-}
-
-
-def _is_emittable_metric(value: Any, required_key: str | None) -> bool:
-    if not isinstance(value, dict) or not value:
-        return False
-    return required_key is None or bool(value.get(required_key))
-
-
-def _add_derived_metrics(contest: dict[str, Any], derived: dict[str, Any], generated_at: str) -> None:
-    metrics: dict[str, Any] = {
-        name: derived[name]
-        for name, required_key in _DERIVED_METRIC_GATES.items()
-        if _is_emittable_metric(derived.get(name), required_key)
+def _add_derived_metrics(contest: dict[str, Any], raw_bundle: dict[str, Any], generated_at: str) -> None:
+    derived = {
+        "distance_to_cash": derive_distance_to_cash(raw_bundle),
+        "non_cashing": derive_non_cashing(raw_bundle),
+        "ownership_summary": derive_ownership_summary(raw_bundle),
+        "threat": derive_threat(raw_bundle),
     }
+    # Each derive step returns None when it has nothing to publish.
+    metrics: dict[str, Any] = {name: metric for name, metric in derived.items() if metric is not None}
     if metrics:
         metrics["updated_at"] = generated_at
         contest["metrics"] = metrics
 
 
-def build_sport_payload(raw_bundle: dict[str, Any], *, derived: dict[str, Any], generated_at: str) -> dict[str, Any]:
-    contest = _build_contest(raw_bundle, derived, generated_at)
+def build_sport_payload(bundle: SourceBundle, generated_at: str) -> dict[str, Any]:
+    """One contest's ``SourceBundle`` to its sport payload, running every derive step."""
+    # Derive still reads the dict bundle (relomy/dk_results#348).
+    contest = _build_contest(bundle, to_legacy_dict(bundle), generated_at)
     contest_id = str(contest.get("contest_id") or "")
     contest_key = str(contest.get("contest_key") or "")
 
     return {
-        **live_cut_field(raw_bundle.get("live_cut")),
+        **live_cut_field(None if bundle.live_cut is None else dict(bundle.live_cut)),
         "status": "ok",
         "updated_at": generated_at,
-        "players": list(raw_bundle.get("players") or []),
+        "players": _rows(bundle.players),
         "primary_contest": {
             "contest_id": contest_id,
             "contest_key": contest_key,
-            "selection_reason": raw_bundle.get("selection_reason"),
+            "selection_reason": dict(bundle.selection_reason),
             "selected_at": generated_at,
         },
         "contests": [contest],

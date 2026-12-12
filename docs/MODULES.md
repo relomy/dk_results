@@ -83,8 +83,11 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   **field remaining**, standings truncation, Live golf and VIP normalization.
 - **Source bundle:** `bundle.py` holds the frozen `SourceBundle` the collector
   returns: contest identity is required, every other section defaults to empty.
-  `to_legacy_dict` is a temporary converter to the dict derive and the builder
-  still read (relomy/dk_results#341); the pipeline applies it.
+  `to_legacy_dict` is a temporary converter to the dict derive still reads
+  (relomy/dk_results#348).
+- **Sport payload:** `builder.build_sport_payload(bundle, generated_at)` turns
+  one `SourceBundle` into its sport payload. It runs every derive step in
+  `derive.py`, so the pipeline calls only it for each sport.
 - **Collector seam:** `collect_snapshot(..., sources=...)` takes one frozen
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
   `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and

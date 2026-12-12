@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from dk_results.services.snapshot_v3.builder import build_sport_payload
-from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
+from dk_results.services.snapshot_v3.builder import _cash_line_metric
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.conftest import live_bundle
@@ -247,10 +247,11 @@ class TestProducerOmitsWhatItCannotKnow:
 
     def test_cash_line_with_only_points_omits_the_rank_cutoff(self) -> None:
         # Dict-only: delete in relomy/dk_results#348 with the builder's points-cutoff branch, which the
-        # collector never reaches (SourceBundle has no cutoff type).
-        raw = {**to_legacy_dict(_bundle()), "cash_line": {"cutoff_type": "points", "rank": None, "points": 250.5}}
-        envelope = _build(_bundle())
-        envelope["sports"]["nba"] = build_sport_payload(raw, derived={}, generated_at=GENERATED_AT)
+        # collector never reaches (SourceBundle has no cutoff type), so this asks the branch directly.
+        envelope = _build(_bundle(cash_rank=60))
+        _contest(envelope)["live_metrics"]["cash_line"] = _cash_line_metric(
+            {"cutoff_type": "points", "rank": None, "points": 250.5}
+        )
 
         assert _contest(envelope)["live_metrics"]["cash_line"] == {"cutoff_type": "points", "points_cutoff": 250.5}
         assert contract_violations(envelope) == []

@@ -51,17 +51,13 @@ class TestPipelineEnforcesContract:
 
         assert message.count("players_live[0].player_name") == 1
 
-    def test_hand_written_validator_is_skipped_while_the_models_fail(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        calls: list[Any] = []
-        monkeypatch.setattr(
-            "dk_results.services.snapshot_v3.pipeline.validate_v3_envelope",
-            lambda envelope: calls.append(envelope) or [],
+    def test_hand_written_validator_is_skipped_while_the_models_fail(self) -> None:
+        # The hand-written validator alone would also report the sport mismatch.
+        message = _build_error(_bundle(max_entries="100", sport="nfl"))
+
+        assert message == (
+            "Snapshot v3 validation failed: sports.nba.contests[0].max_entries: Input should be a valid integer"
         )
-
-        with pytest.raises(ValueError, match="Snapshot v3 validation failed: "):
-            _build(_bundle(max_entries="100"))
-
-        assert calls == []
 
     def test_null_the_contract_allows_is_emitted_and_passes(self) -> None:
         bundle = _bundle(max_entries_per_user=None)

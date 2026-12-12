@@ -101,9 +101,9 @@ def _legacy_ownership(bundle: SourceBundle) -> dict[str, Any]:
 
 
 def to_legacy_dict(bundle: SourceBundle) -> dict[str, Any]:
-    """The dict bundle that derive and the builder still read.
+    """The dict bundle that derive still reads.
 
-    Temporary (relomy/dk_results#345): delete it once they read ``SourceBundle`` (relomy/dk_results#341).
+    Temporary (relomy/dk_results#345): delete it once derive reads ``SourceBundle`` (relomy/dk_results#348).
     """
     return {
         "sport": bundle.sport,
