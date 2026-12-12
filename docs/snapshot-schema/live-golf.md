@@ -10,8 +10,8 @@ read_datagolf is in
 ## `players[].live_golf`
 
 One optional object on a golf pool row: DataGolf's in-tournament state for that
-golfer. It is present only on a row of a golf sport payload (`GOLF`, `PGAMain`,
-`PGAWeekend`, `PGAShowdown`, `WeekendGolf`) whose golfer matches a DataGolf
+golfer. It is present only on a row of a golf sport payload (`GOLF`,
+`PGAWeekend`, `PGAShowdown`) whose golfer matches a DataGolf
 golfer, and only when the DataGolf fetch succeeded and the payload passed the
 [match-rate gate](#match-rate-gate).
 

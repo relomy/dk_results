@@ -13,6 +13,7 @@ def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(mo
     def _fake_build_sport_payload(raw_bundle, *, derived, generated_at):
         build_calls.append((str(raw_bundle["sport"]), generated_at))
         return {
+            "draftkings_sport": "NBA",
             "status": "ok",
             "updated_at": generated_at,
             "players": [],
@@ -70,6 +71,7 @@ def test_build_snapshot_v3_envelope_raises_on_validation_errors(monkeypatch) -> 
     monkeypatch.setattr(
         "dk_results.services.snapshot_v3.pipeline.build_sport_payload",
         lambda raw_bundle, *, derived, generated_at: {
+            "draftkings_sport": "NBA",
             "status": "ok",
             "updated_at": generated_at,
             "players": [],

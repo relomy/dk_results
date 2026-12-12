@@ -10,6 +10,7 @@ def _valid_envelope() -> dict:
         "generated_at": "2026-02-25T10:00:00Z",
         "sports": {
             "nba": {
+                "draftkings_sport": "NBA",
                 "status": "ok",
                 "updated_at": "2026-02-25T10:00:00Z",
                 "players": [{"name": "A", "player_key": "nba:1"}],

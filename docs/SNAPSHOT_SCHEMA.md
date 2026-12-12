@@ -166,6 +166,15 @@ change.
 The goldens in `contract/goldens/` carry the fixed placeholder
 `0123456789abcdef0123456789abcdef01234567`.
 
+## `sports.<name>.draftkings_sport`
+
+A required string on every sport payload: DraftKings' own sport code for the
+variant, from `Sport.get_draftkings_sport()`. `nflshowdown` and `nflafternoon`
+carry `"NFL"`, `nbashowdown` carries `"NBA"`, and `golf`, `pgaweekend` and
+`pgashowdown` carry `"GOLF"`. A sport without a separate code carries its own
+name (`"MLB"`). Consumers use it to group variants instead of keeping their own
+list of names. Adding it is non-breaking for the compatibility gate.
+
 ## Per-metric reference
 
 The remaining sections live in `docs/snapshot-schema/`:

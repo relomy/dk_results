@@ -244,7 +244,7 @@ def test_a_failed_fetch_omits_live_golf_and_is_logged_once_for_the_build(collect
 
     bundles = [
         collect_golf(["Jon Rahm"], live_golf=live_golf, sport="GOLF"),
-        collect_golf(["Jon Rahm"], live_golf=live_golf, sport="PGAMain"),
+        collect_golf(["Jon Rahm"], live_golf=live_golf, sport="PGAShowdown"),
     ]
 
     assert [_live_golf_by_name(bundle) for bundle in bundles] == [{"Jon Rahm": None}, {"Jon Rahm": None}]
@@ -257,11 +257,10 @@ def test_every_golf_sport_of_a_build_shares_one_fetch(collect_golf) -> None:
     live_golf = _fetching(session)
 
     bundles = [
-        collect_golf(["Jon Rahm"], live_golf=live_golf, sport=sport)
-        for sport in ("GOLF", "PGAMain", "PGAWeekend", "PGAShowdown", "WeekendGolf")
+        collect_golf(["Jon Rahm"], live_golf=live_golf, sport=sport) for sport in ("GOLF", "PGAWeekend", "PGAShowdown")
     ]
 
-    assert [_live_golf_by_name(bundle)["Jon Rahm"]["dg_id"] for bundle in bundles] == [10003] * 5
+    assert [_live_golf_by_name(bundle)["Jon Rahm"]["dg_id"] for bundle in bundles] == [10003] * 3
     assert len(session.timeouts) == 1
 
 

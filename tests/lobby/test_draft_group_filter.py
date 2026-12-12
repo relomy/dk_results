@@ -451,7 +451,7 @@ def test_filter_draft_groups_pga_showdown_standard_only():
         "DraftGroups": [
             {
                 "DraftGroupTag": "Featured",
-                "ContestStartTimeSuffix": "(Round 4 TOUR)",
+                "ContestStartTimeSuffix": "(Round 4)",
                 "DraftGroupId": 41,
                 "StartDateEst": "2026-02-09T10:45:00.000-05:00",
                 "ContestTypeId": 87,

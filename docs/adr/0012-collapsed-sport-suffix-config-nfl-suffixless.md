@@ -37,7 +37,7 @@ suffixless-or-pattern behavior is preserved exactly as
 suffix." A future `Sport` subclass can no longer reintroduce this class of
 leak by leaving `suffixes` unset to `()`.
 
-Deferred: the Golf cluster (`GolfSport`, `PGAMainSport`, `PGAWeekendSport`,
+Deferred (settled by ADR-0022): the Golf cluster (`GolfSport`, `PGAMainSport`, `PGAWeekendSport`,
 `PGAShowdownSport`, `WeekendGolfSport`) has the same shape of gap — none set
 `allow_suffixless_draft_groups`, so all were suffixless-open — but there was
 no live PGA slate to verify real suffix/`gameTypeId` combinations against

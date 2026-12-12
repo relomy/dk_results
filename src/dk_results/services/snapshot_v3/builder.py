@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from dk_results.domain.sport import get_sport
 from dk_results.services.snapshot_v3.derive import bundle_has_game_status
 from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field
 
@@ -185,6 +186,13 @@ def _add_derived_metrics(contest: dict[str, Any], derived: dict[str, Any], gener
         contest["metrics"] = metrics
 
 
+def _draftkings_sport(raw_bundle: dict[str, Any]) -> str:
+    """The lobby sport code of the bundle's sport variant (``NFLShowdown`` -> ``NFL``)."""
+    name = str(raw_bundle.get("sport") or dict(raw_bundle.get("contest") or {}).get("sport") or "")
+    sport_cls = get_sport(name)
+    return sport_cls.get_draftkings_sport() if sport_cls else name.upper()
+
+
 def build_sport_payload(raw_bundle: dict[str, Any], *, derived: dict[str, Any], generated_at: str) -> dict[str, Any]:
     contest = _build_contest(raw_bundle, derived, generated_at)
     contest_id = str(contest.get("contest_id") or "")
@@ -192,6 +200,7 @@ def build_sport_payload(raw_bundle: dict[str, Any], *, derived: dict[str, Any], 
 
     return {
         **live_cut_field(raw_bundle.get("live_cut")),
+        "draftkings_sport": _draftkings_sport(raw_bundle),
         "status": "ok",
         "updated_at": generated_at,
         "players": list(raw_bundle.get("players") or []),
