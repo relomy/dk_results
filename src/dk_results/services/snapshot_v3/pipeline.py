@@ -52,14 +52,14 @@ def _build_single_sport_payload(
     contest_id: int | None,
     standings_limit: int,
     generated_at: str,
-    collector: Callable[..., dict[str, Any] | SourceBundle],
+    collector: Callable[..., SourceBundle],
 ) -> dict[str, Any]:
-    collected = collector(
+    bundle = collector(
         sport=sport,
         contest_id=contest_id,
         standings_limit=standings_limit,
     )
-    raw_bundle = to_legacy_dict(collected) if isinstance(collected, SourceBundle) else collected
+    raw_bundle = to_legacy_dict(bundle)
     derived = {
         "avg_salary_per_player_remaining": derive_avg_salary_per_player_remaining(raw_bundle),
         "distance_to_cash": derive_distance_to_cash(raw_bundle),
@@ -81,7 +81,7 @@ def build_snapshot_v3_envelope(
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     generated_at: str | None = None,
     producer_commit: str | None = None,
-    collector: Callable[..., dict[str, Any] | SourceBundle] | None = None,
+    collector: Callable[..., SourceBundle] | None = None,
     open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = _production_sources_with_live_golf,
 ) -> dict[str, Any]:
     """Build and validate the envelope for ``selected_contests``.
