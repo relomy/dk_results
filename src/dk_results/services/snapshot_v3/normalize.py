@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 
 from dk_results.analytics.game_status import is_locked_slot
 
-
 LOCKED_PLAYER_NAME = "LOCKED 🔒"
 
 

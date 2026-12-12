@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3.normalize import to_utc_iso
 
 CANDIDATE_LIMIT = 5
 

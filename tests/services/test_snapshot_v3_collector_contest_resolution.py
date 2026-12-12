@@ -8,7 +8,6 @@ import datetime
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
