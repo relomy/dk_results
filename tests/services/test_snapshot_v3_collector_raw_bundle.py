@@ -83,9 +83,9 @@ def test_collect_snapshot_returns_expected_raw_shape(make_sources, make_dk, make
     assert raw["sport"] == "NBA"
     assert raw["contest"]["contest_id"] == 123
     assert raw["selected_contest_id"] == 123
-    # The parser sets a VIP's lineup a second time, so its remaining salary drops by the lineup twice.
+    # A VIP's remaining salary matches a rival holding the same lineup.
     assert raw["standings"] == [
-        _standings_row(1, "e1", "vip1", 16000, is_vip=True),
+        _standings_row(1, "e1", "vip1", 33000, is_vip=True),
         _standings_row(2, "e2", "rival", 33000),
     ]
     assert raw["vip_lineups"] == [

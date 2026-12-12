@@ -73,13 +73,13 @@ def test_player_str_and_repr_smoke():
     assert "Player(" in repr(player)
 
 
-def test_user_set_lineup_updates_salary_and_lineup():
+def test_user_set_lineup_keeps_salary_and_sets_lineup():
     player = Player("A", "QB", "QB", 5000, "NE@NYJ 1:00PM ET", "NE")
     user = User(1, "1", "User", "0", 100.0, "QB A")
 
     user.set_lineup([player])
 
-    assert user.salary == 45000
+    assert user.salary == 50000
     assert user.lineup == [player]
 
 

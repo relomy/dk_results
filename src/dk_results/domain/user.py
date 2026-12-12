@@ -22,10 +22,10 @@ class User:
     # self.lineup = lineup_str.split()
 
     def set_lineup(self, lineup: list) -> None:
-        """Set lineup for User object."""
-        for player in lineup:
-            self.salary -= player.salary
+        """Set lineup for User object.
 
+        Remaining salary is deducted by set_lineup_obj, so it is left untouched here.
+        """
         self.lineup = lineup
 
     def set_lineup_obj(self, lineup: Lineup) -> None:
