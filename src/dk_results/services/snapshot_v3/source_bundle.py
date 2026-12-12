@@ -7,7 +7,7 @@ Nothing here reads a source, apart from the Live golf one it is handed.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any, NamedTuple
 
 from dk_results.analytics.contest_metrics import average_remaining_salary
@@ -71,13 +71,7 @@ class FieldRemaining(NamedTuple):
 
 def _lineup_ownership_is_partial(user: Any) -> bool:
     lineup = getattr(getattr(user, "lineupobj", None), "lineup", None)
-    if not lineup:
-        return True
-    return any(
-        is_locked_slot(slot)
-        or (slot.get("ownership") if isinstance(slot, Mapping) else getattr(slot, "ownership", None)) in (None, "")
-        for slot in lineup
-    )
+    return not lineup or any(is_locked_slot(slot) for slot in lineup)
 
 
 def _compute_field_remaining(full_standings: list[dict[str, Any]], users: Iterable[Any]) -> FieldRemaining:

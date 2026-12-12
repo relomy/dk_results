@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from dk_results.services.snapshot_v3.builder import _cash_line_metric
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
@@ -95,14 +94,11 @@ class TestNonCashingCannotExceedEntriesMinusPositionsPaid:
         assert len(contract_violations(envelope)) == 1
         assert contract_violations(envelope)[0].startswith("sports.nba.contests[0]: ")
 
-    @pytest.mark.parametrize("value", [0, -5, "60", True])
-    def test_malformed_positions_paid_is_not_emitted(self, value: Any) -> None:
-        bundle = replace(_non_cashing_bundle(40, positions_paid=None), positions_paid=value)
+    @pytest.mark.parametrize("value", [0, -5])
+    def test_non_positive_positions_paid_is_not_emitted(self, value: int) -> None:
+        envelope = _build(_non_cashing_bundle(40, positions_paid=value))
 
-        envelope = _build(bundle)
-
-        expected = {"60": 60}.get(value) if isinstance(value, str) else None
-        assert _contest(envelope).get("positions_paid") == expected
+        assert "positions_paid" not in _contest(envelope)
 
 
 def _rich_bundle(sport: str = "NBA") -> SourceBundle:
@@ -243,17 +239,6 @@ class TestProducerOmitsWhatItCannotKnow:
         envelope = _build(_bundle(cash_rank=60))
 
         assert _contest(envelope)["live_metrics"]["cash_line"] == {"cutoff_type": "rank", "rank_cutoff": 60}
-        assert contract_violations(envelope) == []
-
-    def test_cash_line_with_only_points_omits_the_rank_cutoff(self) -> None:
-        # Dict-only: delete in relomy/dk_results#348 with the builder's points-cutoff branch, which the
-        # collector never reaches (SourceBundle has no cutoff type), so this asks the branch directly.
-        envelope = _build(_bundle(cash_rank=60))
-        _contest(envelope)["live_metrics"]["cash_line"] = _cash_line_metric(
-            {"cutoff_type": "points", "rank": None, "points": 250.5}
-        )
-
-        assert _contest(envelope)["live_metrics"]["cash_line"] == {"cutoff_type": "points", "points_cutoff": 250.5}
         assert contract_violations(envelope) == []
 
     def test_distance_to_cash_row_omits_identity_a_vip_lacks(self) -> None:

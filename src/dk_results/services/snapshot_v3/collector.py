@@ -21,7 +21,7 @@ from dk_results.draftkings import DraftKings as Draftkings
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contest_selection import (
     CANDIDATE_LIMIT,
@@ -34,7 +34,7 @@ from dk_results.services.snapshot_v3.source_bundle import FieldRemaining, assemb
 from dk_results.vip_lineups import VipLineup, build_vip_entries, fetch_vip_lineups, load_vips
 
 # FieldRemaining is imported from source_bundle and re-exported: the public name from the original path.
-__all__ = ["FieldRemaining", "collect_raw_bundle", "collect_snapshot", "production_sources"]
+__all__ = ["FieldRemaining", "collect_snapshot", "production_sources"]
 
 logger = logging.getLogger(__name__)
 
@@ -285,14 +285,3 @@ def collect_snapshot(
         return _collect_from_sources(
             sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
         )
-
-
-def collect_raw_bundle(
-    *,
-    sport: str,
-    contest_id: int | None = None,
-    standings_limit: int = DEFAULT_STANDINGS_LIMIT,
-) -> dict[str, Any]:
-    """Compatibility wrapper returning the bundle as a mapping."""
-
-    return to_legacy_dict(collect_snapshot(sport=sport, contest_id=contest_id, standings_limit=standings_limit))

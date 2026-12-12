@@ -8,7 +8,6 @@ deletes them together with the defensive dict handling (spec #341 stories 18 and
 
 from typing import Any
 
-from dk_results.services.snapshot_v3.derive import derive_threat
 from dk_results.services.snapshot_v3.vip_normalize import (
     _build_unique_name_to_player_key_from_vip_lineups,
     _merge_unique_name_to_player_keys,
@@ -138,27 +137,6 @@ def test_vip_entry_key_is_not_backfilled_from_an_ambiguous_display_name() -> Non
             "players_live": [{"slot": "UTIL", "player_name": "A", "player_key": "nba:a:na:na:util", "is_live": False}],
         }
     ]
-
-
-def test_top_remaining_players_take_their_key_from_vip_slots_when_players_missing() -> None:
-    raw = _bundle(
-        vip_lineups=[
-            {
-                "user": "vip1",
-                "players": [
-                    {"name": "Player A", "salary": "$10,300", "timeStatus": "In Progress"},
-                ],
-            }
-        ],
-        ownership={"non_cashing_top_remaining_players": [{"player_name": "Player A", "ownership_remaining_pct": 80.0}]},
-    )
-    vip_slot = raw["vip_lineups"][0]["players_live"][0]
-    top_row = raw["ownership"]["non_cashing_top_remaining_players"][0]
-    threat = derive_threat(raw)
-
-    assert vip_slot["player_key"] == "nba:player-a:na:10300:na"
-    assert top_row["player_key"] == "nba:player-a:na:10300:na"
-    assert threat is None  # an empty player pool has no Game status
 
 
 def test_player_names_are_trimmed_in_players_and_top_remaining() -> None:

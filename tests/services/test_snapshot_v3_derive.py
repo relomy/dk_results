@@ -7,7 +7,6 @@ import pytest
 
 from dk_results.services.snapshot_v3.builder import build_sport_payload
 from dk_results.services.snapshot_v3.bundle import SourceBundle
-from dk_results.services.snapshot_v3.derive import derive_threat
 from tests.services.conftest import live_bundle
 
 GENERATED_AT = "2026-10-04T12:00:00Z"
@@ -70,6 +69,8 @@ def test_distance_to_cash_is_omitted_without_vip_lineups() -> None:
 def test_distance_to_cash_omits_rank_delta_when_rank_cutoff_missing() -> None:
     contest = _contest(replace(_cash_bundle(), cash_rank=None))
 
+    # A cash line with points and no rank is not published.
+    assert "live_metrics" not in contest
     assert contest["metrics"]["distance_to_cash"] == {
         "cutoff_points": 250.0,
         "per_vip": [
@@ -78,8 +79,9 @@ def test_distance_to_cash_omits_rank_delta_when_rank_cutoff_missing() -> None:
     }
 
 
-def test_threat_reads_the_top_remaining_players() -> None:
-    bundle = _threat_bundle(_top_row("nba:1", "Player A", 80.0))
+def test_threat_reads_the_top_remaining_players_and_not_the_watchlist() -> None:
+    watched = {"entry_key": "e1", "display_name": "user-a", "ownership_remaining_pct": 120.0}
+    bundle = _threat_bundle(_top_row("nba:1", "Player A", 80.0), watchlist_entries=[watched])
 
     assert _top_swing_players(bundle) == [
         {"player_key": "nba:1", "player_name": "Player A", "vip_count": 0, "ownership_remaining_pct": 80.0}
@@ -97,12 +99,12 @@ def test_threat_vip_count_joins_on_player_key_only() -> None:
         _top_row("nba:1", "Player A", 80.0),
         vip_lineups=[
             {
-                "lineup": [
+                "players_live": [
                     {"player_key": "nba:1", "player_name": "Other Name"},
                 ]
             },
             {
-                "lineup": [
+                "players_live": [
                     {"player_key": "nba:2", "player_name": "Player A"},
                 ]
             },
@@ -124,7 +126,6 @@ def test_threat_drops_rows_without_player_key() -> None:
         {"player_name": "Player A", "ownership_remaining_pct": 80.0},
         vip_lineups=[
             {"players_live": [{"player_name": "Player A"}]},
-            {"players": [{"name": "Player A"}]},
         ],
     )
 
@@ -142,35 +143,3 @@ def test_threat_sort_is_deterministic_for_ties() -> None:
     bundle = _threat_bundle(_top_row("nba:2", "B", 80.0), _top_row("nba:1", "A", 80.0))
 
     assert [row["player_key"] for row in _top_swing_players(bundle)] == ["nba:1", "nba:2"]
-
-
-# Dict-only tests: SourceBundle cannot express these inputs, so they call derive directly.
-# relomy/dk_results#348 deletes them together with the defensive dict handling.
-
-
-def test_threat_returns_none_when_no_top_source_list_present() -> None:
-    raw = {"ownership": {}, "vip_lineups": []}
-
-    assert derive_threat(raw) is None
-
-
-def test_threat_uses_player_level_source_only() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "watchlist_entries": [
-                {"display_name": "user-a", "ownership_remaining_pct": 120.0},
-                {"display_name": "user-b", "ownership_remaining_pct": 110.0},
-            ],
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:1", "player_name": "Player A", "ownership_remaining_pct": 80.0},
-                {"player_key": "nba:2", "player_name": "Player B", "ownership_remaining_pct": 70.0},
-            ],
-        },
-        "vip_lineups": [],
-    }
-
-    threat = derive_threat(raw)
-
-    assert threat is not None
-    assert [row["player_name"] for row in threat["top_swing_players"]] == ["Player A", "Player B"]

@@ -1,6 +1,6 @@
 """Contest selection for the snapshot collector: the pure half.
 
-The selection reason and candidate summary, the ``ContestRow`` built from a
+The selection reason, the ``ContestRow`` built from a
 DraftKings contest detail when the DB misses, the normalized contest state and
 its ``completed_at`` guard. The collector does the DB and DraftKings reads.
 """
@@ -46,21 +46,6 @@ def _build_selection_reason(
         ],
         "selected_from_candidate_count": selected_from_candidate_count,
     }
-
-
-def _summarize_candidates(candidates: list[LiveContestCandidate], top_n: int = CANDIDATE_LIMIT) -> list[dict[str, Any]]:
-    """The first ``top_n`` candidates in selection order, so the first shown is the contest live selection chose."""
-    return [
-        {
-            "contest_id": str(candidate.dk_id),
-            "name": candidate.name,
-            "entry_fee": candidate.entry_fee,
-            "entries": candidate.entries,
-            "start_time_utc": to_utc_iso(candidate.start_date),
-            "selection_priority": int(candidate.selection_priority),
-        }
-        for candidate in candidates[:top_n]
-    ]
 
 
 def _first_not_blank(*values: Any) -> Any:

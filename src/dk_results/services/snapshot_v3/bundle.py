@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
-from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field
 
 
 def _empty_mapping() -> Mapping[str, Any]:
@@ -56,65 +55,3 @@ class SourceBundle:
     non_cashing_avg_pmr: float | None = None
     # golf
     live_cut: Mapping[str, Any] | None = None
-
-
-def _dollars(cents: int | None) -> float | None:
-    return None if cents is None else cents / 100
-
-
-def _rows(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [dict(row) for row in rows]
-
-
-def _legacy_contest(bundle: SourceBundle) -> dict[str, Any]:
-    return {
-        "contest_id": bundle.contest_id,
-        "name": bundle.name,
-        "sport": bundle.sport,
-        "contest_type": "classic",
-        "currency": "USD",
-        "start_time_utc": bundle.start_time,
-        "state": bundle.state,
-        **completed_at_field(bundle.completed_at),
-        "entry_fee": _dollars(bundle.entry_fee_cents),
-        "prize_pool": _dollars(bundle.prize_pool_cents),
-        "entries": bundle.max_entries,
-        "max_entries": bundle.max_entries,
-        "max_entries_per_user": bundle.max_entries_per_user,
-        "positions_paid": bundle.positions_paid,
-    }
-
-
-def _legacy_ownership(bundle: SourceBundle) -> dict[str, Any]:
-    return {
-        "ownership_remaining_total_pct": bundle.field_remaining_pct,
-        "field_remaining_pct": bundle.field_remaining_pct,
-        "field_remaining_is_partial": bundle.field_remaining_is_partial,
-        "vip_remaining_by_entry_key": dict(bundle.vip_remaining_by_entry_key),
-        "vip_remaining_is_partial_by_entry_key": dict(bundle.vip_remaining_is_partial_by_entry_key),
-        "avg_salary_per_player_remaining": bundle.avg_salary_per_player_remaining,
-        "non_cashing_user_count": bundle.non_cashing_user_count,
-        "non_cashing_avg_pmr": bundle.non_cashing_avg_pmr,
-        "watchlist_entries": _rows(bundle.watchlist_entries),
-        "top_remaining_players": _rows(bundle.top_remaining_players),
-    }
-
-
-def to_legacy_dict(bundle: SourceBundle) -> dict[str, Any]:
-    """The dict bundle that derive still reads.
-
-    Temporary (relomy/dk_results#345): delete it once derive reads ``SourceBundle`` (relomy/dk_results#348).
-    """
-    return {
-        "sport": bundle.sport,
-        "contest": _legacy_contest(bundle),
-        "selected_contest_id": bundle.contest_id,
-        "selection_reason": dict(bundle.selection_reason),
-        "cash_line": {"cutoff_type": "positions_paid", "rank": bundle.cash_rank, "points": bundle.cash_points},
-        "players": _rows(bundle.players),
-        "standings": _rows(bundle.standings),
-        "vip_lineups": _rows(bundle.vip_lineups),
-        "train_clusters": _rows(bundle.train_clusters),
-        "ownership": _legacy_ownership(bundle),
-        **live_cut_field(None if bundle.live_cut is None else dict(bundle.live_cut)),
-    }

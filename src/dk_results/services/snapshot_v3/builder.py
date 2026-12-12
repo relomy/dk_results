@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.derive import (
     bundle_has_game_status,
     derive_avg_salary_per_player_remaining,
@@ -17,33 +17,23 @@ from dk_results.services.snapshot_v3.derive import (
 from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field, to_positions_paid
 
 
-def _cash_line_type(cash_line: dict[str, Any]) -> str:
-    raw_cutoff_type = str(cash_line.get("cutoff_type") or "").strip().lower()
-    if raw_cutoff_type in {"positions_paid", "rank"}:
-        return "rank"
-    return "points" if raw_cutoff_type == "points" else "unknown"
-
-
-def _cash_line_metric(cash_line: dict[str, Any]) -> dict[str, Any] | None:
-    cutoff_type = _cash_line_type(cash_line)
-    # A cutoff the collector could not determine is omitted, never null.
-    cutoffs = {
-        key: value
-        for key, value in (("rank_cutoff", cash_line.get("rank")), ("points_cutoff", cash_line.get("points")))
-        if value is not None
-    }
-    if not cutoffs or (cutoff_type != "unknown" and f"{cutoff_type}_cutoff" not in cutoffs):
+def _cash_line_metric(bundle: SourceBundle) -> dict[str, Any] | None:
+    """The cash line, cut at a rank; a cutoff the collector could not determine is omitted, never null."""
+    if bundle.cash_rank is None:
         return None
-    return {"cutoff_type": cutoff_type, **cutoffs}
+    metric: dict[str, Any] = {"cutoff_type": "rank", "rank_cutoff": bundle.cash_rank}
+    if bundle.cash_points is not None:
+        metric["points_cutoff"] = bundle.cash_points
+    return metric
 
 
-def _build_contest(bundle: SourceBundle, raw_bundle: dict[str, Any], generated_at: str) -> dict[str, Any]:
-    has_game_status = bundle_has_game_status(raw_bundle)
+def _build_contest(bundle: SourceBundle, generated_at: str) -> dict[str, Any]:
+    has_game_status = bundle_has_game_status(bundle)
     contest = _build_contest_fields(bundle, has_game_status)
     if has_game_status:
         _add_ownership_watchlist(contest, bundle)
-    _add_live_metrics(contest, bundle, derive_avg_salary_per_player_remaining(raw_bundle), generated_at)
-    _add_derived_metrics(contest, raw_bundle, generated_at)
+    _add_live_metrics(contest, bundle, generated_at)
+    _add_derived_metrics(contest, bundle, generated_at)
     return contest
 
 
@@ -94,16 +84,13 @@ def _add_ownership_watchlist(contest: dict[str, Any], bundle: SourceBundle) -> N
         contest["ownership_watchlist"] = watchlist
 
 
-def _add_live_metrics(
-    contest: dict[str, Any], bundle: SourceBundle, avg_salary_remaining: float | None, generated_at: str
-) -> None:
+def _add_live_metrics(contest: dict[str, Any], bundle: SourceBundle, generated_at: str) -> None:
     live_metrics: dict[str, Any] = {}
-    cash_line_metric = _cash_line_metric(
-        {"cutoff_type": "positions_paid", "rank": bundle.cash_rank, "points": bundle.cash_points}
-    )
+    cash_line_metric = _cash_line_metric(bundle)
     if cash_line_metric is not None:
         live_metrics["cash_line"] = cash_line_metric
 
+    avg_salary_remaining = derive_avg_salary_per_player_remaining(bundle)
     if avg_salary_remaining is not None:
         live_metrics["avg_salary_per_player_remaining"] = avg_salary_remaining
 
@@ -112,12 +99,12 @@ def _add_live_metrics(
         contest["live_metrics"] = live_metrics
 
 
-def _add_derived_metrics(contest: dict[str, Any], raw_bundle: dict[str, Any], generated_at: str) -> None:
+def _add_derived_metrics(contest: dict[str, Any], bundle: SourceBundle, generated_at: str) -> None:
     derived = {
-        "distance_to_cash": derive_distance_to_cash(raw_bundle),
-        "non_cashing": derive_non_cashing(raw_bundle),
-        "ownership_summary": derive_ownership_summary(raw_bundle),
-        "threat": derive_threat(raw_bundle),
+        "distance_to_cash": derive_distance_to_cash(bundle),
+        "non_cashing": derive_non_cashing(bundle),
+        "ownership_summary": derive_ownership_summary(bundle),
+        "threat": derive_threat(bundle),
     }
     # Each derive step returns None when it has nothing to publish.
     metrics: dict[str, Any] = {name: metric for name, metric in derived.items() if metric is not None}
@@ -128,8 +115,7 @@ def _add_derived_metrics(contest: dict[str, Any], raw_bundle: dict[str, Any], ge
 
 def build_sport_payload(bundle: SourceBundle, generated_at: str) -> dict[str, Any]:
     """One contest's ``SourceBundle`` to its sport payload, running every derive step."""
-    # Derive still reads the dict bundle (relomy/dk_results#348).
-    contest = _build_contest(bundle, to_legacy_dict(bundle), generated_at)
+    contest = _build_contest(bundle, generated_at)
 
     return {
         **live_cut_field(None if bundle.live_cut is None else dict(bundle.live_cut)),

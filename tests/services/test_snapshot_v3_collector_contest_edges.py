@@ -9,7 +9,6 @@ import pytest
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
-from dk_results.services.snapshot_v3.contest_selection import _summarize_candidates
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 
@@ -54,22 +53,6 @@ def test_primary_live_selection_takes_the_first_candidate_in_selection_order(
     assert reason["criteria"]["keyword"] == collector._sport_choices()["NBA"].keyword
     assert reason["selected_from_candidate_count"] == 6
 
-    # The bundle carries no candidate summary, so the selection step's read is summarized here.
-    resolved = collector._select_contest(
-        sport_cls=collector._sport_choices()["NBA"], contest_db=db, contest_id=None, dk=make_dk()
-    )
-    summary = _summarize_candidates(resolved.candidates)
-    # prio-0-small and tie-a tie on priority, fee and entries; the read's order stands, not dk_id.
-    assert [c["name"] for c in summary] == ["prio-0-big-fee", "prio-0-many", "prio-0-small", "tie-a", "fee-high"]
-    assert summary[0] == {
-        "contest_id": "4",
-        "name": "prio-0-big-fee",
-        "entry_fee": 20,
-        "entries": 10,
-        "start_time_utc": "2026-01-04T17:00:00Z",
-        "selection_priority": 0,
-    }
-
 
 def test_explicit_id_selection_reason_names_only_the_contest_id(make_sources, make_contest_db, make_dk) -> None:
     bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=_ROW))
@@ -77,6 +60,15 @@ def test_explicit_id_selection_reason_names_only_the_contest_id(make_sources, ma
     assert bundle.selection_reason["mode"] == "explicit_id"
     assert bundle.selection_reason["criteria"] == {"contest_id": "321"}
     assert bundle.selection_reason["selected_from_candidate_count"] == 0
+
+
+@pytest.mark.parametrize("positions_paid", [60, "60"])
+def test_positions_paid_stored_as_text_is_a_count(make_sources, make_contest_db, make_dk, positions_paid) -> None:
+    row = replace(_ROW, positions_paid=positions_paid)
+
+    bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
+
+    assert bundle.positions_paid == 60
 
 
 @pytest.mark.parametrize(

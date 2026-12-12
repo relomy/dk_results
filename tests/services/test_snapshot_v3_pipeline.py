@@ -160,7 +160,8 @@ def test_presence_warnings_are_an_empty_list_when_no_rule_is_broken() -> None:
 
 
 def test_a_shape_violation_still_raises_even_when_a_presence_rule_is_also_broken() -> None:
-    bundle = _bundle_with_vip_lineup(state=12)
+    # An unknown contest state is None on the bundle; the contract requires a string.
+    bundle = _bundle_with_vip_lineup(state=None)
 
     with pytest.raises(ValueError, match="Snapshot v3 validation failed"):
         _build_with(bundle)
