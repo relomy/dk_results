@@ -12,10 +12,12 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any
 
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
@@ -37,6 +39,39 @@ STANDINGS_HEADER = [
     "%",
     "FPTS",
 ]
+
+
+def _pool_row(name: str, game_status: str) -> dict[str, Any]:
+    return {
+        "name": name,
+        "player_key": f"nba:{name.lower()}",
+        "position": "PG",
+        "roster_positions": ["PG"],
+        "salary": 9000,
+        "team": "AAA",
+        "game_status": game_status,
+        "ownership_pct": 10.0,
+        "fantasy_points": 0.0,
+        "value": 0.0,
+    }
+
+
+def live_bundle(**overrides: Any) -> SourceBundle:
+    """A live NBA contest 900 with one player in progress and one pre-game; ``overrides`` replace fields."""
+    bundle = SourceBundle(
+        sport="nba",
+        contest_id="900",
+        name="NBA Contest",
+        state="live",
+        start_time="2026-10-04T00:00:00Z",
+        entry_fee_cents=1000,
+        prize_pool_cents=100000,
+        max_entries=100,
+        max_entries_per_user=1,
+        selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "900"}},
+        players=[_pool_row("A", "In Progress"), _pool_row("B", "LAL@BOS 07:30PM ET")],
+    )
+    return replace(bundle, **overrides)
 
 
 class _FakeDK:
