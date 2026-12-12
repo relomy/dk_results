@@ -232,6 +232,68 @@
       "title":"DistanceToCashVip",
       "type":"object"
     },
+    "LiveGolf":{
+      "additionalProperties":false,
+      "description":"DataGolf's Live golf for one golfer: the in-tournament leaderboard state of a Golfer match.",
+      "properties":{
+        "as_of":{
+          "description":"DataGolf's update time, ISO 8601 UTC.",
+          "title":"As Of",
+          "type":"string"
+        },
+        "dg_id":{
+          "description":"DataGolf's golfer id, present whenever DataGolf sends it.",
+          "title":"Dg Id",
+          "type":"integer"
+        },
+        "dg_name":{
+          "description":"DataGolf's name as sent; present exactly when matched_by is not exact.",
+          "title":"Dg Name",
+          "type":"string"
+        },
+        "matched_by":{
+          "description":"How the Golfer match was made.",
+          "enum":[
+            "exact",
+            "correction",
+            "fuzzy"
+          ],
+          "title":"Matched By",
+          "type":"string"
+        },
+        "position":{
+          "description":"Leaderboard position as sent: \"3\", \"T63\", \"WD\".",
+          "title":"Position",
+          "type":"string"
+        },
+        "score_to_par":{
+          "description":"Total score to par.",
+          "title":"Score To Par",
+          "type":"number"
+        },
+        "tee_time":{
+          "description":"Tee time as sent, for a golfer who has not started; never with thru.",
+          "title":"Tee Time",
+          "type":"string"
+        },
+        "thru":{
+          "description":"Holes completed today as sent: \"F\", \"9\".",
+          "title":"Thru",
+          "type":"string"
+        },
+        "today":{
+          "description":"Today's score to par.",
+          "title":"Today",
+          "type":"number"
+        }
+      },
+      "required":[
+        "as_of",
+        "matched_by"
+      ],
+      "title":"LiveGolf",
+      "type":"object"
+    },
     "LiveMetrics":{
       "additionalProperties":false,
       "description":"The `contest.live_metrics` section: figures that move while the contest is live.",
@@ -467,8 +529,12 @@
     },
     "SportPlayer":{
       "additionalProperties":true,
-      "description":"One row of a sport payload's `players`.\n\nNot typed field by field yet, except the Scorecard fields below, each omitted when\nDraftKings does not supply it. A `name` it carries has no leading or trailing whitespace.",
+      "description":"One row of a sport payload's `players`.\n\nNot typed field by field yet, except `live_golf` and the Scorecard fields below, each omitted\nwhen its source does not supply it. A `name` it carries has no leading or trailing whitespace.",
       "properties":{
+        "live_golf":{
+          "$ref":"#/$defs/LiveGolf",
+          "description":"Present on a golf row whose golfer matches a DataGolf golfer."
+        },
         "rt_projection":{
           "title":"Rt Projection",
           "type":"number"

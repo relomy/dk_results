@@ -50,6 +50,22 @@ month.
 The discord bot writes its own file, `logs/discord_bot.log` under the checkout,
 unless `DISCORD_LOG_FILE` is set.
 
+## Live golf skip reasons
+
+A golf snapshot still publishes when [Live golf](snapshot-schema/live-golf.md)
+is missing, and it carries no `presence_warnings` for it. The reason is only in
+`snapshot_feed.log`, from the logger `dk_results.services.snapshot_v3.live_golf`.
+
+| Log message | Level | What was left out, and why |
+|---|---|---|
+| `live golf omitted: time limit (<error>)` | WARNING | Every golfer: DataGolf did not connect or answer within 5 seconds. |
+| `live golf omitted: HTTP failure (<error>)` | WARNING | Every golfer: the request failed, such as a connection error or a 4xx or 5xx status. |
+| `live golf omitted: parse failure (<error>)` | WARNING | Every golfer: the response was not the expected payload. If it repeats, DataGolf has changed shape. |
+| `live golf omitted for golfer=<name>: no DataGolf match` | INFO | That golfer: no single DataGolf golfer has the same normalized name. `<name>` is the DraftKings name. |
+
+A fetch failure is logged once per snapshot build, with its traceback. An
+unmatched golfer is logged once per golf sport payload.
+
 ## Deploying a change to the Pi
 
 The Pi runs code from checkouts. Merging to `main` does nothing on the Pi by

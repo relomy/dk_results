@@ -179,6 +179,15 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10001,
+            "matched_by":"exact",
+            "position":"1",
+            "score_to_par":-11,
+            "thru":"F",
+            "today":-5.0
+          },
           "name":"Scottie Scheffler",
           "ownership_pct":31.5,
           "player_key":"golf:scottie-scheffler",
@@ -193,6 +202,15 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10002,
+            "matched_by":"exact",
+            "position":"3",
+            "score_to_par":-8,
+            "thru":"14",
+            "today":-2.0
+          },
           "name":"Rory McIlroy",
           "ownership_pct":22.0,
           "player_key":"golf:rory-mcilroy",
@@ -207,6 +225,15 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10003,
+            "matched_by":"exact",
+            "position":"T5",
+            "score_to_par":-6,
+            "tee_time":"1:45",
+            "today":0.0
+          },
           "name":"Jon Rahm",
           "ownership_pct":18.5,
           "player_key":"golf:jon-rahm",
@@ -221,6 +248,15 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10004,
+            "matched_by":"exact",
+            "position":"T63",
+            "score_to_par":3,
+            "thru":"9",
+            "today":1.0
+          },
           "name":"Xander Schauffele",
           "ownership_pct":14.0,
           "player_key":"golf:xander-schauffele",
@@ -235,6 +271,12 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10005,
+            "matched_by":"exact",
+            "position":"WD"
+          },
           "name":"Viktor Hovland",
           "ownership_pct":11.5,
           "player_key":"golf:viktor-hovland",
@@ -249,6 +291,15 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10006,
+            "matched_by":"exact",
+            "position":"T12",
+            "score_to_par":-4,
+            "thru":"F",
+            "today":-1.0
+          },
           "name":"Collin Morikawa",
           "ownership_pct":9.0,
           "player_key":"golf:collin-morikawa",
@@ -263,6 +314,15 @@
         {
           "fantasy_points":0.0,
           "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10007,
+            "matched_by":"exact",
+            "position":"T12",
+            "score_to_par":-4,
+            "thru":"7",
+            "today":2.0
+          },
           "name":"Tommy Fleetwood",
           "ownership_pct":7.5,
           "player_key":"golf:tommy-fleetwood",

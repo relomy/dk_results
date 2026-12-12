@@ -108,6 +108,22 @@ def test_golf_golden_has_no_game_status_and_omits_every_remaining_figure() -> No
     assert all("ownership_in_play_pct" not in row for row in contest["metrics"]["ownership_summary"]["per_vip"])
 
 
+def test_golf_golden_carries_live_golf_for_every_golfer_but_the_unmatched_one() -> None:
+    envelope = json.loads(_golden_path("golf").read_text())
+    (payload,) = envelope["sports"].values()
+    live_golf = {player["name"]: player.get("live_golf") for player in payload["players"]}
+
+    assert [name for name, state in live_golf.items() if state is None] == ["Sahith Theegala"]
+    assert {state["matched_by"] for state in live_golf.values() if state} == {"exact"}
+    assert live_golf["Viktor Hovland"] == {
+        "as_of": "2026-10-04T11:56:30Z",
+        "dg_id": 10005,
+        "matched_by": "exact",
+        "position": "WD",
+    }
+    assert live_golf["Jon Rahm"]["tee_time"] == "1:45"
+
+
 def test_zero_vip_golden_carries_field_metrics_and_no_vip_metrics() -> None:
     contest = _committed_contest("zero_vip")
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from dk_results.domain.sport import get_sport_choices
@@ -18,6 +19,7 @@ from dk_results.services.snapshot_v3.derive import (
     derive_ownership_summary,
     derive_threat,
 )
+from dk_results.services.snapshot_v3.live_golf import production_live_golf
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
 from dk_results.services.snapshot_v3.serialize import normalize_rfc3339_utc_seconds
@@ -75,6 +77,9 @@ def build_snapshot_v3_envelope(
 ) -> dict[str, Any]:
     resolved_generated_at = _resolved_generated_at(generated_at)
     sports: dict[str, Any] = {}
+    if collector is None:
+        # One source for the whole build, so every golf payload shares one DataGolf fetch.
+        collector = partial(collect_snapshot, live_golf=production_live_golf())
 
     for sport_name in sorted(selected_contests):
         contest_id = selected_contests[sport_name]
@@ -83,7 +88,7 @@ def build_snapshot_v3_envelope(
             contest_id=contest_id,
             standings_limit=standings_limit,
             generated_at=resolved_generated_at,
-            collector=collector or collect_snapshot,
+            collector=collector,
         )
 
     envelope = {

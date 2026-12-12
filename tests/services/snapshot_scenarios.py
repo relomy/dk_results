@@ -11,7 +11,9 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
+from tests.services.live_golf_payload import live_golf_field
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 from tests.services.scenario_nfl_mid_slate import _nfl_mid_slate_bundle
 
@@ -64,7 +66,10 @@ def _golf_player_key(name: str) -> str:
 
 
 def _golf_bundle() -> dict[str, Any]:
-    """Golf: every player's status is the tournament name, so the sport has no Game status."""
+    """Golf: every player's status is the tournament name, so the sport has no Game status.
+
+    Live golf is joined from the synthetic DataGolf field, which does not list "Sahith Theegala".
+    """
     tournament = "Masters Tournament"
     field = [
         ("Scottie Scheffler", 12000, 31.5),
@@ -110,7 +115,7 @@ def _golf_bundle() -> dict[str, Any]:
         },
         "selected_contest_id": "300100",
         "selection_reason": {"mode": "explicit_id", "criteria": {"contest_id": "300100"}},
-        "players": players,
+        "players": LiveGolfSource(live_golf_field).add_to(players),
         "standings": [
             _standing(1, "g1", "birdie_hunter", 412.5, 0.0, payout_cents=4000, is_cashing=True),
             _standing(2, "g2", "vipgolfer", 405.0, 0.0, payout_cents=4000, is_cashing=True, is_vip=True),

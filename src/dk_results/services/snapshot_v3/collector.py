@@ -28,6 +28,7 @@ from dk_results.services.snapshot_v3.contest_selection import (
     _contest_row_from_detail,
     _ResolvedContest,
 )
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource, production_live_golf
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 from dk_results.services.snapshot_v3.source_bundle import (
     FieldRemaining,
@@ -170,11 +171,14 @@ def _system_now() -> datetime.datetime:
 
 
 @contextmanager
-def production_sources(*, dk: SnapshotDkPort | None = None) -> Generator[SnapshotSources]:
+def production_sources(
+    *, dk: SnapshotDkPort | None = None, live_golf: LiveGolfSource | None = None
+) -> Generator[SnapshotSources]:
     """Today's production sources: the only code that opens the contest DB, which it closes on exit.
 
     The contest DB is None when no state path is configured or it fails to open. ``dk`` defaults to the
     real DraftKings client; the clock is the system clock, the salary dir and VIP list the configured ones.
+    ``live_golf`` is the build's shared source; it defaults to a new one over DataGolf.
     """
     contest_db = _open_contest_db()
     try:
@@ -184,6 +188,7 @@ def production_sources(*, dk: SnapshotDkPort | None = None) -> Generator[Snapsho
             now=_system_now,
             salary_dir=Path(SALARY_DIR),
             vips=load_vips(),
+            live_golf=production_live_golf() if live_golf is None else live_golf,
         )
     finally:
         if contest_db is not None:
@@ -236,6 +241,15 @@ def _parse_contest_standings(
     with open(salary_path, newline="", encoding="utf-8") as salary_file:
         salary_rows = list(csv.reader(salary_file))
     return parse_contest_standings(sport_cls, salary_rows, standings_rows, positions_paid=positions_paid, vips=vips)
+
+
+def _add_live_golf(
+    players: list[dict[str, Any]], sport_cls: type[Sport], live_golf: LiveGolfSource | None
+) -> list[dict[str, Any]]:
+    """Golf pool rows with their Live golf; any other sport's rows unchanged, and no DataGolf request."""
+    if live_golf is None or sport_cls.get_draftkings_sport() != "GOLF":
+        return players
+    return live_golf.add_to(players)
 
 
 def _collect_from_sources(
@@ -295,7 +309,7 @@ def _collect_from_sources(
         draft_group=draft_group,
         cash_line=metrics["cash_line"],
         vip_lineups=vip_lineups,
-        players=metrics["players"],
+        players=_add_live_golf(metrics["players"], sport_cls, sources.live_golf),
         ownership_remaining_total=metrics["ownership_remaining_total"],
         field_remaining=metrics["field_remaining"],
         vip_remaining_by_entry_key=metrics["vip_remaining_by_entry_key"],
@@ -344,11 +358,15 @@ def collect_snapshot(
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     sources: SnapshotSources | None = None,
+    live_golf: LiveGolfSource | None = None,
 ) -> CollectedSnapshot:
-    """Collect one contest's normalized bundle from ``sources``; None builds today's production sources."""
+    """Collect one contest's normalized bundle from ``sources``; None builds today's production sources.
+
+    ``live_golf`` is the source those production sources share across one build; ``sources`` carries its own.
+    """
     with ExitStack() as stack:
         if sources is None:
-            sources = stack.enter_context(production_sources())
+            sources = stack.enter_context(production_sources(live_golf=live_golf))
         raw = _collect_from_sources(
             sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
         )

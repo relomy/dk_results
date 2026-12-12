@@ -82,7 +82,8 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   **field remaining**, standings truncation, and raw bundle assembly.
 - **Collector seam:** `collect_snapshot(..., sources=...)` takes one frozen
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
-  `SnapshotContestDbPort`, a `now` clock, the salary directory and the VIP list.
+  `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and
+  the **Live golf** source.
   Omitted, `production_sources` builds today's sources; it alone opens the
   contest DB and closes it on exit. Tests pass fakes and values there and patch
   no collector module global; the standings parser and VIP lineup fetcher run
@@ -90,6 +91,10 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   frozen `CollectedSnapshot` for derive and build. It reads each sport's
   draftables once to set player `matchup` by draftable ID; a failed read logs
   one warning and omits `matchup`.
+- **Live golf:** `live_golf.py` joins DataGolf's live field onto golf pool rows
+  through read_datagolf (ADR-0021). `LiveGolfSource` fetches at most once and is
+  fail-soft; the pipeline builds one per snapshot build, so every golf sport
+  payload shares it.
 - **Validation boundary:** `validate.py` is the interface for blocking
   `validate_v3_envelope` and non-blocking `collect_presence_warnings`. It
   dispatches to `validate_shape.py`, `validate_metrics.py`, `validate_values.py`,
