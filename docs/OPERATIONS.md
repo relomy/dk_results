@@ -65,8 +65,9 @@ is missing, and it carries no `presence_warnings` for it. The reason is only in
 | `live golf omitted for golfer=<name>: no DataGolf match` | INFO | That golfer: no exact, Name correction or fuzzy match. `<name>` is the DraftKings name. To add a Name correction, add it in `read_datagolf`, release a tag and bump the pin here. |
 
 A fetch failure is logged once per snapshot build, with its traceback. A low
-match rate is logged once per golf sport payload, as is each unmatched golfer,
-also when the match rate is low.
+match rate is logged once per golf sport payload, and that payload's unmatched
+golfers are then not logged one by one. Otherwise each unmatched golfer is
+logged once per golf sport payload.
 
 ## Deploying a change to the Pi
 

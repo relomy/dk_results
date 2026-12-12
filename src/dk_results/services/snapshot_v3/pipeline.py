@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Callable
+from contextlib import AbstractContextManager, ExitStack
 from functools import partial
 from typing import Any
 
 from dk_results.domain.sport import get_sport_choices
 from dk_results.services.snapshot_v3.builder import build_sport_payload
-from dk_results.services.snapshot_v3.collector import CollectedSnapshot, collect_snapshot
+from dk_results.services.snapshot_v3.collector import CollectedSnapshot, collect_snapshot, production_sources
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contracts import SCHEMA_VERSION
 from dk_results.services.snapshot_v3.derive import (
@@ -19,9 +20,10 @@ from dk_results.services.snapshot_v3.derive import (
     derive_ownership_summary,
     derive_threat,
 )
-from dk_results.services.snapshot_v3.live_golf import production_live_golf
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource, production_live_golf
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
+from dk_results.services.snapshot_v3.ports import SnapshotSources
 from dk_results.services.snapshot_v3.serialize import normalize_rfc3339_utc_seconds
 from dk_results.services.snapshot_v3.validate import collect_presence_warnings, validate_v3_envelope
 
@@ -74,22 +76,32 @@ def build_snapshot_v3_envelope(
     generated_at: str | None = None,
     producer_commit: str | None = None,
     collector: Callable[..., dict[str, Any] | CollectedSnapshot] | None = None,
+    open_sources: Callable[..., AbstractContextManager[SnapshotSources]] = production_sources,
+    new_live_golf: Callable[[], LiveGolfSource] = production_live_golf,
 ) -> dict[str, Any]:
+    """Build and validate the envelope for ``selected_contests``.
+
+    Without a ``collector``, the build opens its sources once through ``open_sources``, with one Live golf
+    source from ``new_live_golf``, so every golf payload shares one DataGolf fetch. A ``collector`` replaces
+    collection, and neither is used.
+    """
     resolved_generated_at = _resolved_generated_at(generated_at)
     sports: dict[str, Any] = {}
-    if collector is None:
-        # One source for the whole build, so every golf payload shares one DataGolf fetch.
-        collector = partial(collect_snapshot, live_golf=production_live_golf())
 
-    for sport_name in sorted(selected_contests):
-        contest_id = selected_contests[sport_name]
-        sports[sport_name.lower()] = _build_single_sport_payload(
-            sport=sport_name,
-            contest_id=contest_id,
-            standings_limit=standings_limit,
-            generated_at=resolved_generated_at,
-            collector=collector,
-        )
+    with ExitStack() as stack:
+        if collector is None:
+            sources = stack.enter_context(open_sources(live_golf=new_live_golf()))
+            collector = partial(collect_snapshot, sources=sources)
+
+        for sport_name in sorted(selected_contests):
+            contest_id = selected_contests[sport_name]
+            sports[sport_name.lower()] = _build_single_sport_payload(
+                sport=sport_name,
+                contest_id=contest_id,
+                standings_limit=standings_limit,
+                generated_at=resolved_generated_at,
+                collector=collector,
+            )
 
     envelope = {
         "schema_version": SCHEMA_VERSION,

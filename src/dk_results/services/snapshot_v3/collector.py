@@ -28,7 +28,8 @@ from dk_results.services.snapshot_v3.contest_selection import (
     _contest_row_from_detail,
     _ResolvedContest,
 )
-from dk_results.services.snapshot_v3.live_golf import LiveGolfSource, production_live_golf
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
+from dk_results.services.snapshot_v3.normalize import live_cut_field
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 from dk_results.services.snapshot_v3.source_bundle import (
     FieldRemaining,
@@ -178,7 +179,7 @@ def production_sources(
 
     The contest DB is None when no state path is configured or it fails to open. ``dk`` defaults to the
     real DraftKings client; the clock is the system clock, the salary dir and VIP list the configured ones.
-    ``live_golf`` is the build's shared source; it defaults to a new one over DataGolf.
+    ``live_golf`` is carried as given: without one there is no Live golf and no DataGolf request.
     """
     contest_db = _open_contest_db()
     try:
@@ -188,7 +189,7 @@ def production_sources(
             now=_system_now,
             salary_dir=Path(SALARY_DIR),
             vips=load_vips(),
-            live_golf=production_live_golf() if live_golf is None else live_golf,
+            live_golf=live_golf,
         )
     finally:
         if contest_db is not None:
@@ -250,12 +251,6 @@ def _add_live_golf(
     if live_golf is None or sport_cls.get_draftkings_sport() != "GOLF":
         return players
     return live_golf.add_to(players)
-
-
-def _live_cut_section(players: list[dict[str, Any]], live_golf: LiveGolfSource | None) -> dict[str, Any]:
-    """``{"live_cut": ...}`` to merge beside golf pool rows that carry Live golf, else nothing."""
-    live_cut = None if live_golf is None else live_golf.live_cut(players)
-    return {} if live_cut is None else {"live_cut": live_cut}
 
 
 def _collect_from_sources(
@@ -330,11 +325,8 @@ def _collect_from_sources(
         standings=metrics["standings"],
         truncation=metrics["truncation"],
     )
-    return {**source_bundle, **_live_cut_section(players, sources.live_golf)}
-
-
-def _carried_live_cut(raw: dict[str, Any]) -> dict[str, Any]:
-    return {"live_cut": raw["live_cut"]} if "live_cut" in raw else {}
+    live_cut = None if sources.live_golf is None else sources.live_golf.live_cut(players)
+    return {**source_bundle, **live_cut_field(live_cut)}
 
 
 def _build_collected_bundle(
@@ -361,7 +353,7 @@ def _build_collected_bundle(
         "train_clusters": train_clusters,
         "truncation": dict(raw.get("truncation") or {}),
         "metadata": dict(raw.get("metadata") or {}),
-        **_carried_live_cut(raw),
+        **live_cut_field(raw.get("live_cut")),
     }
 
 
@@ -371,15 +363,14 @@ def collect_snapshot(
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     sources: SnapshotSources | None = None,
-    live_golf: LiveGolfSource | None = None,
 ) -> CollectedSnapshot:
-    """Collect one contest's normalized bundle from ``sources``; None builds today's production sources.
+    """Collect one contest's normalized bundle from ``sources``.
 
-    ``live_golf`` is the source those production sources share across one build; ``sources`` carries its own.
+    None builds today's production sources, which have no Live golf.
     """
     with ExitStack() as stack:
         if sources is None:
-            sources = stack.enter_context(production_sources(live_golf=live_golf))
+            sources = stack.enter_context(production_sources())
         raw = _collect_from_sources(
             sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
         )

@@ -56,11 +56,11 @@ class LiveGolfSource:
         if field is None:
             return players
         matches = match_golfers([row["name"] for row in players], field)
+        if _below_match_gate(players, matches, field):
+            return players
         for row in players:
             if matches[row["name"]] is None:
                 logger.info("live golf omitted for golfer=%s: no DataGolf match", row["name"].strip())
-        if _below_match_gate(players, matches, field):
-            return players
         as_of = to_utc_iso(field.as_of)
         cut_in_play = _cut_in_play(field)
         return [
@@ -83,9 +83,12 @@ class LiveGolfSource:
         return {"distribution": distribution, "as_of": to_utc_iso(field.as_of)} if distribution else None
 
 
-def production_live_golf() -> LiveGolfSource:
-    """A build's source over the real DataGolf, with a short time limit and no retries."""
-    return LiveGolfSource(partial(fetch_live_field, timeout=FETCH_TIMEOUT_SECONDS, retries=0))
+def production_live_golf(*, session: Any | None = None) -> LiveGolfSource:
+    """A build's source over the real DataGolf, with a short time limit and no retries.
+
+    ``session`` is the HTTP session to fetch with; None opens one per fetch.
+    """
+    return LiveGolfSource(partial(fetch_live_field, timeout=FETCH_TIMEOUT_SECONDS, retries=0, session=session))
 
 
 def _failure_reason(exc: Exception) -> str:

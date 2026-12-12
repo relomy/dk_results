@@ -84,11 +84,12 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
   `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and
   the **Live golf** source.
-  Omitted, `production_sources` builds today's sources; it alone opens the
-  contest DB and closes it on exit. Tests pass fakes and values there and patch
-  no collector module global; the standings parser and VIP lineup fetcher run
-  for real on what the fake DraftKings client serves. The collector returns a
-  frozen `CollectedSnapshot` for derive and build. It reads each sport's
+  Omitted, `production_sources` builds today's sources, with no Live golf; it
+  alone opens the contest DB and closes it on exit. The pipeline opens it once
+  per build, with a new Live golf source. Tests pass fakes and values there and
+  patch no collector module global; the standings parser and VIP lineup fetcher
+  run for real on what the fake DraftKings client serves. The collector returns
+  a frozen `CollectedSnapshot` for derive and build. It reads each sport's
   draftables once to set player `matchup` by draftable ID; a failed read logs
   one warning and omits `matchup`.
 - **Live golf:** `live_golf.py` joins DataGolf's live field onto golf pool rows

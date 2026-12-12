@@ -1,5 +1,6 @@
 """Live golf through ``collect_snapshot``: a fake field on ``SnapshotSources``, matched rows and log lines."""
 
+from contextlib import contextmanager
 from functools import partial
 
 import pytest
@@ -8,9 +9,8 @@ from read_datagolf.live import LIVE_URL, LiveField, fetch_live_field
 from urllib3 import HTTPConnectionPool
 from urllib3.exceptions import ReadTimeoutError
 
-from dk_results.services.snapshot_v3 import pipeline
-from dk_results.services.snapshot_v3.collector import production_sources
-from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource, production_live_golf
+from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.live_golf_payload import golfer_record, live_golf_body, live_golf_field, live_golf_payload
 
 _AS_OF = "2026-10-04T11:56:30Z"
@@ -181,7 +181,7 @@ def test_a_pool_matching_under_half_carries_no_live_golf_and_logs_both_event_nam
         "DraftKings event=Masters Tournament; DataGolf event=Synthetic Invitational)"
     )
     assert list(_live_golf_by_name(bundle).values()) == [None] * 100
-    assert _live_golf_log(caplog) == [*_unmatched_lines(names[49:]), gate_line]
+    assert _live_golf_log(caplog) == [gate_line]
 
 
 def test_a_pool_matching_half_keeps_live_golf(collect_golf, caplog) -> None:
@@ -274,46 +274,39 @@ def test_a_sport_that_is_not_golf_never_fetches(collect_golf) -> None:
     assert session.timeouts == []
 
 
-def test_production_sources_ask_datagolf_once_with_a_five_second_limit_and_no_retries(
-    monkeypatch, caplog, make_dk
-) -> None:
-    timeouts: list[float] = []
+def test_production_live_golf_asks_datagolf_once_with_a_five_second_limit_and_no_retries(caplog) -> None:
+    session = _DataGolfSession(requests.ReadTimeout("read timed out"))
 
-    def get(_session, url, *, params=None, timeout):
-        timeouts.append(timeout)
-        raise requests.ReadTimeout("read timed out")
+    live_golf = production_live_golf(session=session)
 
-    monkeypatch.setattr(requests.Session, "get", get)
-    monkeypatch.delenv("DFS_STATE_DIR", raising=False)
-
-    with production_sources(dk=make_dk()) as sources:
-        assert sources.live_golf is not None
-        assert sources.live_golf.add_to([{"name": "Jon Rahm"}]) == [{"name": "Jon Rahm"}]
-
-    assert timeouts == [5]
+    assert live_golf.add_to([{"name": "Jon Rahm"}]) == [{"name": "Jon Rahm"}]
+    assert session.timeouts == [5]
     assert _live_golf_log(caplog) == ["live golf omitted: time limit (ReadTimeout: read timed out)"]
 
 
-def test_a_build_gives_every_sport_one_live_golf_source_and_the_next_build_a_new_one(monkeypatch) -> None:
-    handed: list[object] = []
+def test_a_build_opens_its_sources_once_and_every_golf_sport_shares_one_fetch(make_golf_sources) -> None:
+    events: list[str] = []
 
-    def fake_collect(*, sport, contest_id, standings_limit, live_golf):
-        handed.append(live_golf)
-        return {"sport": sport, "contest": {"contest_id": str(contest_id)}}
+    def fetch() -> LiveField:
+        events.append("fetch")
+        return live_golf_field(golfer_record("Rahm, Jon", 10003))
 
-    monkeypatch.setattr(pipeline, "collect_snapshot", fake_collect)
-    monkeypatch.setattr(pipeline, "build_sport_payload", lambda raw_bundle, **_: {})
-    monkeypatch.setattr(pipeline, "contract_violations", lambda envelope: [])
-    monkeypatch.setattr(pipeline, "validate_v3_envelope", lambda envelope: [])
-    monkeypatch.setattr(pipeline, "collect_presence_warnings", lambda envelope: [])
+    @contextmanager
+    def open_sources(*, live_golf):
+        events.append("open")
+        yield make_golf_sources(["Jon Rahm"], live_golf=live_golf)
+        events.append("close")
 
-    pipeline.build_snapshot_v3_envelope({"GOLF": 1, "PGAShowdown": 2})
-    pipeline.build_snapshot_v3_envelope({"GOLF": 1})
+    build = partial(build_snapshot_v3_envelope, open_sources=open_sources, new_live_golf=lambda: LiveGolfSource(fetch))
 
-    first, second, third = handed
-    assert isinstance(first, LiveGolfSource)
-    assert first is second
-    assert third is not first
+    first = build({"GOLF": 321, "PGAShowdown": 321})
+    build({"GOLF": 321})
+
+    assert events == ["open", "fetch", "close", "open", "fetch", "close"]
+    assert {sport: payload["players"][0]["live_golf"]["dg_id"] for sport, payload in first["sports"].items()} == {
+        "golf": 10003,
+        "pgashowdown": 10003,
+    }
 
 
 def test_an_exactly_matched_golfer_carries_the_leaderboard_state(collect_golf) -> None:

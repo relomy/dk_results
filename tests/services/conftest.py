@@ -165,21 +165,33 @@ _GOLF_CONTEST = ContestRow(
     start_date="2026-10-04T08:00:00",
     entry_fee=25,
     entries=2,
+    contest_state="LIVE",
+    prize_pool=40,
 )
 
 
 @pytest.fixture
-def collect_golf(make_dk, make_contest_db, make_sources, salary_row) -> Callable[..., dict]:
-    """``collect_golf(names, live_golf=...)``: the collected bundle of a golf pool of ``names``."""
+def make_golf_sources(make_dk, make_contest_db, make_sources, salary_row) -> Callable[..., SnapshotSources]:
+    """``make_golf_sources(names, live_golf=...)``: sources serving golf contest 321 with a pool of ``names``."""
 
-    def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> dict:
+    def build(names: list[str], *, live_golf: LiveGolfSource | None) -> SnapshotSources:
         dk = make_dk(
             salary_rows=[
                 salary_row(name, "", "Masters Tournament", str(100 + index), pos="G")
                 for index, name in enumerate(names)
             ]
         )
-        sources = replace(make_sources(dk, make_contest_db(by_id=_GOLF_CONTEST)), live_golf=live_golf)
+        return replace(make_sources(dk, make_contest_db(by_id=_GOLF_CONTEST)), live_golf=live_golf)
+
+    return build
+
+
+@pytest.fixture
+def collect_golf(make_golf_sources) -> Callable[..., dict]:
+    """``collect_golf(names, live_golf=...)``: the collected bundle of a golf pool of ``names``."""
+
+    def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> dict:
+        sources = make_golf_sources(names, live_golf=live_golf)
         return collect_snapshot(sport=sport, contest_id=321, sources=sources).bundle
 
     return collect

@@ -7,13 +7,8 @@ from tests.services.snapshot_scenarios import PRODUCER_COMMIT
 def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(monkeypatch) -> None:
     build_calls: list[tuple[str, str]] = []
 
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.pipeline.collect_snapshot",
-        lambda *, sport, contest_id, standings_limit, live_golf: {
-            "sport": sport,
-            "contest": {"contest_id": str(contest_id or sport)},
-        },
-    )
+    def _fake_collect(*, sport, contest_id, standings_limit):
+        return {"sport": sport, "contest": {"contest_id": str(contest_id or sport)}}
 
     def _fake_build_sport_payload(raw_bundle, *, derived, generated_at):
         build_calls.append((str(raw_bundle["sport"]), generated_at))
@@ -55,6 +50,7 @@ def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(mo
         {"NBA": 188080404, "GOLF": 187937165},
         standings_limit=42,
         generated_at="2026-03-01T12:34:56.999+00:00",
+        collector=_fake_collect,
     )
 
     assert envelope["schema_version"] == 3
@@ -68,13 +64,9 @@ def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(mo
 
 
 def test_build_snapshot_v3_envelope_raises_on_validation_errors(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.pipeline.collect_snapshot",
-        lambda *, sport, contest_id, standings_limit, live_golf: {
-            "sport": sport,
-            "contest": {"contest_id": str(contest_id or "1")},
-        },
-    )
+    def _fake_collect(*, sport, contest_id, standings_limit):
+        return {"sport": sport, "contest": {"contest_id": str(contest_id or "1")}}
+
     monkeypatch.setattr(
         "dk_results.services.snapshot_v3.pipeline.build_sport_payload",
         lambda raw_bundle, *, derived, generated_at: {
@@ -93,7 +85,7 @@ def test_build_snapshot_v3_envelope_raises_on_validation_errors(monkeypatch) -> 
     monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.validate_v3_envelope", lambda payload: ["bad"])
 
     with pytest.raises(ValueError, match="Snapshot v3 validation failed: bad"):
-        build_snapshot_v3_envelope({"NBA": 1})
+        build_snapshot_v3_envelope({"NBA": 1}, collector=_fake_collect)
 
 
 def _bundle_with_vip_lineup() -> dict:
