@@ -7,6 +7,8 @@ from functools import partial
 import pytest
 import requests
 from read_datagolf.live import LIVE_URL, LiveField, fetch_live_field
+from urllib3 import HTTPConnectionPool
+from urllib3.exceptions import ReadTimeoutError
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import pipeline
@@ -179,6 +181,12 @@ def _fetching(session: _DataGolfSession) -> LiveGolfSource:
     ("answer", "reason"),
     [
         pytest.param(requests.ReadTimeout("read timed out"), "time limit (ReadTimeout: read timed out)", id="timeout"),
+        pytest.param(
+            # requests reports a time limit hit while reading the body as a ConnectionError.
+            requests.ConnectionError(ReadTimeoutError(HTTPConnectionPool("datagolf"), LIVE_URL, "Read timed out.")),
+            "time limit (ConnectionError: HTTPConnectionPool(host='datagolf', port=None): Read timed out.)",
+            id="timeout_reading_the_body",
+        ),
         pytest.param(
             requests.ConnectionError("no route"), "HTTP failure (ConnectionError: no route)", id="unreachable"
         ),

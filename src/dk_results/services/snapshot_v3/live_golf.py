@@ -14,6 +14,7 @@ from typing import Any
 
 import requests
 from read_datagolf.live import LiveField, LiveGolfer, fetch_live_field, match_golfers
+from urllib3.exceptions import ReadTimeoutError
 
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
 
@@ -69,7 +70,8 @@ def production_live_golf() -> LiveGolfSource:
 
 
 def _failure_reason(exc: Exception) -> str:
-    if isinstance(exc, requests.Timeout):
+    # requests raises a ConnectionError, not a Timeout, when the limit is hit while reading the body.
+    if isinstance(exc, requests.Timeout) or any(isinstance(arg, ReadTimeoutError) for arg in exc.args):
         return "time limit"
     if isinstance(exc, requests.RequestException):
         return "HTTP failure"
