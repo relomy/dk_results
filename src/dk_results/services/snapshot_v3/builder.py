@@ -191,6 +191,7 @@ def build_sport_payload(raw_bundle: dict[str, Any], *, derived: dict[str, Any], 
     contest_key = str(contest.get("contest_key") or "")
 
     return {
+        **({"live_cut": raw_bundle["live_cut"]} if "live_cut" in raw_bundle else {}),
         "status": "ok",
         "updated_at": generated_at,
         "players": list(raw_bundle.get("players") or []),

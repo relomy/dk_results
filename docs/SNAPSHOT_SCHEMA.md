@@ -47,6 +47,8 @@ Beyond field types, the models reject an envelope (and fail the build) when:
   empty (the metric is omitted instead);
 - `metrics.non_cashing.top_remaining_players` has more than 10 rows;
 - `contest.positions_paid` is below 1;
+- a `live_golf` `_pct` field or a `live_cut` `pct` is outside 0–100, or
+  `live_cut.distribution` is empty;
 - `contest.completed_at` is present but not a valid ISO timestamp (the validator
   also rejects `null`);
 - `metrics.non_cashing.users_not_cashing` exceeds `max_entries` minus
@@ -174,7 +176,8 @@ The remaining sections live in `docs/snapshot-schema/`:
 - [Players and VIPs](snapshot-schema/players-and-vips.md): Scorecard fields on
   `players[]`, VIP lineup rows and slots, and `ownership_summary`.
 - [Live golf](snapshot-schema/live-golf.md): `players[].live_golf`, a golfer's
-  DataGolf leaderboard state, how golfers are matched and when it is left out.
+  DataGolf leaderboard state and chances, how golfers are matched and when it is
+  left out, and `live_cut`, the tournament's Cut distribution.
 
 ## `presence_warnings`
 

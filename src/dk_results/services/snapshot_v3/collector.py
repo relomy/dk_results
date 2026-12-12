@@ -252,6 +252,12 @@ def _add_live_golf(
     return live_golf.add_to(players)
 
 
+def _live_cut_section(players: list[dict[str, Any]], live_golf: LiveGolfSource | None) -> dict[str, Any]:
+    """``{"live_cut": ...}`` to merge beside golf pool rows that carry Live golf, else nothing."""
+    live_cut = None if live_golf is None else live_golf.live_cut(players)
+    return {} if live_cut is None else {"live_cut": live_cut}
+
+
 def _collect_from_sources(
     *,
     sport: str,
@@ -302,14 +308,15 @@ def _collect_from_sources(
         standings_limit=standings_limit,
     )
 
-    return _assemble_source_bundle(
+    players = _add_live_golf(metrics["players"], sport_cls, sources.live_golf)
+    source_bundle = _assemble_source_bundle(
         sport_cls=sport_cls,
         resolved=resolved,
         dk_id=dk_id,
         draft_group=draft_group,
         cash_line=metrics["cash_line"],
         vip_lineups=vip_lineups,
-        players=_add_live_golf(metrics["players"], sport_cls, sources.live_golf),
+        players=players,
         ownership_remaining_total=metrics["ownership_remaining_total"],
         field_remaining=metrics["field_remaining"],
         vip_remaining_by_entry_key=metrics["vip_remaining_by_entry_key"],
@@ -323,6 +330,11 @@ def _collect_from_sources(
         standings=metrics["standings"],
         truncation=metrics["truncation"],
     )
+    return {**source_bundle, **_live_cut_section(players, sources.live_golf)}
+
+
+def _carried_live_cut(raw: dict[str, Any]) -> dict[str, Any]:
+    return {"live_cut": raw["live_cut"]} if "live_cut" in raw else {}
 
 
 def _build_collected_bundle(
@@ -349,6 +361,7 @@ def _build_collected_bundle(
         "train_clusters": train_clusters,
         "truncation": dict(raw.get("truncation") or {}),
         "metadata": dict(raw.get("metadata") or {}),
+        **_carried_live_cut(raw),
     }
 
 

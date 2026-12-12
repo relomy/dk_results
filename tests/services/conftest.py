@@ -9,12 +9,15 @@ a fixture and import the class from this module.
 import csv
 import datetime
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
 
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3.collector import collect_snapshot
+from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 
 # Sunday 2026-10-04, 13:00 in New York: the collector names the salary file DKSalaries_<SPORT>_Sunday.csv.
@@ -152,6 +155,34 @@ def salary_row() -> Callable[..., list[str]]:
         return [pos, name, draftable_id or "", pos, str(salary), game_info, team]
 
     return build
+
+
+_GOLF_CONTEST = ContestRow(
+    dk_id=321,
+    name="PGA $20 Double Up",
+    draft_group=8,
+    positions_paid=1,
+    start_date="2026-10-04T08:00:00",
+    entry_fee=25,
+    entries=2,
+)
+
+
+@pytest.fixture
+def collect_golf(make_dk, make_contest_db, make_sources, salary_row) -> Callable[..., dict]:
+    """``collect_golf(names, live_golf=...)``: the collected bundle of a golf pool of ``names``."""
+
+    def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> dict:
+        dk = make_dk(
+            salary_rows=[
+                salary_row(name, "", "Masters Tournament", str(100 + index), pos="G")
+                for index, name in enumerate(names)
+            ]
+        )
+        sources = replace(make_sources(dk, make_contest_db(by_id=_GOLF_CONTEST)), live_golf=live_golf)
+        return collect_snapshot(sport=sport, contest_id=321, sources=sources).bundle
+
+    return collect
 
 
 @pytest.fixture

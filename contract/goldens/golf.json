@@ -186,7 +186,11 @@
             "position":"1",
             "score_to_par":-11,
             "thru":"F",
-            "today":-5.0
+            "today":-5.0,
+            "top10_pct":98.7,
+            "top20_pct":100.0,
+            "top5_pct":93.0,
+            "win_pct":61.23
           },
           "name":"Scottie Scheffler",
           "ownership_pct":31.5,
@@ -209,7 +213,11 @@
             "position":"3",
             "score_to_par":-8,
             "thru":"14",
-            "today":-2.0
+            "today":-2.0,
+            "top10_pct":82.0,
+            "top20_pct":95.5,
+            "top5_pct":61.0,
+            "win_pct":15.25
           },
           "name":"Rory McIlroy",
           "ownership_pct":22.0,
@@ -232,7 +240,11 @@
             "position":"T5",
             "score_to_par":-6,
             "tee_time":"1:45",
-            "today":0.0
+            "today":0.0,
+            "top10_pct":67.0,
+            "top20_pct":88.8,
+            "top5_pct":42.4,
+            "win_pct":8.1
           },
           "name":"Jon Rahm",
           "ownership_pct":18.5,
@@ -255,7 +267,11 @@
             "position":"T63",
             "score_to_par":3,
             "thru":"9",
-            "today":1.0
+            "today":1.0,
+            "top10_pct":0.31,
+            "top20_pct":2.12,
+            "top5_pct":0.04,
+            "win_pct":0.0
           },
           "name":"Xander Schauffele",
           "ownership_pct":14.0,
@@ -298,7 +314,11 @@
             "position":"T12",
             "score_to_par":-4,
             "thru":"F",
-            "today":-1.0
+            "today":-1.0,
+            "top10_pct":44.1,
+            "top20_pct":73.0,
+            "top5_pct":21.5,
+            "win_pct":3.2
           },
           "name":"Collin Morikawa",
           "ownership_pct":9.0,
@@ -321,7 +341,11 @@
             "position":"T12",
             "score_to_par":-4,
             "thru":"7",
-            "today":2.0
+            "today":2.0,
+            "top10_pct":41.25,
+            "top20_pct":70.2,
+            "top5_pct":19.8,
+            "win_pct":2.7
           },
           "name":"Tommy Fleetwood",
           "ownership_pct":7.5,
@@ -359,7 +383,11 @@
             "position":"T25",
             "score_to_par":-1,
             "thru":"F",
-            "today":1.0
+            "today":1.0,
+            "top10_pct":50.0,
+            "top20_pct":70.0,
+            "top5_pct":30.0,
+            "win_pct":10.0
           },
           "name":"Sam Stevens",
           "ownership_pct":4.0,
@@ -383,7 +411,11 @@
             "position":"T30",
             "score_to_par":0,
             "thru":"11",
-            "today":0.0
+            "today":0.0,
+            "top10_pct":50.0,
+            "top20_pct":70.0,
+            "top5_pct":30.0,
+            "win_pct":10.0
           },
           "name":"Matthew Fitzpatrick",
           "ownership_pct":3.5,

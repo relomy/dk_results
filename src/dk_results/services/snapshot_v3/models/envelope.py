@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
-from pydantic import StrictStr, StringConstraints, ValidationError
+from pydantic import Field, StrictStr, StringConstraints, ValidationError
 
 from dk_results.services.snapshot_v3.constants import PRODUCER_COMMIT_PATTERN
-from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection
+from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.contest import Contest
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, Percentage
 from dk_results.services.snapshot_v3.models.players import SportPlayer
 
 
@@ -26,6 +27,20 @@ class PrimaryContest(ContractModel):
     selected_at: StrictStr
 
 
+class CutScore(ContractModel):
+    """DataGolf's probability that the cut falls at one score to par."""
+
+    score_to_par: FiniteFloat
+    pct: Percentage
+
+
+class LiveCut(ContractModel):
+    """A golf tournament's Cut distribution."""
+
+    distribution: list[CutScore] = Field(min_length=1, description="Sorted by score_to_par, ascending.")
+    as_of: StrictStr = Field(description="DataGolf's update time, ISO 8601 UTC.")
+
+
 class SportPayload(ContractModel):
     """One sport's slice of the snapshot."""
 
@@ -34,6 +49,7 @@ class SportPayload(ContractModel):
     players: list[SportPlayer]
     primary_contest: PrimaryContest
     contests: list[Contest]
+    live_cut: LiveCut = omittable("Present on a golf sport payload while a cut is in play.")
 
 
 ProducerCommit = Annotated[StrictStr, StringConstraints(pattern=f"^{PRODUCER_COMMIT_PATTERN}$")]

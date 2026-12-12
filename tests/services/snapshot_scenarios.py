@@ -11,9 +11,11 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
+from read_datagolf.live import LiveField
+
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from tests.services.live_golf_payload import live_golf_field
+from tests.services.live_golf_payload import assumed_cut_in_play_field, live_golf_field
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 from tests.services.scenario_nfl_mid_slate import _nfl_mid_slate_bundle
 
@@ -65,10 +67,10 @@ def _golf_player_key(name: str) -> str:
     return f"golf:{name.lower().replace(' ', '-')}"
 
 
-def _golf_bundle() -> dict[str, Any]:
+def _golf_bundle(fetch: Callable[[], LiveField] = live_golf_field) -> dict[str, Any]:
     """Golf: every player's status is the tournament name, so the sport has no Game status.
 
-    Live golf is joined from the synthetic DataGolf field, which does not list "Sahith Theegala". It
+    Live golf is joined from ``fetch``'s synthetic DataGolf field, which does not list "Sahith Theegala". It
     pairs "Sam Stevens" by Name correction and "Matthew Fitzpatrick" by fuzzy similarity.
     """
     tournament = "Masters Tournament"
@@ -100,7 +102,11 @@ def _golf_bundle() -> dict[str, Any]:
         for name, salary, own in field
     ]
     slots = [_slot("G", name, _golf_player_key(name), salary, live=False) for name, salary, _own in field[:6]]
+    live_golf = LiveGolfSource(fetch)
+    players = live_golf.add_to(players)
+    live_cut = live_golf.live_cut(players)
     return {
+        **({} if live_cut is None else {"live_cut": live_cut}),
         "sport": "GOLF",
         "contest": {
             "contest_id": "300100",
@@ -118,7 +124,7 @@ def _golf_bundle() -> dict[str, Any]:
         },
         "selected_contest_id": "300100",
         "selection_reason": {"mode": "explicit_id", "criteria": {"contest_id": "300100"}},
-        "players": LiveGolfSource(live_golf_field).add_to(players),
+        "players": players,
         "standings": [
             _standing(1, "g1", "birdie_hunter", 412.5, 0.0, payout_cents=4000, is_cashing=True),
             _standing(2, "g2", "vipgolfer", 405.0, 0.0, payout_cents=4000, is_cashing=True, is_vip=True),
@@ -152,6 +158,11 @@ def _golf_bundle() -> dict[str, Any]:
         },
         "cash_line": {"cutoff_type": "positions_paid", "rank": 40, "points": 372.75},
     }
+
+
+def _golf_assumed_cut_bundle() -> dict[str, Any]:
+    """The golf bundle with a cut in play, on an assumed DataGolf payload."""
+    return _golf_bundle(assumed_cut_in_play_field)
 
 
 def _team_player(
@@ -444,6 +455,7 @@ def _mlb_bundle() -> dict[str, Any]:
 
 SCENARIOS: tuple[Scenario, ...] = (
     Scenario("golf", "GOLF", 300100, _golf_bundle),
+    Scenario("golf_assumed_cut", "GOLF", 300100, _golf_assumed_cut_bundle),
     Scenario("zero_vip", "NBA", 300200, _zero_vip_bundle),
     Scenario("mlb", "MLB", 300300, _mlb_bundle),
     Scenario("completed_nba", "NBA", 300500, _completed_nba_bundle),
