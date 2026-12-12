@@ -8,7 +8,6 @@ from types import MappingProxyType
 from typing import Any
 
 
-
 def _empty_mapping() -> Mapping[str, Any]:
     return MappingProxyType({})
 

@@ -47,9 +47,7 @@ def _normalize_players(rows: list[dict[str, Any]], sport: str) -> tuple[list[dic
     return players, _unique_keys_by_name(players, "name")
 
 
-def _normalize_vip_lineup_rows(
-    lineups: list[VipLineup], sport: str, pool_keys: dict[str, str]
-) -> list[dict[str, Any]]:
+def _normalize_vip_lineup_rows(lineups: list[VipLineup], sport: str, pool_keys: dict[str, str]) -> list[dict[str, Any]]:
     rows = [_normalize_vip_lineup_row(lineup, sport, pool_keys) for lineup in lineups]
     # The fetcher returns lineups in worker-thread completion order; emit a stable order instead.
     return sorted(rows, key=_vip_lineup_order)
