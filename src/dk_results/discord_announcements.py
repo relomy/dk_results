@@ -120,11 +120,17 @@ def dk_and_sheet_parts(
     Shared by :func:`build_milestone_announcement`'s two-line layout and any
     caller (e.g. the bot's `!live` command) that wants to lay them out
     differently, such as joined onto one line.
+
+    The dashboard link shows whenever a dashboard is configured, even for a
+    sport with no sheet; ``Sheet: n/a`` shows only when neither link exists.
     """
-    sheet_part = f"📊 Sheet: [{sport_name}]({sheet_link_url})" if sheet_link_url else "📊 Sheet: n/a"
+    parts = []
     dashboard_url = dashboard_link(sport_name, dashboard_base_url)
-    dashboard_part = f"📈 Dashboard: [{sport_name}]({dashboard_url})"
-    links_part = f"{dashboard_part} | {sheet_part}" if sheet_link_url and dashboard_url else sheet_part
+    if dashboard_url:
+        parts.append(f"📈 Dashboard: [{sport_name}]({dashboard_url})")
+    if sheet_link_url:
+        parts.append(f"📊 Sheet: [{sport_name}]({sheet_link_url})")
+    links_part = " | ".join(parts) or "📊 Sheet: n/a"
     return f"🔗 DK: [{dk_id}]({_contest_url(dk_id)})", links_part
 
 
