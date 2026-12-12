@@ -53,7 +53,11 @@ unless `DISCORD_LOG_FILE` is set.
 ## Deploying a change to the Pi
 
 The Pi runs code from checkouts. Merging to `main` does nothing on the Pi by
-itself.
+itself. To deploy, run `<desktop>/sync_repos.sh` on the Pi. For `dfs_common`,
+then `read_datagolf`, `dk_results` and `nba_sheet`, it runs
+`git pull --ff-only`, `uv sync` and `uv run pytest`, and it stops at the first
+failure. A dirty working tree also stops it; `--stash` stashes the changes and
+continues. `--dry-run` prints the commands without running them.
 
 ### After a dk_results merge that changes the snapshot
 
@@ -61,14 +65,14 @@ itself.
    deployed first. Otherwise the dashboard prod check can fail on unread fields.
    Deploy order is in the parent spec, relomy/dk_results#359, "Rollout and
    integration".
-2. In the `<dk_results>` checkout: `git pull`, then `uv sync`. `uv sync`
-   fetches `read_datagolf` at its pinned release tag.
+2. Run `sync_repos.sh`. In `dk_results`, `uv sync` fetches `read_datagolf` at
+   the release tag pinned in `uv.lock`, not from the `<read_datagolf>` checkout.
 
 ### After a read_datagolf merge
 
-1. In the `<read_datagolf>` checkout: `git pull`.
-2. Run `uv sync` only if its lockfile changed. Its `app` group is installed by
-   default, so the cron keeps its dependencies.
+Run `sync_repos.sh`. The `app` group is one of read_datagolf's default groups,
+so `uv sync` keeps the cron's dependencies. A read_datagolf merge reaches
+`snapshot_feed.py` only after dk_results bumps its pinned tag.
 
 ### Git access on the Pi
 
