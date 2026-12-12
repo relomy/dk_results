@@ -9,22 +9,20 @@ Host names, users and secrets are deliberately not in this repo. Paths below
 are relative to the checkouts on the Pi; `<dk_results>` and `<read_datagolf>`
 stand for the two checkout directories.
 
-> **Maintainer to confirm:** the log locations in the table below and the deploy
-> steps are not recorded anywhere in the repo. Each `TBC` marks a value that
-> must be confirmed with the maintainer before this page is relied on.
-
 ## Scheduled jobs
 
-All jobs are cron entries on the one Pi. Each runs with its own checkout's
-virtualenv interpreter, `.venv/bin/python`. The Schedule column gives the
-crontab minute field; the hour, day, month and weekday fields are `*`.
+All jobs are cron entries on the one Pi. Each entry exports `DISPLAY=:0`,
+changes into its checkout and runs the script with that checkout's virtualenv
+interpreter, `.venv/bin/python`. The Schedule column gives the crontab minute
+field; the hour, day, month and weekday fields are `*`. `<desktop>` is the
+directory that holds both checkouts, and `YYYY-MM` is the current month.
 
 | Job | Checkout | Schedule | Minute field | Log |
 |---|---|---|---|---|
-| `snapshot_feed.py` | `<dk_results>` | every 5 min | `1-59/5` | TBC |
-| `read_datagolf.py` | `<read_datagolf>` | every 20 min | `4-59/20` | TBC |
-| `update_contests.py` | `<dk_results>` | every 10 min | `2-59/10` | TBC |
-| `find_new_double_ups.py` | `<dk_results>` | every 10 min | `3-59/10` | TBC |
+| `snapshot_feed.py` | `<dk_results>` | every 5 min | `1-59/5` | `<dk_results>/logs/snapshot_feed.log` |
+| `read_datagolf.py` | `<read_datagolf>` | every 20 min | `4-59/20` | `<desktop>/YYYY-MM_datagolf.log` |
+| `update_contests.py` | `<dk_results>` | every 10 min | `2-59/10` | `<desktop>/YYYY-MM_update_contests.log` |
+| `find_new_double_ups.py` | `<dk_results>` | every 10 min | `3-59/10` | `<desktop>/YYYY-MM_dubs.log` |
 
 `db_main.py` is commented out in the crontab and does not run.
 
@@ -45,28 +43,12 @@ What each job does:
 Every entry point logs through `dk_results.logging.configure_logging`, which
 writes to stderr with the format `%(asctime)s %(levelname)s [%(name)s] %(message)s`.
 On the Pi the default level is `DEBUG` (set by `DK_PLATFORM=pi`), and
-`LOG_LEVEL` overrides it. The cron entries must redirect that output to the
-log locations in the table above; how they do so is TBC.
+`LOG_LEVEL` overrides it. Each cron entry appends stdout and stderr to its log
+in the table above (`>> <log> 2>&1`). The monthly logs start a new file each
+month.
 
 The discord bot writes its own file, `logs/discord_bot.log` under the checkout,
 unless `DISCORD_LOG_FILE` is set.
-
-### Live golf skip reasons (pending)
-
-Live golf is not on `main` yet, so this section describes the intended
-behaviour from relomy/dk_results#359 and must be checked against the code when
-it lands. The reasons live golf was left out of a snapshot are written to the
-feed's log, not to the snapshot. Intended reasons:
-
-- DataGolf fetch failed or hit the time limit (about 5 seconds, no retries).
-- Fewer than half the DraftKings golfers matched. Both event names are logged,
-  and live golf is dropped for that snapshot.
-- Each unmatched golfer, so that a **Name correction** can be written.
-
-To read them, run the feed's log through a filter for the live golf logger
-name, or search for the reason text, and compare the two event names in the
-same run. Unmatched golfers are an ordinary log line, not a failure: the
-dashboard prod check does not fail on them.
 
 ## Deploying a change to the Pi
 
@@ -98,6 +80,4 @@ itself.
 ## Verifying a deploy
 
 After the Pi pulls a change that touches the snapshot, the next
-`snapshot_feed.py` run should log `feed uploaded keys=...`. During a golf
-event, the uploaded golf rows should carry `live_golf`. The live smoke test is
-described in relomy/dk_results#359.
+`snapshot_feed.py` run should log `feed uploaded keys=...` in its log.
