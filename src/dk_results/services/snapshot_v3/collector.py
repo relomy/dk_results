@@ -1,4 +1,4 @@
-"""Raw single-contest collector for snapshot v3."""
+"""Single-contest collector for snapshot v3."""
 
 from __future__ import annotations
 

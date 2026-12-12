@@ -203,6 +203,10 @@ The collect step of the snapshot pipeline: resolves one contest and gathers its 
 Everything the **Snapshot collector** hands to build for one contest: the frozen `SourceBundle`, each fact under one name and in published units (cents, UTC). Module: `services/snapshot_v3/bundle.py`; it is assembled in `source_bundle.py`.
 _Avoid_: raw bundle, collected bundle.
 
+**`build_sport_payload`**:
+The build step of the snapshot pipeline: `build_sport_payload(bundle, generated_at)` turns one **Source bundle** into its sport's section of the **Snapshot artifact**, running every derive step. The pipeline calls it once per sport. Module: `services/snapshot_v3/builder.py`; the derive steps are in `derive.py`.
+_Avoid_: calling derive steps from the pipeline.
+
 **`SnapshotSources`**:
 Everything the **Snapshot collector** reads from outside, passed to `collect_snapshot` as one frozen value: the DraftKings and contest DB ports, a `now` clock, the salary directory, the VIP list and the **Live golf** source. Omitted, the collector builds today's production sources (`production_sources`), with no Live golf. Tests pass fakes and values here; the standings parser and VIP lineup fetcher still run for real. Module: `services/snapshot_v3/ports.py`.
 _Avoid_: patching collector module globals (`SALARY_DIR`, `load_vips`, the internal collect function).

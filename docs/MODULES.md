@@ -81,10 +81,12 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   `source_bundle.assemble_source_bundle` is the one step that maps what was read
   to `SourceBundle` fields, in published units; it owns **ownership remaining**,
   **field remaining**, standings truncation, Live golf and VIP normalization.
+  `vip_normalize.py` reads the fetched `VipLineup` attributes and gives pool,
+  VIP slot and top-remaining rows their `player_key`.
 - **Source bundle:** `bundle.py` holds the frozen `SourceBundle` the collector
   returns: contest identity is required, every other section defaults to empty.
-  `to_legacy_dict` is a temporary converter to the dict derive still reads
-  (relomy/dk_results#348).
+  The builder and derive read its attributes; its rows are the published row
+  shapes.
 - **Sport payload:** `builder.build_sport_payload(bundle, generated_at)` turns
   one `SourceBundle` into its sport payload. It runs every derive step in
   `derive.py`, so the pipeline calls only it for each sport.

@@ -1,7 +1,7 @@
 """Pure builders for snapshot-v3 collection sections.
 
 Each function turns a parsed ``ContestStandings`` (plus already-derived VIP/payout
-lookups) into one section of the raw source snapshot. They are deliberately free
+lookups) into one section of the source bundle. They are deliberately free
 of IO so the collector's orchestration can stay a readable top-to-bottom pipeline
 and each section can be unit-tested in isolation.
 """
