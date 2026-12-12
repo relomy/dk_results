@@ -1,7 +1,5 @@
 """Live golf through ``collect_snapshot``: a fake field on ``SnapshotSources``, exact rows and log lines."""
 
-from collections.abc import Callable
-from dataclasses import replace
 from functools import partial
 
 import pytest
@@ -10,40 +8,15 @@ from read_datagolf.live import LIVE_URL, LiveField, fetch_live_field
 from urllib3 import HTTPConnectionPool
 from urllib3.exceptions import ReadTimeoutError
 
-from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import pipeline
-from dk_results.services.snapshot_v3.collector import collect_snapshot, production_sources
+from dk_results.services.snapshot_v3.collector import production_sources
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from tests.services.live_golf_payload import golfer_record, live_golf_body, live_golf_field, live_golf_payload
 
 _AS_OF = "2026-10-04T11:56:30Z"
 _LOGGER = "dk_results.services.snapshot_v3.live_golf"
-_ROW = ContestRow(
-    dk_id=321,
-    name="PGA $20 Double Up",
-    draft_group=8,
-    positions_paid=1,
-    start_date="2026-10-04T08:00:00",
-    entry_fee=25,
-    entries=2,
-)
-
-
-@pytest.fixture
-def collect_golf(make_dk, make_contest_db, make_sources, salary_row) -> Callable[..., dict]:
-    """``collect_golf(names, live_golf=...)``: the collected bundle of a golf pool of ``names``."""
-
-    def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> dict:
-        dk = make_dk(
-            salary_rows=[
-                salary_row(name, "", "Synthetic Invitational", str(100 + index), pos="G")
-                for index, name in enumerate(names)
-            ]
-        )
-        sources = replace(make_sources(dk, make_contest_db(by_id=_ROW)), live_golf=live_golf)
-        return collect_snapshot(sport=sport, contest_id=321, sources=sources).bundle
-
-    return collect
+# The chances of a ``golfer_record``'s default probabilities, with no cut in play.
+_CHANCES = {"win_pct": 10.0, "top5_pct": 30.0, "top10_pct": 50.0, "top20_pct": 70.0}
 
 
 def _serving(field: LiveField) -> LiveGolfSource:
@@ -99,7 +72,7 @@ def test_a_leaderboard_field_datagolf_has_nothing_usable_for_is_omitted(collect_
     bundle = collect_golf(["Viktor Hovland"], live_golf=_serving(field))
 
     assert _live_golf_by_name(bundle) == {
-        "Viktor Hovland": {"as_of": _AS_OF, "matched_by": "exact", "dg_id": 10005, **expected}
+        "Viktor Hovland": {"as_of": _AS_OF, "matched_by": "exact", "dg_id": 10005, **_CHANCES, **expected}
     }
 
 
@@ -116,6 +89,7 @@ def test_a_match_needs_no_dg_id(collect_golf) -> None:
         "score_to_par": -9,
         "today": -4.0,
         "thru": "F",
+        **_CHANCES,
     }
 
 
@@ -290,5 +264,6 @@ def test_an_exactly_matched_golfer_carries_the_leaderboard_state(collect_golf) -
             "score_to_par": -7,
             "today": -3.0,
             "thru": "14",
+            **_CHANCES,
         }
     }

@@ -236,7 +236,7 @@ _Avoid_: validation error (those block publishing).
 ### Live golf
 
 **Live golf**:
-DataGolf's in-tournament state for one golfer: leaderboard position, score to par, today's score, holes completed (or tee time before starting), and make-cut probability, stamped with DataGolf's update time.
+DataGolf's in-tournament state for one golfer: leaderboard position, score to par, today's score, holes completed (or tee time before starting), and make-cut, win and top-N (5, 10, 20) chances, stamped with DataGolf's update time.
 _Avoid_: "DataGolf data", "DG stats" (too vague; DataGolf also publishes projections and ownership, which are not Live golf).
 
 **Golfer match**:

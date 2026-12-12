@@ -8,11 +8,11 @@ from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.names import PADDED_NAME_MESSAGE, is_padded
-from dk_results.services.snapshot_v3.models.numbers import FiniteFloat
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, Percentage
 
 
 class LiveGolf(ContractModel):
-    """DataGolf's Live golf for one golfer: the in-tournament leaderboard state of a Golfer match."""
+    """DataGolf's Live golf for one golfer: the in-tournament leaderboard state and chances of a Golfer match."""
 
     as_of: StrictStr = Field(description="DataGolf's update time, ISO 8601 UTC.")
     matched_by: Literal["exact", "correction", "fuzzy"] = Field(description="How the Golfer match was made.")
@@ -23,6 +23,11 @@ class LiveGolf(ContractModel):
     today: FiniteFloat = omittable("Today's score to par.")
     thru: StrictStr = omittable('Holes completed today as sent: "F", "9".')
     tee_time: StrictStr = omittable("Tee time as sent, for a golfer who has not started; never with thru.")
+    make_cut_pct: Percentage = omittable("Chance of making the cut; only while a cut is in play.")
+    win_pct: Percentage = omittable("Chance of winning.")
+    top5_pct: Percentage = omittable("Chance of a top-5 finish.")
+    top10_pct: Percentage = omittable("Chance of a top-10 finish.")
+    top20_pct: Percentage = omittable("Chance of a top-20 finish.")
 
 
 class SportPlayer(LooseSection):

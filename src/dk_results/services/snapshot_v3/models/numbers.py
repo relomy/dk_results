@@ -11,4 +11,7 @@ FiniteFloat = Annotated[float, Strict(), Field(allow_inf_nan=False)]
 
 NonNegativeFloat = Annotated[float, Strict(), Field(allow_inf_nan=False, ge=0)]
 
+Percentage = Annotated[float, Strict(), Field(allow_inf_nan=False, ge=0, le=100)]
+"""Percentage points of a share or a probability: 0 to 100."""
+
 NonEmptyStr = Annotated[StrictStr, StringConstraints(min_length=1)]
