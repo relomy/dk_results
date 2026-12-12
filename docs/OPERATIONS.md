@@ -1,0 +1,83 @@
+# Operations: the Raspberry Pi
+
+What runs on the Pi, how often, where each job logs, and how a merged change
+gets there. The design of the snapshot feed is in
+[ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md); this page is the
+runbook.
+
+Host names, users and secrets are deliberately not in this repo. Paths below
+are relative to the checkouts on the Pi; `<dk_results>` and `<read_datagolf>`
+stand for the two checkout directories.
+
+## Scheduled jobs
+
+All jobs are cron entries on the one Pi. Each entry exports `DISPLAY=:0`,
+changes into its checkout and runs the script with that checkout's virtualenv
+interpreter, `.venv/bin/python`. The Schedule column gives the crontab minute
+field; the hour, day, month and weekday fields are `*`. `<desktop>` is the
+directory that holds both checkouts, and `YYYY-MM` is the current month.
+
+| Job | Checkout | Schedule | Minute field | Log |
+|---|---|---|---|---|
+| `snapshot_feed.py` | `<dk_results>` | every 5 min | `1-59/5` | `<dk_results>/logs/snapshot_feed.log` |
+| `read_datagolf.py` | `<read_datagolf>` | every 20 min | `4-59/20` | `<desktop>/YYYY-MM_datagolf.log` |
+| `update_contests.py` | `<dk_results>` | every 10 min | `2-59/10` | `<desktop>/YYYY-MM_update_contests.log` |
+| `find_new_double_ups.py` | `<dk_results>` | every 10 min | `3-59/10` | `<desktop>/YYYY-MM_dubs.log` |
+
+`db_main.py` is commented out in the crontab and does not run.
+
+What each job does:
+
+- **`snapshot_feed.py`** builds the multi-sport snapshot, publishes
+  `latest.json` and the day manifest, and loads them into the R2 bucket. A run
+  with no live contests leaves the existing pointer unchanged. See
+  [ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md) and the README's
+  Snapshot Feed section.
+- **`read_datagolf.py`** is the sheet cron in the `read_datagolf` checkout. It
+  updates the `GOLF` sheet and keeps its own dependencies.
+- **`update_contests.py`** and **`find_new_double_ups.py`** are the contest
+  update and new double-up jobs in dk_results.
+
+## Where logs go
+
+Every entry point logs through `dk_results.logging.configure_logging`, which
+writes to stderr with the format `%(asctime)s %(levelname)s [%(name)s] %(message)s`.
+On the Pi the default level is `DEBUG` (set by `DK_PLATFORM=pi`), and
+`LOG_LEVEL` overrides it. Each cron entry appends stdout and stderr to its log
+in the table above (`>> <log> 2>&1`). The monthly logs start a new file each
+month.
+
+The discord bot writes its own file, `logs/discord_bot.log` under the checkout,
+unless `DISCORD_LOG_FILE` is set.
+
+## Deploying a change to the Pi
+
+The Pi runs code from checkouts. Merging to `main` does nothing on the Pi by
+itself.
+
+### After a dk_results merge that changes the snapshot
+
+1. Confirm the dashboard PR that pins the new producer has been merged and
+   deployed first. Otherwise the dashboard prod check can fail on unread fields.
+   Deploy order is in the parent spec, relomy/dk_results#359, "Rollout and
+   integration".
+2. In the `<dk_results>` checkout: `git pull`, then `uv sync`. `uv sync`
+   fetches `read_datagolf` at its pinned release tag.
+
+### After a read_datagolf merge
+
+1. In the `<read_datagolf>` checkout: `git pull`.
+2. Run `uv sync` only if its lockfile changed. Its `app` group is installed by
+   default, so the cron keeps its dependencies.
+
+### Git access on the Pi
+
+- `read_datagolf` is a public repository. No new git access is needed for it.
+- `dfs-common` is a private git dependency, fetched over HTTPS by `uv sync`.
+  Access is already set up on the Pi. If `uv sync` fails with a git
+  authentication error, follow [`TESTING.md`](TESTING.md#dfs-common-is-a-git-dependency).
+
+## Verifying a deploy
+
+After the Pi pulls a change that touches the snapshot, the next
+`snapshot_feed.py` run should log `feed uploaded keys=...` in its log.
