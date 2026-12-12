@@ -34,9 +34,9 @@ test = [
 quality = [
     "complexity-ratchet",
     "mutmut",
-    "ruff",
-    "ty",
-    "xenon",
+    "ruff==0.17.6",
+    "ty==1.3.0",
+    "xenon==0.9.3",
 ]
 
 [tool.uv]
@@ -55,6 +55,9 @@ build-backend = "setuptools.build_meta"
 [tool.ty.terminal]
 error-on-warning = true
 
+[tool.ty.src]
+exclude = []
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
@@ -67,13 +70,15 @@ pythonpath = ["src", "."]
 
 [tool.ruff]
 line-length = 120
-target-version = "py313"
 extend-exclude = ["build"]
 
 [tool.ruff.lint]
-# Adds to Ruff's default rules. F, E4, E7 and E9 are listed so every rule enforced before the
-# switch from `select` stays enforced if a Ruff release narrows the defaults (0.16 did).
-extend-select = ["F", "E4", "E7", "E9", "E501", "I", "G", "LOG", "C90", "UP", "B", "C4", "PIE", "RET", "RUF", "PT", "SIM", "TRY400", "TRY002", "ASYNC", "PLE", "PGH", "TID", "T10", "FLY", "S113", "PLR0402", "PLR1711", "PLR1722", "PLR5501", "PLW1510", "A001", "RSE102", "PYI041", "FURB110", "FURB157", "PLC0206"]
+# py-standard: Ruff's default rules, plus these families in full
+extend-select = [
+    "E4", "E7", "E9", "F", "I", "C90", "UP", "B",
+    # dk_results' own rules, on top of the base
+    "E501", "G", "LOG", "C4", "PIE", "RET", "RUF", "PT", "SIM", "TRY400", "TRY002", "ASYNC", "PLE", "PGH", "TID", "T10", "FLY", "S113", "PLR0402", "PLR1711", "PLR1722", "PLR5501", "PLW1510", "A001", "RSE102", "PYI041", "FURB110", "FURB157", "PLC0206",
+]
 # Style preferences.
 ignore = ["SIM105", "SIM108"]
 
