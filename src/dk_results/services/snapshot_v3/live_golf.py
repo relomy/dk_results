@@ -10,7 +10,7 @@ import logging
 import math
 from collections.abc import Callable
 from functools import partial
-from typing import Any
+from typing import Any, Protocol
 
 import requests
 from read_datagolf.live import GolferMatch, LiveField, LiveGolfer, fetch_live_field, match_golfers
@@ -22,6 +22,12 @@ FETCH_TIMEOUT_SECONDS = 5
 MIN_MATCH_RATE = 0.5
 
 logger = logging.getLogger(__name__)
+
+
+class HttpSession(Protocol):
+    """The DataGolf HTTP edge: what read_datagolf calls on the session it is given."""
+
+    def get(self, url: str, *, params: Any = None, timeout: float) -> requests.Response: ...
 
 
 class LiveGolfSource:
@@ -83,7 +89,7 @@ class LiveGolfSource:
         return {"distribution": distribution, "as_of": to_utc_iso(field.as_of)} if distribution else None
 
 
-def production_live_golf(*, session: Any | None = None) -> LiveGolfSource:
+def production_live_golf(*, session: HttpSession | None = None) -> LiveGolfSource:
     """A build's source over the real DataGolf, with a short time limit and no retries.
 
     ``session`` is the HTTP session to fetch with; None opens one per fetch.

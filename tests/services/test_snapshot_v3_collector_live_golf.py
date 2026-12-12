@@ -292,12 +292,12 @@ def test_a_build_opens_its_sources_once_and_every_golf_sport_shares_one_fetch(ma
         return live_golf_field(golfer_record("Rahm, Jon", 10003))
 
     @contextmanager
-    def open_sources(*, live_golf):
+    def open_sources():
         events.append("open")
-        yield make_golf_sources(["Jon Rahm"], live_golf=live_golf)
+        yield make_golf_sources(["Jon Rahm"], live_golf=LiveGolfSource(fetch))
         events.append("close")
 
-    build = partial(build_snapshot_v3_envelope, open_sources=open_sources, new_live_golf=lambda: LiveGolfSource(fetch))
+    build = partial(build_snapshot_v3_envelope, open_sources=open_sources)
 
     first = build({"GOLF": 321, "PGAShowdown": 321})
     build({"GOLF": 321})
