@@ -23,15 +23,13 @@ def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports() 
         collector=_fake_collect,
     )
 
+    stamp = "2026-03-01T12:34:56Z"
+    sports = envelope["sports"]
     assert envelope["schema_version"] == 3
-    assert envelope["snapshot_at"] == "2026-03-01T12:34:56Z"
-    assert envelope["generated_at"] == "2026-03-01T12:34:56Z"
-    assert list(envelope["sports"].keys()) == ["golf", "nba"]
+    assert envelope["snapshot_at"] == stamp
+    assert envelope["generated_at"] == sports["golf"]["updated_at"] == sports["nba"]["updated_at"] == stamp
+    assert list(sports.keys()) == ["golf", "nba"]
     assert collect_calls == [("GOLF", 187937165, 42), ("NBA", 188080404, 42)]
-    assert [(sport, payload["updated_at"]) for sport, payload in envelope["sports"].items()] == [
-        ("golf", "2026-03-01T12:34:56Z"),
-        ("nba", "2026-03-01T12:34:56Z"),
-    ]
 
 
 def test_build_snapshot_v3_envelope_raises_on_validation_errors() -> None:

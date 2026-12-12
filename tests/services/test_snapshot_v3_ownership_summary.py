@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
+from dk_results.services.snapshot_v3.builder import build_sport_payload
 from dk_results.services.snapshot_v3.bundle import SourceBundle
-from dk_results.services.snapshot_v3.derive import derive_ownership_summary
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from dk_results.services.snapshot_v3.validate import validate_v3_envelope
 from tests.services.conftest import live_bundle
@@ -168,10 +168,9 @@ class TestPartialSummary:
             "is_locked": True,
         }
 
-        # A locked slot with a player key fails validation, so this one asks derive directly.
-        summary = derive_ownership_summary({"players": players, "vip_lineups": [_vip("v1", locked)]})
-        assert summary is not None
-        row = summary["per_vip"][0]
+        # A locked slot with a player key fails validation, so this one stops at build_sport_payload.
+        payload = build_sport_payload(_bundle(players, [_vip("v1", locked)]), GENERATED_AT)
+        row = payload["contests"][0]["metrics"]["ownership_summary"]["per_vip"][0]
 
         assert row["is_partial"] is True
         assert row["total_ownership_pct"] == 0.0

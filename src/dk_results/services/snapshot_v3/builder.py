@@ -130,8 +130,6 @@ def build_sport_payload(bundle: SourceBundle, generated_at: str) -> dict[str, An
     """One contest's ``SourceBundle`` to its sport payload, running every derive step."""
     # Derive still reads the dict bundle (relomy/dk_results#348).
     contest = _build_contest(bundle, to_legacy_dict(bundle), generated_at)
-    contest_id = str(contest.get("contest_id") or "")
-    contest_key = str(contest.get("contest_key") or "")
 
     return {
         **live_cut_field(None if bundle.live_cut is None else dict(bundle.live_cut)),
@@ -139,8 +137,8 @@ def build_sport_payload(bundle: SourceBundle, generated_at: str) -> dict[str, An
         "updated_at": generated_at,
         "players": _rows(bundle.players),
         "primary_contest": {
-            "contest_id": contest_id,
-            "contest_key": contest_key,
+            "contest_id": bundle.contest_id,
+            "contest_key": contest["contest_key"] or "",
             "selection_reason": dict(bundle.selection_reason),
             "selected_at": generated_at,
         },
