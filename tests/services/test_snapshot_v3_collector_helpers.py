@@ -8,6 +8,7 @@ from dk_results.services.snapshot_v3.source_bundle import (
     _build_vip_points_by_entry,
     _compute_ownership_remaining_total,
 )
+from dk_results.vip_lineups import VipLineup
 
 
 def test_fetch_leaderboard_payouts_maps_entries(make_dk) -> None:
@@ -45,12 +46,16 @@ def test_fetch_leaderboard_payouts_returns_empty_when_payload_not_dict(make_dk) 
     assert _fetch_leaderboard_payouts(make_dk(leaderboard=None), 5) == {}
 
 
-def test_build_vip_points_prefers_rows_then_falls_back_to_vip_list() -> None:
-    rows = [{"vip_entry_key": "e1", "pts": "12.5"}, {"entry_key": "e2", "pts": None}]
+def _lineup(entry_key: str, pts: float | str) -> VipLineup:
+    return VipLineup(user=entry_key, rank="1", pts=pts, pmr="0", entry_key=entry_key, total_salary=0)
+
+
+def test_build_vip_points_prefers_lineups_then_falls_back_to_vip_list() -> None:
+    lineups = [_lineup("e1", 12.5), _lineup("e2", "")]
     vips = [SimpleNamespace(player_id="e1", pts="99"), SimpleNamespace(player_id="e3", pts="4.0")]
 
-    # e1 comes from the lineup row (list value ignored), e2 is dropped (no points), e3 backfills.
-    assert _build_vip_points_by_entry(rows, vips) == {"e1": 12.5, "e3": 4.0}
+    # e1 comes from the lineup (list value ignored), e2 is dropped (no points), e3 backfills.
+    assert _build_vip_points_by_entry(lineups, vips) == {"e1": 12.5, "e3": 4.0}
 
 
 def test_compute_ownership_remaining_total_averages_non_null() -> None:

@@ -26,7 +26,6 @@ from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.normalize import money_to_cents, to_float, to_positions_paid, to_utc_iso
 from dk_results.services.snapshot_v3.vip_normalize import (
     _build_unique_name_to_player_key_from_vip_lineups,
-    _merge_unique_name_to_player_keys,
     _normalize_players,
     _normalize_top_remaining_players,
     _normalize_vip_lineup_rows,
@@ -34,15 +33,10 @@ from dk_results.services.snapshot_v3.vip_normalize import (
 from dk_results.vip_lineups import VipLineup, scorecard_facts_by_draftable_id
 
 
-def _build_vip_points_by_entry(
-    vip_lineup_rows: list[dict[str, Any]],
-    vip_list: list[Any],
-) -> dict[str, float | None]:
-    """Map entry key to VIP points, preferring lineup rows then falling back to the VIP list."""
+def _build_vip_points_by_entry(vip_lineups: list[VipLineup], vip_list: list[Any]) -> dict[str, float | None]:
+    """Map entry key to VIP points, preferring lineups then falling back to the VIP list."""
     vip_points_by_entry: dict[str, float | None] = {
-        str(row.get("vip_entry_key") or row.get("entry_key")): to_float(row.get("pts"))
-        for row in vip_lineup_rows
-        if (row.get("vip_entry_key") or row.get("entry_key")) not in (None, "") and to_float(row.get("pts")) is not None
+        lineup.entry_key: points for lineup in vip_lineups if (points := to_float(lineup.pts)) is not None
     }
     for vip in vip_list:
         if vip.player_id not in (None, "") and str(vip.player_id) not in vip_points_by_entry:
@@ -144,23 +138,20 @@ def assemble_source_bundle(
     contest = resolved.contest
     state = _normalize_contest_state(contest.contest_state, contest.contest_completed)
     completed_at = _completed_at_for(contest, state)
-    # The VIP points lookup and VIP normalization work on dict rows.
-    vip_rows = [lineup.to_dict() for lineup in vip_lineups]
     metrics = _build_source_metrics(
         results,
         leaderboard_payout_by_entry=leaderboard_payout_by_entry,
         vip_lookup={vip.name for vip in results.vip_list},
-        vip_points_by_entry=_build_vip_points_by_entry(vip_rows, results.vip_list),
+        vip_points_by_entry=_build_vip_points_by_entry(vip_lineups, results.vip_list),
         matchups=matchups,
         scorecard_facts=scorecard_facts_by_draftable_id(vip_lineups),
         standings_limit=standings_limit,
     )
     players, live_cut = _add_live_golf(metrics["players"], sport_cls, live_golf)
     players, player_keys = _normalize_players(players, sport)
-    vip_rows = _normalize_vip_lineup_rows(vip_rows, metrics["standings"], sport, player_keys)
-    player_keys = _merge_unique_name_to_player_keys(
-        player_keys, _build_unique_name_to_player_key_from_vip_lineups(vip_rows)
-    )
+    vip_rows = _normalize_vip_lineup_rows(vip_lineups, sport, player_keys)
+    # A name the pool cannot settle can still take the one key the VIP slots give it.
+    player_keys = {**_build_unique_name_to_player_key_from_vip_lineups(vip_rows), **player_keys}
     return SourceBundle(
         sport=sport,
         contest_id=str(contest.dk_id),

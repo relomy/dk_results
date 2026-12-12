@@ -11,6 +11,9 @@ from zoneinfo import ZoneInfo
 from dk_results.analytics.game_status import is_locked_slot
 
 
+LOCKED_PLAYER_NAME = "LOCKED 🔒"
+
+
 def is_locked_snapshot_slot(slot: Any) -> bool:
     """Recognize explicit domain locks and the exact legacy snapshot sentinel."""
     if is_locked_slot(slot):
@@ -18,7 +21,7 @@ def is_locked_snapshot_slot(slot: Any) -> bool:
     if not isinstance(slot, Mapping):
         return False
     name = str(slot.get("player_name") or slot.get("name") or "")
-    return name == "LOCKED 🔒"
+    return name == LOCKED_PLAYER_NAME
 
 
 def to_utc_iso(value: datetime.datetime | str | None) -> str | None:
@@ -139,45 +142,12 @@ _LIVE_STATUS_MARKERS = ("in progress", "live", "q1", "q2", "q3", "q4", "ot", "th
 _FINAL_STATUS_MARKERS = ("final", "complete", "completed", "postponed", "canceled", "cancelled")
 
 
-def _minutes_remaining_says_live(slot: dict[str, Any]) -> bool | None:
-    for key in ("time_remaining_minutes", "timeRemaining", "timeStatus", "time_remaining_display"):
-        minutes = to_float(slot.get(key))
-        if minutes is not None:
-            return minutes > 0
-    return None
-
-
-def _status_text_says_live(status_text: str) -> bool | None:
-    if any(marker in status_text for marker in _FINAL_STATUS_MARKERS):
+def is_live_time_status(time_status: str) -> bool:
+    """Whether a Scorecard's ``timeRemaining``, minutes left or status text, says the player is live."""
+    minutes = to_float(time_status)
+    if minutes is not None:
+        return minutes > 0
+    text = time_status.strip().lower()
+    if any(marker in text for marker in _FINAL_STATUS_MARKERS):
         return False
-    if any(marker in status_text for marker in _LIVE_STATUS_MARKERS):
-        return True
-    if ":" in status_text:
-        return True
-    return None
-
-
-def is_live_from_slot(slot: dict[str, Any]) -> bool:
-    raw_is_live = slot.get("is_live")
-    if isinstance(raw_is_live, bool):
-        return raw_is_live
-
-    by_minutes = _minutes_remaining_says_live(slot)
-    if by_minutes is not None:
-        return by_minutes
-
-    text_candidates = [
-        slot.get("timeStatus"),
-        slot.get("time_remaining_display"),
-        slot.get("timeRemaining"),
-        slot.get("game_status"),
-        slot.get("status"),
-    ]
-    for raw_text in text_candidates:
-        status_text = str(raw_text or "").strip().lower()
-        if not status_text or status_text in {"-", "--"}:
-            continue
-        by_text = _status_text_says_live(status_text)
-        if by_text is not None:
-            return by_text
-    return False
+    return ":" in text or any(marker in text for marker in _LIVE_STATUS_MARKERS)

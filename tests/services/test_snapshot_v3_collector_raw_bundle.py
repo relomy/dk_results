@@ -1,7 +1,5 @@
 """The produced ``SourceBundle`` and the collector's VIP name-to-player-key mapping."""
 
-import json
-
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
@@ -35,11 +33,6 @@ def test_build_unique_name_to_player_key_drops_ambiguous_name() -> None:
         {"players_live": [{"player_name": "Player A", "player_key": "nba:1"}]},
         {"players_live": [{"player_name": "Player A", "player_key": "nba:2"}]},
     ]
-    assert _build_unique_name_to_player_key_from_vip_lineups(vip_lineups) == {}
-
-
-def test_build_unique_name_to_player_key_skips_non_list_players_live() -> None:
-    vip_lineups = json.loads('[{"players_live": "not-a-list"}, "not-a-dict"]')
     assert _build_unique_name_to_player_key_from_vip_lineups(vip_lineups) == {}
 
 

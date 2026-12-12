@@ -4,7 +4,7 @@ import pytest
 
 from dk_results.services.snapshot_v3 import pipeline
 from dk_results.services.snapshot_v3.normalize import (
-    is_live_from_slot,
+    is_live_time_status,
     normalize_name,
     slug,
     to_float,
@@ -38,35 +38,21 @@ def test_normalize_name_and_slug() -> None:
     assert slug("  LeBron James  ") == "lebron-james"
 
 
-def test_is_live_from_slot_handles_numeric_and_text_status() -> None:
-    assert is_live_from_slot({"time_remaining_minutes": 12}) is True
-    assert is_live_from_slot({"timeStatus": "In Progress"}) is True
-    assert is_live_from_slot({"timeStatus": "Final"}) is False
-
-
-def test_is_live_from_slot_bool_is_live_short_circuits() -> None:
-    assert is_live_from_slot({"is_live": True, "timeStatus": "Final"}) is True
-    assert is_live_from_slot({"is_live": False, "timeStatus": "In Progress"}) is False
-
-
-def test_is_live_from_slot_zero_minutes_is_not_live() -> None:
-    assert is_live_from_slot({"timeRemaining": 0}) is False
-
-
-def test_is_live_from_slot_skips_dash_placeholder_then_checks_next_candidate() -> None:
-    assert is_live_from_slot({"timeStatus": "--", "game_status": "Q2"}) is True
-
-
-def test_is_live_from_slot_colon_time_format_is_live() -> None:
-    assert is_live_from_slot({"status": "2:15"}) is True
-
-
-def test_is_live_from_slot_unknown_text_defaults_to_not_live() -> None:
-    assert is_live_from_slot({"status": "scheduled"}) is False
-
-
-def test_is_live_from_slot_empty_slot_defaults_to_not_live() -> None:
-    assert is_live_from_slot({}) is False
+@pytest.mark.parametrize(
+    ("time_status", "expected"),
+    [
+        ("12", True),
+        ("0", False),
+        ("In Progress", True),
+        ("Final", False),
+        ("2:15", True),
+        ("scheduled", False),
+        ("--", False),
+        ("", False),
+    ],
+)
+def test_is_live_time_status_reads_minutes_or_status_text(time_status, expected) -> None:
+    assert is_live_time_status(time_status) is expected
 
 
 def test_pipeline_exports_default_standings_limit() -> None:
