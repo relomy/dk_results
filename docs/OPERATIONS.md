@@ -61,10 +61,12 @@ is missing, and it carries no `presence_warnings` for it. The reason is only in
 | `live golf omitted: time limit (<error>)` | WARNING | Every golfer: DataGolf did not connect or answer within 5 seconds. |
 | `live golf omitted: HTTP failure (<error>)` | WARNING | Every golfer: the request failed, such as a connection error or a 4xx or 5xx status. |
 | `live golf omitted: parse failure (<error>)` | WARNING | Every golfer: the response was not the expected payload. If it repeats, DataGolf has changed shape. |
-| `live golf omitted for golfer=<name>: no DataGolf match` | INFO | That golfer: no single DataGolf golfer has the same normalized name. `<name>` is the DraftKings name. |
+| `live golf omitted: match rate below 50% (<matched> of <total> golfers, <rate>%; DraftKings event=<name>; DataGolf event=<name>)` | WARNING | Every golfer of that golf sport payload: under half of its pool matched, so DataGolf is taken to be serving a different tournament. Compare the two event names; if they are the same tournament, the names stopped matching. |
+| `live golf omitted for golfer=<name>: no DataGolf match` | INFO | That golfer: no exact, Name correction or fuzzy match. `<name>` is the DraftKings name. To add a Name correction, add it in `read_datagolf`, release a tag and bump the pin here. |
 
-A fetch failure is logged once per snapshot build, with its traceback. An
-unmatched golfer is logged once per golf sport payload.
+A fetch failure is logged once per snapshot build, with its traceback. A low
+match rate is logged once per golf sport payload, as is each unmatched golfer,
+also when the match rate is low.
 
 ## Deploying a change to the Pi
 

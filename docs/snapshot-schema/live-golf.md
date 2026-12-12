@@ -11,14 +11,15 @@ the Breaking changes log. Terms (**Live golf**, **Golfer match**) are defined in
 One optional object on a golf pool row: DataGolf's in-tournament state for that
 golfer. It is present only on a row of a golf sport payload (`GOLF`, `PGAMain`,
 `PGAWeekend`, `PGAShowdown`, `WeekendGolf`) whose golfer matches a DataGolf
-golfer, and only when the DataGolf fetch succeeded.
+golfer, and only when the DataGolf fetch succeeded and the payload passed the
+[match-rate gate](#match-rate-gate).
 
 | Field | Type | Meaning and omission rule |
 |---|---|---|
 | `as_of` | string, required | DataGolf's update time, ISO 8601 UTC, whole seconds. The same value on every row of a build. |
-| `matched_by` | `exact`, `correction` or `fuzzy`, required | How the Golfer match was made. Only `exact` is emitted today. |
+| `matched_by` | `exact`, `correction` or `fuzzy`, required | How the [Golfer match](#golfer-match) was made. A `fuzzy` match is a guess. |
 | `dg_id` | integer, optional | DataGolf's golfer id, present whenever DataGolf sends it. A match never requires it. |
-| `dg_name` | string, optional | DataGolf's name as sent ("Last, First"). Present exactly when `matched_by` is not `exact`, so not emitted today. |
+| `dg_name` | string, optional | DataGolf's name as sent ("Last, First"). Present exactly when `matched_by` is not `exact`. |
 | `position` | string, optional | Leaderboard position as sent: `"3"`, `"T63"`, `"WD"`. Omitted when empty. |
 | `score_to_par` | number, optional | Total score to par (`-7`). Omitted for `WD`. |
 | `today` | number, optional | Today's score to par. Omitted when not finite (DataGolf sends `NaN`) and for `WD`. |
@@ -29,11 +30,29 @@ Every optional field is omitted, never null.
 
 ## Golfer match
 
-A golfer matches when the DraftKings name and the DataGolf name are equal under
-read_datagolf's name normalization (accents, "Last, First" order, suffixes such
-as Jr and III, and punctuation do not count). A normalized name that two
-DataGolf golfers share matches no one. An unmatched golfer's row has no
-`live_golf`.
+read_datagolf's `match_golfers` pairs the pool's DraftKings names with DataGolf
+golfers, one-to-one, in this order. Names are compared under its normalization:
+accents, "Last, First" order, suffixes such as Jr and III, and punctuation do
+not count.
+
+1. `exact`: the normalized names are equal. A normalized name that two DataGolf
+   golfers share gives no exact match.
+2. `correction`: a **Name correction** in read_datagolf's packaged file covers
+   the DraftKings name. When its golfer is not in DataGolf's field, the golfer
+   is unmatched and is not tried for a fuzzy match.
+3. `fuzzy`: among the golfers left, Jaro-Winkler similarity above 0.85, paired
+   from the highest score down. This can pair one of two golfers who share a
+   name.
+
+An unmatched golfer's row has no `live_golf`. A change to matching or to the
+corrections reaches the snapshot with a new read_datagolf release tag.
+
+## Match-rate gate
+
+When fewer than half of a golf payload's pool rows match, by any `matched_by`,
+DataGolf is taken to be serving a different tournament, and no row of that
+payload carries `live_golf`. Exactly half passes. The producer does not compare
+event names; it logs both.
 
 ## Fetch
 
@@ -46,6 +65,6 @@ out `live_golf` and the snapshot still publishes.
 ## No presence rules
 
 Live golf has no [presence rules](../SNAPSHOT_SCHEMA.md#presence_warnings): an
-unmatched golfer or a DataGolf outage is an expected, external condition, so it
-adds no `presence_warnings`. Why data is missing is only in the producer's log
+unmatched golfer, a DataGolf outage or a different tournament is an expected,
+external condition, so it adds no `presence_warnings`. Why data is missing is only in the producer's log
 ([Live golf skip reasons](../OPERATIONS.md#live-golf-skip-reasons)).

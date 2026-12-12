@@ -98,6 +98,9 @@ def _default_field() -> list[dict[str, Any]]:
         golfer_record("Fleetwood, Tommy", 10007, current_pos="T12", current_score=-4, today=2.0, thru="7"),
         # A field golfer no DraftKings pool row names; "Sahith Theegala" is in the pool and not here.
         golfer_record("Noh, S.Y.", 10008, current_pos="T20", current_score=-2, today=-2.0, thru="F"),
+        # DraftKings names these two "Sam Stevens" (a Name correction) and "Matthew Fitzpatrick" (fuzzy).
+        golfer_record("Stevens, Samuel", 10009, current_pos="T25", current_score=-1, today=1.0, thru="F"),
+        golfer_record("Fitzpatrick, Matt", 10010, current_pos="T30", current_score=0, today=0.0, thru="11"),
     ]
 
 

@@ -92,9 +92,10 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   draftables once to set player `matchup` by draftable ID; a failed read logs
   one warning and omits `matchup`.
 - **Live golf:** `live_golf.py` joins DataGolf's live field onto golf pool rows
-  through read_datagolf (ADR-0021). `LiveGolfSource` fetches at most once and is
-  fail-soft; the pipeline builds one per snapshot build, so every golf sport
-  payload shares it.
+  through read_datagolf (ADR-0021), which makes the **Golfer match**.
+  `LiveGolfSource` fetches at most once and is fail-soft; the pipeline builds one
+  per snapshot build, so every golf sport payload shares it. It owns the 50%
+  match-rate gate, applied to each golf payload's pool.
 - **Validation boundary:** `validate.py` is the interface for blocking
   `validate_v3_envelope` and non-blocking `collect_presence_warnings`. It
   dispatches to `validate_shape.py`, `validate_metrics.py`, `validate_values.py`,

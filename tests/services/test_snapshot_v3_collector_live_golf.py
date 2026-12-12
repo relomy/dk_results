@@ -1,4 +1,4 @@
-"""Live golf through ``collect_snapshot``: a fake field on ``SnapshotSources``, exact rows and log lines."""
+"""Live golf through ``collect_snapshot``: a fake field on ``SnapshotSources``, matched rows and log lines."""
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -36,7 +36,7 @@ def collect_golf(make_dk, make_contest_db, make_sources, salary_row) -> Callable
     def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> dict:
         dk = make_dk(
             salary_rows=[
-                salary_row(name, "", "Synthetic Invitational", str(100 + index), pos="G")
+                salary_row(name, "", "Masters Tournament", str(100 + index), pos="G")
                 for index, name in enumerate(names)
             ]
         )
@@ -134,25 +134,91 @@ def test_names_are_compared_under_read_datagolfs_normalization(collect_golf, dk_
     assert _live_golf_by_name(bundle)[dk_name]["matched_by"] == "exact"
 
 
+def test_a_golfer_paired_by_a_name_correction_carries_datagolfs_name(collect_golf, caplog) -> None:
+    field = live_golf_field(golfer_record("Stevens, Samuel", 10001))
+
+    bundle = collect_golf(["Sam Stevens"], live_golf=_serving(field))
+
+    state = _live_golf_by_name(bundle)["Sam Stevens"]
+    assert (state["matched_by"], state["dg_name"], state["dg_id"]) == ("correction", "Stevens, Samuel", 10001)
+    assert _live_golf_log(caplog) == []
+
+
 @pytest.mark.parametrize(
-    ("records", "dk_name"),
+    ("records", "dk_name", "dg_name"),
     [
         pytest.param(
-            [golfer_record("Kim, Tom", 10001), golfer_record("Kim, Tom", 10002)], "Tom Kim", id="name_shared_by_two"
+            [golfer_record("Fitzpatrick, Matt", 10001)], "Matthew Fitzpatrick", "Fitzpatrick, Matt", id="similar"
         ),
-        pytest.param([golfer_record("Fitzpatrick, Matt", 10001)], "Matthew Fitzpatrick", id="only_similar"),
-        pytest.param([golfer_record("Rahm, Jon", 10001)], "Sahith Theegala", id="not_in_the_field"),
+        pytest.param(
+            # A shared name gives no exact match, so read_datagolf pairs one of the two as a guess.
+            [golfer_record("Kim, Tom", 10001), golfer_record("Kim, Tom", 10002)],
+            "Tom Kim",
+            "Kim, Tom",
+            id="name_shared_by_two",
+        ),
     ],
 )
-def test_an_unmatched_golfer_has_no_live_golf_and_is_logged_by_draftkings_name(
-    collect_golf, caplog, records, dk_name
-) -> None:
+def test_a_fuzzy_match_is_marked_and_carries_datagolfs_name(collect_golf, caplog, records, dk_name, dg_name) -> None:
+    field = live_golf_field(*records)
+
+    bundle = collect_golf([dk_name], live_golf=_serving(field))
+
+    state = _live_golf_by_name(bundle)[dk_name]
+    assert (state["matched_by"], state["dg_name"], state["dg_id"]) == ("fuzzy", dg_name, 10001)
+    assert _live_golf_log(caplog) == []
+
+
+def test_an_unmatched_golfer_has_no_live_golf_and_is_logged_by_draftkings_name(collect_golf, caplog) -> None:
     caplog.set_level("INFO", logger=_LOGGER)
+    field = live_golf_field(golfer_record("Rahm, Jon", 10001))
 
-    bundle = collect_golf([dk_name], live_golf=_serving(live_golf_field(*records)))
+    bundle = collect_golf(["Jon Rahm", "Sahith Theegala"], live_golf=_serving(field))
 
-    assert _live_golf_by_name(bundle) == {dk_name: None}
-    assert _live_golf_log(caplog) == [f"live golf omitted for golfer={dk_name}: no DataGolf match"]
+    assert _live_golf_by_name(bundle)["Sahith Theegala"] is None
+    assert _live_golf_log(caplog) == ["live golf omitted for golfer=Sahith Theegala: no DataGolf match"]
+
+
+def _pool_of_100(matched: int) -> tuple[list[str], LiveField]:
+    """100 DraftKings golfers of whom ``matched`` pair: one by correction, one by fuzzy, the rest exactly."""
+    exact = [f"Field Golfer{index}" for index in range(matched - 2)]
+    field = live_golf_field(
+        golfer_record("Stevens, Samuel", 10001),
+        golfer_record("Fitzpatrick, Matt", 10002),
+        *(golfer_record(name, 20000 + index) for index, name in enumerate(exact)),
+    )
+    absent = [f"Absent Entrant{index}" for index in range(100 - matched)]
+    return ["Sam Stevens", "Matthew Fitzpatrick", *exact, *absent], field
+
+
+def _unmatched_lines(names: list[str]) -> list[str]:
+    """The per-golfer lines for ``names``, in pool order."""
+    return [f"live golf omitted for golfer={name}: no DataGolf match" for name in sorted(names)]
+
+
+def test_a_pool_matching_under_half_carries_no_live_golf_and_logs_both_event_names(collect_golf, caplog) -> None:
+    caplog.set_level("INFO", logger=_LOGGER)
+    names, field = _pool_of_100(matched=49)
+
+    bundle = collect_golf(names, live_golf=_serving(field))
+
+    gate_line = (
+        "live golf omitted: match rate below 50% (49 of 100 golfers, 49.0%; "
+        "DraftKings event=Masters Tournament; DataGolf event=Synthetic Invitational)"
+    )
+    assert list(_live_golf_by_name(bundle).values()) == [None] * 100
+    assert _live_golf_log(caplog) == [*_unmatched_lines(names[49:]), gate_line]
+
+
+def test_a_pool_matching_half_keeps_live_golf(collect_golf, caplog) -> None:
+    caplog.set_level("INFO", logger=_LOGGER)
+    names, field = _pool_of_100(matched=50)
+
+    bundle = collect_golf(names, live_golf=_serving(field))
+
+    matched_by = [state["matched_by"] for state in _live_golf_by_name(bundle).values() if state]
+    assert sorted(matched_by) == ["correction", *["exact"] * 48, "fuzzy"]
+    assert _live_golf_log(caplog) == _unmatched_lines(names[50:])
 
 
 class _DataGolfSession:

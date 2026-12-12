@@ -1,7 +1,7 @@
 """Live golf: DataGolf's in-tournament state joined onto golf pool rows.
 
 read_datagolf owns fetching, parsing, name normalization and the Golfer match. This module owns what
-the snapshot contract emits for a match.
+the snapshot contract emits for a match, and the match-rate gate.
 """
 
 from __future__ import annotations
@@ -13,12 +13,13 @@ from functools import partial
 from typing import Any
 
 import requests
-from read_datagolf.live import LiveField, LiveGolfer, fetch_live_field, match_golfers
+from read_datagolf.live import GolferMatch, LiveField, LiveGolfer, fetch_live_field, match_golfers
 from urllib3.exceptions import ReadTimeoutError
 
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
 
 FETCH_TIMEOUT_SECONDS = 5
+MIN_MATCH_RATE = 0.5
 
 logger = logging.getLogger(__name__)
 
@@ -47,21 +48,24 @@ class LiveGolfSource:
         return self._field
 
     def add_to(self, players: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """The pool rows, each exactly matched golfer's with its ``live_golf``."""
+        """One golf payload's pool rows, each matched golfer's with its ``live_golf``.
+
+        Every row is left without when too few golfers match (``_below_match_gate``).
+        """
         field = self._live_field()
         if field is None:
             return players
-        matches = match_golfers([row["name"] for row in players], field, corrections=())
-        as_of = to_utc_iso(field.as_of)
-        rows: list[dict[str, Any]] = []
+        matches = match_golfers([row["name"] for row in players], field)
         for row in players:
-            match = matches[row["name"]]
-            if match is None or match.matched_by != "exact":
+            if matches[row["name"]] is None:
                 logger.info("live golf omitted for golfer=%s: no DataGolf match", row["name"].strip())
-                rows.append(row)
-                continue
-            rows.append({**row, "live_golf": {"as_of": as_of, "matched_by": "exact", **_leaderboard(match.golfer)}})
-        return rows
+        if _below_match_gate(players, matches, field):
+            return players
+        as_of = to_utc_iso(field.as_of)
+        return [
+            {**row, "live_golf": _live_golf(match, as_of)} if (match := matches[row["name"]]) else row
+            for row in players
+        ]
 
 
 def production_live_golf() -> LiveGolfSource:
@@ -76,6 +80,32 @@ def _failure_reason(exc: Exception) -> str:
     if isinstance(exc, requests.RequestException):
         return "HTTP failure"
     return "parse failure"
+
+
+def _below_match_gate(players: list[dict[str, Any]], matches: dict[str, GolferMatch | None], field: LiveField) -> bool:
+    """Whether so few of the pool's golfers match that DataGolf must be serving a different tournament.
+
+    Logs both event names when so; a golf row's ``game_status`` is the DraftKings one.
+    """
+    matched = sum(matches[row["name"]] is not None for row in players)
+    if matched >= MIN_MATCH_RATE * len(players):
+        return False
+    logger.warning(
+        "live golf omitted: match rate below %.0f%% (%d of %d golfers, %.1f%%; DraftKings event=%s; DataGolf event=%s)",
+        100 * MIN_MATCH_RATE,
+        matched,
+        len(players),
+        100 * matched / len(players),
+        players[0].get("game_status"),
+        field.event_name,
+    )
+    return True
+
+
+def _live_golf(match: GolferMatch, as_of: str | None) -> dict[str, Any]:
+    """The row's ``live_golf``; DataGolf's name shows what a match that is not exact paired."""
+    dg_name = {} if match.matched_by == "exact" else {"dg_name": match.golfer.name}
+    return {"as_of": as_of, "matched_by": match.matched_by, **dg_name, **_leaderboard(match.golfer)}
 
 
 def _leaderboard(golfer: LiveGolfer) -> dict[str, Any]:

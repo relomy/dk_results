@@ -174,7 +174,7 @@ The remaining sections live in `docs/snapshot-schema/`:
 - [Players and VIPs](snapshot-schema/players-and-vips.md): Scorecard fields on
   `players[]`, VIP lineup rows and slots, and `ownership_summary`.
 - [Live golf](snapshot-schema/live-golf.md): `players[].live_golf`, a golfer's
-  DataGolf leaderboard state.
+  DataGolf leaderboard state, how golfers are matched and when it is left out.
 
 ## `presence_warnings`
 

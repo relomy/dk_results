@@ -347,6 +347,54 @@
           "salary":7600,
           "team":"",
           "value":0.0
+        },
+        {
+          "fantasy_points":0.0,
+          "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10009,
+            "dg_name":"Stevens, Samuel",
+            "matched_by":"correction",
+            "position":"T25",
+            "score_to_par":-1,
+            "thru":"F",
+            "today":1.0
+          },
+          "name":"Sam Stevens",
+          "ownership_pct":4.0,
+          "player_key":"golf:sam-stevens",
+          "position":"G",
+          "roster_positions":[
+            "G"
+          ],
+          "salary":7200,
+          "team":"",
+          "value":0.0
+        },
+        {
+          "fantasy_points":0.0,
+          "game_status":"Masters Tournament",
+          "live_golf":{
+            "as_of":"2026-10-04T11:56:30Z",
+            "dg_id":10010,
+            "dg_name":"Fitzpatrick, Matt",
+            "matched_by":"fuzzy",
+            "position":"T30",
+            "score_to_par":0,
+            "thru":"11",
+            "today":0.0
+          },
+          "name":"Matthew Fitzpatrick",
+          "ownership_pct":3.5,
+          "player_key":"golf:matthew-fitzpatrick",
+          "position":"G",
+          "roster_positions":[
+            "G"
+          ],
+          "salary":7000,
+          "team":"",
+          "value":0.0
         }
       ],
       "primary_contest":{

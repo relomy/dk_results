@@ -114,7 +114,15 @@ def test_golf_golden_carries_live_golf_for_every_golfer_but_the_unmatched_one() 
     live_golf = {player["name"]: player.get("live_golf") for player in payload["players"]}
 
     assert [name for name, state in live_golf.items() if state is None] == ["Sahith Theegala"]
-    assert {state["matched_by"] for state in live_golf.values() if state} == {"exact"}
+    not_exact = {
+        name: (state["matched_by"], state["dg_name"])
+        for name, state in live_golf.items()
+        if state and (state["matched_by"] != "exact" or "dg_name" in state)
+    }
+    assert not_exact == {
+        "Sam Stevens": ("correction", "Stevens, Samuel"),
+        "Matthew Fitzpatrick": ("fuzzy", "Fitzpatrick, Matt"),
+    }
     assert live_golf["Viktor Hovland"] == {
         "as_of": "2026-10-04T11:56:30Z",
         "dg_id": 10005,

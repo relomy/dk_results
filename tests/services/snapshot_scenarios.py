@@ -68,7 +68,8 @@ def _golf_player_key(name: str) -> str:
 def _golf_bundle() -> dict[str, Any]:
     """Golf: every player's status is the tournament name, so the sport has no Game status.
 
-    Live golf is joined from the synthetic DataGolf field, which does not list "Sahith Theegala".
+    Live golf is joined from the synthetic DataGolf field, which does not list "Sahith Theegala". It
+    pairs "Sam Stevens" by Name correction and "Matthew Fitzpatrick" by fuzzy similarity.
     """
     tournament = "Masters Tournament"
     field = [
@@ -80,6 +81,8 @@ def _golf_bundle() -> dict[str, Any]:
         ("Collin Morikawa", 8800, 9.0),
         ("Tommy Fleetwood", 8200, 7.5),
         ("Sahith Theegala", 7600, 5.0),
+        ("Sam Stevens", 7200, 4.0),
+        ("Matthew Fitzpatrick", 7000, 3.5),
     ]
     players = [
         {
