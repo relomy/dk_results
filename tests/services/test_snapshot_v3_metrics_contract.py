@@ -1,18 +1,21 @@
 """The contest metrics contract checked through the envelope pipeline.
 
-A fake collector returns a hand-built bundle; the real derive, builder, model
+A fake collector returns a typed bundle; the real derive, builder, model
 check and hand-written validator run, and assertions read the emitted envelope.
 """
 
 from __future__ import annotations
 
-from copy import deepcopy
+from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
+from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
+from tests.services.conftest import live_bundle
 
 GENERATED_AT = "2026-10-04T12:00:00Z"
 
@@ -29,59 +32,31 @@ def _player(name: str, status: str) -> dict[str, Any]:
     }
 
 
-def _bundle(
-    sport: str = "NBA",
-    *,
-    cash_line: dict[str, Any] | None = None,
-    positions_paid: int | None = None,
-    **ownership: Any,
-) -> dict[str, Any]:
-    return {
-        "sport": sport,
-        "contest": {
-            "contest_id": "900",
-            "name": f"{sport} Contest",
-            "sport": sport.lower(),
-            "start_time_utc": "2026-10-04T00:00:00Z",
-            "state": "live",
-            "entry_fee": 10,
-            "prize_pool": 1000,
-            "max_entries": 100,
-            **({"positions_paid": positions_paid} if positions_paid is not None else {}),
-        },
-        "selected_contest_id": "900",
-        "selection_reason": {"mode": "explicit_id"},
-        "players": [_player("A", "In Progress"), _player("B", "LAL@BOS 07:30PM ET")],
-        "ownership": dict(ownership),
-        "standings": [],
-        "vip_lineups": [],
-        "train_clusters": [],
-        "cash_line": cash_line if cash_line is not None else {},
-    }
+def _bundle(sport: str = "NBA", **overrides: Any) -> SourceBundle:
+    players = [_player("A", "In Progress"), _player("B", "LAL@BOS 07:30PM ET")]
+    return replace(live_bundle(sport=sport.lower(), players=players), **overrides)
 
 
-def _build(bundle: dict[str, Any]) -> dict[str, Any]:
+def _build(bundle: SourceBundle) -> dict[str, Any]:
     return build_snapshot_v3_envelope(
-        {bundle["sport"]: 900},
+        {bundle.sport.upper(): 900},
         generated_at=GENERATED_AT,
-        collector=lambda **_: deepcopy(bundle),
+        collector=lambda **_: bundle,
     )
 
 
-def _non_cashing_bundle(users_not_cashing: int, *, positions_paid: int | None, sport: str = "NBA") -> dict[str, Any]:
+def _non_cashing_bundle(users_not_cashing: int, *, positions_paid: int | None, sport: str = "NBA") -> SourceBundle:
     return _bundle(
         sport,
-        cash_line=PAID_60,
+        **PAID_60,
         positions_paid=positions_paid,
         non_cashing_user_count=users_not_cashing,
         non_cashing_avg_pmr=120.0,
-        non_cashing_top_remaining_players=[
-            {"player_name": "A", "player_key": "x:a", "ownership_remaining_pct": 62.5},
-        ],
+        top_remaining_players=[{"player_name": "A", "player_key": "x:a", "ownership_remaining_pct": 62.5}],
     )
 
 
-PAID_60 = {"cutoff_type": "positions_paid", "rank": 60, "points": 250.5}
+PAID_60: dict[str, Any] = {"cash_rank": 60, "cash_points": 250.5}
 
 
 class TestNonCashingCannotExceedEntriesMinusPositionsPaid:
@@ -121,8 +96,7 @@ class TestNonCashingCannotExceedEntriesMinusPositionsPaid:
 
     @pytest.mark.parametrize("value", [0, -5, "60", True])
     def test_malformed_positions_paid_is_not_emitted(self, value: Any) -> None:
-        bundle = _non_cashing_bundle(40, positions_paid=None)
-        bundle["contest"]["positions_paid"] = value
+        bundle = replace(_non_cashing_bundle(40, positions_paid=None), positions_paid=value)
 
         envelope = _build(bundle)
 
@@ -130,34 +104,22 @@ class TestNonCashingCannotExceedEntriesMinusPositionsPaid:
         assert _contest(envelope).get("positions_paid") == expected
 
 
-def _rich_bundle(sport: str = "NBA") -> dict[str, Any]:
-    bundle = _bundle(
+def _rich_bundle(sport: str = "NBA") -> SourceBundle:
+    slot = {"slot": "UTIL", "player_name": "A", "player_key": "x:a", "salary": 5000, "is_live": True}
+    vip = {"vip_entry_key": "v1", "entry_key": "e1", "display_name": "VIP", "rank": 55, "points": 260.5}
+    return _bundle(
         sport,
-        cash_line=PAID_60,
+        **PAID_60,
         positions_paid=60,
         non_cashing_user_count=40,
         non_cashing_avg_pmr=120.0,
-        non_cashing_top_remaining_players=[
-            {"player_name": "A", "player_key": "x:a", "ownership_remaining_pct": 62.5},
-        ],
+        top_remaining_players=[{"player_name": "A", "player_key": "x:a", "ownership_remaining_pct": 62.5}],
         avg_salary_per_player_remaining=6000.0,
         field_remaining_pct=55.0,
         field_remaining_is_partial=False,
         vip_remaining_by_entry_key={"e1": 50.0},
+        vip_lineups=[{**vip, "players_live": [slot]}],
     )
-    bundle["vip_lineups"] = [
-        {
-            "vip_entry_key": "v1",
-            "entry_key": "e1",
-            "display_name": "VIP",
-            "rank": 55,
-            "points": 260.5,
-            "players_live": [
-                {"slot": "UTIL", "player_name": "A", "player_key": "x:a", "salary": 5000, "is_live": True}
-            ],
-        }
-    ]
-    return bundle
 
 
 def _contest(envelope: dict[str, Any]) -> dict[str, Any]:
@@ -277,20 +239,21 @@ class TestMetricsAreStrictlyTyped:
 
 class TestProducerOmitsWhatItCannotKnow:
     def test_cash_line_with_only_a_rank_omits_the_points_cutoff(self) -> None:
-        envelope = _build(_bundle(cash_line={"cutoff_type": "positions_paid", "rank": 60, "points": None}))
+        envelope = _build(_bundle(cash_rank=60))
 
         assert _contest(envelope)["live_metrics"]["cash_line"] == {"cutoff_type": "rank", "rank_cutoff": 60}
         assert contract_violations(envelope) == []
 
     def test_cash_line_with_only_points_omits_the_rank_cutoff(self) -> None:
-        envelope = _build(_bundle(cash_line={"cutoff_type": "points", "rank": None, "points": 250.5}))
+        # A dict on purpose: SourceBundle has no cutoff type, so no bundle reaches the "points" cutoff.
+        raw = {**to_legacy_dict(_bundle()), "cash_line": {"cutoff_type": "points", "rank": None, "points": 250.5}}
+        envelope = build_snapshot_v3_envelope({"NBA": 900}, generated_at=GENERATED_AT, collector=lambda **_: raw)
 
         assert _contest(envelope)["live_metrics"]["cash_line"] == {"cutoff_type": "points", "points_cutoff": 250.5}
         assert contract_violations(envelope) == []
 
     def test_distance_to_cash_row_omits_identity_a_vip_lacks(self) -> None:
-        bundle = _bundle(cash_line=PAID_60)
-        bundle["vip_lineups"] = [{"vip_entry_key": "v1", "rank": 55, "points": 260.5}]
+        bundle = _bundle(**PAID_60, vip_lineups=[{"vip_entry_key": "v1", "rank": 55, "points": 260.5}])
 
         envelope = _build(bundle)
 
@@ -300,30 +263,32 @@ class TestProducerOmitsWhatItCannotKnow:
         assert contract_violations(envelope) == []
 
 
-def _build_error(bundle: dict[str, Any]) -> str:
+def _build_error(bundle: SourceBundle) -> str:
     with pytest.raises(ValueError, match="Snapshot v3 validation failed: ") as excinfo:
         _build(bundle)
     return str(excinfo.value)
 
 
-def _pad_vip_slot_name(bundle: dict[str, Any]) -> None:
-    bundle["vip_lineups"][0]["players_live"][0]["player_name"] = " A"
+def _with_vip_slot(bundle: SourceBundle, **fields: Any) -> SourceBundle:
+    vip = bundle.vip_lineups[0]
+    return replace(bundle, vip_lineups=[{**vip, "players_live": [{**vip["players_live"][0], **fields}]}])
 
 
-def _pad_sport_player_name(bundle: dict[str, Any]) -> None:
-    bundle["players"][0]["name"] = "A "
+def _pad_vip_slot_name(bundle: SourceBundle) -> SourceBundle:
+    return _with_vip_slot(bundle, player_name=" A")
 
 
-def _pad_top_remaining_player_name(bundle: dict[str, Any]) -> None:
-    bundle["ownership"]["non_cashing_top_remaining_players"][0]["player_name"] = "A\n"
+def _pad_sport_player_name(bundle: SourceBundle) -> SourceBundle:
+    first, *rest = bundle.players
+    return replace(bundle, players=[{**first, "name": "A "}, *rest])
 
 
-def _pad_top_swing_player_name(bundle: dict[str, Any]) -> None:
-    # Swing players come from the non-cashing tally when there is one, else this fallback list.
-    del bundle["ownership"]["non_cashing_top_remaining_players"]
-    bundle["ownership"]["top_remaining_players"] = [
-        {"player_name": " A ", "player_key": "x:a", "ownership_remaining_pct": 62.5}
-    ]
+def _pad_top_remaining_player_name(bundle: SourceBundle) -> SourceBundle:
+    return replace(bundle, top_remaining_players=[{**bundle.top_remaining_players[0], "player_name": "A\n"}])
+
+
+def _pad_top_swing_player_name(bundle: SourceBundle) -> SourceBundle:
+    return replace(bundle, top_remaining_players=[{**bundle.top_remaining_players[0], "player_name": " A "}])
 
 
 class TestEveryEmittedPlayerNameIsTrimmed:
@@ -343,11 +308,8 @@ class TestEveryEmittedPlayerNameIsTrimmed:
         ],
         ids=["vip_slot", "players", "top_remaining_players", "top_swing_players"],
     )
-    def test_padded_name_fails_the_build(self, pad: Any, location: str) -> None:
-        bundle = _rich_bundle()
-        pad(bundle)
-
-        message = _build_error(bundle)
+    def test_padded_name_fails_the_build(self, pad: Callable[[SourceBundle], SourceBundle], location: str) -> None:
+        message = _build_error(pad(_rich_bundle()))
 
         assert f"{location}: " in message
         assert "must not have leading or trailing whitespace" in message
@@ -356,9 +318,6 @@ class TestEveryEmittedPlayerNameIsTrimmed:
         assert contract_violations(_build(_rich_bundle())) == []
 
     def test_vip_slot_needs_a_roster_position(self) -> None:
-        bundle = _rich_bundle()
-        bundle["vip_lineups"][0]["players_live"][0]["slot"] = ""
-
-        message = _build_error(bundle)
+        message = _build_error(_with_vip_slot(_rich_bundle(), slot=""))
 
         assert "sports.nba.contests[0].vip_lineups[0].players_live[0].slot: " in message
