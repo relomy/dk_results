@@ -143,8 +143,9 @@ _CLUSTER = {
 }
 
 
-def test_each_section_of_a_bundle_reaches_the_payload() -> None:
-    bundle = live_bundle(
+def _full_bundle() -> SourceBundle:
+    """A completed contest with every optional section filled, one VIP holding one player."""
+    return live_bundle(
         state="completed",
         completed_at="2026-10-05T04:12:30Z",
         positions_paid=10,
@@ -164,7 +165,9 @@ def test_each_section_of_a_bundle_reaches_the_payload() -> None:
         non_cashing_avg_pmr=12.345,
     )
 
-    contest = _payload(bundle)["contests"][0]
+
+def test_each_section_of_a_bundle_reaches_the_contest() -> None:
+    contest = _payload(_full_bundle())["contests"][0]
 
     assert (contest["completed_at"], contest["positions_paid"]) == ("2026-10-05T04:12:30Z", 10)
     assert contest["standings"] == [_STANDING]
@@ -176,7 +179,11 @@ def test_each_section_of_a_bundle_reaches_the_payload() -> None:
         "avg_salary_per_player_remaining": 6543.22,
         "updated_at": _GENERATED_AT,
     }
-    metrics = contest["metrics"]
+
+
+def test_the_bundles_figures_reach_the_derived_metrics() -> None:
+    metrics = _payload(_full_bundle())["contests"][0]["metrics"]
+
     assert metrics["non_cashing"] == {
         "users_not_cashing": 40,
         "avg_pmr_remaining": 12.35,
@@ -185,14 +192,17 @@ def test_each_section_of_a_bundle_reaches_the_payload() -> None:
     assert metrics["distance_to_cash"]["per_vip"] == [
         {"vip_entry_key": "e1", "entry_key": "e1", "display_name": "vip", "points_delta": 20.5, "rank_delta": 9}
     ]
-    assert metrics["threat"]["top_swing_players"] == [
+    threat = metrics["threat"]
+    assert threat["top_swing_players"] == [
         {"player_key": "nba:a", "player_name": "A", "vip_count": 1, "ownership_remaining_pct": 75.0}
     ]
-    assert (metrics["threat"]["field_remaining_pct"], metrics["threat"]["field_remaining_is_partial"]) == (50.0, True)
-    assert [
-        (row["vip_remaining_pct"], row["uniqueness_delta_pct"], row["is_partial"])
-        for row in metrics["threat"]["vip_vs_field_leverage"]
-    ] == [(40.0, 10.0, True)]
+    assert (threat["field_remaining_pct"], threat["field_remaining_is_partial"]) == (50.0, True)
+    (leverage,) = threat["vip_vs_field_leverage"]
+    assert (leverage["vip_remaining_pct"], leverage["uniqueness_delta_pct"], leverage["is_partial"]) == (
+        40.0,
+        10.0,
+        True,
+    )
 
 
 def test_a_golf_bundles_cut_distribution_reaches_the_payload() -> None:

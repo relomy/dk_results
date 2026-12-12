@@ -140,11 +140,11 @@ def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(mak
     bundle = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
 
     assert (bundle.contest_id, bundle.name, bundle.start_time) == ("999", "FromDetail", "2026-01-02T20:00:00Z")
-    assert dk.draftables_requests == [9]  # the detail's draft group
-    assert bundle.positions_paid is None  # empty payout summary
-    assert bundle.prize_pool_cents == 100000  # first non-blank prize key
+    # No paid positions from an empty payout summary; the prize pool is the first non-blank prize key.
+    assert (bundle.positions_paid, bundle.prize_pool_cents) == (None, 100000)
     assert (bundle.max_entries, bundle.max_entries_per_user, bundle.state) == (50, 3, "live")
-    assert bundle.selection_reason["selected_from_candidate_count"] == 0
+    # The draftables read names the detail's draft group.
+    assert (dk.draftables_requests, bundle.selection_reason["selected_from_candidate_count"]) == ([9], 0)
 
 
 def test_contest_detail_with_no_prize_or_per_user_keys_leaves_them_none(make_sources, make_dk) -> None:

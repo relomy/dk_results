@@ -140,8 +140,8 @@ def test_contest_detail_fallback_turns_empty_prize_pool_and_per_user_limit_into_
         "positions_paid": 5,
     }
     assert dk.draftables_requests == [9]
-    assert bundle.selection_reason["criteria"] == {"contest_id": "999"}
-    assert bundle.selection_reason["selected_from_candidate_count"] == 0
+    reason = bundle.selection_reason
+    assert (reason["criteria"], reason["selected_from_candidate_count"]) == ({"contest_id": "999"}, 0)
 
 
 def test_live_selection_picks_the_first_candidate_and_reads_the_candidates_in_selection_order(make_dk) -> None:
