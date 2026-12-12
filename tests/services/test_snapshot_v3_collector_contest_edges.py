@@ -97,7 +97,7 @@ def test_contest_state_is_normalized_from_the_db_row(
 def test_sources_without_a_db_never_open_the_configured_one(monkeypatch, tmp_path, make_dk) -> None:
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
     sources = SnapshotSources(
-        dk=make_dk(), contest_db=None, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=[]
+        dk=make_dk(), contest_db=None, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=()
     )
 
     with pytest.raises(RuntimeError, match="Contest DB unavailable for primary live selection"):

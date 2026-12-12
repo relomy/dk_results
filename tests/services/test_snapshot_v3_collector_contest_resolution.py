@@ -21,7 +21,7 @@ _CANDIDATES = [
 def _collect(tmp_path, *, dk, contest_db, contest_id):
     """``collect_snapshot`` with the DraftKings and contest DB edges passed as sources."""
     sources = SnapshotSources(
-        dk=dk, contest_db=contest_db, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=[]
+        dk=dk, contest_db=contest_db, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=()
     )
     return collect_snapshot(sport="NBA", contest_id=contest_id, sources=sources).bundle
 

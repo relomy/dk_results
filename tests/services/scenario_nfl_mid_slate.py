@@ -311,7 +311,7 @@ def _nfl_mid_slate_bundle() -> dict[str, Any]:
             contest_db=_FakeContestDB(by_id=row),
             now=lambda: _NFL_NOW,
             salary_dir=Path(salary_dir),
-            vips=list(_NFL_VIPS),
+            vips=tuple(_NFL_VIPS),
         )
         return collect_snapshot(
             sport="NFL", contest_id=300400, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources

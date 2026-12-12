@@ -188,7 +188,7 @@ def production_sources(
             contest_db=contest_db,
             now=_system_now,
             salary_dir=Path(SALARY_DIR),
-            vips=load_vips(),
+            vips=tuple(load_vips()),
             live_golf=live_golf,
         )
     finally:
@@ -281,13 +281,13 @@ def _collect_from_sources(
         salary_path=salary_path,
         standings_rows=standings_rows,
         positions_paid=resolved.contest.positions_paid,
-        vips=sources.vips,
+        vips=list(sources.vips),
     )
 
     vip_entries = build_vip_entries(results.vip_list)
     player_salary_map = {name: player.salary for name, player in results.players.items()}
     vip_lineups, scorecard_facts = _fetch_vip_lineups_for_contest(
-        dk, dk_id, draft_group, sources.vips, vip_entries, player_salary_map
+        dk, dk_id, draft_group, list(sources.vips), vip_entries, player_salary_map
     )
 
     vip_lookup = {vip.name for vip in results.vip_list}

@@ -141,7 +141,7 @@ def make_sources(tmp_path: Path) -> Callable[..., SnapshotSources]:
         vips: Iterable[str] = (),
         now: datetime.datetime = SNAPSHOT_NOW,
     ) -> SnapshotSources:
-        return SnapshotSources(dk=dk, contest_db=contest_db, now=lambda: now, salary_dir=tmp_path, vips=list(vips))
+        return SnapshotSources(dk=dk, contest_db=contest_db, now=lambda: now, salary_dir=tmp_path, vips=tuple(vips))
 
     return build
 
