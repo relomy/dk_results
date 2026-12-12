@@ -9,6 +9,7 @@ import pytest
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3 import collector
+from dk_results.services.snapshot_v3.contest_selection import _summarize_candidates
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 
@@ -19,10 +20,10 @@ _ROW = ContestRow(
 
 def _collect(make_sources, make_dk, *, contest_db, dk=None, contest_id=321):
     dk = dk or make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
-    return collector.collect_snapshot(sport="NBA", contest_id=contest_id, sources=make_sources(dk, contest_db)).bundle
+    return collector.collect_snapshot(sport="NBA", contest_id=contest_id, sources=make_sources(dk, contest_db))
 
 
-def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order(
+def test_primary_live_selection_takes_the_first_candidate_in_selection_order(
     make_sources, make_contest_db, make_dk
 ) -> None:
     # The candidates read's order: priority, fee desc, entries desc, start_date desc (NULL last), dk_id desc.
@@ -34,19 +35,33 @@ def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order
         LiveContestCandidate(7, "fee-high", 50, "2026-01-04T12:00:00", 1, 1),
         LiveContestCandidate(6, "fee-low", 1, "2026-01-04T12:00:00", 900, 1),
     ]
-    db = make_contest_db(by_id=_ROW, candidates=candidates)
 
-    raw = _collect(make_sources, make_dk, contest_db=db, contest_id=None)
+    class _RecordingDB(make_contest_db):
+        requested_id = None
 
+        def get_contest_by_id(self, contest_id):
+            self.requested_id = contest_id
+            return super().get_contest_by_id(contest_id)
+
+    db = _RecordingDB(by_id=_ROW, candidates=candidates)
+
+    bundle = _collect(make_sources, make_dk, contest_db=db, contest_id=None)
+
+    assert db.requested_id == 4
+    reason = bundle.selection_reason
+    assert reason["mode"] == "primary_live"
+    assert reason["criteria"]["sport"] == "NBA"
+    assert reason["criteria"]["keyword"] == collector._sport_choices()["NBA"].keyword
+    assert reason["selected_from_candidate_count"] == 6
+
+    # The bundle carries no candidate summary, so the selection step's read is summarized here.
+    resolved = collector._select_contest(
+        sport_cls=collector._sport_choices()["NBA"], contest_db=db, contest_id=None, dk=make_dk()
+    )
+    summary = _summarize_candidates(resolved.candidates)
     # prio-0-small and tie-a tie on priority, fee and entries; the read's order stands, not dk_id.
-    assert [c["name"] for c in raw["candidates"]] == [
-        "prio-0-big-fee",
-        "prio-0-many",
-        "prio-0-small",
-        "tie-a",
-        "fee-high",
-    ]
-    assert raw["candidates"][0] == {
+    assert [c["name"] for c in summary] == ["prio-0-big-fee", "prio-0-many", "prio-0-small", "tie-a", "fee-high"]
+    assert summary[0] == {
         "contest_id": "4",
         "name": "prio-0-big-fee",
         "entry_fee": 20,
@@ -54,19 +69,14 @@ def test_primary_live_selection_summarizes_the_top_candidates_in_selection_order
         "start_time_utc": "2026-01-04T17:00:00Z",
         "selection_priority": 0,
     }
-    reason = raw["selection_reason"]
-    assert reason["mode"] == "primary_live"
-    assert reason["criteria"]["sport"] == "NBA"
-    assert reason["criteria"]["keyword"] == collector._sport_choices()["NBA"].keyword
-    assert reason["selected_from_candidate_count"] == 6
 
 
 def test_explicit_id_selection_reason_names_only_the_contest_id(make_sources, make_contest_db, make_dk) -> None:
-    raw = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=_ROW))
+    bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=_ROW))
 
-    assert raw["selection_reason"]["mode"] == "explicit_id"
-    assert raw["selection_reason"]["criteria"] == {"contest_id": "321"}
-    assert raw["candidates"] == []
+    assert bundle.selection_reason["mode"] == "explicit_id"
+    assert bundle.selection_reason["criteria"] == {"contest_id": "321"}
+    assert bundle.selection_reason["selected_from_candidate_count"] == 0
 
 
 @pytest.mark.parametrize(
@@ -89,9 +99,9 @@ def test_contest_state_is_normalized_from_the_db_row(
 ) -> None:
     row = replace(_ROW, contest_state=status, contest_completed=completed)
 
-    raw = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
+    bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
 
-    assert raw["contest"]["state"] == expected
+    assert bundle.state == expected
 
 
 def test_sources_without_a_db_never_open_the_configured_one(monkeypatch, tmp_path, make_dk) -> None:
@@ -127,24 +137,14 @@ def test_explicit_id_without_a_db_reads_contest_detail_and_its_fallback_keys(mak
     }
     dk = make_dk(detail=detail, standings_rows=[["header"], ["row"]], leaderboard={})
 
-    raw = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
+    bundle = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
 
-    fields = ("contest_id", "name", "draft_group", "start_time_utc", "positions_paid", "prize_pool")
-    assert {key: raw["contest"][key] for key in fields} == {
-        "contest_id": 999,
-        "name": "FromDetail",
-        "draft_group": 9,
-        "start_time_utc": "2026-01-02T20:00:00Z",
-        "positions_paid": None,  # empty payout summary
-        "prize_pool": 1000,  # first non-blank prize key
-    }
-    limits = ("max_entries", "max_entries_per_user", "state")
-    assert {key: raw["contest"][key] for key in limits} == {
-        "max_entries": 50,
-        "max_entries_per_user": 3,
-        "state": "live",
-    }
-    assert raw["candidates"] == []
+    assert (bundle.contest_id, bundle.name, bundle.start_time) == ("999", "FromDetail", "2026-01-02T20:00:00Z")
+    assert dk.draftables_requests == [9]  # the detail's draft group
+    assert bundle.positions_paid is None  # empty payout summary
+    assert bundle.prize_pool_cents == 100000  # first non-blank prize key
+    assert (bundle.max_entries, bundle.max_entries_per_user, bundle.state) == (50, 3, "live")
+    assert bundle.selection_reason["selected_from_candidate_count"] == 0
 
 
 def test_contest_detail_with_no_prize_or_per_user_keys_leaves_them_none(make_sources, make_dk) -> None:
@@ -154,12 +154,12 @@ def test_contest_detail_with_no_prize_or_per_user_keys_leaves_them_none(make_sou
         leaderboard={},
     )
 
-    raw = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
+    bundle = _collect(make_sources, make_dk, contest_db=None, dk=dk, contest_id=999)
 
-    assert raw["contest"]["name"] == "Bare"
-    assert raw["contest"]["prize_pool"] is None
-    assert raw["contest"]["max_entries_per_user"] is None
-    assert raw["contest"]["state"] is None
+    assert bundle.name == "Bare"
+    assert bundle.prize_pool_cents is None
+    assert bundle.max_entries_per_user is None
+    assert bundle.state is None
 
 
 def test_leaderboard_payouts_skip_rows_without_a_dict_entry_key_or_cash(make_dk) -> None:

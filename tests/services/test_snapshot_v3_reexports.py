@@ -24,7 +24,6 @@ def test_collector_re_exports_field_remaining() -> None:
 
 def test_collector_declares_its_public_names() -> None:
     assert sorted(collector.__all__) == [
-        "CollectedSnapshot",
         "FieldRemaining",
         "collect_raw_bundle",
         "collect_snapshot",

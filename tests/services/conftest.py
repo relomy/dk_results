@@ -222,19 +222,19 @@ def make_golf_sources(make_dk, make_contest_db, make_sources, salary_row) -> Cal
 
 
 @pytest.fixture
-def collect_golf(make_golf_sources) -> Callable[..., dict]:
+def collect_golf(make_golf_sources) -> Callable[..., SourceBundle]:
     """``collect_golf(names, live_golf=...)``: the collected bundle of a golf pool of ``names``."""
 
-    def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> dict:
+    def collect(names: list[str], *, live_golf: LiveGolfSource | None, sport: str = "GOLF") -> SourceBundle:
         sources = make_golf_sources(names, live_golf=live_golf)
-        return collect_snapshot(sport=sport, contest_id=321, sources=sources).bundle
+        return collect_snapshot(sport=sport, contest_id=321, sources=sources)
 
     return collect
 
 
 @pytest.fixture
-def by_name() -> Callable[[list[dict]], dict[str, dict]]:
-    def index(rows: list[dict]) -> dict[str, dict]:
+def by_name() -> Callable[[Sequence[dict]], dict[str, dict]]:
+    def index(rows: Sequence[dict]) -> dict[str, dict]:
         return {row["name"]: row for row in rows}
 
     return index

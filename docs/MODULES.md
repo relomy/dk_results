@@ -74,12 +74,17 @@ surface is `pipeline.build_snapshot_v3_envelope`.
 - **Collection boundary:** `collector.py` owns I/O (DraftKings,
   `ContestDatabase`, salary and standings files) and orchestration. Pure sibling
   modules `contest_selection.py`, `sections.py`, `source_bundle.py`, and
-  `vip_normalize.py` handle contest selection, section construction,
-  source-bundle assembly, and VIP normalization. Contest-selection helpers
-  include the selection reason, candidate summary, fallback `ContestRow`, state
-  normalization, and **Completed at** guard; contest-resolving reads remain in
-  `collector._select_contest`. The source bundle owns **ownership remaining**,
-  **field remaining**, standings truncation, and raw bundle assembly.
+  `vip_normalize.py` handle contest selection, section construction, assembly,
+  and VIP normalization. Contest-selection helpers include the selection reason,
+  fallback `ContestRow`, state normalization, and **Completed at** guard;
+  contest-resolving reads remain in `collector._select_contest`.
+  `source_bundle.assemble_source_bundle` is the one step that maps what was read
+  to `SourceBundle` fields, in published units; it owns **ownership remaining**,
+  **field remaining**, standings truncation, Live golf and VIP normalization.
+- **Source bundle:** `bundle.py` holds the frozen `SourceBundle` the collector
+  returns: contest identity is required, every other section defaults to empty.
+  `to_legacy_dict` is a temporary converter to the dict derive and the builder
+  still read (relomy/dk_results#341); the pipeline applies it.
 - **Collector seam:** `collect_snapshot(..., sources=...)` takes one frozen
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
   `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and
@@ -88,8 +93,7 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   alone opens the contest DB and closes it on exit. The pipeline opens it once
   per build, with a new Live golf source. Tests pass fakes and values there and
   patch no collector module global; the standings parser and VIP lineup fetcher
-  run for real on what the fake DraftKings client serves. The collector returns
-  a frozen `CollectedSnapshot` for derive and build. It reads each sport's
+  run for real on what the fake DraftKings client serves. It reads each sport's
   draftables once to set player `matchup` by draftable ID; a failed read logs
   one warning and omits `matchup`.
 - **Live golf:** `live_golf.py` joins DataGolf's live field onto golf pool rows

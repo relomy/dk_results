@@ -8,7 +8,6 @@ import logging
 import sqlite3
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -22,6 +21,7 @@ from dk_results.draftkings import DraftKings as Draftkings
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contest_selection import (
     CANDIDATE_LIMIT,
@@ -29,41 +29,18 @@ from dk_results.services.snapshot_v3.contest_selection import (
     _ResolvedContest,
 )
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
-from dk_results.services.snapshot_v3.normalize import live_cut_field
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
-from dk_results.services.snapshot_v3.source_bundle import (
-    FieldRemaining,
-    _assemble_source_bundle,
-    _build_source_metrics,
-    _build_vip_points_by_entry,
-)
-from dk_results.services.snapshot_v3.vip_normalize import (
-    _build_unique_name_to_player_key_from_vip_lineups,
-    _merge_unique_name_to_player_keys,
-    _normalize_ownership_top_lists,
-    _normalize_players,
-    _normalize_vip_lineup_rows,
-)
-from dk_results.vip_lineups import build_vip_entries, fetch_vip_lineups, load_vips, scorecard_facts_by_draftable_id
+from dk_results.services.snapshot_v3.source_bundle import FieldRemaining, assemble_source_bundle
+from dk_results.vip_lineups import VipLineup, build_vip_entries, fetch_vip_lineups, load_vips
 
 # FieldRemaining is imported from source_bundle and re-exported: the public name from the original path.
-__all__ = ["CollectedSnapshot", "FieldRemaining", "collect_raw_bundle", "collect_snapshot", "production_sources"]
+__all__ = ["FieldRemaining", "collect_raw_bundle", "collect_snapshot", "production_sources"]
 
 logger = logging.getLogger(__name__)
 
 CONTEST_DIR = str(repo_file("contests"))
 SALARY_DIR = str(repo_file("salary"))
 COOKIES_FILE = str(repo_file("pickled_cookies_works.txt"))
-
-
-@dataclass(frozen=True)
-class CollectedSnapshot:
-    """Normalized collection result crossing into snapshot derivation/building."""
-
-    bundle: dict[str, Any]
-
-    def as_dict(self) -> dict[str, Any]:
-        return dict(self.bundle)
 
 
 def _sport_choices() -> dict[str, type[Sport]]:
@@ -215,11 +192,11 @@ def _fetch_vip_lineups_for_contest(
     vips: list[str],
     vip_entries: dict[str, dict[str, Any]],
     player_salary_map: dict[str, int],
-) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Fetch the VIP lineups as dict rows, plus the pool facts their Scorecards carry by draftable id."""
+) -> list[VipLineup]:
+    """Fetch the VIP lineups; none without a draft group."""
     if not draft_group:
-        return [], {}
-    lineups = fetch_vip_lineups(
+        return []
+    return fetch_vip_lineups(
         int(dk_id),
         int(draft_group),
         dk,
@@ -227,8 +204,6 @@ def _fetch_vip_lineups_for_contest(
         vip_entries=vip_entries,
         player_salary_map=player_salary_map,
     )
-    # The fetcher returns typed VipLineup objects; normalization works on dict rows.
-    return [lineup.to_dict() for lineup in lineups], scorecard_facts_by_draftable_id(lineups)
 
 
 def _parse_contest_standings(
@@ -244,22 +219,13 @@ def _parse_contest_standings(
     return parse_contest_standings(sport_cls, salary_rows, standings_rows, positions_paid=positions_paid, vips=vips)
 
 
-def _add_live_golf(
-    players: list[dict[str, Any]], sport_cls: type[Sport], live_golf: LiveGolfSource | None
-) -> list[dict[str, Any]]:
-    """Golf pool rows with their Live golf; any other sport's rows unchanged, and no DataGolf request."""
-    if live_golf is None or sport_cls.get_draftkings_sport() != "GOLF":
-        return players
-    return live_golf.add_to(players)
-
-
 def _collect_from_sources(
     *,
     sport: str,
     contest_id: int | None,
     standings_limit: int,
     sources: SnapshotSources,
-) -> dict[str, Any]:
+) -> SourceBundle:
     sport_cls = _sport_choices()[sport.upper()]
     dk = sources.dk
     resolved = _select_contest(sport_cls=sport_cls, contest_db=sources.contest_db, contest_id=contest_id, dk=dk)
@@ -286,75 +252,20 @@ def _collect_from_sources(
 
     vip_entries = build_vip_entries(results.vip_list)
     player_salary_map = {name: player.salary for name, player in results.players.items()}
-    vip_lineups, scorecard_facts = _fetch_vip_lineups_for_contest(
+    vip_lineups = _fetch_vip_lineups_for_contest(
         dk, dk_id, draft_group, list(sources.vips), vip_entries, player_salary_map
     )
 
-    vip_lookup = {vip.name for vip in results.vip_list}
-    vip_points_by_entry = _build_vip_points_by_entry(vip_lineups, results.vip_list)
-
-    metrics = _build_source_metrics(
-        results,
-        leaderboard_payout_by_entry=leaderboard_payout_by_entry,
-        vip_lookup=vip_lookup,
-        vip_points_by_entry=vip_points_by_entry,
-        matchups=matchups,
-        scorecard_facts=scorecard_facts,
-        standings_limit=standings_limit,
-    )
-
-    players = _add_live_golf(metrics["players"], sport_cls, sources.live_golf)
-    source_bundle = _assemble_source_bundle(
+    return assemble_source_bundle(
         sport_cls=sport_cls,
         resolved=resolved,
-        dk_id=dk_id,
-        draft_group=draft_group,
-        cash_line=metrics["cash_line"],
+        results=results,
         vip_lineups=vip_lineups,
-        players=players,
-        ownership_remaining_total=metrics["ownership_remaining_total"],
-        field_remaining=metrics["field_remaining"],
-        vip_remaining_by_entry_key=metrics["vip_remaining_by_entry_key"],
-        vip_remaining_is_partial_by_entry_key=metrics["vip_remaining_is_partial_by_entry_key"],
-        avg_salary_per_player_remaining=metrics["avg_salary_per_player_remaining"],
-        non_cashing_user_count=results.non_cashing_users,
-        non_cashing_avg_pmr=results.non_cashing_avg_pmr,
-        watchlist_entries=metrics["watchlist_entries"],
-        top_remaining_players=metrics["top_remaining_players"],
-        train_clusters=metrics["train_clusters"],
-        standings=metrics["standings"],
-        truncation=metrics["truncation"],
+        matchups=matchups,
+        leaderboard_payout_by_entry=leaderboard_payout_by_entry,
+        standings_limit=standings_limit,
+        live_golf=sources.live_golf,
     )
-    live_cut = None if sources.live_golf is None else sources.live_golf.live_cut(players)
-    return {**source_bundle, **live_cut_field(live_cut)}
-
-
-def _build_collected_bundle(
-    raw: dict[str, Any],
-    *,
-    standings: list[dict[str, Any]],
-    players: list[dict[str, Any]],
-    ownership: dict[str, Any],
-    vip_lineups: list[dict[str, Any]],
-    train_clusters: list[dict[str, Any]],
-) -> dict[str, Any]:
-    selection = dict(raw.get("selection") or {})
-    return {
-        "sport": raw.get("sport"),
-        "contest": dict(raw.get("contest") or {}),
-        "selected_contest_id": selection.get("selected_contest_id"),
-        "selection_reason": selection.get("reason"),
-        "candidates": list(raw.get("candidates") or []),
-        "cash_line": dict(raw.get("cash_line") or {}),
-        "players": players,
-        "ownership": ownership,
-        "standings": standings,
-        "vip_lineups": vip_lineups,
-        "train_clusters": train_clusters,
-        "truncation": dict(raw.get("truncation") or {}),
-        "metadata": dict(raw.get("metadata") or {}),
-        **live_cut_field(raw.get("live_cut")),
-    }
 
 
 def collect_snapshot(
@@ -363,44 +274,17 @@ def collect_snapshot(
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     sources: SnapshotSources | None = None,
-) -> CollectedSnapshot:
-    """Collect one contest's normalized bundle from ``sources``.
+) -> SourceBundle:
+    """Collect one contest's ``SourceBundle`` from ``sources``.
 
     None builds today's production sources, which have no Live golf.
     """
     with ExitStack() as stack:
         if sources is None:
             sources = stack.enter_context(production_sources())
-        raw = _collect_from_sources(
+        return _collect_from_sources(
             sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
         )
-
-    standings = list(raw.get("standings") or [])
-    bundle_sport = str(raw.get("sport") or sport)
-    players, unique_name_to_player_key = _normalize_players(list(raw.get("players") or []), bundle_sport)
-    vip_lineups = _normalize_vip_lineup_rows(
-        list(raw.get("vip_lineups") or []),
-        standings,
-        bundle_sport,
-        unique_name_to_player_key,
-    )
-    unique_name_to_player_key = _merge_unique_name_to_player_keys(
-        unique_name_to_player_key,
-        _build_unique_name_to_player_key_from_vip_lineups(vip_lineups),
-    )
-    train_clusters = [cluster for cluster in list(raw.get("train_clusters") or []) if isinstance(cluster, dict)]
-    ownership = _normalize_ownership_top_lists(dict(raw.get("ownership") or {}), unique_name_to_player_key)
-
-    return CollectedSnapshot(
-        bundle=_build_collected_bundle(
-            raw,
-            standings=standings,
-            players=players,
-            ownership=ownership,
-            vip_lineups=vip_lineups,
-            train_clusters=train_clusters,
-        )
-    )
 
 
 def collect_raw_bundle(
@@ -409,6 +293,6 @@ def collect_raw_bundle(
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
 ) -> dict[str, Any]:
-    """Compatibility wrapper returning the normalized bundle mapping."""
+    """Compatibility wrapper returning the bundle as a mapping."""
 
-    return collect_snapshot(sport=sport, contest_id=contest_id, standings_limit=standings_limit).as_dict()
+    return to_legacy_dict(collect_snapshot(sport=sport, contest_id=contest_id, standings_limit=standings_limit))

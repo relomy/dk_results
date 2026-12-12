@@ -84,6 +84,30 @@ def to_int(value: Any) -> int | None:
     return None
 
 
+def money_to_cents(value: Any) -> int | None:
+    """Dollars (a number, or text such as ``"$1,000"``) as whole cents; None when unparseable."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return round(float(value) * 100)
+    if isinstance(value, str):
+        text = value.strip().replace("$", "").replace(",", "")
+        if not text:
+            return None
+        try:
+            return round(float(text) * 100)
+        except ValueError:
+            return None
+    return None
+
+
+def to_positions_paid(value: Any) -> int | None:
+    """The paid-position count when the source carries a usable one, else None."""
+    if isinstance(value, str) and value.strip().isdecimal():
+        value = int(value)
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else None
+
+
 def normalize_name(value: Any) -> str:
     return str(value or "").strip().lower()
 

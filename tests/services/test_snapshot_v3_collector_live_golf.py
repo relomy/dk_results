@@ -9,6 +9,7 @@ from read_datagolf.live import LIVE_URL, LiveField, fetch_live_field
 from urllib3 import HTTPConnectionPool
 from urllib3.exceptions import ReadTimeoutError
 
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource, production_live_golf
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.live_golf_payload import golfer_record, live_golf_body, live_golf_field, live_golf_payload
@@ -23,8 +24,8 @@ def _serving(field: LiveField) -> LiveGolfSource:
     return LiveGolfSource(lambda: field)
 
 
-def _live_golf_by_name(bundle: dict) -> dict:
-    return {row["name"]: row.get("live_golf") for row in bundle["players"]}
+def _live_golf_by_name(bundle: SourceBundle) -> dict:
+    return {row["name"]: row.get("live_golf") for row in bundle.players}
 
 
 def _live_golf_log(caplog) -> list[str]:

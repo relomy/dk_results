@@ -11,7 +11,7 @@ from typing import Any
 from dk_results.domain.sport import get_sport_choices
 from dk_results.services.snapshot_v3.builder import build_sport_payload
 from dk_results.services.snapshot_v3.bundle import SourceBundle, to_legacy_dict
-from dk_results.services.snapshot_v3.collector import CollectedSnapshot, collect_snapshot, production_sources
+from dk_results.services.snapshot_v3.collector import collect_snapshot, production_sources
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contracts import SCHEMA_VERSION
 from dk_results.services.snapshot_v3.derive import (
@@ -52,17 +52,14 @@ def _build_single_sport_payload(
     contest_id: int | None,
     standings_limit: int,
     generated_at: str,
-    collector: Callable[..., dict[str, Any] | SourceBundle | CollectedSnapshot],
+    collector: Callable[..., dict[str, Any] | SourceBundle],
 ) -> dict[str, Any]:
     collected = collector(
         sport=sport,
         contest_id=contest_id,
         standings_limit=standings_limit,
     )
-    if isinstance(collected, SourceBundle):
-        raw_bundle = to_legacy_dict(collected)
-    else:
-        raw_bundle = collected.as_dict() if isinstance(collected, CollectedSnapshot) else collected
+    raw_bundle = to_legacy_dict(collected) if isinstance(collected, SourceBundle) else collected
     derived = {
         "avg_salary_per_player_remaining": derive_avg_salary_per_player_remaining(raw_bundle),
         "distance_to_cash": derive_distance_to_cash(raw_bundle),
@@ -84,7 +81,7 @@ def build_snapshot_v3_envelope(
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     generated_at: str | None = None,
     producer_commit: str | None = None,
-    collector: Callable[..., dict[str, Any] | SourceBundle | CollectedSnapshot] | None = None,
+    collector: Callable[..., dict[str, Any] | SourceBundle] | None = None,
     open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = _production_sources_with_live_golf,
 ) -> dict[str, Any]:
     """Build and validate the envelope for ``selected_contests``.

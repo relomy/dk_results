@@ -11,6 +11,7 @@ from typing import Any
 import requests
 
 from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from tests.services.conftest import _FakeContestDB
@@ -280,7 +281,7 @@ def _nfl_leaderboard() -> dict[str, Any]:
     }
 
 
-def _nfl_mid_slate_bundle() -> dict[str, Any]:
+def _nfl_mid_slate_bundle() -> SourceBundle:
     """NFL Double Up mid-slate through the real collector, with DraftKings and the contest DB stubbed.
 
     Quirks (relomy/dk_results#178, #179): VIPs ranked beyond the 6-row standings cut whose rank and PMR
@@ -313,6 +314,4 @@ def _nfl_mid_slate_bundle() -> dict[str, Any]:
             salary_dir=Path(salary_dir),
             vips=tuple(_NFL_VIPS),
         )
-        return collect_snapshot(
-            sport="NFL", contest_id=300400, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources
-        ).bundle
+        return collect_snapshot(sport="NFL", contest_id=300400, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources)

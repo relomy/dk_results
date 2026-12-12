@@ -5,34 +5,16 @@ from __future__ import annotations
 from typing import Any
 
 from dk_results.services.snapshot_v3.derive import bundle_has_game_status
-from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field
-
-
-def _money_to_cents(value: Any) -> int | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return round(float(value) * 100)
-    if isinstance(value, str):
-        text = value.strip().replace("$", "").replace(",", "")
-        if not text:
-            return None
-        try:
-            return round(float(text) * 100)
-        except ValueError:
-            return None
-    return None
-
-
-def _positions_paid(value: Any) -> int | None:
-    """The paid-position count when the source carries a usable one; omitted otherwise."""
-    if isinstance(value, str) and value.strip().isdecimal():
-        value = int(value)
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else None
+from dk_results.services.snapshot_v3.normalize import (
+    completed_at_field,
+    live_cut_field,
+    money_to_cents,
+    to_positions_paid,
+)
 
 
 def _positions_paid_field(raw_contest: dict[str, Any]) -> dict[str, int]:
-    positions_paid = _positions_paid(raw_contest.get("positions_paid"))
+    positions_paid = to_positions_paid(raw_contest.get("positions_paid"))
     return {} if positions_paid is None else {"positions_paid": positions_paid}
 
 
@@ -74,8 +56,8 @@ def _build_contest_fields(
     fields = _base_contest_fields(raw_bundle, raw_contest, sport, contest_id, contest_key)
     fields.update(
         {
-            "entry_fee_cents": _money_to_cents(raw_contest.get("entry_fee_cents") or raw_contest.get("entry_fee")),
-            "prize_pool_cents": _money_to_cents(raw_contest.get("prize_pool_cents") or raw_contest.get("prize_pool")),
+            "entry_fee_cents": money_to_cents(raw_contest.get("entry_fee_cents") or raw_contest.get("entry_fee")),
+            "prize_pool_cents": money_to_cents(raw_contest.get("prize_pool_cents") or raw_contest.get("prize_pool")),
         }
     )
     fields.update(_positions_paid_field(raw_contest))

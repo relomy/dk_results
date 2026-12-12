@@ -13,6 +13,7 @@ from typing import Any
 
 from read_datagolf.live import LiveField
 
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.live_golf_payload import assumed_cut_in_play_field, live_golf_field
@@ -30,7 +31,7 @@ class Scenario:
     name: str
     sport: str
     contest_id: int | None
-    bundle: Callable[[], dict[str, Any]]
+    bundle: Callable[[], dict[str, Any] | SourceBundle]
 
 
 def build_envelope(scenario: Scenario) -> dict[str, Any]:
@@ -39,7 +40,7 @@ def build_envelope(scenario: Scenario) -> dict[str, Any]:
         {scenario.sport: scenario.contest_id},
         generated_at=GENERATED_AT,
         producer_commit=PRODUCER_COMMIT,
-        collector=lambda **_: deepcopy(scenario.bundle()),
+        collector=lambda **_: scenario.bundle(),
     )
 
 

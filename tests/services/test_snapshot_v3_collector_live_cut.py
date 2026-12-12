@@ -6,6 +6,7 @@ import pytest
 import requests
 from read_datagolf.live import LiveField
 
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from tests.services.live_golf_payload import cut_record, golfer_record, live_golf_field
 
@@ -19,8 +20,8 @@ def _serving(*records: dict[str, Any], **sections: Any) -> LiveGolfSource:
     return LiveGolfSource(lambda: field)
 
 
-def _chances(bundle: dict) -> dict:
-    (row,) = bundle["players"]
+def _chances(bundle: SourceBundle) -> dict:
+    (row,) = bundle.players
     return {key: value for key, value in row["live_golf"].items() if key.endswith("_pct")}
 
 
@@ -80,7 +81,7 @@ def test_the_cut_distribution_is_sorted_by_score_in_percentage_points(collect_go
 
     bundle = collect_golf(["Jon Rahm"], live_golf=live_golf)
 
-    assert bundle["live_cut"] == {
+    assert bundle.live_cut == {
         "distribution": [
             {"score_to_par": -2.0, "pct": 100.0},
             {"score_to_par": 0.0, "pct": 0.0},
@@ -105,7 +106,7 @@ def test_a_cut_entry_without_a_score_and_a_probability_is_dropped(collect_golf) 
 
     bundle = collect_golf(["Jon Rahm"], live_golf=live_golf)
 
-    assert bundle["live_cut"]["distribution"] == [{"score_to_par": -1.0, "pct": 50.0}]
+    assert bundle.live_cut["distribution"] == [{"score_to_par": -1.0, "pct": 50.0}]
 
 
 @pytest.mark.parametrize("cuts", [[], _UNUSABLE_CUTS], ids=["none", "all_unusable"])
@@ -114,7 +115,7 @@ def test_with_no_usable_cut_entry_there_is_no_cut_distribution(collect_golf, cut
 
     bundle = collect_golf(["Jon Rahm"], live_golf=live_golf)
 
-    assert "live_cut" not in bundle
+    assert bundle.live_cut is None
     assert _chances(bundle)["make_cut_pct"] == 80.0
 
 
@@ -124,7 +125,7 @@ def test_with_no_cut_in_play_there_is_no_cut_distribution_and_nothing_is_logged(
 
     bundle = collect_golf(["Jon Rahm"], live_golf=_serving(golfer_record("Rahm, Jon", 10003), cut_info=cut_info))
 
-    assert "live_cut" not in bundle
+    assert bundle.live_cut is None
     assert not [record for record in caplog.records if record.name == _LOGGER]
 
 
@@ -134,7 +135,7 @@ def test_a_failed_fetch_leaves_out_the_cut_distribution(collect_golf) -> None:
 
     bundle = collect_golf(["Jon Rahm"], live_golf=LiveGolfSource(fail))
 
-    assert "live_cut" not in bundle
+    assert bundle.live_cut is None
 
 
 def test_with_no_golfer_matched_the_cut_distribution_is_left_out_too(collect_golf) -> None:
@@ -143,7 +144,7 @@ def test_with_no_golfer_matched_the_cut_distribution_is_left_out_too(collect_gol
 
     bundle = collect_golf(["Sahith Theegala"], live_golf=live_golf)
 
-    assert "live_cut" not in bundle
+    assert bundle.live_cut is None
 
 
 def test_a_pool_matching_under_half_carries_neither_live_golf_nor_cut_distribution(collect_golf) -> None:
@@ -152,8 +153,8 @@ def test_a_pool_matching_under_half_carries_neither_live_golf_nor_cut_distributi
 
     bundle = collect_golf(["Jon Rahm", "Absent Entrant1", "Absent Entrant2"], live_golf=live_golf)
 
-    assert [row for row in bundle["players"] if "live_golf" in row] == []
-    assert "live_cut" not in bundle
+    assert [row for row in bundle.players if "live_golf" in row] == []
+    assert bundle.live_cut is None
 
 
 def test_a_sport_that_is_not_golf_carries_no_cut_distribution(collect_golf) -> None:
@@ -161,4 +162,4 @@ def test_a_sport_that_is_not_golf_carries_no_cut_distribution(collect_golf) -> N
 
     bundle = collect_golf(["Jon Rahm"], live_golf=live_golf, sport="NBA")
 
-    assert "live_cut" not in bundle
+    assert bundle.live_cut is None
