@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -55,7 +56,10 @@ def store(
     memory = _MemoryStore()
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("DK_RESULTS_COMMIT", SHA)
-    monkeypatch.setattr(snapshot_feed, "load_and_apply_settings", lambda: None)
+    # Notifications off: the stale-cookie alert must not send or record anything during the test.
+    monkeypatch.setattr(
+        snapshot_feed, "load_and_apply_settings", lambda: SimpleNamespace(discord_notifications_enabled=False)
+    )
     monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)
     monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: memory))
     monkeypatch.setattr(db_main, "sheet_for_sport", lambda _sport: fake_sheet)

@@ -100,7 +100,12 @@ def _build_snapshot(
 
 
 def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
-    """Best-effort missing/stale-cookie alert; never fails the feed."""
+    """Best-effort missing/stale-cookie alert; never fails the feed.
+
+    With notifications off it does nothing at all, not even open the contests DB (whose schema init writes).
+    """
+    if not notifications_enabled:
+        return
     webhook = os.getenv("DISCORD_WEBHOOK")
     try:
         db_path = str(contests.init_schema(state.contests_db_path()))
