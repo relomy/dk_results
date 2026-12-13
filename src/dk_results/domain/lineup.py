@@ -35,17 +35,18 @@ def normalize_name(name: str) -> str:
     return stripped.strip()
 
 
-def _slot_player(player: Player, position: str, slot_listings: SlotListings | None) -> Player:
+def _slot_player(player: Player, position: str, slot_listings: SlotListings) -> Player:
     """The pool player as held in ``position``, with that slot's salary and draftable ID."""
-    listing = slot_listings.entry(player.name, position) if slot_listings else None
-    draftable_id, salary = listing or (player.draftable_id, player.salary)
-    if position == player.pos and salary == player.salary and draftable_id == player.draftable_id:
+    listing = slot_listings.listing(player.name, position)
+    if listing is None:
+        raise LineupParseError(f"No salary listing for lineup slot {position}: {player.name}")
+    if position == player.pos and listing.salary == player.salary and listing.draftable_id == player.draftable_id:
         return player
     # copy so the sheet shows this slot's label and listing without touching the pool row
     slot_player = copy.deepcopy(player)
     slot_player.pos = position
-    slot_player.salary = salary
-    slot_player.draftable_id = draftable_id
+    slot_player.salary = listing.salary
+    slot_player.draftable_id = listing.draftable_id
     return slot_player
 
 
@@ -53,7 +54,7 @@ def parse_lineup_string(
     sport_obj: Sport | type[Sport],
     players: dict[str, Player],
     lineup_str: str,
-    slot_listings: SlotListings | None = None,
+    slot_listings: SlotListings,
 ) -> list[LineupSlot]:
     """Parse lineup_str and return resolved players and explicit locked slots."""
     player_list: list[LineupSlot] = []
@@ -104,7 +105,7 @@ class Lineup:
         sport_obj: Sport | type[Sport],
         players: dict[str, Player],
         lineup_str: str,
-        slot_listings: SlotListings | None = None,
+        slot_listings: SlotListings,
     ) -> None:
         self.sport_obj = sport_obj
         self.players = players

@@ -17,7 +17,7 @@ from dk_results.analytics.game_status import classify_slot_game_status
 from dk_results.analytics.trainfinder import TrainFinder
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.player import Player
-from dk_results.domain.slot_listings import CAPTAIN_SLOT, SlotListings
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.services.snapshot_v3.normalize import to_float
 
 SALARY_LIMIT = 40000
@@ -155,10 +155,10 @@ def _captain_facts_by_name(
     """Unmultiplied facts of each person's Captain listing, from the Scorecards that hold it."""
     by_name: dict[str, dict[str, Any]] = {}
     for draftable_id, facts in sorted((scorecard_facts or {}).items()):
-        owner = slot_listings.owner(draftable_id)
-        if owner is None or owner[1] != CAPTAIN_SLOT:
+        listing = slot_listings.owner(draftable_id)
+        if listing is None or not listing.is_captain:
             continue
-        merged = by_name.setdefault(owner[0], {})
+        merged = by_name.setdefault(listing.name, {})
         for key in CAPTAIN_POOL_FACTS:
             if key in facts:
                 merged.setdefault(key, facts[key])

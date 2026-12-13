@@ -260,6 +260,14 @@ def test_nba_showdown_each_slot_carries_its_own_salary_and_draftable_id():
     assert standings.players["Victor Wembanyama"].draftable_id == "200"
 
 
+def test_nba_showdown_remaining_salary_deducts_the_captain_price():
+    standings = parse_contest_standings(NBAShowdownSport, _nba_showdown_salary(), _nba_showdown_standings())
+
+    # Captain Wembanyama 19500 + UTIL 11200 + 9400 + 7600 + 5800 + 4000 = 57500.
+    # Captain Tatum 16800 + UTIL 13000 + 9400 + 7600 + 5800 + 4000 = 56600.
+    assert {user.name: user.salary for user in standings.users} == {"VIP": 50000 - 57500, "other": 50000 - 56600}
+
+
 def test_nfl_showdown_vip_captain_carries_the_captain_listing():
     standings = parse_contest_standings(
         NFLShowdownSport,

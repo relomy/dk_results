@@ -132,12 +132,10 @@ def build_vip_entries(vip_list: list[Any]) -> dict[str, dict[str, Any]]:
 # ── Salary helpers ────────────────────────────────────────────────────────────
 
 
-def _listing_salary(display_name: str, slot: str, slot_listings: SlotListings | None) -> int | None:
+def _listing_salary(display_name: str, slot: str, slot_listings: SlotListings) -> int | None:
     """The salary of the listing ``display_name`` was drafted from in ``slot``, if the salary file has one."""
-    if not slot_listings or not display_name.strip():
-        return None
-    listing = slot_listings.entry(normalize_name(display_name), slot)
-    return listing[1] if listing else None
+    listing = slot_listings.listing(normalize_name(display_name), slot)
+    return listing.salary if listing else None
 
 
 # ── Scorecard parsing ─────────────────────────────────────────────────────────
@@ -168,7 +166,7 @@ def _resolve_ownership(sc: dict[str, Any]) -> float | str:
     return float(percent) / 100 if percent not in (None, "") else ""
 
 
-def _resolve_scorecard_salary(display_name: str, sc: dict[str, Any], slot_listings: SlotListings | None) -> int | None:
+def _resolve_scorecard_salary(display_name: str, sc: dict[str, Any], slot_listings: SlotListings) -> int | None:
     salary_val = _listing_salary(display_name, sc.get("rosterPosition", "") or "", slot_listings)
     if salary_val is not None:
         return salary_val
@@ -209,7 +207,7 @@ def _raw_scorecard_facts(sc: dict[str, Any], projection: dict[str, Any]) -> dict
     }
 
 
-def _build_vip_player(sc: dict[str, Any], slot_listings: SlotListings | None) -> tuple[VipPlayer, int | None]:
+def _build_vip_player(sc: dict[str, Any], slot_listings: SlotListings) -> tuple[VipPlayer, int | None]:
     projection = sc.get("projection", {}) or {}
     display_name = sc.get("displayName", "") or "LOCKED 🔒"
     salary_val = _resolve_scorecard_salary(display_name, sc, slot_listings)
@@ -234,7 +232,7 @@ def _build_vip_player(sc: dict[str, Any], slot_listings: SlotListings | None) ->
 
 def _parse_scorecard(
     scorecard_js: dict[str, Any],
-    slot_listings: SlotListings | None,
+    slot_listings: SlotListings,
 ) -> tuple[list[VipPlayer], int]:
     entries = scorecard_js.get("entries", [])
     if not entries:
@@ -265,7 +263,7 @@ def _fetch_one(
     http: DkHttpPort,
     user_dict: dict[str, Any],
     draft_group: int,
-    slot_listings: SlotListings | None,
+    slot_listings: SlotListings,
     timeout: int | None,
 ) -> VipLineup | None:
     entry_key = user_dict.get("entryKey") or user_dict.get("entry_key")
@@ -341,7 +339,7 @@ def _run_vip_fetches(
     http: DkHttpPort,
     users_to_fetch: list[dict[str, Any]],
     draft_group: int,
-    slot_listings: SlotListings | None,
+    slot_listings: SlotListings,
     timeout: int | None,
     max_workers: int,
 ) -> tuple[list[VipLineup], int, int]:
@@ -379,7 +377,7 @@ def fetch_vip_lineups(
     *,
     vips: list[str] | None = None,
     vip_entries: dict[str, dict[str, Any]] | None = None,
-    slot_listings: SlotListings | None = None,
+    slot_listings: SlotListings,
     timeout: int | None = None,
     max_workers: int = 8,
 ) -> list[VipLineup]:

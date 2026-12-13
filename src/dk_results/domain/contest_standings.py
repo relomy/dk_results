@@ -152,7 +152,7 @@ def _parse_salary_rows(rows: Iterable[list[str]]) -> tuple[dict[str, Player], Sl
             continue
         name, player = parsed
         players[name] = player
-        listings.add(name, player.roster_pos_raw or "", player.draftable_id, player.salary)
+        listings.add(player)
     return players, listings
 
 
@@ -243,7 +243,7 @@ def _add_to_dict(player: Player, d: dict[str, int]) -> dict[str, int]:
 
 
 def _parse_standing_user(
-    sport: Sport | type[Sport], players: dict[str, Player], row: list[str]
+    sport: Sport | type[Sport], players: dict[str, Player], slot_listings: SlotListings, row: list[str]
 ) -> tuple[User, int | None, float | None]:
     rank, player_id, name, pmr, points, lineup = row[:6]
     parsed_rank: int | None = None
@@ -258,7 +258,7 @@ def _parse_standing_user(
             parsed_points = float(points)
         except (TypeError, ValueError):
             pass
-    lineupobj = Lineup(sport, players, lineup)
+    lineupobj = Lineup(sport, players, lineup, slot_listings)
     user = User(parsed_rank, player_id, name, pmr, parsed_points, lineup)
     user.set_lineup_obj(lineupobj)
     return user, parsed_rank, parsed_points
@@ -271,13 +271,14 @@ NON_CASHING_TALLY_SPORTS = ("NFL", "NFLShowdown", "CFB", "NBA")
 def _record_non_cashing_user(
     sport: Sport | type[Sport],
     players: dict[str, Player],
+    slot_listings: SlotListings,
     lineup: str,
     non_cashing_players: dict[str, int],
     showdown_captains: dict[str, int],
 ) -> None:
     if sport.name not in NON_CASHING_TALLY_SPORTS:
         return
-    for player in parse_lineup_string(sport, players, lineup):
+    for player in parse_lineup_string(sport, players, lineup, slot_listings):
         if isinstance(player, LockedSlot):
             continue
         if player.pos == "CPT":
@@ -293,6 +294,7 @@ def _update_cash_stats(
     pmr: str,
     sport: Sport | type[Sport],
     players: dict[str, Player],
+    slot_listings: SlotListings,
     lineup: str,
     non_cashing_players: dict[str, int],
     showdown_captains: dict[str, int],
@@ -308,7 +310,7 @@ def _update_cash_stats(
         if parsed_rank >= min_rank:
             return parsed_rank, parsed_points, non_cashing_total_pmr, 0
         return min_rank, min_cash_pts, non_cashing_total_pmr, 0
-    _record_non_cashing_user(sport, players, lineup, non_cashing_players, showdown_captains)
+    _record_non_cashing_user(sport, players, slot_listings, lineup, non_cashing_players, showdown_captains)
     return min_rank, min_cash_pts, non_cashing_total_pmr + float(pmr), 1
 
 
@@ -316,6 +318,7 @@ def _update_cash_stats(
 class _StandingsAccumulator:
     sport: Sport | type[Sport]
     players: dict[str, Player]
+    slot_listings: SlotListings
     vips: list[str]
     positions_paid: int | None
     users: list[User] = field(default_factory=list)
@@ -339,7 +342,7 @@ class _StandingsAccumulator:
             _accumulate_player_stats(row, self.aggregated_player_stats)
             return
 
-        user, parsed_rank, parsed_points = _parse_standing_user(self.sport, self.players, row)
+        user, parsed_rank, parsed_points = _parse_standing_user(self.sport, self.players, self.slot_listings, row)
         self.users.append(user)
         if _vip_name_key(user.name) in self._vip_keys:
             self.vip_list.append(user)
@@ -351,6 +354,7 @@ class _StandingsAccumulator:
             row[3],
             self.sport,
             self.players,
+            self.slot_listings,
             row[5],
             self.non_cashing_players,
             self.showdown_captains,
@@ -384,6 +388,7 @@ def _log_top_showdown_captains(
 def _parse_standings_rows(
     sport: Sport | type[Sport],
     players: dict[str, Player],
+    slot_listings: SlotListings,
     standings: Iterable[list[str]],
     positions_paid: int | None,
     vips: list[str],
@@ -392,7 +397,9 @@ def _parse_standings_rows(
     standings_iter = iter(standings)
     next(standings_iter, None)
 
-    acc = _StandingsAccumulator(sport=sport, players=players, vips=vips, positions_paid=positions_paid)
+    acc = _StandingsAccumulator(
+        sport=sport, players=players, slot_listings=slot_listings, vips=vips, positions_paid=positions_paid
+    )
     for row in standings_iter:
         acc.process_row(row)
 
@@ -445,7 +452,7 @@ def parse_contest_standings(
         non_cashing_users,
         non_cashing_avg_pmr,
         non_cashing_players,
-    ) = _parse_standings_rows(sport, players, standings_rows, coerced_positions_paid, vip_names, log)
+    ) = _parse_standings_rows(sport, players, slot_listings, standings_rows, coerced_positions_paid, vip_names, log)
 
     for vip in vip_list:
         salary_rem = vip.salary

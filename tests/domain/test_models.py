@@ -3,6 +3,7 @@ import datetime
 from dk_results.domain.contest import Contest
 from dk_results.domain.lineup import Lineup
 from dk_results.domain.player import Player
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import NFLSport
 from dk_results.domain.user import User
 
@@ -85,7 +86,7 @@ def test_user_set_lineup_keeps_salary_and_sets_lineup():
 
 def test_user_set_lineup_obj_updates_salary_and_lineupobj():
     players = {"A": Player("A", "QB", "QB", 5000, "NE@NYJ 1:00PM ET", "NE")}
-    lineup = Lineup(NFLSport, players, "QB A")
+    lineup = Lineup(NFLSport, players, "QB A", SlotListings.from_players(players.values()))
     user = User(1, "1", "User", "0", 100.0, "QB A")
 
     user.set_lineup_obj(lineup)

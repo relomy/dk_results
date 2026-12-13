@@ -269,15 +269,14 @@ def test_build_train_clusters_ignores_users_above_salary_limit() -> None:
     assert sections.build_train_clusters(results) == []
 
 
-def test_build_players_adds_unmultiplied_captain_facts_to_the_pool_row() -> None:
-    listings = SlotListings()
-    listings.add("Alpha", "CPT", "100", 9000)
-    listings.add("Alpha", "UTIL", "200", 6000)
-    results = _results(
-        players={"Alpha": _player(name="Alpha", pos="F", salary=6000, ownership=0.1)},
-        slot_listings=listings,
-    )
-    results.players["Alpha"].draftable_id = "200"
+def _showdown_results(slot_listings: SlotListings):
+    """The pool row of ``showdown_slot_listings``' player, priced and keyed as its UTIL listing."""
+    player = _player(name="Player A", pos="F", salary=6000, ownership=0.1, draftable_id="200")
+    return _results(players={"Player A": player}, slot_listings=slot_listings)
+
+
+def test_build_players_adds_unmultiplied_captain_facts_to_the_pool_row(showdown_slot_listings) -> None:
+    results = _showdown_results(showdown_slot_listings)
     captain_only_facts = {
         "100": {"stats_text": "30 pts", "time_remaining_minutes": 12.0, "rt_projection": 55.0, "value_icon": "up"}
     }
@@ -290,15 +289,8 @@ def test_build_players_adds_unmultiplied_captain_facts_to_the_pool_row() -> None
     assert "value_icon" not in row
 
 
-def test_build_players_util_facts_win_over_captain_facts() -> None:
-    listings = SlotListings()
-    listings.add("Alpha", "CPT", "100", 9000)
-    listings.add("Alpha", "UTIL", "200", 6000)
-    results = _results(
-        players={"Alpha": _player(name="Alpha", pos="F", salary=6000, ownership=0.1)},
-        slot_listings=listings,
-    )
-    results.players["Alpha"].draftable_id = "200"
+def test_build_players_util_facts_win_over_captain_facts(showdown_slot_listings) -> None:
+    results = _showdown_results(showdown_slot_listings)
     facts = {
         "100": {"stats_text": "captain text", "time_remaining_minutes": 12.0},
         "200": {"stats_text": "util text", "rt_projection": 30.0},

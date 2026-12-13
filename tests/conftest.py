@@ -8,6 +8,8 @@ import pytest
 import requests
 
 from dk_results.domain.contest_standings import ContestStandings
+from dk_results.domain.player import Player
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 from dk_results.domain.user import User
 from dk_results.persistence.contestdatabase import ContestDatabase
@@ -398,6 +400,15 @@ def make_sport_processor() -> Callable[..., SportProcessor]:
 def make_scripted_processor() -> Callable[[Callable[[str, type[Sport]], int]], SportProcessor]:
     """``make_scripted_processor(run)``: a processor whose ``run`` is the given callable."""
     return _ScriptedProcessor
+
+
+@pytest.fixture
+def showdown_slot_listings() -> SlotListings:
+    """NBA Showdown listings of "Player A": Captain draftable "100" at 9000, UTIL draftable "200" at 6000."""
+    return SlotListings.from_players(
+        Player("Player A", "F", slot, salary, "SAS@BOS", "SAS", draftable_id=draftable_id)
+        for slot, draftable_id, salary in (("CPT", "100", 9000), ("UTIL", "200", 6000))
+    )
 
 
 @pytest.fixture
