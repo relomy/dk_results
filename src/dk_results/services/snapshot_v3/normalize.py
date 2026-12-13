@@ -89,7 +89,10 @@ def to_int(value: Any) -> int | None:
 
 def money_to_cents(value: Any) -> int | None:
     """Dollars (a number, or text such as ``"$1,000"``) as whole cents; None when unparseable."""
-    number = None if isinstance(value, bool) else to_float(value)
+    try:
+        number = None if isinstance(value, bool) else to_float(value)
+    except OverflowError:
+        return None
     return None if number is None or not math.isfinite(number) else round(number * 100)
 
 

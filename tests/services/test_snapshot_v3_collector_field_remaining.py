@@ -67,6 +67,15 @@ def test_field_remaining_is_partial_exactly_when_a_row_has_no_resolvable_lineup(
     assert bundle.field_remaining_is_partial is True
 
 
+def test_field_remaining_average_skips_a_row_with_null_ownership(make_sources, make_contest_db, make_dk) -> None:
+    users = [_field_user(1, "e1", 0.10), _field_user(2, "e2", None), _field_user(3, "e3", 0.40)]
+
+    bundle = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
+
+    assert bundle.standings[1]["ownership_remaining_total_pct"] is None
+    assert bundle.field_remaining_pct == pytest.approx(25.0)  # (10 + 40) / 2, not (10 + 0 + 40) / 3
+
+
 def test_field_remaining_is_none_when_no_row_has_a_lineup(make_sources, make_contest_db, make_dk) -> None:
     bundle = _collect_with_users(
         make_sources, make_contest_db, make_dk, [_field_user(1, "e1", None)], standings_limit=500
