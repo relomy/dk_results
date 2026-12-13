@@ -23,7 +23,7 @@ directory that holds both checkouts, and `YYYY-MM` is the current month.
 | `read_datagolf.py` | `<read_datagolf>` | every 20 min | `4-59/20` | `<desktop>/YYYY-MM_datagolf.log` |
 | `update_contests.py` | `<dk_results>` | every 10 min | `2-59/10` | `<desktop>/YYYY-MM_update_contests.log` |
 | `find_new_double_ups.py` | `<dk_results>` | every 10 min | `3-59/10` | `<desktop>/YYYY-MM_dubs.log` |
-| `refresh_cookies.py` | `<dk_results>` | every 20 min | `4,24,44` | `<dk_results>/logs/refresh_cookies.log` |
+| `refresh_cookies.py` | `<dk_results>` | every 20 min | `8,28,48` | `<dk_results>/logs/refresh_cookies.log` |
 
 `db_main.py` is commented out in the crontab and does not run.
 
@@ -49,13 +49,13 @@ What each job does:
   of the way of NBA Sheet's Chromium:
 
   ```cron
-  4,24,44 * * * * export DISPLAY=:0 && cd <dk_results> && nice -n 19 ionice -c3 .venv/bin/python refresh_cookies.py >> logs/refresh_cookies.log 2>&1
+  8,28,48 * * * * export DISPLAY=:0 && cd <dk_results> && nice -n 19 ionice -c3 .venv/bin/python refresh_cookies.py >> logs/refresh_cookies.log 2>&1
   ```
 
-  Minutes `4,24,44` miss the feed's runs (`1-59/5`: minutes 1, 6, 11, …) and
-  `update_contests.py` (`2-59/10`), so the export (about 30 s on the Pi) does
-  not start alongside them. They share `read_datagolf.py`'s minutes
-  (`4-59/20`); that job does not use DraftKings cookies.
+  Minutes `8,28,48` start no other job: they miss the feed (`1-59/5`: minutes
+  1, 6, 11, …), `update_contests.py` (`2-59/10`), `find_new_double_ups.py`
+  (`3-59/10`) and `read_datagolf.py` (`4-59/20`), so the export (about 30 s on
+  the Pi) never starts alongside them.
 
   **A fresh machine, or a dev machine, has no pickle.** Run
   `.venv/bin/python refresh_cookies.py` once in the checkout before any other
