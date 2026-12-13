@@ -29,6 +29,6 @@ ADR-0012 left the golf classes unconstrained "pending a follow-up spec with live
 
 ## Consequences
 
-- The **DraftKings sport** becomes a required string, `draftkings_sport`, on every sport payload, so the dashboard can drop its hard-coded golf list. The collector takes it from the sport class and the builder rejects a bundle without it.
+- The **DraftKings sport** becomes a required string, `draftkings_sport`, on every sport payload, so the dashboard can drop its hard-coded golf list. The collector takes it from the sport class into a required `SourceBundle` field, and the contract rejects an empty value.
 - Deploy between events (Monday to Wednesday), so the Showdown class does not start claiming contests mid-round.
 - Expected after deploy: `_dubs.log` shows `[PGAShowdown] Append` for the `(Round N)` groups.

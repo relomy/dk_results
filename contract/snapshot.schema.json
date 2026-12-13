@@ -578,6 +578,7 @@
         },
         "draftkings_sport":{
           "description":"The DraftKings sport of this variant, e.g. `GOLF` for `pgashowdown`, `NFL` for `nflshowdown`.",
+          "minLength":1,
           "title":"Draftkings Sport",
           "type":"string"
         },

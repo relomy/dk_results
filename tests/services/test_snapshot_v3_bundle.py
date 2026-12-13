@@ -71,6 +71,11 @@ def test_every_section_of_a_bundle_defaults_to_an_empty_value_that_cannot_be_mut
         bundle.sport = "mlb"  # ty: ignore[invalid-assignment]
 
 
+def test_a_bundle_with_an_empty_draftkings_sport_fails_validation() -> None:
+    with pytest.raises(ValueError, match="draftkings_sport: String should have at least 1 character"):
+        _payload(live_bundle(draftkings_sport=""))
+
+
 def test_a_live_bundle_publishes_the_contest_and_no_optional_section() -> None:
     payload = _payload(live_bundle())
 

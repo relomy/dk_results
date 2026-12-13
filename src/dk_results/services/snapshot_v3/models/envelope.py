@@ -10,7 +10,7 @@ from pydantic import Field, StrictStr, StringConstraints, ValidationError
 from dk_results.services.snapshot_v3.constants import PRODUCER_COMMIT_PATTERN
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.contest import Contest
-from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, Percentage
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr, Percentage
 from dk_results.services.snapshot_v3.models.players import SportPlayer
 
 
@@ -44,7 +44,7 @@ class LiveCut(ContractModel):
 class SportPayload(ContractModel):
     """One sport's slice of the snapshot."""
 
-    draftkings_sport: StrictStr = Field(
+    draftkings_sport: NonEmptyStr = Field(
         description="The DraftKings sport of this variant, e.g. `GOLF` for `pgashowdown`, `NFL` for `nflshowdown`."
     )
     status: Literal["ok", "stale", "error"]
