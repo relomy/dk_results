@@ -8,6 +8,7 @@ Nothing here reads a source, apart from the Live golf one it is handed.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from dk_results.analytics.contest_metrics import average_remaining_salary
@@ -61,6 +62,22 @@ class FieldRemaining(NamedTuple):
 
     pct: float | None
     is_partial: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceMetrics:
+    """What one contest's standings yield for the bundle, before Live golf and player keys."""
+
+    players: list[dict[str, Any]]
+    field_remaining: FieldRemaining
+    vip_remaining_by_entry_key: dict[str, float]
+    vip_remaining_is_partial_by_entry_key: dict[str, bool]
+    avg_salary_per_player_remaining: float | None
+    top_remaining_players: list[dict[str, Any]]
+    watchlist_entries: list[dict[str, Any]]
+    standings: list[dict[str, Any]]
+    cash_line: dict[str, Any]
+    train_clusters: list[dict[str, Any]]
 
 
 def _lineup_ownership_is_partial(user: Any) -> bool:
@@ -134,7 +151,7 @@ def assemble_source_bundle(
         scorecard_facts=scorecard_facts_by_draftable_id(vip_lineups),
         standings_limit=standings_limit,
     )
-    players, live_cut = _add_live_golf(metrics["players"], sport_cls, live_golf)
+    players, live_cut = _add_live_golf(metrics.players, sport_cls, live_golf)
     players, player_keys = _normalize_players(players, sport)
     vip_rows = _normalize_vip_lineup_rows(vip_lineups, sport, player_keys)
     # A name the pool cannot settle can still take the one key the VIP slots give it.
@@ -159,19 +176,19 @@ def assemble_source_bundle(
             selected_from_candidate_count=len(resolved.candidates),
             contest_id=int(contest.dk_id) if resolved.mode == "explicit_id" else None,
         ),
-        cash_rank=metrics["cash_line"]["rank"],
-        cash_points=metrics["cash_line"]["points"],
+        cash_rank=metrics.cash_line["rank"],
+        cash_points=metrics.cash_line["points"],
         players=players,
-        standings=metrics["standings"],
+        standings=metrics.standings,
         vip_lineups=vip_rows,
-        train_clusters=metrics["train_clusters"],
-        watchlist_entries=metrics["watchlist_entries"],
-        top_remaining_players=_normalize_top_remaining_players(metrics["top_remaining_players"], player_keys),
-        field_remaining_pct=metrics["field_remaining"].pct,
-        field_remaining_is_partial=metrics["field_remaining"].is_partial,
-        vip_remaining_by_entry_key=metrics["vip_remaining_by_entry_key"],
-        vip_remaining_is_partial_by_entry_key=metrics["vip_remaining_is_partial_by_entry_key"],
-        avg_salary_per_player_remaining=metrics["avg_salary_per_player_remaining"],
+        train_clusters=metrics.train_clusters,
+        watchlist_entries=metrics.watchlist_entries,
+        top_remaining_players=_normalize_top_remaining_players(metrics.top_remaining_players, player_keys),
+        field_remaining_pct=metrics.field_remaining.pct,
+        field_remaining_is_partial=metrics.field_remaining.is_partial,
+        vip_remaining_by_entry_key=metrics.vip_remaining_by_entry_key,
+        vip_remaining_is_partial_by_entry_key=metrics.vip_remaining_is_partial_by_entry_key,
+        avg_salary_per_player_remaining=metrics.avg_salary_per_player_remaining,
         non_cashing_user_count=results.non_cashing_users,
         non_cashing_avg_pmr=results.non_cashing_avg_pmr,
         live_cut=live_cut,
@@ -179,7 +196,7 @@ def assemble_source_bundle(
 
 
 def _build_source_metrics(
-    results: Any,
+    results: ContestStandings,
     *,
     leaderboard_payout_by_entry: dict[str, int],
     vip_lookup: set[str],
@@ -187,7 +204,7 @@ def _build_source_metrics(
     matchups: dict[str, str | None],
     scorecard_facts: dict[str, dict[str, Any]],
     standings_limit: int,
-) -> dict[str, Any]:
+) -> SourceMetrics:
     full_standings = sections.build_standings_rows(
         results,
         leaderboard_payout_by_entry=leaderboard_payout_by_entry,
@@ -196,19 +213,19 @@ def _build_source_metrics(
     )
     standings = _apply_truncation(full_standings, standings_limit)
     vip_remaining_by_entry_key = _compute_vip_remaining_by_entry_key(full_standings)
-    return {
-        "players": sections.build_players(results, matchups=matchups, scorecard_facts=scorecard_facts),
-        "field_remaining": _compute_field_remaining(full_standings, results.users),
-        "vip_remaining_by_entry_key": vip_remaining_by_entry_key,
-        "vip_remaining_is_partial_by_entry_key": {
+    return SourceMetrics(
+        players=sections.build_players(results, matchups=matchups, scorecard_facts=scorecard_facts),
+        field_remaining=_compute_field_remaining(full_standings, results.users),
+        vip_remaining_by_entry_key=vip_remaining_by_entry_key,
+        vip_remaining_is_partial_by_entry_key={
             str(user.player_id): _lineup_ownership_is_partial(user)
             for user in results.users
             if str(user.player_id) in vip_remaining_by_entry_key
         },
-        "avg_salary_per_player_remaining": average_remaining_salary(results.users),
-        "top_remaining_players": sections.build_top_remaining_players(results),
-        "watchlist_entries": sections.build_watchlist(full_standings),
-        "standings": standings,
-        "cash_line": sections.build_cash_line(results),
-        "train_clusters": sections.build_train_clusters(results),
-    }
+        avg_salary_per_player_remaining=average_remaining_salary(results.users),
+        top_remaining_players=sections.build_top_remaining_players(results),
+        watchlist_entries=sections.build_watchlist(full_standings),
+        standings=standings,
+        cash_line=sections.build_cash_line(results),
+        train_clusters=sections.build_train_clusters(results),
+    )
