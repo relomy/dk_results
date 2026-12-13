@@ -94,15 +94,16 @@ def test_a_changed_snapshot_field_fails_the_comparison(
     shutil.copytree(recorded_run_dir, changed)
     payload_file = changed / "payload.json"
     payload = json.loads(payload_file.read_text(encoding="utf-8"))
-    leader = payload["sports"]["nfl"]["contests"][0]["standings"][0]
-    leader["points"] = 999.5
+    sport = min(payload["sports"])  # whichever sports a re-recording holds
+    leader = payload["sports"][sport]["contests"][0]["standings"][0]
+    recorded_points, leader["points"] = leader["points"], 999.5
     payload_file.write_text(json.dumps(payload), encoding="utf-8")
 
     replayed = stamped_timestamps_normalized(replay(read_recording(recorded_run_dir)))
     expected = stamped_timestamps_normalized(read_recording(changed).payload)
 
     assert payload_differences(replayed, expected) == [
-        "$.sports.nfl.contests[0].standings[0].points: 165.84001 != 999.5"
+        f"$.sports.{sport}.contests[0].standings[0].points: {recorded_points!r} != 999.5"
     ]
 
 

@@ -133,8 +133,11 @@ contest that had completed inside the selection window. The tests that exercise 
 record the NFL mid-slate golden scenario instead (the `record_synthetic_scenario` fixture in
 `tests/feed/conftest.py`).
 
-The repo is public, so the committed recording is anonymized: every DraftKings username is a
-`user0001`-style stand-in, and `test_dk_recording.py` fails on any other. To replace it, record on
+The repo is public, so the committed recording is anonymized: every DraftKings username, entry
+key and lineup id is a stand-in (`user0001`, `9000000001`, `8000000001`), and `test_dk_recording.py`
+fails on any other. That stops casual reading and search, not a determined lookup: the contest ids
+and scores are real, and DraftKings shows a contest's leaderboard to any logged-in user. To replace
+it, record on
 the Pi while 2-3 sports are live, in the dk_results checkout, the way the cron job runs the feed
 (`docs/OPERATIONS.md`):
 
@@ -151,21 +154,25 @@ dev checkout:
 
 ```bash
 rm -rf tests/feed/recorded_run
-uv run python scripts/anonymize-recording.py /path/to/dk_recording tests/feed/recorded_run 2026-12-10
+uv run python scripts/prepare-recording.py /path/to/dk_recording tests/feed/recorded_run 2026-12-10
 uv run pytest tests/feed
 ```
 
-and commit `tests/feed/recorded_run/`. The script swaps every username and DraftKings user id for
-a stand-in, keeping the names' sort order (the feed breaks rank ties by username), and fails if an
-original name survives. It drops the rows that had not started when the run was recorded: the
-DB's live query compares `start_date` with the wall clock, so such a row would go live in a later
-replay (`test_dk_recording.py` fails on one). Its last argument then prunes `contests.json` to the
-rows still open or starting on or after that date: set it a few days before the recording, so the
-selection window's completed contests stay. `test_replay.py`'s `test_a_changed_snapshot_field_fails_the_comparison` names the
-NFL leader's recorded points; update it to the new recording's. Live golf is not recorded (DataGolf is not a DraftKings
-call), so record while golf is idle or not requested (`-s` the other sports), or the replay lacks
-its `live_golf` fields. The contest DB's live selection compares `start_date` with the
-machine's clock at query time, so a recorded contest must have started in the past (always true).
+and commit `tests/feed/recorded_run/`. The script:
+
+- swaps every username, entry key, lineup id and DraftKings user id for a stand-in, keeping the
+  originals' sort order (the feed breaks rank ties by username, then entry key), and fails if an
+  original survives;
+- drops the contest rows that had not started when the run was recorded: the DB's live query
+  compares `start_date` with the wall clock, so such a row would go live in a later replay
+  (`test_dk_recording.py` fails on one);
+- prunes `contests.json` to the rows still open or starting on or after its last argument: set it
+  a few days before the recording, so the selection window's completed contests stay;
+- trims each `get_draftables` draftable to the fields `Draftables.from_payload` parses (about 3 MB
+  the feed ignores). If that model starts parsing a new field, record again.
+
+Live golf is not recorded (DataGolf is not a DraftKings call), so record while golf is idle or not
+requested (`-s` the other sports), or the replay lacks its `live_golf` fields.
 
 ## dfs-common is a git dependency
 

@@ -81,17 +81,36 @@ def test_a_freshly_recorded_run_carries_no_secret(tmp_path: Path, record_synthet
     assert_no_secrets(tmp_path)
 
 
-def test_the_committed_recording_names_no_real_draftkings_user(recorded_run_dir: Path) -> None:
-    """Every username in it is ``scripts/anonymize-recording.py``'s ``user0001``-style stand-in: the repo is public."""
-    stand_in = re.compile(r"user\d{4}(?: \(\d+/\d+\))?")
-    meta = _meta(recorded_run_dir)
-    names = set(meta["vips"]) | set(_dk_user_names(meta["calls"]))
-    for path in recorded_run_dir.glob("standings_*.csv"):
-        rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
-        names.update(row[2] for row in rows[1:] if row[2:])
+def test_the_committed_recording_identifies_no_real_draftkings_user(recorded_run_dir: Path) -> None:
+    """Every username, entry key and lineup id is a ``scripts/prepare-recording.py`` stand-in: the repo is public."""
+    found = _recorded_identities(recorded_run_dir)
+    stand_in = {"names": r"user\d{4}(?: \(\d+/\d+\))?", "entry keys": r"9\d{9}", "lineups": r"8\d{9}"}
 
-    assert names
-    assert sorted(name for name in names if not stand_in.fullmatch(name)) == []
+    real = {kind: sorted(v for v in values if not re.fullmatch(stand_in[kind], v)) for kind, values in found.items()}
+
+    assert real == {"names": [], "entry keys": [], "lineups": []}
+    firsts = ("user0001" in found["names"], "9000000001" in found["entry keys"], "8000000001" in found["lineups"])
+    assert firsts == (True, True, True)
+
+
+def _recorded_identities(directory: Path) -> dict[str, set[str]]:
+    """Every username, entry key and lineup id in a recording dir, wherever the recorder or feed puts one."""
+    meta = _meta(directory)
+    sources = [meta["calls"], json.loads((directory / "payload.json").read_text(encoding="utf-8"))]
+    entry_args = [call["args"][1] for call in meta["calls"] if call["method"] == "get_entry"]
+    found = {
+        "names": {*meta["vips"], *_field_values(sources, {"userName", "userNameOpponent", "username", "display_name"})},
+        "entry keys": {*entry_args, *_field_values(sources, {"entryKey", "entry_key", "vip_entry_key", "entry_keys"})},
+        "lineups": {str(value) for value in _field_values(sources, {"lineupId", "rosterKey"})},
+    }
+    for path in directory.glob("standings_*.csv"):
+        for row in list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))[1:]:
+            found["entry keys"].update(row[1:2])  # EntryId
+            found["names"].update(row[2:3])  # EntryName
+    found["lineups"].discard("-1")  # DraftKings' lineupId for a hidden lineup
+    for values in found.values():
+        values.difference_update({"", None})
+    return found
 
 
 def test_every_committed_contest_had_started_when_the_run_was_recorded(recorded_run_dir: Path) -> None:
@@ -105,13 +124,19 @@ def test_every_committed_contest_had_started_when_the_run_was_recorded(recorded_
     assert [row["dk_id"] for row in recording.contests if row["start_date"] > started_by] == []
 
 
-def _dk_user_names(node: Any) -> list[str]:
+def _field_values(node: Any, fields: set[str], found: list[Any] | None = None) -> list[Any]:
+    """Every value held under one of ``fields`` anywhere in ``node``; a list value is flattened."""
+    found = [] if found is None else found
     if isinstance(node, list):
-        return [name for value in node for name in _dk_user_names(value)]
-    if not isinstance(node, dict):
-        return []
-    found = [value for key, value in node.items() if key in ("userName", "userNameOpponent") and value]
-    return found + [name for value in node.values() for name in _dk_user_names(value)]
+        for value in node:
+            _field_values(value, fields, found)
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key in fields:
+                found.extend(value if isinstance(value, list) else [value])
+            else:
+                _field_values(value, fields, found)
+    return found
 
 
 def test_the_synthetic_recording_is_reproducible(
