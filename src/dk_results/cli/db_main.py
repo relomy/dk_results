@@ -19,7 +19,7 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from dk_results.sheets.sheets_service import build_dfs_sheet_service
+from dk_results.sheets.no_sheet import sheet_for_sport
 from dk_results.sport_processor import (
     NoLiveContestError,
     SportProcessor,
@@ -76,7 +76,7 @@ def build_default_processor(
     return SportProcessor(
         contest_db=contest_db if contest_db is not None else ContestDatabase(str(state.contests_db_path())),
         dk=DraftKings(),
-        sheet_factory=lambda sport: build_dfs_sheet_service(sport),
+        sheet_factory=sheet_for_sport,
         bonus_sender=_build_bonus_sender(),
         config=SportProcessorConfig(
             salary_dir=SALARY_DIR,
