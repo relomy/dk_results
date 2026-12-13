@@ -3,7 +3,8 @@
 Split out of [`docs/SNAPSHOT_SCHEMA.md`](../SNAPSHOT_SCHEMA.md), which holds the
 contract, constraints, compatibility gate, rules that apply to every metric and
 the Breaking changes log. Terms (**Live golf**, **Golfer match**, **Cut
-distribution**) are defined in `GLOSSARY.md`; why the data comes through
+distribution**) are defined in the glossary's
+[Live golf](../glossary/live-golf.md) page; why the data comes through
 read_datagolf is in
 [ADR-0021](../adr/0021-live-golf-from-read-datagolf-library.md).
 
