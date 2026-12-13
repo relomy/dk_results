@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
+from tests.services.conftest import live_bundle
 
 _LIVE_GOLF = {"as_of": "2026-10-04T11:56:30Z", "matched_by": "exact"}
 _EVERY_FIELD = {
@@ -33,29 +34,8 @@ _LIVE_CUT = {
 
 
 def _build(live_golf: Any, **sections: Any) -> dict[str, Any]:
-    bundle = {
-        "sport": "GOLF",
-        "contest": {
-            "contest_id": "900",
-            "name": "PGA Contest",
-            "sport": "golf",
-            "draftkings_sport": "GOLF",
-            "start_time_utc": "2026-10-04T00:00:00Z",
-            "state": "live",
-            "entry_fee": 10,
-            "prize_pool": 1000,
-            "max_entries": 100,
-        },
-        "selected_contest_id": "900",
-        "selection_reason": {"mode": "explicit_id"},
-        "players": [{"name": "Scottie Scheffler", "live_golf": live_golf}],
-        "ownership": {},
-        "standings": [],
-        "vip_lineups": [],
-        "train_clusters": [],
-        "cash_line": {},
-        **sections,
-    }
+    players = [{"name": "Scottie Scheffler", "live_golf": live_golf}]
+    bundle = live_bundle(sport="golf", players=players, **sections)
     return build_snapshot_v3_envelope({"GOLF": 900}, collector=lambda **_: bundle)
 
 

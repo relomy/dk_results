@@ -1,19 +1,20 @@
 """VIP ownership summary through the snapshot envelope pipeline.
 
-A fake collector returns a hand-built bundle; the real builder and validator
+A fake collector returns a typed bundle; the real builder and validator
 run, and assertions read the emitted envelope the way the dashboard does.
 """
 
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Any
 
 import pytest
 
-from dk_results.services.snapshot_v3.derive import derive_ownership_summary
+from dk_results.services.snapshot_v3.builder import build_sport_payload
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from dk_results.services.snapshot_v3.validate import validate_v3_envelope
+from tests.services.conftest import live_bundle
 
 GENERATED_AT = "2026-10-04T12:00:00Z"
 
@@ -49,41 +50,20 @@ def _vip(vip_entry_key: str, *slots: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _bundle(players: list[dict[str, Any]], vips: list[dict[str, Any]], sport: str = "NBA") -> dict[str, Any]:
-    return {
-        "sport": sport,
-        "contest": {
-            "contest_id": "900",
-            "name": f"{sport} Contest",
-            "sport": sport.lower(),
-            "draftkings_sport": sport.upper(),
-            "start_time_utc": "2026-10-04T00:00:00Z",
-            "state": "live",
-            "entry_fee": 10,
-            "prize_pool": 1000,
-            "max_entries": 100,
-        },
-        "selected_contest_id": "900",
-        "selection_reason": {"mode": "explicit_id"},
-        "players": players,
-        "ownership": {},
-        "standings": [],
-        "vip_lineups": vips,
-        "train_clusters": [],
-        "cash_line": {},
-    }
+def _bundle(players: list[dict[str, Any]], vips: list[dict[str, Any]], sport: str = "NBA") -> SourceBundle:
+    return live_bundle(sport=sport.lower(), players=players, vip_lineups=vips)
 
 
-def _contest(bundle: dict[str, Any]) -> dict[str, Any]:
+def _contest(bundle: SourceBundle) -> dict[str, Any]:
     envelope = build_snapshot_v3_envelope(
-        {bundle["sport"]: 900},
+        {bundle.sport.upper(): 900},
         generated_at=GENERATED_AT,
-        collector=lambda **_: deepcopy(bundle),
+        collector=lambda **_: bundle,
     )
-    return envelope["sports"][bundle["sport"].lower()]["contests"][0]
+    return envelope["sports"][bundle.sport]["contests"][0]
 
 
-def _per_vip(bundle: dict[str, Any]) -> list[dict[str, Any]]:
+def _per_vip(bundle: SourceBundle) -> list[dict[str, Any]]:
     summary = _contest(bundle)["metrics"]["ownership_summary"]
     assert summary["source"] == "vip_lineup_players"
     assert summary["scope"] == "vip_lineup"
@@ -187,11 +167,10 @@ class TestPartialSummary:
             "player_key": "x:a",
             "is_locked": True,
         }
-        bundle = _bundle(players, [_vip("v1", locked)])
 
-        summary = derive_ownership_summary(bundle)
-        assert summary is not None
-        row = summary["per_vip"][0]
+        # A locked slot with a player key fails validation, so this one stops at build_sport_payload.
+        payload = build_sport_payload(_bundle(players, [_vip("v1", locked)]), GENERATED_AT)
+        row = payload["contests"][0]["metrics"]["ownership_summary"]["per_vip"][0]
 
         assert row["is_partial"] is True
         assert row["total_ownership_pct"] == 0.0
@@ -259,9 +238,7 @@ class TestOmission:
 class TestValidator:
     def _envelope(self) -> dict[str, Any]:
         bundle = _bundle([_player("A", "In Progress", 10.0)], [_vip("v1", _slot("A"))])
-        return build_snapshot_v3_envelope(
-            {"NBA": 900}, generated_at=GENERATED_AT, collector=lambda **_: deepcopy(bundle)
-        )
+        return build_snapshot_v3_envelope({"NBA": 900}, generated_at=GENERATED_AT, collector=lambda **_: bundle)
 
     def _violations(self, mutate: Any) -> list[str]:
         envelope = self._envelope()

@@ -1,51 +1,20 @@
+from dataclasses import replace
+from typing import Any
+
 import pytest
 
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
+from tests.services.conftest import live_bundle
 from tests.services.snapshot_scenarios import PRODUCER_COMMIT
 
 
-def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(monkeypatch) -> None:
-    build_calls: list[tuple[str, str]] = []
+def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports() -> None:
+    collect_calls: list[tuple[str, int | None, int]] = []
 
     def _fake_collect(*, sport, contest_id, standings_limit):
-        return {"sport": sport, "contest": {"contest_id": str(contest_id or sport)}}
-
-    def _fake_build_sport_payload(raw_bundle, *, derived, generated_at):
-        build_calls.append((str(raw_bundle["sport"]), generated_at))
-        return {
-            "draftkings_sport": "NBA",
-            "status": "ok",
-            "updated_at": generated_at,
-            "players": [],
-            "primary_contest": {
-                "contest_id": str(raw_bundle["contest"]["contest_id"]),
-                "contest_key": f"{str(raw_bundle['sport']).lower()}:{raw_bundle['contest']['contest_id']}",
-                "selection_reason": {"mode": "explicit_id"},
-                "selected_at": generated_at,
-            },
-            "contests": [
-                {
-                    "contest_id": str(raw_bundle["contest"]["contest_id"]),
-                    "contest_key": f"{str(raw_bundle['sport']).lower()}:{raw_bundle['contest']['contest_id']}",
-                    "name": f"{raw_bundle['sport']} Contest",
-                    "sport": str(raw_bundle["sport"]).lower(),
-                    "contest_type": "classic",
-                    "start_time": generated_at,
-                    "state": "live",
-                    "entry_fee_cents": 1000,
-                    "prize_pool_cents": 100000,
-                    "currency": "USD",
-                    "max_entries": 100,
-                    "max_entries_per_user": None,
-                    "standings": [],
-                    "vip_lineups": [],
-                    "train_clusters": [],
-                }
-            ],
-        }
-
-    monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.build_sport_payload", _fake_build_sport_payload)
-    monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.validate_v3_envelope", lambda payload: [])
+        collect_calls.append((sport, contest_id, standings_limit))
+        return live_bundle(sport=sport.lower(), contest_id=str(contest_id))
 
     envelope = build_snapshot_v3_envelope(
         {"NBA": 188080404, "GOLF": 187937165},
@@ -54,99 +23,55 @@ def test_build_snapshot_v3_envelope_normalizes_generated_at_and_orders_sports(mo
         collector=_fake_collect,
     )
 
+    stamp = "2026-03-01T12:34:56Z"
+    sports = envelope["sports"]
     assert envelope["schema_version"] == 3
-    assert envelope["snapshot_at"] == "2026-03-01T12:34:56Z"
-    assert envelope["generated_at"] == "2026-03-01T12:34:56Z"
-    assert list(envelope["sports"].keys()) == ["golf", "nba"]
-    assert build_calls == [
-        ("GOLF", "2026-03-01T12:34:56Z"),
-        ("NBA", "2026-03-01T12:34:56Z"),
-    ]
+    assert envelope["snapshot_at"] == stamp
+    assert envelope["generated_at"] == sports["golf"]["updated_at"] == sports["nba"]["updated_at"] == stamp
+    assert list(sports.keys()) == ["golf", "nba"]
+    assert collect_calls == [("GOLF", 187937165, 42), ("NBA", 188080404, 42)]
 
 
-def test_build_snapshot_v3_envelope_raises_on_validation_errors(monkeypatch) -> None:
-    def _fake_collect(*, sport, contest_id, standings_limit):
-        return {"sport": sport, "contest": {"contest_id": str(contest_id or "1")}}
+def test_build_snapshot_v3_envelope_raises_on_validation_errors() -> None:
+    # An NFL bundle under the NBA key passes the contract models and fails the hand-written validator.
+    bundle = live_bundle(sport="nfl")
 
-    monkeypatch.setattr(
-        "dk_results.services.snapshot_v3.pipeline.build_sport_payload",
-        lambda raw_bundle, *, derived, generated_at: {
-            "draftkings_sport": "NBA",
-            "status": "ok",
-            "updated_at": generated_at,
-            "players": [],
-            "primary_contest": {
-                "contest_id": "1",
-                "contest_key": "nba:1",
-                "selection_reason": {"mode": "explicit_id"},
-                "selected_at": generated_at,
-            },
-            "contests": [],
-        },
+    with pytest.raises(ValueError, match="Snapshot v3 validation failed: ") as excinfo:
+        build_snapshot_v3_envelope({"NBA": 900}, collector=lambda **_: bundle)
+
+    assert str(excinfo.value) == (
+        "Snapshot v3 validation failed: sports.nba.contests[0].sport must match sport key,"
+        "sports.nba.contests[0].contest_key must match sport and contest_id"
     )
-    monkeypatch.setattr("dk_results.services.snapshot_v3.pipeline.validate_v3_envelope", lambda payload: ["bad"])
-
-    with pytest.raises(ValueError, match="Snapshot v3 validation failed: bad"):
-        build_snapshot_v3_envelope({"NBA": 1}, collector=_fake_collect)
 
 
-def _bundle_with_vip_lineup() -> dict:
-    """A collected bundle shaped as the collector emits it once typed VIP lineups are converted."""
-    return {
-        "sport": "NBA",
-        "contest": {
-            "contest_id": "188080404",
-            "name": "NBA Single Entry $10 Double Up",
-            "sport": "nba",
-            "draftkings_sport": "NBA",
-            "contest_type": "classic",
-            "start_time_utc": "2026-02-15T01:00:00Z",
-            "state": "live",
-            "entry_fee": 10,
-            "prize_pool": 2000,
-            "currency": "USD",
-            "entries": 229,
-            "max_entries_per_user": 1,
-        },
-        "selected_contest_id": "188080404",
-        "selection_reason": {"mode": "explicit_id", "criteria": {"contest_id": "188080404"}},
-        "players": [{"name": "Player C", "player_key": "nba:player-c", "game_status": "In Progress"}],
-        "standings": [],
-        "train_clusters": [],
-        "ownership": {
-            "top_remaining_players": [
-                {"player_key": "nba:player-a", "player_name": "Player A", "ownership_remaining_pct": 12.5},
-                {"player_key": "nba:player-c", "player_name": "Player C", "ownership_remaining_pct": 9.0},
-            ]
-        },
-        "cash_line": {"cutoff_type": "positions_paid", "rank": 60, "points": 250.5},
-        "vip_lineups": [
-            {
-                "display_name": "vipuser",
-                "entry_key": "e1",
-                "vip_entry_key": "e1",
-                "rank": 55,
-                "points": 260.75,
-                "pmr": 120.0,
-                "players_live": [
-                    {
-                        "slot": "PG",
-                        "player_name": "Player A",
-                        "player_key": "nba:player-a",
-                        "salary": 8000,
-                        "is_live": True,
-                    },
-                    {
-                        "slot": "SG",
-                        "player_name": "Player B",
-                        "player_key": "nba:player-b",
-                        "salary": 7000,
-                        "is_live": False,
-                    },
-                ],
-            }
+_PLAYER_C = {"name": "Player C", "player_key": "nba:player-c", "game_status": "In Progress"}
+
+
+def _bundle_with_vip_lineup(**overrides: Any) -> SourceBundle:
+    """A collected bundle with one VIP holding a live and a finished player."""
+    slots = [
+        {"slot": "PG", "player_name": "Player A", "player_key": "nba:player-a", "salary": 8000, "is_live": True},
+        {"slot": "SG", "player_name": "Player B", "player_key": "nba:player-b", "salary": 7000, "is_live": False},
+    ]
+    vip = {"display_name": "vipuser", "entry_key": "e1", "vip_entry_key": "e1", "rank": 55, "points": 260.75}
+    bundle = live_bundle(
+        contest_id="188080404",
+        name="NBA Single Entry $10 Double Up",
+        start_time="2026-02-15T01:00:00Z",
+        prize_pool_cents=200000,
+        max_entries=229,
+        selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "188080404"}},
+        players=[_PLAYER_C],
+        top_remaining_players=[
+            {"player_key": "nba:player-a", "player_name": "Player A", "ownership_remaining_pct": 12.5},
+            {"player_key": "nba:player-c", "player_name": "Player C", "ownership_remaining_pct": 9.0},
         ],
-    }
+        cash_rank=60,
+        cash_points=250.5,
+        vip_lineups=[{**vip, "pmr": 120.0, "players_live": slots}],
+    )
+    return replace(bundle, **overrides)
 
 
 def test_build_snapshot_v3_envelope_surfaces_vip_lineups_and_vip_derived_metrics() -> None:
@@ -210,7 +135,7 @@ def test_build_snapshot_v3_envelope_rejects_malformed_producer_commit() -> None:
         )
 
 
-def _build_with(bundle: dict) -> dict:
+def _build_with(bundle: SourceBundle) -> dict:
     return build_snapshot_v3_envelope(
         {"NBA": 188080404},
         generated_at="2026-03-01T12:34:56Z",
@@ -229,15 +154,14 @@ def test_a_broken_presence_rule_publishes_with_the_warning_recorded() -> None:
 
 
 def test_presence_warnings_are_an_empty_list_when_no_rule_is_broken() -> None:
-    bundle = _bundle_with_vip_lineup()
-    bundle["players"][0].update({"stats_text": "12 pts", "rt_projection": 30.5})
+    bundle = _bundle_with_vip_lineup(players=[{**_PLAYER_C, "stats_text": "12 pts", "rt_projection": 30.5}])
 
     assert _build_with(bundle)["presence_warnings"] == []
 
 
 def test_a_shape_violation_still_raises_even_when_a_presence_rule_is_also_broken() -> None:
-    bundle = _bundle_with_vip_lineup()
-    bundle["contest"]["state"] = 12
+    # An unknown contest state is None on the bundle; the contract requires a string.
+    bundle = _bundle_with_vip_lineup(state=None)
 
     with pytest.raises(ValueError, match="Snapshot v3 validation failed"):
         _build_with(bundle)

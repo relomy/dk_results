@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from typing import Any
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from tests.services.conftest import _FakeContestDB
@@ -56,7 +56,7 @@ def _live_contest_db() -> _FakeContestDB:
     return _FakeContestDB(by_id=row, candidates=list(_LIVE_CANDIDATES))
 
 
-def _nfl_live_selection_bundle() -> dict[str, Any]:
+def _nfl_live_selection_bundle() -> SourceBundle:
     """NFL contest chosen by live selection, with state, metadata and ``completed_at`` from the contest DB."""
     vip_lineups = {entry: lineup for _rank, entry, user, _pmr, _pts, lineup in _NFL_ENTRIES if user in _NFL_VIPS}
     dk = _NflDraftKings(
@@ -70,8 +70,6 @@ def _nfl_live_selection_bundle() -> dict[str, Any]:
             contest_db=_live_contest_db(),
             now=lambda: _NFL_NOW,
             salary_dir=Path(salary_dir),
-            vips=list(_NFL_VIPS),
+            vips=tuple(_NFL_VIPS),
         )
-        return collect_snapshot(
-            sport="NFL", contest_id=None, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources
-        ).bundle
+        return collect_snapshot(sport="NFL", contest_id=None, standings_limit=_NFL_STANDINGS_LIMIT, sources=sources)

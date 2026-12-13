@@ -41,7 +41,7 @@ def _collect_with_users(make_sources, make_contest_db, make_dk, users, *, standi
         contest_id=321,
         standings_limit=standings_limit,
         sources=make_sources(dk, make_contest_db(by_id=row), vips=vips),
-    ).bundle
+    )
 
 
 def test_field_remaining_is_the_mean_over_full_standings_before_truncation(
@@ -49,11 +49,11 @@ def test_field_remaining_is_the_mean_over_full_standings_before_truncation(
 ) -> None:
     users = [_field_user(1, "e1", 0.10), _field_user(2, "e2", 0.20), _field_user(3, "e3", 0.60)]
 
-    raw = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=1)
+    bundle = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=1)
 
-    assert len(raw["standings"]) == 1  # truncated
-    assert raw["ownership"]["field_remaining_pct"] == pytest.approx(30.0)  # not 10.0 from the kept row
-    assert raw["ownership"]["field_remaining_is_partial"] is False
+    assert len(bundle.standings) == 1  # truncated
+    assert bundle.field_remaining_pct == pytest.approx(30.0)  # not 10.0 from the kept row
+    assert bundle.field_remaining_is_partial is False
 
 
 def test_field_remaining_is_partial_exactly_when_a_row_has_no_resolvable_lineup(
@@ -61,16 +61,27 @@ def test_field_remaining_is_partial_exactly_when_a_row_has_no_resolvable_lineup(
 ) -> None:
     users = [_field_user(1, "e1", 0.10), _field_user(2, "e2", None), _field_user(3, "e3", 0.30)]
 
-    raw = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
+    bundle = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
 
-    assert raw["ownership"]["field_remaining_pct"] == pytest.approx(20.0)
-    assert raw["ownership"]["field_remaining_is_partial"] is True
+    assert bundle.field_remaining_pct == pytest.approx(20.0)
+    assert bundle.field_remaining_is_partial is True
+
+
+def test_field_remaining_average_skips_a_row_with_null_ownership(make_sources, make_contest_db, make_dk) -> None:
+    users = [_field_user(1, "e1", 0.10), _field_user(2, "e2", None), _field_user(3, "e3", 0.40)]
+
+    bundle = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
+
+    assert bundle.standings[1]["ownership_remaining_total_pct"] is None
+    assert bundle.field_remaining_pct == pytest.approx(25.0)  # (10 + 40) / 2, not (10 + 0 + 40) / 3
 
 
 def test_field_remaining_is_none_when_no_row_has_a_lineup(make_sources, make_contest_db, make_dk) -> None:
-    raw = _collect_with_users(make_sources, make_contest_db, make_dk, [_field_user(1, "e1", None)], standings_limit=500)
+    bundle = _collect_with_users(
+        make_sources, make_contest_db, make_dk, [_field_user(1, "e1", None)], standings_limit=500
+    )
 
-    assert raw["ownership"]["field_remaining_pct"] is None
+    assert bundle.field_remaining_pct is None
 
 
 def test_vip_remaining_by_entry_key_covers_vips_ranked_below_the_standings_limit(
@@ -79,12 +90,12 @@ def test_vip_remaining_by_entry_key_covers_vips_ranked_below_the_standings_limit
     users = [_field_user(1, "e1", 0.10), _field_user(2, "e2", 0.20), _field_user(3, "e3", 0.60, name="vip-user")]
     scorecards = {"e3": [{"displayName": "Player e3", "rosterPosition": "PG", "score": "10"}]}
 
-    raw = _collect_with_users(
+    bundle = _collect_with_users(
         make_sources, make_contest_db, make_dk, users, standings_limit=1, vips=["vip-user"], scorecards=scorecards
     )
 
-    assert [row["entry_key"] for row in raw["standings"]] == ["e1"]  # the VIP's row was truncated away
-    assert raw["ownership"]["vip_remaining_by_entry_key"] == {"e3": pytest.approx(60.0)}
+    assert [row["entry_key"] for row in bundle.standings] == ["e1"]  # the VIP's row was truncated away
+    assert bundle.vip_remaining_by_entry_key == {"e3": pytest.approx(60.0)}
 
 
 @pytest.mark.parametrize("game_info", ["Delayed", "Suspended"])
@@ -96,10 +107,10 @@ def test_delayed_and_suspended_players_count_toward_collector_remaining_metrics(
         _field_user(2, "e2", 0.30, game_info=game_info, salary=7000),
     ]
 
-    raw = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
+    bundle = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
 
-    assert raw["ownership"]["field_remaining_pct"] == pytest.approx(15.0)  # (0 + 30) / 2
-    assert raw["ownership"]["avg_salary_per_player_remaining"] == pytest.approx(7000.0)
+    assert bundle.field_remaining_pct == pytest.approx(15.0)  # (0 + 30) / 2
+    assert bundle.avg_salary_per_player_remaining == pytest.approx(7000.0)
 
 
 @pytest.mark.parametrize("game_info", ["Postponed", "Cancelled"])
@@ -111,7 +122,7 @@ def test_postponed_and_cancelled_players_do_not_count_toward_collector_remaining
         _field_user(2, "e2", 0.30, game_info="Live", salary=7000),
     ]
 
-    raw = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
+    bundle = _collect_with_users(make_sources, make_contest_db, make_dk, users, standings_limit=500)
 
-    assert raw["ownership"]["field_remaining_pct"] == pytest.approx(15.0)  # (0 + 30) / 2
-    assert raw["ownership"]["avg_salary_per_player_remaining"] == pytest.approx(7000.0)
+    assert bundle.field_remaining_pct == pytest.approx(15.0)  # (0 + 30) / 2
+    assert bundle.avg_salary_per_player_remaining == pytest.approx(7000.0)

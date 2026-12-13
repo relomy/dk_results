@@ -17,13 +17,26 @@ script on a PR's changed files, as the standalone `token-budget` job in
 bypass the check. For the limit and conditional file-splitting procedure, see
 [`docs/WORKFLOW.md`](WORKFLOW.md#token-budget).
 
+## py-standard
+
+The repo follows [py-standard](https://github.com/relomy/py-standard) v0.3.0.
+`scripts/check-quality.sh` runs `py-standard-check` first.
+
+- The base families come first in `[tool.ruff.lint] extend-select`; never use
+  `select`. The repo's own rules follow, under a comment saying so.
+- Local mode, after `uv sync --locked --all-groups`:
+  `uvx --from git+https://github.com/relomy/py-standard@v0.3.0 py-standard-check --local`.
+  Fix a mismatch with `uv sync`.
+- Upgrades are manual tag bumps: the base list, the ruff/ty/xenon pins,
+  `uv.lock`, and the tag in the script and this doc, together.
+
 ## Completion checks
 
 Run before reporting any change complete. Use the full suite when the change is
 broad; the relevant subset when it's narrow.
 
 - `uv run pytest` — the repository-wide test command.
-- `scripts/check-quality.sh` — format check, lint, types, complexity floor, and
+- `scripts/check-quality.sh` — py-standard check, format check, lint, types, complexity floor, and
   the complexity ratchet against `origin/main` (override with
   `QUALITY_BASE_REF`). The single source for these commands: CI's `verify` job
   runs it too, with `--worktree` equal to the committed `HEAD` on a clean

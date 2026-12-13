@@ -1,8 +1,11 @@
 """VIP lineups the real fetcher builds from standings rows and Scorecards survive collection."""
 
+from dataclasses import replace
+
 import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.conftest import STANDINGS_HEADER
@@ -46,7 +49,7 @@ def _collect_typed_vip_bundle(
     first_name="Player A",
     extra_rows=(),
     standings_limit=None,
-) -> dict:
+) -> SourceBundle:
     vip_rows = [[rank, entry_key, user, pmr, points, ""] for user, entry_key, rank, points, pmr in vips]
     # The leaderboard pays e1 nothing: only the VIP-points lookup can mark the VIP cashing.
     leaderboard = {"leaderBoard": [{"entryKey": "e1", "winningValue": "0"}]}
@@ -67,14 +70,14 @@ def _collect_typed_vip_bundle(
     sources = make_sources(dk, make_contest_db(by_id=row), vips=[user for user, *_ in vips])
 
     kwargs = {} if standings_limit is None else {"standings_limit": standings_limit}
-    return collect_snapshot(sport="NBA", contest_id=321, sources=sources, **kwargs).bundle
+    return collect_snapshot(sport="NBA", contest_id=321, sources=sources, **kwargs)
 
 
 def test_collect_snapshot_keeps_typed_vip_lineups_from_the_fetcher(make_sources, make_dk, make_contest_db) -> None:
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
 
-    assert len(bundle["vip_lineups"]) == 1
-    vip = bundle["vip_lineups"][0]
+    assert len(bundle.vip_lineups) == 1
+    vip = bundle.vip_lineups[0]
     assert (vip["display_name"], vip["entry_key"], vip["vip_entry_key"]) == ("vipuser", "e1", "e1")
     assert (vip["rank"], vip["points"], vip["pmr"]) == (5, 130.0, 120.0)
     assert "pts" not in vip
@@ -90,7 +93,7 @@ def test_collect_snapshot_orders_vip_lineups_by_rank_then_vip_entry_key(make_sou
     ]
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db, vips=vips)
 
-    assert [vip["vip_entry_key"] for vip in bundle["vip_lineups"]] == ["e2", "e5", "e9", "e0"]
+    assert [vip["vip_entry_key"] for vip in bundle.vip_lineups] == ["e2", "e5", "e9", "e0"]
 
 
 def test_collect_snapshot_typed_vip_lineup_slots_carry_salary_and_live_state(
@@ -98,7 +101,7 @@ def test_collect_snapshot_typed_vip_lineup_slots_carry_salary_and_live_state(
 ) -> None:
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
 
-    slots = {slot["player_name"]: slot for slot in bundle["vip_lineups"][0]["players_live"]}
+    slots = {slot["player_name"]: slot for slot in bundle.vip_lineups[0]["players_live"]}
     assert (slots["Player A"]["slot"], slots["Player A"]["salary"], slots["Player A"]["is_live"]) == (
         "QB",
         8000,
@@ -117,7 +120,7 @@ def test_collect_snapshot_typed_vip_lineup_locked_slot_omits_player_details(
 ) -> None:
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
 
-    locked = bundle["vip_lineups"][0]["players_live"][2]
+    locked = bundle.vip_lineups[0]["players_live"][2]
     assert locked == {"slot": "UTIL", "player_name": "LOCKED 🔒", "is_locked": True}
 
 
@@ -125,13 +128,12 @@ def test_collect_snapshot_vip_points_lookup_sees_typed_vip_lineup(make_sources, 
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
 
     # the VIP-points lookup sees the lineup's 130.0 (>= the 130 cutoff), not the leaderboard's zero payout
-    assert bundle["standings"][0]["is_cashing"] is True
+    assert bundle.standings[0]["is_cashing"] is True
 
 
 def test_typed_vip_lineup_reaches_validated_snapshot_envelope(make_sources, make_dk, make_contest_db) -> None:
     bundle = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db)
-    bundle["contest"]["state"] = "live"
-    bundle["contest"]["prize_pool"] = 1000
+    bundle = replace(bundle, state="live", prize_pool_cents=100000)
 
     envelope = build_snapshot_v3_envelope(
         {"NBA": 321},
@@ -146,7 +148,7 @@ def test_typed_vip_lineup_reaches_validated_snapshot_envelope(make_sources, make
     assert envelope["sports"]["nba"]["contests"][0]["standings"][0]["is_cashing"] is True
 
 
-def _collect_vip_below_standings_limit(make_sources, make_dk, make_contest_db) -> dict:
+def _collect_vip_below_standings_limit(make_sources, make_dk, make_contest_db) -> SourceBundle:
     # Prod-shaped: a VIP ranked far below the standings cut, and DraftKings' padded defense name.
     bundle = _collect_typed_vip_bundle(
         make_sources,
@@ -157,9 +159,7 @@ def _collect_vip_below_standings_limit(make_sources, make_dk, make_contest_db) -
         extra_rows=[["1", "e0", "leader", "0", "200.0", ""]],
         standings_limit=1,
     )
-    bundle["contest"]["state"] = "live"
-    bundle["contest"]["prize_pool"] = 1000
-    return bundle
+    return replace(bundle, state="live", prize_pool_cents=100000)
 
 
 def test_vip_below_standings_limit_emits_numeric_rank_points_and_pmr(make_sources, make_dk, make_contest_db) -> None:
@@ -179,7 +179,7 @@ def test_vip_below_standings_limit_emits_numeric_rank_points_and_pmr(make_source
 def test_vip_lineup_player_names_are_trimmed(make_sources, make_dk, make_contest_db) -> None:
     bundle = _collect_vip_below_standings_limit(make_sources, make_dk, make_contest_db)
 
-    names = [slot["player_name"] for slot in bundle["vip_lineups"][0]["players_live"]]
+    names = [slot["player_name"] for slot in bundle.vip_lineups[0]["players_live"]]
     assert names == ["Rams", "Player B", "LOCKED 🔒"]
 
 
@@ -190,6 +190,6 @@ def test_vip_lineup_player_names_are_trimmed(make_sources, make_dk, make_contest
 def test_unparseable_vip_figures_are_omitted_not_null(make_sources, make_dk, make_contest_db, rank, pts, pmr) -> None:
     # csv writes None as an empty cell
     vips = [("vipuser", "e1", rank, pts, pmr)]
-    vip = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db, vips=vips)["vip_lineups"][0]
+    vip = _collect_typed_vip_bundle(make_sources, make_dk, make_contest_db, vips=vips).vip_lineups[0]
 
     assert not {"rank", "points", "pmr", "pts"} & vip.keys()

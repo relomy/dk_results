@@ -1,6 +1,7 @@
 """players[].matchup from draftables through the injectable seam."""
 
 import logging
+from collections.abc import Sequence
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
@@ -8,7 +9,7 @@ from dk_results.services.snapshot_v3.collector import collect_snapshot
 from tests.domain.draftables_payloads import cfb_payload, golf_payload
 
 
-def _collect_players(make_sources, make_contest_db, *, sport, salary_rows, dk) -> list[dict]:
+def _collect_players(make_sources, make_contest_db, *, sport, salary_rows, dk) -> Sequence[dict]:
     dk.salary_rows = salary_rows
     row = ContestRow(
         dk_id=321,
@@ -19,8 +20,8 @@ def _collect_players(make_sources, make_contest_db, *, sport, salary_rows, dk) -
         entry_fee=5,
         entries=100,
     )
-    bundle = collect_snapshot(sport=sport, contest_id=321, sources=make_sources(dk, make_contest_db(by_id=row))).bundle
-    return bundle["players"]
+    bundle = collect_snapshot(sport=sport, contest_id=321, sources=make_sources(dk, make_contest_db(by_id=row)))
+    return bundle.players
 
 
 def test_players_get_opponent_from_draftables_before_during_and_after_their_game(
