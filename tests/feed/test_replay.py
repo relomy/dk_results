@@ -1,7 +1,7 @@
 """Replay a recorded feed run and require the very payload the run produced.
 
-``tests/feed/recorded_run/`` holds the recording: today a synthetic one built from the NFL mid-slate
-golden scenario, to be replaced by a real Pi run (``docs/TESTING.md``, "Recording a feed run").
+``tests/feed/recorded_run/`` holds the recording: a real, anonymized Pi run (``docs/TESTING.md``,
+"Recording a feed run").
 """
 
 from __future__ import annotations
@@ -101,7 +101,9 @@ def test_a_changed_snapshot_field_fails_the_comparison(
     replayed = stamped_timestamps_normalized(replay(read_recording(recorded_run_dir)))
     expected = stamped_timestamps_normalized(read_recording(changed).payload)
 
-    assert payload_differences(replayed, expected) == ["$.sports.nfl.contests[0].standings[0].points: 188.52 != 999.5"]
+    assert payload_differences(replayed, expected) == [
+        "$.sports.nfl.contests[0].standings[0].points: 165.84001 != 999.5"
+    ]
 
 
 def test_the_replay_port_fails_loudly_on_a_call_the_recording_lacks() -> None:

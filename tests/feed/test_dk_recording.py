@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import datetime
+import io
 import json
-import os
 import re
 import sqlite3
 from collections.abc import Callable
@@ -25,7 +26,6 @@ from dk_results.feed.dk_recording import (
     write_recording,
 )
 
-REGENERATE_ENV = "UPDATE_RECORDING"
 FORBIDDEN_TEXT = (
     re.compile(r"discord(?:app)?\.com/api/webhooks", re.IGNORECASE),
     re.compile(r"/webhooks?/", re.IGNORECASE),
@@ -80,18 +80,35 @@ def test_a_freshly_recorded_run_carries_no_secret(tmp_path: Path, record_synthet
     assert_no_secrets(tmp_path)
 
 
+def test_the_committed_recording_names_no_real_draftkings_user(recorded_run_dir: Path) -> None:
+    """Every username in it is ``scripts/anonymize-recording.py``'s ``user0001``-style stand-in: the repo is public."""
+    stand_in = re.compile(r"user\d{4}(?: \(\d+/\d+\))?")
+    meta = _meta(recorded_run_dir)
+    names = set(meta["vips"]) | set(_dk_user_names(meta["calls"]))
+    for path in recorded_run_dir.glob("standings_*.csv"):
+        rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+        names.update(row[2] for row in rows[1:] if row[2:])
+
+    assert names
+    assert sorted(name for name in names if not stand_in.fullmatch(name)) == []
+
+
+def _dk_user_names(node: Any) -> list[str]:
+    if isinstance(node, list):
+        return [name for value in node for name in _dk_user_names(value)]
+    if not isinstance(node, dict):
+        return []
+    found = [value for key, value in node.items() if key in ("userName", "userNameOpponent") and value]
+    return found + [name for value in node.values() for name in _dk_user_names(value)]
+
+
 def test_the_synthetic_recording_is_reproducible(
-    tmp_path: Path,
-    record_synthetic_scenario: Callable,
-    recorded_run_dir: Path,
-    stamped_timestamps_normalized: Callable,
+    tmp_path: Path, record_synthetic_scenario: Callable, stamped_timestamps_normalized: Callable
 ) -> None:
-    """Recording the scenario twice gives the same files. ``UPDATE_RECORDING=1`` also writes it as the committed one."""
+    """Recording the NFL mid-slate scenario twice gives the same files."""
     first, second = tmp_path / "first", tmp_path / "second"
     record_synthetic_scenario(first)
     record_synthetic_scenario(second)
-    if os.environ.get(REGENERATE_ENV) == "1":
-        record_synthetic_scenario(recorded_run_dir)
 
     assert [path.name for path in _files(first)] == [path.name for path in _files(second)]
     for path in _files(first):
