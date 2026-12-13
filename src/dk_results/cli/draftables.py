@@ -8,7 +8,7 @@ configure_logging()
 logger = logging.getLogger(__name__)
 
 
-auth_session = AuthSession()
+auth_session = AuthSession(export_on_miss=True)
 session = auth_session.get_session()
 
 dk_id = 181453948

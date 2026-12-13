@@ -154,7 +154,7 @@ def _init_runtime() -> None:
 def _load_lobby_cookies():
     from dk_results.draftkings.cookies import get_dk_cookies
 
-    _, cookies = get_dk_cookies(use_pickle=True)
+    _, cookies = get_dk_cookies(use_pickle=True, export_on_miss=False)
     return cookies
 
 

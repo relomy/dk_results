@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from http.cookiejar import Cookie, LoadError, MozillaCookieJar
 from pathlib import Path
 from typing import Any
@@ -26,6 +26,14 @@ PICKLE_FILE = str(repo_file("dk_auth_cookies.pkl"))
 # repeated CLI invocations within the window reuse the same cookies instead of
 # re-running it every time.
 DEFAULT_COOKIE_CACHE_SECONDS = 1800.0
+
+# The cron path never extracts cookies itself; refresh_cookies.py rewrites the
+# pickle on its own schedule. A pickle older than this is still used, but loudly.
+STALE_COOKIE_SECONDS = 2 * 60 * 60.0
+
+
+class CookiesNotRefreshedError(RuntimeError):
+    """Raised when the cookie pickle is missing and the caller may not export."""
 
 
 def _cookie_to_dict(cookie: Cookie) -> dict[str, Any]:
@@ -174,16 +182,76 @@ def load_cookies_from_pickle(
     return None
 
 
+def write_cookies_pickle_atomic(cookies: Iterable[dict[str, Any]], filename: str = PICKLE_FILE) -> None:
+    """Write the cookie pickle via a temp file and rename; raises on failure."""
+    path = Path(filename)
+    if not path.is_absolute():
+        path = repo_file(filename)
+    fd, temp_name = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            pickle.dump(list(cookies), f)
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
+
+
 def save_cookies_to_pickle(cookies: Iterable[dict[str, Any]], filename: str = PICKLE_FILE) -> None:
     """Save cookies to pickle file."""
+    try:
+        write_cookies_pickle_atomic(cookies, filename)
+    except Exception:
+        logger.exception("Failed to save cookies")
+
+
+def cookie_pickle_mtime(filename: str = PICKLE_FILE) -> float | None:
+    """Modification time of the cookie pickle, or None when it does not exist."""
     path = Path(filename)
     if not path.is_absolute():
         path = repo_file(filename)
     try:
-        with path.open("wb") as f:
-            pickle.dump(cookies, f)
-    except Exception:
-        logger.exception("Failed to save cookies")
+        return path.stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
+def load_cookies_without_export(
+    filename: str = PICKLE_FILE,
+    *,
+    clock: Callable[[], float] = time.time,
+) -> list[dict[str, Any]]:
+    """Read the cookie pickle only, whatever its age; never runs yt-dlp.
+
+    A pickle older than STALE_COOKIE_SECONDS is logged as a WARNING and used.
+    A missing or unusable pickle raises CookiesNotRefreshedError.
+    """
+    mtime = cookie_pickle_mtime(filename)
+    if mtime is None:
+        raise CookiesNotRefreshedError("No cookie pickle found; run refresh_cookies.py to export the browser cookies")
+    age = clock() - mtime
+    path = Path(filename)
+    if not path.is_absolute():
+        path = repo_file(filename)
+    try:
+        with path.open("rb") as f:
+            cookies = pickle.load(f)
+    except Exception as exc:
+        raise CookiesNotRefreshedError(
+            "Cookie pickle is unreadable; run refresh_cookies.py to export the browser cookies"
+        ) from exc
+    if not _cached_cookies_are_usable(cookies) or not cookies:
+        raise CookiesNotRefreshedError(
+            "Cookie pickle is malformed; run refresh_cookies.py to export the browser cookies"
+        )
+    if age > STALE_COOKIE_SECONDS:
+        logger.warning(
+            "DraftKings cookies are stale (%.1fh old, last refreshed %s); "
+            "using them anyway; is refresh_cookies.py running?",
+            age / 3600,
+            time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(mtime)),
+        )
+    return cookies
 
 
 def _cached_cookies_are_usable(cookies: Any) -> bool:
@@ -207,15 +275,28 @@ def _load_usable_cached_cookies() -> Any:
     return cookies
 
 
-def get_dk_cookies(
-    use_pickle: bool = False, domains: list[str] | None = None
-) -> tuple[dict[str, str], RequestsCookieJar]:
-    """High-level method to get DK cookies (dict + jar), optionally from pickle."""
+def _cached_or_exported_cookies(use_pickle: bool, domains: list[str] | None) -> list[dict[str, Any]]:
     cookies = _load_usable_cached_cookies() if use_pickle else None
-
     if not cookies:
         cookies = get_browser_cookies(domains)
         if use_pickle:
             save_cookies_to_pickle(cookies)
+    return cookies
 
+
+def get_dk_cookies(
+    use_pickle: bool = False,
+    domains: list[str] | None = None,
+    *,
+    export_on_miss: bool = True,
+) -> tuple[dict[str, str], RequestsCookieJar]:
+    """High-level method to get DK cookies (dict + jar), optionally from pickle.
+
+    With ``use_pickle`` and ``export_on_miss=False`` the pickle is only read
+    (never refreshed here); see load_cookies_without_export.
+    """
+    if use_pickle and not export_on_miss:
+        cookies = load_cookies_without_export()
+    else:
+        cookies = _cached_or_exported_cookies(use_pickle, domains)
     return cookies_to_dict(cookies), cookies_to_jar(cookies)

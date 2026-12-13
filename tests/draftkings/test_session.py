@@ -27,7 +27,7 @@ def test_auth_session_defers_cookie_fetch_until_get_session(monkeypatch):
     assert session.session is None, "cookies should not be fetched until get_session() is called"
 
     session.get_session()
-    assert calls == [{"use_pickle": True}]
+    assert calls == [{"use_pickle": True, "export_on_miss": False}]
 
 
 def test_auth_session_get_session_caches_result(monkeypatch):

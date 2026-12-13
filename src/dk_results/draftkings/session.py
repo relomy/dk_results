@@ -12,13 +12,15 @@ logger = logging.getLogger(__name__)
 class AuthSession:
     """Create and hold an authenticated DraftKings requests.Session, lazily."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, export_on_miss: bool = False) -> None:
+        """``export_on_miss`` lets a manual run fall back to yt-dlp; cron paths leave it off."""
+        self._export_on_miss = export_on_miss
         self.session: requests.Session | None = None
 
     def get_session(self) -> requests.Session:
         """Return the configured requests session, extracting cookies on first use."""
         if self.session is None:
-            _, cookies = get_dk_cookies(use_pickle=True)
+            _, cookies = get_dk_cookies(use_pickle=True, export_on_miss=self._export_on_miss)
             self.session = self.setup_session(cookies)
         return self.session
 
