@@ -19,7 +19,7 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from dk_results.sheets.no_sheet import sheet_for_sport
+from dk_results.sheets.sheets_service import sheet_for_sport
 from dk_results.sport_processor import (
     NoLiveContestError,
     SportProcessor,

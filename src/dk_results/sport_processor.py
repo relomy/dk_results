@@ -59,7 +59,7 @@ class SheetPort(Protocol):
     def add_contest_details(self, contest_name: str, positions_paid: int | None) -> None: ...
     def add_last_updated(self, dt: datetime.datetime, /) -> None: ...
     def add_min_cash(self, pts: float, /) -> None: ...
-    def write_vip_lineups(self, lineups: list[dict[str, Any]], /) -> None: ...
+    def write_vip_lineups(self, lineups: list[dict[str, Any]], /) -> bool: ...
     def add_non_cashing_info(self, info: list[list[Any]], /) -> None: ...
     def add_train_info(self, info: list[list[Any]], /) -> None: ...
     def add_optimal_lineup(self, info: list[list[Any]], /) -> None: ...
@@ -384,15 +384,15 @@ class SportProcessor:
     ) -> None:
         started = time.perf_counter()
         sheet.clear_lineups()
-        sheet.write_vip_lineups(vip_lineups)
+        written = sheet.write_vip_lineups(vip_lineups)
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         self._log_vip_sheet_write(
             sport=sport_name,
             contest_id=dk_id,
             lineups=len(vip_lineups),
-            written=True,
+            written=written,
             elapsed_ms=elapsed_ms,
-            reason="not_applicable",
+            reason="not_applicable" if written else "no_sheet",
         )
         self._announce_vip_bonuses_for_sport(sport_name, dk_id, vip_lineups)
 

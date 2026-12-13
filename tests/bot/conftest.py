@@ -30,6 +30,7 @@ class FakeCtx:
 
 class DummySport(Sport):
     name = "NBA"
+    sheet_name = "NBA"
     sheet_min_entry_fee = 5
     keyword = "%"
 

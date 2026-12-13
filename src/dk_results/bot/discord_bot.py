@@ -15,7 +15,7 @@ from dk_results.discord_announcements import dk_and_links_parts as _shared_dk_an
 from dk_results.discord_announcements import relative_time_from_seconds as _shared_relative_time
 from dk_results.discord_announcements import sheet_link as _shared_sheet_link
 from dk_results.discord_announcements import sport_emoji as _shared_sport_emoji
-from dk_results.domain.sport import Sport, get_sport_choices
+from dk_results.domain.sport import Sport, get_sheet_name, get_sport_choices
 from dk_results.logging import configure_logging
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT
 from dk_results.paths import repo_file
@@ -31,17 +31,20 @@ START_TIME = time.time()
 SportType = type[Sport]
 
 
-def _sheet_link(settings: RuntimeSettings, sheet_title: str) -> str | None:
-    """Return a Discord-safe Google Sheets link for a sheet title."""
+def _sheet_link(settings: RuntimeSettings, sheet_title: str | None) -> str | None:
+    """Return a Discord-safe Google Sheets link for a sheet title; ``None`` title means no tab."""
+    if sheet_title is None:
+        logger.debug("Sport has no Sheet tab; no Discord sheet link.")
+        return None
     link = _shared_sheet_link(settings.spreadsheet_id, settings.sheet_gid_map, sheet_title)
     if link is None:
         logger.debug("No Discord sheet link available for sheet title %s.", sheet_title)
     return link
 
 
-def _sport_sheet_title(sport_cls: SportType) -> str:
-    """Resolve a display sheet title for a Sport subclass."""
-    return getattr(sport_cls, "sheet_name", None) or sport_cls.name
+def _sport_sheet_title(sport_cls: SportType) -> str | None:
+    """Resolve the Sheet tab title for a Sport subclass (``None`` = no tab)."""
+    return sport_cls.sheet_name
 
 
 def _configure_discord_log_file(settings: RuntimeSettings) -> None:
@@ -291,7 +294,7 @@ def _format_live_contest_block(
     cash-status bullet is already known to be present).
     """
     cash_bullets = _format_vip_cash_bullets(snapshot.vip_statuses, snapshot.cash_line, positions_paid)
-    sheet_link = _sheet_link(settings, sport)
+    sheet_link = _sheet_link(settings, get_sheet_name(sport))
     dk_part, links_part = _shared_dk_and_links_parts(dk_id, sport, sheet_link, settings.dashboard_base_url)
     header = f"Live: {_shared_sport_emoji(sport)} {sport} — {name}"
     elapsed = _format_time_since(str(start_date))

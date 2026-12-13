@@ -10,6 +10,7 @@ import datetime
 from typing import TYPE_CHECKING, Any
 
 from dk_results import discord_announcements
+from dk_results.domain.sport import get_sheet_name
 
 if TYPE_CHECKING:
     from dk_results.completion_processor.ports import CompletionProcessorConfig, Now
@@ -37,8 +38,12 @@ def relative_time(start_date: str, now: Now) -> str | None:
     return discord_announcements.relative_time_from_seconds(int(delta.total_seconds()))
 
 
-def sheet_link(config: CompletionProcessorConfig, sheet_title: str) -> str | None:
-    return discord_announcements.sheet_link(config.spreadsheet_id, config.sheet_gid_map, sheet_title)
+def sheet_link(config: CompletionProcessorConfig, sport_name: str) -> str | None:
+    """The sport's Sheet tab link; ``None`` when the sport has no Sheet tab."""
+    sheet_name = get_sheet_name(sport_name)
+    if sheet_name is None:
+        return None
+    return discord_announcements.sheet_link(config.spreadsheet_id, config.sheet_gid_map, sheet_name)
 
 
 def format_milestone(

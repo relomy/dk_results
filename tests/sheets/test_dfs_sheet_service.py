@@ -263,7 +263,7 @@ def test_service_header_writes():
 def test_write_vip_lineups_writes_values_with_format():
     sheet, client = _recording_service("NBA")
 
-    sheet.write_vip_lineups(
+    written = sheet.write_vip_lineups(
         [
             {
                 "user": "vipA",
@@ -273,7 +273,7 @@ def test_write_vip_lineups_writes_values_with_format():
         ]
     )
 
-    assert client.write_values_calls == []
+    assert (written, client.write_values_calls) == (True, [])
     [(values, cell_range, formats, value_input_option)] = client.write_values_with_format_calls
     # Block has no players: user row (3), header row (4), footer row (5),
     # blank separator (6) -> NBA!J3:W6. Rows and formats are lists, USER_ENTERED.
@@ -322,8 +322,7 @@ def test_write_vip_lineups_translates_format_plan_to_absolute_ranges():
 def test_write_vip_lineups_with_no_lineups_is_a_no_op():
     sheet, client = _recording_service("NBA")
 
-    sheet.write_vip_lineups([])
-
+    assert sheet.write_vip_lineups([]) is False
     assert client.calls == []
 
 
