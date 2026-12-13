@@ -56,6 +56,10 @@ The single owner of the sport-specific rules for which draft groups a sport play
 **Featured draft group**:
 A raw DraftKings draft group whose `DraftGroupTag` is exactly `Featured`.
 
+**DraftKings sport**:
+The sport DraftKings files a `Sport` class under: `GOLF` for every golf class. Published as `draftkings_sport`.
+_Avoid_: sport code, sport family.
+
 **Featured Showdown**:
 A **Featured draft group** whose game type is Showdown. It is one **Competition**, a single game, so it is never a multi-game slate. DraftKings tags one per game window.
 

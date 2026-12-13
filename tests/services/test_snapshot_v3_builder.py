@@ -40,6 +40,7 @@ def test_builder_creates_single_contest_sport_payload_with_required_fields() -> 
     payload = build_sport_payload(_bundle(), GENERATED_AT)
 
     assert payload == {
+        "draftkings_sport": "NBA",
         "status": "ok",
         "updated_at": GENERATED_AT,
         "players": [_PLAYER],
@@ -120,3 +121,9 @@ def test_builder_copies_completed_at_when_the_bundle_has_it() -> None:
 
 def test_builder_omits_completed_at_when_the_bundle_lacks_it() -> None:
     assert "completed_at" not in _build_contest(_bundle())
+
+
+def test_builder_publishes_the_bundles_draftkings_sport_even_when_the_name_differs() -> None:
+    bundle = replace(_bundle(), sport="pgashowdown", draftkings_sport="GOLF")
+
+    assert build_sport_payload(bundle, GENERATED_AT)["draftkings_sport"] == "GOLF"

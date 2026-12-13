@@ -19,8 +19,9 @@ class Sport:
     """Base class-level configuration for a DraftKings DFS sport variant.
 
     ``name`` is the canonical application-level variant identity (for example,
-    ``NFLShowdown``); ``draftkings_sport`` is the lobby/API sport code (for
-    example, ``NFL``). When the latter is omitted, the variant name is used.
+    ``NFLShowdown``); ``draftkings_sport`` is its DraftKings sport, the sport
+    the lobby and API file it under (for example, ``NFL``). When the latter is
+    omitted, the variant name is used.
     """
 
     draftkings_sport: str = ""
@@ -275,48 +276,38 @@ class GolfSport(Sport):
     dub_min_entry_fee = 2
     dub_min_entries = 100
 
-    suffixes = (r"\(PGA\)", r"\(PGA TOUR\)")
+    suffixes = (r"\(PGA TOUR\)",)
+    contest_restraint_game_type_id = 6
 
     # optimizer — a DraftKings golf roster is six G slots.
     positions = ("G", "G", "G", "G", "G", "G")
     allow_optimizer = True
 
 
-class PGAMainSport(Sport):
-    name = "PGAMain"
-    draftkings_sport = "GOLF"
-    lineup_range = "L8:X56"
-
-    positions = ("G",)
-
-
 class PGAWeekendSport(Sport):
+    """Weekend golf (rounds 3-4). The suffix and game type 33 are unconfirmed against live data (ADR-0022)."""
+
     name = "PGAWeekend"
     draftkings_sport = "GOLF"
     lineup_range = "L3:T999"
 
-    positions = ("G",)
+    # optimizer — layout confirmed from a real standings file: six WG slots.
+    positions = ("WG", "WG", "WG", "WG", "WG", "WG")
+    allow_optimizer = True
     suffixes = (r"\(Weekend PGA TOUR\)",)
     contest_restraint_game_type_id = 33
 
 
 class PGAShowdownSport(Sport):
+    """One-round golf Showdown. The game type is the round (84-87), so none is constrained (ADR-0022)."""
+
     name = "PGAShowdown"
     draftkings_sport = "GOLF"
     lineup_range = "L3:T999"
 
+    # Roster unconfirmed, so the optimizer stays off.
     positions = ("G",)
-    suffixes = (r"\(Round [1-4] PGA TOUR\)", r"\(Round [1-4] TOUR\)")
-    contest_restraint_game_type_id = 87
-
-
-class WeekendGolfSport(Sport):
-    name = "WeekendGolf"
-    draftkings_sport = "GOLF"
-
-    # optimizer — layout confirmed from a real standings file: six WG slots.
-    positions = ("WG", "WG", "WG", "WG", "WG", "WG")
-    allow_optimizer = True
+    suffixes = (r"^\(Round [1-4]\)$",)
 
 
 class MLBSport(Sport):

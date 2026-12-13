@@ -61,7 +61,7 @@ def test_dashboard_link_uses_configured_origin_and_direct_variant_route():
     assert dashboard_link("NFLShowdown", "https://dashboard.example/") == (
         "<https://dashboard.example/live/nflshowdown>"
     )
-    assert dashboard_link("PGAMain", "https://dashboard.example") == "<https://dashboard.example/live/pgamain>"
+    assert dashboard_link("PGAShowdown", "https://dashboard.example") == "<https://dashboard.example/live/pgashowdown>"
     assert dashboard_link("NBA", "") is None
 
 

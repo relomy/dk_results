@@ -576,6 +576,12 @@
           "title":"Contests",
           "type":"array"
         },
+        "draftkings_sport":{
+          "description":"The DraftKings sport of this variant, e.g. `GOLF` for `pgashowdown`, `NFL` for `nflshowdown`.",
+          "minLength":1,
+          "title":"Draftkings Sport",
+          "type":"string"
+        },
         "live_cut":{
           "$ref":"#/$defs/LiveCut",
           "description":"Present on a golf sport payload while a cut is in play."
@@ -605,6 +611,7 @@
         }
       },
       "required":[
+        "draftkings_sport",
         "status",
         "updated_at",
         "players",

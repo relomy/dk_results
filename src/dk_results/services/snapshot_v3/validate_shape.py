@@ -55,6 +55,7 @@ def _validate_contest_required_fields(sport: str, contest: dict[str, Any]) -> li
 def _validate_sport_payload(sport: str, sport_payload: dict[str, Any]) -> list[str]:
     violations: list[str] = []
     required_fields: dict[str, type] = {
+        "draftkings_sport": str,
         "status": str,
         "updated_at": str,
         "players": list,

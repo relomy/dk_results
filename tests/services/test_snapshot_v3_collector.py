@@ -32,6 +32,30 @@ def test_collect_snapshot_runs_end_to_end_through_injected_fakes(make_sources, m
     assert db.closed is False  # an injected DB is never closed by the collector
 
 
+@pytest.mark.parametrize(
+    ("sport", "sport_name", "draftkings_sport"),
+    [("PGAShowdown", "pgashowdown", "GOLF"), ("NFLShowdown", "nflshowdown", "NFL")],
+)
+def test_collected_draftkings_sport_comes_from_the_sport_class_not_its_name(
+    make_sources, make_contest_db, make_dk, sport, sport_name, draftkings_sport
+) -> None:
+    row = ContestRow(
+        dk_id=321,
+        name="Contest",
+        draft_group=8,
+        positions_paid=10,
+        start_date="2026-01-04",
+        entry_fee=5,
+        entries=100,
+    )
+    dk = make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
+
+    bundle = collect_snapshot(sport=sport, contest_id=321, sources=make_sources(dk, make_contest_db(by_id=row)))
+
+    assert bundle.sport == sport_name
+    assert bundle.draftkings_sport == draftkings_sport
+
+
 def test_collect_snapshot_raises_when_standings_unavailable(make_sources, make_contest_db, make_dk) -> None:
     row = ContestRow(
         dk_id=321,

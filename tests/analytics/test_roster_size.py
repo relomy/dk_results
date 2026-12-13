@@ -33,10 +33,10 @@ from dk_results.domain.sport import (
     NBASport,
     NFLSport,
     NHLSport,
+    PGAWeekendSport,
     SOCSport,
     Sport,
     USFLSport,
-    WeekendGolfSport,
     XFLSport,
 )
 
@@ -142,7 +142,7 @@ _GATED = "gated (#62): positions unconfirmed against a real file; enumerate + en
         pytest.param(SOCSport, _soc_slate(), 8, id="soc"),
         pytest.param(CFBSport, _cfb_slate(), 8, id="cfb"),
         pytest.param(GolfSport, _golf_slate(), 6, id="golf"),
-        pytest.param(WeekendGolfSport, _weekend_golf_slate(), 6, id="weekend_golf"),
+        pytest.param(PGAWeekendSport, _weekend_golf_slate(), 6, id="pga_weekend"),
         # Gated: positions not yet confirmed, so allow_optimizer stays False.
         pytest.param(NHLSport, _nhl_slate(), 9, id="nhl", marks=pytest.mark.xfail(reason=_GATED, strict=True)),
         pytest.param(XFLSport, _xfl_slate(), 7, id="xfl", marks=pytest.mark.xfail(reason=_GATED, strict=True)),
@@ -161,7 +161,7 @@ def test_optimizer_fills_full_roster(sport: type[Sport], slate: dict[str, Player
 def test_allow_optimizer_is_opt_in() -> None:
     # The base default is off; only confirmed sports turn it on (ADR-0005).
     assert Sport.allow_optimizer is False
-    for enabled in (NFLSport, NBASport, MLBSport, SOCSport, CFBSport, GolfSport, WeekendGolfSport):
+    for enabled in (NFLSport, NBASport, MLBSport, SOCSport, CFBSport, GolfSport, PGAWeekendSport):
         assert enabled.allow_optimizer is True, f"{enabled.name} should be enabled"
     for gated in (NHLSport, XFLSport, USFLSport):
         assert gated.allow_optimizer is False, f"{gated.name} should be gated"

@@ -166,6 +166,21 @@ change.
 The goldens in `contract/goldens/` carry the fixed placeholder
 `0123456789abcdef0123456789abcdef01234567`.
 
+## `draftkings_sport`
+
+| | |
+|---|---|
+| Type | string, required and never empty |
+| Location | every sport payload: `sports.<name>.draftkings_sport` |
+| Meaning | The **DraftKings sport** the payload's sport variant belongs to. |
+
+It comes from `Sport.get_draftkings_sport()` on the sport class, never from the
+payload's name: `golf`, `pgaweekend` and `pgashowdown` carry `"GOLF"`;
+`nflshowdown` and `nflafternoon` carry `"NFL"`; `nbashowdown` carries `"NBA"`. A
+variant that declares no DraftKings sport carries its own name (`"MLB"`).
+Consumers group variants by it instead of keeping their own list of names.
+Adding it is non-breaking for the compatibility gate.
+
 ## Per-metric reference
 
 The remaining sections live in `docs/snapshot-schema/`:

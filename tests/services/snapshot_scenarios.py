@@ -106,6 +106,7 @@ def _golf_bundle(fetch: Callable[[], LiveField] = live_golf_field) -> SourceBund
     players = live_golf.add_to(players)
     return SourceBundle(
         sport="golf",
+        draftkings_sport="GOLF",
         contest_id="300100",
         name="PGA $20 Double Up",
         state="live",
@@ -203,6 +204,7 @@ def _zero_vip_bundle() -> SourceBundle:
     ]
     return SourceBundle(
         sport="nba",
+        draftkings_sport="NBA",
         contest_id="300200",
         name="NBA $5 Double Up",
         state="live",
@@ -306,6 +308,7 @@ def _mlb_bundle() -> SourceBundle:
 
     return SourceBundle(
         sport="mlb",
+        draftkings_sport="MLB",
         contest_id="300300",
         name="MLB $10 Double Up",
         state="live",

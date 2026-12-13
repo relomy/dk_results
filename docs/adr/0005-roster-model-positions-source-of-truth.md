@@ -52,3 +52,7 @@ they stay gated and the splitter is left unchanged.
 returning, and logs distinctly for an infeasible solve versus a short (roster
 misconfiguration) one — so a wrong-size lineup is discarded and surfaced rather
 than written.
+
+## Update: golf classes (2026-12-13, issue #373)
+
+`WeekendGolf` is now `PGAWeekend` and carries its six `WG` slots with the optimizer on, and `PGAMain` is gone. The enabled list above is read with `PGAWeekend` in place of `WeekendGolf`. See ADR-0022.

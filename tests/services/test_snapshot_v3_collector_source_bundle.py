@@ -124,6 +124,7 @@ def test_collect_snapshot_returns_the_expected_source_bundle(make_sources, make_
 
     assert bundle == SourceBundle(
         sport="nba",
+        draftkings_sport="NBA",
         contest_id="123",
         name="Contest",
         state=None,

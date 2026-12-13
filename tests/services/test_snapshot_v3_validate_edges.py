@@ -19,6 +19,7 @@ def _envelope() -> dict[str, Any]:
         "generated_at": _STAMP,
         "sports": {
             "nba": {
+                "draftkings_sport": "NBA",
                 "status": "ok",
                 "updated_at": _STAMP,
                 "players": [{"name": "A", "player_key": "nba:1"}],

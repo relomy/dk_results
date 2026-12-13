@@ -22,6 +22,7 @@ class SourceBundle:
 
     # contest identity
     sport: str  # lowercase, as published
+    draftkings_sport: str  # the sport class's DraftKings sport; GOLF for every golf contest kind
     contest_id: str
     name: Any
     state: str | None  # live, completed, cancelled, upcoming, or None when unknown

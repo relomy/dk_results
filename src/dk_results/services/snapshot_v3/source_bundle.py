@@ -158,6 +158,7 @@ def assemble_source_bundle(
     player_keys = {**build_unique_name_to_player_key_from_vip_lineups(vip_rows), **player_keys}
     return SourceBundle(
         sport=sport,
+        draftkings_sport=sport_cls.get_draftkings_sport(),
         contest_id=str(contest.dk_id),
         name=contest.name,
         state=state,

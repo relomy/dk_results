@@ -60,6 +60,7 @@ def live_bundle(**overrides: Any) -> SourceBundle:
     """A live NBA contest 900 with one player in progress and one pre-game; ``overrides`` replace fields."""
     bundle = SourceBundle(
         sport="nba",
+        draftkings_sport="NBA",
         contest_id="900",
         name="NBA Contest",
         state="live",

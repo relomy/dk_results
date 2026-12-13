@@ -14,7 +14,7 @@ from dk_results.domain.dfs_sheet_domain import (
 
 def test_end_col_for_sport_golf_and_other():
     assert end_col_for_sport("GOLF") == "E"
-    assert end_col_for_sport("PGAMain") == "E"
+    assert end_col_for_sport("PGAWeekend") == "E"
     assert end_col_for_sport("NBA") == "H"
 
 
