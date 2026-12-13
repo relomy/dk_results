@@ -9,8 +9,9 @@ from dfs_common import state
 from discord.ext import commands
 
 from dk_results.config import RuntimeSettings, load_runtime_settings
+from dk_results.discord_announcements import NO_LINKS_PART as _NO_LINKS_PART
 from dk_results.discord_announcements import build_milestone_announcement as _shared_build_milestone_announcement
-from dk_results.discord_announcements import dk_and_sheet_parts as _shared_dk_and_sheet_parts
+from dk_results.discord_announcements import dk_and_links_parts as _shared_dk_and_links_parts
 from dk_results.discord_announcements import relative_time_from_seconds as _shared_relative_time
 from dk_results.discord_announcements import sheet_link as _shared_sheet_link
 from dk_results.discord_announcements import sport_emoji as _shared_sport_emoji
@@ -282,23 +283,24 @@ def _format_live_contest_block(
 
     Deviates from the shared `build_milestone_announcement` chrome
     (bot-side seam, ADR candidate pending): the elapsed-time-since-start is
-    shown alongside the start date. When a Sheet link is available, the
-    Dashboard-and-Sheet links appear on their own line after the DraftKings
-    link. Cash bullets are computed first so the VIP-presence bullet can be
+    shown alongside the start date. When any link (Dashboard or
+    Sheet) exists, the links appear on their own bullet after the DraftKings
+    link; with neither, ``Sheet: n/a`` is joined onto the DraftKings line.
+    Cash bullets are computed first so the VIP-presence bullet can be
     suppressed once they're available (contest-level redundancy: a VIP with a
     cash-status bullet is already known to be present).
     """
     cash_bullets = _format_vip_cash_bullets(snapshot.vip_statuses, snapshot.cash_line, positions_paid)
     sheet_link = _sheet_link(settings, sport)
-    dk_part, sheet_part = _shared_dk_and_sheet_parts(dk_id, sport, sheet_link, settings.dashboard_base_url)
+    dk_part, links_part = _shared_dk_and_links_parts(dk_id, sport, sheet_link, settings.dashboard_base_url)
     header = f"Live: {_shared_sport_emoji(sport)} {sport} — {name}"
     elapsed = _format_time_since(str(start_date))
     time_line = f"🕒 {start_date} ({elapsed})" if elapsed else f"🕒 {start_date}"
     lines = [header, f"• {time_line}", f"• {dk_part}"]
-    if sheet_link:
-        lines.append(f"• {sheet_part}")
+    if links_part == _NO_LINKS_PART:
+        lines[-1] = f"• {dk_part} | {links_part}"
     else:
-        lines[-1] = f"• {dk_part} | {sheet_part}"
+        lines.append(f"• {links_part}")
     if not cash_bullets:
         presence = _vip_presence_for_contest(dk_id)
         if presence is not None:
