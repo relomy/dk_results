@@ -1,7 +1,7 @@
 """Tests must not patch globals of a protected ``snapshot_v3`` module (issue #377).
 
-Fakes go through the ``SnapshotSources`` seam instead. Later tickets extend
-``PROTECTED_MODULES`` (for example #347 adds the pipeline module).
+Fakes go through the ``SnapshotSources`` seam instead. ``PROTECTED_MODULES`` lists
+the protected modules: the collector and the pipeline.
 """
 
 import ast
@@ -12,11 +12,12 @@ from typing import Literal
 import pytest
 
 COLLECTOR = "dk_results.services.snapshot_v3.collector"
-PROTECTED_MODULES = frozenset({COLLECTOR})
+PIPELINE = "dk_results.services.snapshot_v3.pipeline"
+PROTECTED_MODULES = frozenset({COLLECTOR, PIPELINE})
 
 TESTS_DIR = Path(__file__).resolve().parent
 
-PatchKind = Literal["setattr", "patch", "object", "multiple"]
+PatchKind = Literal["setattr", "patch", "object", "multiple", "dict"]
 
 
 def _dotted(node: ast.AST) -> str | None:
@@ -70,13 +71,15 @@ def _patch_kind(func: ast.AST, aliases: dict[str, str]) -> PatchKind | None:
         return "patch"
     if not isinstance(func, ast.Attribute):
         return None
-    if name == "setattr":
+    if name in ("setattr", "delattr"):
         return "setattr"
     if _last_name(func.value, aliases) != "patch":
         return None
     if name == "object":
         return "object"
-    return "multiple" if name == "multiple" else None
+    if name == "multiple":
+        return "multiple"
+    return "dict" if name == "dict" else None
 
 
 def _argument(node: ast.Call, position: int, *keywords: str) -> ast.expr | None:
@@ -94,17 +97,22 @@ def _attribute_target(node: ast.Call, module: str) -> str:
     return module
 
 
+def _is_protected(name: str, protected: frozenset[str]) -> bool:
+    """Return whether ``name`` is a protected module or something inside one."""
+    return any(name == module or name.startswith(f"{module}.") for module in protected)
+
+
 def _protected_target(node: ast.Call, aliases: dict[str, str], protected: frozenset[str]) -> str | None:
     kind = _patch_kind(node.func, aliases)
-    target = _argument(node, 0, "target")
+    target = _argument(node, 0, "target", "in_dict")
     if kind is None or target is None:
         return None
     if isinstance(target, ast.Constant) and isinstance(target.value, str):
-        # patch.multiple takes the module itself; the others take module.attribute.
-        module = target.value if kind == "multiple" else target.value.rpartition(".")[0]
-        return target.value if module in protected else None
+        return target.value if _is_protected(target.value, protected) else None
+    if kind == "dict":
+        return None
     module = _resolve(target, aliases)
-    if module is None or module not in protected:
+    if module is None or not _is_protected(module, protected):
         return None
     return module if kind == "multiple" else _attribute_target(node, module)
 
@@ -268,6 +276,7 @@ def test_detects_patch_multiple(call):
         "registry.object(collector, 'x')",
         "client.patch(url='/contests')",
         "handlers['patch'](collector)",
+        f"mock.patch('{COLLECTOR}_helpers.x')",
     ],
 )
 def test_ignores_calls_that_patch_no_protected_module(call):
@@ -278,6 +287,71 @@ def test_ignores_calls_that_patch_no_protected_module(call):
         {call}
     """)
     assert find_protected_patches(src) == []
+
+
+@pytest.mark.parametrize(
+    ("call", "target"),
+    [
+        (f"mock.patch('{COLLECTOR}.SomeClass.method')", f"{COLLECTOR}.SomeClass.method"),
+        ("mock.patch.object(collector.SomeClass, 'method')", f"{COLLECTOR}.SomeClass.method"),
+        (f"mock.patch.multiple('{COLLECTOR}.SomeClass', x=None)", f"{COLLECTOR}.SomeClass"),
+    ],
+)
+def test_detects_patch_of_something_nested_in_a_protected_module(call, target):
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        from dk_results.services.snapshot_v3 import collector
+        {call}
+    """)
+    assert find_protected_patches(src) == [(3, target)]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "monkeypatch.delattr(collector, 'x')",
+        f"monkeypatch.delattr('{COLLECTOR}.x')",
+    ],
+)
+def test_detects_monkeypatch_delattr(call):
+    src = textwrap.dedent(f"""\
+        from dk_results.services.snapshot_v3 import collector
+        {call}
+    """)
+    assert find_protected_patches(src) == [(2, f"{COLLECTOR}.x")]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        f"mock.patch.dict('{COLLECTOR}.NAME', {{}})",
+        f"patch.dict(in_dict='{COLLECTOR}.NAME', values={{}})",
+        f"p.dict('{COLLECTOR}.NAME', {{}})",
+    ],
+)
+def test_detects_patch_dict_string_target(call):
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        from unittest.mock import patch, patch as p
+        {call}
+    """)
+    assert find_protected_patches(src) == [(3, f"{COLLECTOR}.NAME")]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "monkeypatch.setattr(pipeline, 'x', None)",
+        f"mock.patch('{PIPELINE}.x')",
+    ],
+)
+def test_detects_patch_of_the_pipeline_module(call):
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        from dk_results.services.snapshot_v3 import pipeline
+        {call}
+    """)
+    assert find_protected_patches(src) == [(3, f"{PIPELINE}.x")]
 
 
 def test_ignores_relative_import_of_a_same_named_local_package():
