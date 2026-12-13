@@ -146,7 +146,10 @@ See [`GLOSSARY.md`](../GLOSSARY.md) for domain ownership and vocabulary.
 `draftkings/client.py` is the concrete `DkPort` adapter and owns HTTP access.
 `AuthSession` constructs authenticated `requests.Session` instances;
 `draftkings/cookies.py` is the cookie acquisition and persistence seam beneath
-it. Payout decoding is centralized in `draftkings/leaderboard.py`: the
+it. Its `CookieStore` owns the cookie pickle: a cron job (`refresh_cookies.py`)
+exports browser cookies with yt-dlp through `export_and_save()`, and every other
+path only reads the pickle through `load()`, which warns when it is over 2 hours
+old. Payout decoding is centralized in `draftkings/leaderboard.py`: the
 `winningValue`, cash items in `winnings[]`, then top-level `payout`/`cash` are
 considered, and a non-cash `payoutType` never counts.
 
@@ -246,6 +249,9 @@ to a deep module, as the sheet pipeline did with `SportProcessor`.
   (`tests/feed/test_replay.py`) pins the recorded payload.
 - **Bonus announcements:** `notifications/bonus_announcements.py` combines
   bonus deduplication (compare-and-set on a counter) with webhook delivery.
+- **Stale-cookie alert:** `notifications/stale_cookie_alert.py` sends the
+  snapshot feed's once-per-day (Eastern) Discord alert when the cookie pickle is
+  missing or over 2 hours old, deduplicated in `NotificationStore`.
 - **Announcements:** `discord_announcements.py` owns shared message chrome for
   push notifications and bot commands (ADR-0010).
 

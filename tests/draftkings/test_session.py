@@ -6,36 +6,25 @@ from requests.cookies import RequestsCookieJar
 from dk_results.draftkings import session as session_module
 
 
-class _FakeSession:
-    def __init__(self):
-        self.cookies = RequestsCookieJar()
+def test_feed_session_loads_a_stale_pickle_without_exporting(make_cookie_store):
+    store = make_cookie_store(age_hours=3)
+
+    session = session_module.AuthSession(store).get_session()
+
+    assert store.export.calls == 0
+    assert session.cookies.get("a", domain=".draftkings.com") == "b"
 
 
-def test_auth_session_defers_cookie_fetch_until_get_session(monkeypatch):
-    jar = RequestsCookieJar()
-    jar.set("a", "1", domain="example.com", path="/", expires=1)
-    calls = []
+def test_auth_session_defers_cookie_load_until_get_session(make_cookie_store):
+    store = make_cookie_store(age_hours=None)
 
-    def fake_get_dk_cookies(**kwargs):
-        calls.append(kwargs)
-        return {}, jar
+    session = session_module.AuthSession(store)
 
-    monkeypatch.setattr(session_module, "get_dk_cookies", fake_get_dk_cookies)
-    monkeypatch.setattr(session_module.requests, "Session", _FakeSession)
-
-    session = session_module.AuthSession()
-    assert session.session is None, "cookies should not be fetched until get_session() is called"
-
-    session.get_session()
-    assert calls == [{"use_pickle": True}]
+    assert session.session is None
 
 
-def test_auth_session_get_session_caches_result(monkeypatch):
-    jar = RequestsCookieJar()
-    monkeypatch.setattr(session_module, "get_dk_cookies", lambda **_kwargs: ({}, jar))
-    monkeypatch.setattr(session_module.requests, "Session", _FakeSession)
-
-    session = session_module.AuthSession()
+def test_auth_session_get_session_caches_result(make_cookie_store):
+    session = session_module.AuthSession(make_cookie_store(age_hours=1))
     result = session.get_session()
 
     assert session.session is result

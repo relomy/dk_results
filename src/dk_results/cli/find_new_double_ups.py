@@ -152,10 +152,9 @@ def _init_runtime() -> None:
 
 
 def _load_lobby_cookies():
-    from dk_results.draftkings.cookies import get_dk_cookies
+    from dk_results.draftkings.cookies import CookieStore, cookies_to_jar
 
-    _, cookies = get_dk_cookies(use_pickle=True)
-    return cookies
+    return cookies_to_jar(CookieStore().load())
 
 
 def main() -> None:

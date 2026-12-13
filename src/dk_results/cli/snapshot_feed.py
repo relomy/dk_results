@@ -16,20 +16,27 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import sqlite3
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from dfs_common import contests, state
+from dfs_common.discord import WebhookSender
+
 from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
+from dk_results.draftkings.cookies import CookieStore
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.feed.record_run import record_feed_run
 from dk_results.logging import configure_logging
+from dk_results.notifications.stale_cookie_alert import alert_if_cookies_stale
 from dk_results.paths import repo_file
+from dk_results.persistence.notification_store import NotificationStore
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 
 logger = logging.getLogger(__name__)
@@ -92,13 +99,39 @@ def _build_snapshot(
     )
 
 
+def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
+    """Best-effort missing/stale-cookie alert; never fails the feed.
+
+    With notifications off it does nothing at all, not even open the contests DB (whose schema init writes).
+    """
+    if not notifications_enabled:
+        return
+    webhook = os.getenv("DISCORD_WEBHOOK")
+    try:
+        db_path = str(contests.init_schema(state.contests_db_path()))
+        conn = sqlite3.connect(db_path)
+        try:
+            alert_if_cookies_stale(
+                NotificationStore(conn),
+                WebhookSender(webhook) if webhook else None,
+                notifications_enabled=notifications_enabled,
+                cookies=CookieStore(),
+            )
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("stale-cookie alert failed")
+
+
 def main(argv: Sequence[str] | None = None, *, dk: FeedDkPort | None = None) -> int:
     """Build, publish and load one snapshot; ``dk`` replaces the real DraftKings client (tests)."""
-    load_and_apply_settings()
+    settings = load_and_apply_settings()
 
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     configure_logging(level_override="DEBUG" if args.verbose else None)
+
+    _alert_if_cookies_stale(settings.discord_notifications_enabled)
 
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 

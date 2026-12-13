@@ -1,14 +1,16 @@
+import datetime
 import logging
 import os
 import pickle
 import subprocess
 import sys
 import tempfile
-import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from http.cookiejar import Cookie, LoadError, MozillaCookieJar
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
+from zoneinfo import ZoneInfo
 
 from requests.cookies import RequestsCookieJar
 
@@ -16,16 +18,23 @@ from dk_results.paths import repo_file
 
 logger = logging.getLogger(__name__)
 
-# Dedicated to the get_dk_cookies() TTL cache below (a list[dict] of raw cookie
-# fields) — distinct from the DraftKings.download_contest_rows cookies_dump_file
-# path, which pickles a different shape (a RequestsCookieJar) for debugging and
-# is never read back. Sharing a filename between the two would corrupt this cache.
+# Dedicated to CookieStore below (a list[dict] of raw cookie fields) — distinct
+# from the DraftKings.download_contest_rows cookies_dump_file path, which pickles
+# a different shape (a RequestsCookieJar) for debugging and is never read back.
+# Sharing a filename between the two would corrupt this pickle.
 PICKLE_FILE = str(repo_file("dk_auth_cookies.pkl"))
 
-# yt-dlp browser-cookie extraction costs ~4s of CPU; caching for this long lets
-# repeated CLI invocations within the window reuse the same cookies instead of
-# re-running it every time.
-DEFAULT_COOKIE_CACHE_SECONDS = 1800.0
+# Only refresh_cookies.py exports cookies (yt-dlp, ~30s on the Pi); every other
+# path only reads the pickle. A pickle older than this is still used, but loudly.
+STALE_COOKIE_SECONDS = 2 * 60 * 60.0
+
+EASTERN = ZoneInfo("America/New_York")
+
+_RUN_REFRESH = "run refresh_cookies.py to export the browser cookies"
+
+
+class CookiesNotRefreshedError(RuntimeError):
+    """Raised when the cookie pickle is missing or unusable; only refresh_cookies.py writes it."""
 
 
 def _cookie_to_dict(cookie: Cookie) -> dict[str, Any]:
@@ -152,40 +161,6 @@ def cookies_to_jar(cookies: Iterable[dict[str, Any]]) -> RequestsCookieJar:
     return jar
 
 
-def load_cookies_from_pickle(
-    filename: str = PICKLE_FILE,
-    max_age_seconds: float = DEFAULT_COOKIE_CACHE_SECONDS,
-) -> RequestsCookieJar | None:
-    """Load pickled cookies if file exists and is within max_age_seconds."""
-    path = Path(filename)
-    if not path.is_absolute():
-        path = repo_file(filename)
-    if not path.exists():
-        return None
-    age = time.time() - path.stat().st_mtime
-    if age > max_age_seconds:
-        logger.debug("Pickled cookies at %s are stale (%.0fs old); re-extracting", path, age)
-        return None
-    try:
-        with path.open("rb") as f:
-            return pickle.load(f)
-    except Exception as e:
-        logger.warning("Failed to load pickled cookies: %s", e)
-    return None
-
-
-def save_cookies_to_pickle(cookies: Iterable[dict[str, Any]], filename: str = PICKLE_FILE) -> None:
-    """Save cookies to pickle file."""
-    path = Path(filename)
-    if not path.is_absolute():
-        path = repo_file(filename)
-    try:
-        with path.open("wb") as f:
-            pickle.dump(cookies, f)
-    except Exception:
-        logger.exception("Failed to save cookies")
-
-
 def _cached_cookies_are_usable(cookies: Any) -> bool:
     """Whether a cached cookie list has the shape cookies_to_jar() relies on."""
     return isinstance(cookies, list) and all(
@@ -198,24 +173,92 @@ def _cached_cookies_are_usable(cookies: Any) -> bool:
     )
 
 
-def _load_usable_cached_cookies() -> Any:
-    """Load the cookie cache, dropping it if its shape would crash cookies_to_jar()."""
-    cookies = load_cookies_from_pickle()
-    if cookies and not _cached_cookies_are_usable(cookies):
-        logger.warning("Ignoring malformed cached cookies; re-extracting")
-        return None
-    return cookies
+def _resolve_pickle_path(filename: str) -> Path:
+    """An absolute filename as given; a relative one under the repository root."""
+    path = Path(filename)
+    return path if path.is_absolute() else repo_file(filename)
 
 
-def get_dk_cookies(
-    use_pickle: bool = False, domains: list[str] | None = None
-) -> tuple[dict[str, str], RequestsCookieJar]:
-    """High-level method to get DK cookies (dict + jar), optionally from pickle."""
-    cookies = _load_usable_cached_cookies() if use_pickle else None
+def _eastern_now() -> datetime.datetime:
+    return datetime.datetime.now(EASTERN)
 
-    if not cookies:
-        cookies = get_browser_cookies(domains)
-        if use_pickle:
-            save_cookies_to_pickle(cookies)
 
-    return cookies_to_dict(cookies), cookies_to_jar(cookies)
+def format_eastern(timestamp: float) -> str:
+    """A file timestamp as Eastern wall-clock time, for logs and alerts."""
+    return datetime.datetime.fromtimestamp(timestamp, EASTERN).strftime("%Y-%m-%d %H:%M %Z")
+
+
+def write_cookies_pickle_atomic(
+    cookies: Iterable[dict[str, Any]],
+    filename: str = PICKLE_FILE,
+    *,
+    dump: Callable[[Any, IO[bytes]], None] = pickle.dump,
+) -> None:
+    """Write the cookie pickle via a temp file and rename; raises on failure."""
+    path = _resolve_pickle_path(filename)
+    fd, temp_name = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            dump(list(cookies), f)
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
+
+
+@dataclass(frozen=True)
+class CookieStore:
+    """The DraftKings cookie pickle.
+
+    ``load()`` only reads it and never runs yt-dlp; every DraftKings session
+    uses it. ``export_and_save()`` is the one path that runs yt-dlp, from the
+    refresh_cookies.py cron job.
+    """
+
+    filename: str = PICKLE_FILE
+    now: Callable[[], datetime.datetime] = _eastern_now
+    export: Callable[[], list[dict[str, Any]]] = get_browser_cookies
+    dump: Callable[[Any, IO[bytes]], None] = pickle.dump
+
+    @property
+    def path(self) -> Path:
+        return _resolve_pickle_path(self.filename)
+
+    def mtime(self) -> float | None:
+        """Modification time of the pickle, or None when it does not exist."""
+        try:
+            return self.path.stat().st_mtime
+        except FileNotFoundError:
+            return None
+
+    def load(self) -> list[dict[str, Any]]:
+        """Read the pickle, whatever its age.
+
+        A pickle older than STALE_COOKIE_SECONDS logs a WARNING and is still
+        used. A missing or unusable pickle raises CookiesNotRefreshedError.
+        """
+        mtime = self.mtime()
+        if mtime is None:
+            raise CookiesNotRefreshedError(f"No cookie pickle at {self.path}; {_RUN_REFRESH}")
+        try:
+            with self.path.open("rb") as f:
+                cookies = pickle.load(f)
+        except Exception as exc:
+            raise CookiesNotRefreshedError(f"Cookie pickle at {self.path} is unreadable; {_RUN_REFRESH}") from exc
+        if not cookies or not _cached_cookies_are_usable(cookies):
+            raise CookiesNotRefreshedError(f"Cookie pickle at {self.path} is malformed; {_RUN_REFRESH}")
+        age = self.now().timestamp() - mtime
+        if age > STALE_COOKIE_SECONDS:
+            logger.warning(
+                "DraftKings cookies are stale (%.1fh old, last refreshed %s); using them anyway; "
+                "is refresh_cookies.py running?",
+                age / 3600,
+                format_eastern(mtime),
+            )
+        return cookies
+
+    def export_and_save(self) -> list[dict[str, Any]]:
+        """Export the browser cookies and atomically rewrite the pickle; raises on failure."""
+        cookies = self.export()
+        write_cookies_pickle_atomic(cookies, self.filename, dump=self.dump)
+        return cookies

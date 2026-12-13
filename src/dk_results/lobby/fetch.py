@@ -66,7 +66,7 @@ def get_lobby_response(
 
     Lobby reads are unauthenticated (ADR-0009): when no client is injected we
     construct one over a plain ``requests.Session`` so no ``AuthSession`` /
-    ``get_dk_cookies`` (yt-dlp subprocess) work happens. A caller that genuinely
+    ``CookieStore`` (cookie pickle) work happens. A caller that genuinely
     needs an authenticated lobby read passes ``dk_client=DraftKings()``.
     """
     client = dk_client or DraftKings(session=requests.Session())

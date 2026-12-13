@@ -1,8 +1,11 @@
 import datetime
+import os
+import pickle
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo
 
 import pytest
 import requests
@@ -12,6 +15,7 @@ from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 from dk_results.domain.user import User
+from dk_results.draftkings.cookies import CookieStore
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.sheets.no_sheet import NoSheet
 from dk_results.sport_processor import (
@@ -47,8 +51,8 @@ class _StubLobbyResponse:
 def anonymous_lobby(monkeypatch):
     """Exercise the real DraftKings client on an unauthenticated lobby read.
 
-    Trips (AssertionError) if the path constructs ``AuthSession`` or calls
-    ``get_dk_cookies`` — the yt-dlp cookie extraction that regressed
+    Trips (AssertionError) if the path constructs ``AuthSession`` or a
+    ``CookieStore`` — cookie loading (once yt-dlp extraction) regressed
     ``dkcontests.py`` latency (ADR-0009, #102). Returns a ``serve(payload)``
     callable that stubs ``Session.get`` so no network I/O happens; the real
     ``DraftKings.__init__`` / session construction still runs.
@@ -63,7 +67,7 @@ def anonymous_lobby(monkeypatch):
         return _boom
 
     monkeypatch.setattr(dk_client_module, "AuthSession", _forbid("AuthSession"))
-    monkeypatch.setattr(dk_session_module, "get_dk_cookies", _forbid("get_dk_cookies"))
+    monkeypatch.setattr(dk_session_module, "CookieStore", _forbid("CookieStore"))
 
     def serve(payload):
         monkeypatch.setattr(
@@ -425,5 +429,37 @@ def make_standings() -> Callable[..., ContestStandings]:
             non_cashing_avg_pmr=0.0,
             non_cashing_players={},
         )
+
+    return build
+
+
+DK_COOKIE = {"name": "a", "value": "b", "domain": ".draftkings.com", "path": "/", "expires": None, "secure": True}
+# 2026-12-12 20:36 EST, the Pi run that blocked on yt-dlp (#399).
+COOKIE_NOW = datetime.datetime(2026, 12, 12, 20, 36, tzinfo=ZoneInfo("America/New_York"))
+
+
+class RecordingExport:
+    """A CookieStore.export fake that records each call and returns DK_COOKIE."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def __call__(self) -> list[dict[str, Any]]:
+        self.calls += 1
+        return [DK_COOKIE]
+
+
+@pytest.fixture
+def make_cookie_store(tmp_path: Path) -> Callable[..., CookieStore]:
+    """Build a CookieStore over tmp_path at COOKIE_NOW; ``age_hours=None`` leaves no pickle."""
+
+    def build(age_hours: float | None, **overrides: Any) -> CookieStore:
+        path = tmp_path / "dk_auth_cookies.pkl"
+        if age_hours is not None:
+            path.write_bytes(pickle.dumps([DK_COOKIE]))
+            mtime = COOKIE_NOW.timestamp() - age_hours * 3600
+            os.utime(path, (mtime, mtime))
+        overrides.setdefault("export", RecordingExport())
+        return CookieStore(filename=str(path), now=lambda: COOKIE_NOW, **overrides)
 
     return build

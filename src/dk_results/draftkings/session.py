@@ -4,7 +4,7 @@ import pickle
 import requests
 from requests.cookies import RequestsCookieJar
 
-from .cookies import get_dk_cookies
+from .cookies import CookieStore, cookies_to_jar
 
 logger = logging.getLogger(__name__)
 
@@ -12,14 +12,16 @@ logger = logging.getLogger(__name__)
 class AuthSession:
     """Create and hold an authenticated DraftKings requests.Session, lazily."""
 
-    def __init__(self) -> None:
+    def __init__(self, cookie_store: CookieStore | None = None) -> None:
+        """Cookies come from ``cookie_store.load()`` (the pickle only; never yt-dlp)."""
+        self._cookie_store = cookie_store
         self.session: requests.Session | None = None
 
     def get_session(self) -> requests.Session:
-        """Return the configured requests session, extracting cookies on first use."""
+        """Return the configured requests session, reading the cookie pickle on first use."""
         if self.session is None:
-            _, cookies = get_dk_cookies(use_pickle=True)
-            self.session = self.setup_session(cookies)
+            store = self._cookie_store or CookieStore()
+            self.session = self.setup_session(cookies_to_jar(store.load()))
         return self.session
 
     def cj_from_pickle(self, filename: str) -> RequestsCookieJar | None:
