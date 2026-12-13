@@ -29,6 +29,11 @@ def _derive_composite_player_key(sport: str, name: str, team: str, position: str
     return f"{sport.lower()}:{name_slug}:{slug(team) or 'na'}:{salary_part}:{slug(position) or 'na'}"
 
 
+def _with_player_key(row: dict[str, Any], key: str | None) -> dict[str, Any]:
+    """A copy of ``row``, with ``player_key`` when there is a key."""
+    return dict(row) if key is None else {**row, "player_key": key}
+
+
 def _unique_keys_by_name(rows: list[dict[str, Any]], name_field: str) -> dict[str, str]:
     """Lookup name to ``player_key``, for the names the keyed rows give exactly one key."""
     keys_by_name: dict[str, set[str]] = {}
@@ -43,7 +48,7 @@ def _normalize_players(rows: list[dict[str, Any]], sport: str) -> tuple[list[dic
     players: list[dict[str, Any]] = []
     for row in rows:
         player_key = _derive_composite_player_key(sport, row["name"], row["team"], row["position"], row["salary"])
-        players.append(dict(row) if player_key is None else {**row, "player_key": player_key})
+        players.append(_with_player_key(row, player_key))
     return players, _unique_keys_by_name(players, "name")
 
 
@@ -111,5 +116,5 @@ def _normalize_top_remaining_players(
     normalized_rows: list[dict[str, Any]] = []
     for row in rows:
         player_key = unique_name_to_player_key.get(normalize_name(row["player_name"]))
-        normalized_rows.append(dict(row) if player_key is None else {**row, "player_key": player_key})
+        normalized_rows.append(_with_player_key(row, player_key))
     return normalized_rows
