@@ -19,23 +19,18 @@ import os
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
-from dfs_common import state
-
-from dk_results.cli.db_main import build_default_processor, build_live_snapshot
+from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
-from dk_results.draftkings import DraftKings
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
 from dk_results.feed.r2 import R2ObjectStore
-from dk_results.feed.record_run import record_live_snapshot
+from dk_results.feed.record_run import record_feed_run
 from dk_results.logging import configure_logging
 from dk_results.paths import repo_file
-from dk_results.persistence.contestdatabase import ContestDatabase
-from dk_results.services.snapshot_v3.collector import production_sources
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
-from dk_results.services.snapshot_v3.live_golf import production_live_golf
 
 logger = logging.getLogger(__name__)
 
@@ -80,28 +75,25 @@ def _run_git(args: list[str]) -> str:
     return result.stdout
 
 
-def _record_snapshot(args: argparse.Namespace, sport_names: list[str], producer_commit: str | None):
-    """The feed's build, as it runs in production, with its DraftKings calls recorded into ``--record-dk``."""
-    contest_db = ContestDatabase(str(state.contests_db_path()))
-    return record_live_snapshot(
-        sport_names,
-        out_dir=args.record_dk,
-        standings_limit=args.standings_limit,
-        producer_commit=producer_commit,
-        contest_db=contest_db,
-        dk=DraftKings(),
-        make_processor=lambda dk: build_default_processor(contest_db=contest_db, dk=dk),
-        open_sources=lambda dk: production_sources(dk=dk, live_golf=production_live_golf()),
+def _build_snapshot(
+    args: argparse.Namespace, sport_names: list[str], producer_commit: str | None, dk: FeedDkPort | None
+) -> dict[str, Any] | None:
+    """The feed's build; with ``--record-dk``, the same build with its DraftKings calls recorded."""
+    if args.record_dk:
+        return record_feed_run(
+            sport_names,
+            out_dir=args.record_dk,
+            standings_limit=args.standings_limit,
+            producer_commit=producer_commit,
+            inner=dk,
+        )
+    return build_live_snapshot(
+        sport_names, standings_limit=args.standings_limit, producer_commit=producer_commit, dk=dk
     )
 
 
-def _build_snapshot(args: argparse.Namespace, sport_names: list[str], producer_commit: str | None):
-    if args.record_dk:
-        return _record_snapshot(args, sport_names, producer_commit)
-    return build_live_snapshot(sport_names, standings_limit=args.standings_limit, producer_commit=producer_commit)
-
-
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, dk: FeedDkPort | None = None) -> int:
+    """Build, publish and load one snapshot; ``dk`` replaces the real DraftKings client (tests)."""
     load_and_apply_settings()
 
     parser = build_parser()
@@ -111,7 +103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 
     producer_commit = resolve_producer_commit(os.environ, _run_git)
-    snapshot = _build_snapshot(args, sport_names, producer_commit)
+    snapshot = _build_snapshot(args, sport_names, producer_commit, dk)
     if snapshot is None:
         logger.info("feed skipped: no live contests selected; latest pointer left intact")
         return 0

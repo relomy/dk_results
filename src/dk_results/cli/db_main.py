@@ -5,7 +5,8 @@ import os
 import pathlib
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
-from typing import Any
+from functools import partial
+from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from dfs_common import state
@@ -19,8 +20,8 @@ from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
-from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from dk_results.services.snapshot_v3.ports import SnapshotSources
+from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope, production_sources_with_live_golf
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sheets.sheets_service import sheet_for_sport
 from dk_results.sport_processor import (
     DkPort,
@@ -35,6 +36,12 @@ from dk_results.vip_lineups import load_vips
 logger = logging.getLogger(__name__)
 
 SportType = type[Sport]
+SourcesOpener = Callable[[], AbstractContextManager[SnapshotSources]]
+
+
+class FeedDkPort(DkPort, SnapshotDkPort, Protocol):
+    """The DraftKings calls one live snapshot build makes: the processor's and the collector's."""
+
 
 CONTEST_DIR = str(repo_file("contests"))
 SALARY_DIR = str(repo_file("salary"))
@@ -59,14 +66,8 @@ def build_snapshot_payload(
     selected_contests: dict[str, int],
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     producer_commit: str | None = None,
-    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] | None = None,
+    open_sources: SourcesOpener = production_sources_with_live_golf,
 ) -> dict[str, Any]:
-    if open_sources is None:
-        return build_snapshot_v3_envelope(
-            dict(selected_contests),
-            standings_limit=standings_limit,
-            producer_commit=producer_commit,
-        )
     return build_snapshot_v3_envelope(
         dict(selected_contests),
         standings_limit=standings_limit,
@@ -188,7 +189,8 @@ def build_live_snapshot(
     processor: SportProcessor | None = None,
     contest_db: ContestDatabase | None = None,
     now: datetime.datetime | None = None,
-    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] | None = None,
+    open_sources: SourcesOpener | None = None,
+    dk: FeedDkPort | None = None,
 ) -> dict[str, Any] | None:
     """Select live contests via the DB-driven processor and build a multi-sport
     snapshot envelope. Returns ``None`` when no contest was selected.
@@ -196,14 +198,18 @@ def build_live_snapshot(
     A sport with no live contest is filled from its primary ``COMPLETED``
     contest still inside the completion window (ADR-0015); a live contest in
     the same sport always wins. ``now`` (tz-aware) exists for testing. ``open_sources`` replaces the
-    production sources the snapshot build reads through (recording and replay).
+    production sources the snapshot build reads through (the replay test).
+
+    ``dk`` replaces only the DraftKings client, in both the default processor and the default
+    sources, so the rest of the run is the production wiring (``--record-dk`` passes its recorder).
 
     This is the build step the snapshot feed reuses; it does not reimplement
     snapshot shaping (``build_snapshot_payload`` owns that).
     """
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
-    processor = processor if processor is not None else build_default_processor(contest_db=contest_db)
+    processor = processor if processor is not None else build_default_processor(contest_db=contest_db, dk=dk)
+    open_sources = open_sources or partial(production_sources_with_live_golf, dk)
     selected, idle, failed = _partition_live_contests(processor, sport_names, choices)
     _log_contest_selection(selected, idle, failed, requested=len(sport_names))
     selected = {**selected, **_recently_completed_contest_ids(contest_db, idle, choices, now)}

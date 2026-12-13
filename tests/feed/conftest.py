@@ -1,0 +1,225 @@
+"""Shared fakes and builders for the feed's recording and replay tests."""
+
+from __future__ import annotations
+
+import datetime
+import json
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
+from dk_results.domain.contest import Contest
+from dk_results.feed.record_run import RunInputs, contest_rows_for, record_live_snapshot
+from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.services.json_stable import to_stable_json
+from dk_results.services.snapshot_v3.ports import SnapshotSources
+from dk_results.sport_processor import SportProcessor, SportProcessorConfig
+from tests.services.scenario_nfl_mid_slate import (
+    NFL_MID_SLATE_NOW,
+    NFL_MID_SLATE_STANDINGS_LIMIT,
+    NFL_MID_SLATE_VIPS,
+    nfl_mid_slate_dk,
+)
+
+STAMP = "<generated_at>"
+# The contest the NFL mid-slate scenario selects, as its ``contests`` row.
+_NFL_MID_SLATE_CONTEST = {
+    "dk_id": 300400,
+    "sport": "NFL",
+    "name": "NFL $50 Double Up [Single Entry]",
+    "start_date": "2026-10-04 13:00:00",
+    "draft_group": 154300,
+    "total_prizes": 1000,
+    "entries": 20,
+    "positions_paid": 10,
+    "entry_fee": 50,
+    "entry_count": 0,
+    "max_entry_count": 1,
+    "completed": 0,
+    "status": "LIVE",
+    "completed_at": None,
+    "cash_line_rank": None,
+    "cash_line_points": None,
+}
+# ``update_contest`` stamps ``completed_at`` from ``now`` only on a COMPLETED status; a row without a stamp gets none.
+_UNSTAMPED = datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC)
+
+
+class _Missing:
+    def __repr__(self) -> str:
+        return "<missing>"
+
+
+_MISSING = _Missing()
+
+
+class FakeSender:
+    """A Discord sender that keeps its messages instead of posting them."""
+
+    def __init__(self) -> None:
+        self.messages: list[str] = []
+
+    def send_message(self, message: str) -> None:
+        self.messages.append(message)
+
+
+def _lobby_contest(row: dict[str, Any]) -> Contest:
+    """``row`` as the DraftKings lobby row ``insert_contests`` stores it from."""
+    start_ms = round(datetime.datetime.fromisoformat(row["start_date"]).timestamp() * 1000)
+    lobby = {
+        "id": row["dk_id"],
+        "sd": f"/Date({start_ms})/",
+        "n": row["name"],
+        "dg": row["draft_group"],
+        "po": row["total_prizes"],
+        "m": row["entries"],
+        "a": row["entry_fee"],
+        "ec": row["entry_count"],
+        "mec": row["max_entry_count"],
+        "gameType": "Classic",
+        "gameTypeId": 1,
+        "attr": {},
+    }
+    return Contest.from_lobby(lobby, row["sport"])
+
+
+def _seed_contest_db(path: Path, rows: list[dict[str, Any]]) -> ContestDatabase:
+    db = ContestDatabase(str(path))
+    db.ensure_schema()
+    db.insert_contests([_lobby_contest(row) for row in rows])
+    for row in rows:
+        stamp = row["completed_at"]
+        db.update_contest(
+            row["dk_id"],
+            positions_paid=row["positions_paid"],
+            status=row["status"],
+            completed=row["completed"],
+            now=datetime.datetime.fromisoformat(stamp) if stamp else _UNSTAMPED,
+        )
+        if row["cash_line_rank"] is not None or row["cash_line_points"] is not None:
+            db.persist_standings_cash_snapshot(row["dk_id"], row["cash_line_rank"], row["cash_line_points"], [])
+    return db
+
+
+def _stamped_timestamps_normalized(payload: dict[str, Any]) -> Any:
+    """``payload`` as plain JSON, with each timestamp the feed stamps from its own clock replaced by ``STAMP``.
+
+    Those are exactly: the envelope's ``generated_at`` and ``snapshot_at``; and in each sport payload,
+    ``updated_at``, ``primary_contest.selected_at``, and each contest's ``live_metrics.updated_at`` and
+    ``metrics.updated_at``. No other field is touched, even one holding the same value.
+    """
+    plain = json.loads(to_stable_json(payload))
+    stamped: list[tuple[dict[str, Any], str]] = [(plain, "generated_at"), (plain, "snapshot_at")]
+    for sport in plain.get("sports", {}).values():
+        stamped += [(sport, "updated_at"), (sport.get("primary_contest", {}), "selected_at")]
+        for contest in sport.get("contests", []):
+            stamped += [(contest.get("live_metrics", {}), "updated_at"), (contest.get("metrics", {}), "updated_at")]
+    for holder, name in stamped:
+        if name in holder:
+            holder[name] = STAMP
+    return plain
+
+
+def _children(left: Any, right: Any, path: str) -> list[tuple[Any, Any, str]] | None:
+    """The paired children of two dicts, or of two lists of one length; None for anything else."""
+    if isinstance(left, dict) and isinstance(right, dict):
+        return [(left.get(k, _MISSING), right.get(k, _MISSING), f"{path}.{k}") for k in sorted(set(left) | set(right))]
+    if isinstance(left, list) and isinstance(right, list) and len(left) == len(right):
+        return [(a, b, f"{path}[{i}]") for i, (a, b) in enumerate(zip(left, right, strict=True))]
+    return None
+
+
+def _differences(left: Any, right: Any, path: str = "$") -> list[str]:
+    """Each JSON path where ``left`` and ``right`` differ, as ``<path>: <left> != <right>``."""
+    children = _children(left, right, path)
+    if children is None:
+        return [] if left == right else [f"{path}: {left!r} != {right!r}"]
+    return [difference for child in children for difference in _differences(*child)]
+
+
+@pytest.fixture
+def payload_differences() -> Callable[[Any, Any], list[str]]:
+    """``payload_differences(replayed, recorded)``: the JSON paths where two payloads differ."""
+    return _differences
+
+
+@pytest.fixture
+def fake_sender() -> FakeSender:
+    return FakeSender()
+
+
+@pytest.fixture
+def seed_contest_db() -> Callable[[Path, list[dict[str, Any]]], ContestDatabase]:
+    """``seed_contest_db(path, rows)``: a contest DB at ``path`` holding exactly the recorded ``contests`` rows."""
+    return _seed_contest_db
+
+
+@pytest.fixture
+def stamped_timestamps_normalized() -> Callable[[dict[str, Any]], Any]:
+    return _stamped_timestamps_normalized
+
+
+@pytest.fixture
+def recorded_run_dir() -> Path:
+    """The committed recording the replay test pins (``docs/TESTING.md``, "Recording a feed run")."""
+    return Path(__file__).parent / "recorded_run"
+
+
+@pytest.fixture
+def record_synthetic_scenario(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch, fake_sheet: Any, fake_sender: FakeSender
+) -> Callable[[Path], dict[str, Any] | None]:
+    """``record(out_dir)``: the NFL mid-slate golden scenario run through ``record_live_snapshot``.
+
+    DraftKings is the scenario's stub, the contest DB a temp file seeded with its contest, the clock and
+    VIPs the scenario's; sheets and Discord are fakes. Each call records a fresh run into ``out_dir``.
+    """
+
+    def record(out_dir: Path) -> dict[str, Any] | None:
+        scratch = tmp_path_factory.mktemp("synthetic_run")
+        # The processor's bonus announcements open the contests DB at DFS_STATE_DIR.
+        monkeypatch.setenv("DFS_STATE_DIR", str(scratch))
+        db = _seed_contest_db(scratch / "contests.db", [_NFL_MID_SLATE_CONTEST])
+        config = SportProcessorConfig(salary_dir=str(scratch), contest_dir=str(scratch), cookies_file=f"{scratch}/c")
+
+        def build(dk: FeedDkPort) -> dict[str, Any] | None:
+            processor = SportProcessor(
+                contest_db=db,
+                dk=dk,
+                sheet_factory=lambda _sport: fake_sheet,
+                bonus_sender=fake_sender,
+                config=config,
+                now=NFL_MID_SLATE_NOW.astimezone(ZoneInfo("America/New_York")),
+                vips=list(NFL_MID_SLATE_VIPS),
+            )
+
+            @contextmanager
+            def open_sources() -> Generator[SnapshotSources]:
+                yield SnapshotSources(
+                    dk=dk, contest_db=db, now=lambda: NFL_MID_SLATE_NOW, salary_dir=scratch, vips=NFL_MID_SLATE_VIPS
+                )
+
+            return build_live_snapshot(
+                ["NFL"],
+                standings_limit=NFL_MID_SLATE_STANDINGS_LIMIT,
+                processor=processor,
+                contest_db=db,
+                open_sources=open_sources,
+            )
+
+        inputs = RunInputs(
+            sports=["NFL"],
+            standings_limit=NFL_MID_SLATE_STANDINGS_LIMIT,
+            producer_commit=None,
+            clock=NFL_MID_SLATE_NOW,
+            vips=list(NFL_MID_SLATE_VIPS),
+            contests=contest_rows_for(db, ["NFL"]),
+        )
+        return record_live_snapshot(nfl_mid_slate_dk(), build, inputs=inputs, out_dir=out_dir)
+
+    return record

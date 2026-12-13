@@ -38,6 +38,22 @@ What each job does:
 - **`update_contests.py`** and **`find_new_double_ups.py`** are the contest
   update and new double-up jobs in dk_results.
 
+### Recording a feed run (`--record-dk`)
+
+`snapshot_feed.py --record-dk DIR` runs the feed as the cron does, and also
+records it into `DIR`: every DraftKings call with its answer, the run's clock,
+VIP list and `contests` rows, and the payload it built. Nothing else about the
+run changes: it still writes the sheets, sends Discord messages and uploads to
+R2. Only the DraftKings client is wrapped. Without the flag the feed is
+unchanged. `DIR` is created if needed, and a recording already there is
+replaced. A run with no live contests writes nothing. The log line
+`recorded feed run dir=<DIR> calls=<n>` confirms it.
+
+The recording is scrubbed of cookies, auth headers and webhook URLs. It is the
+input of the replay test; how to record on the Pi without overlapping the cron
+run, and how to commit the result, is in
+[TESTING.md](TESTING.md#recording-a-feed-run).
+
 ## Where logs go
 
 Every entry point logs through `dk_results.logging.configure_logging`, which

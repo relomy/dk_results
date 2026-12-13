@@ -1,17 +1,14 @@
-"""A DraftKings port that serves a recording, and the rest of a replay's fakes."""
+"""A DraftKings port that serves a recording."""
 
 from __future__ import annotations
 
 import copy
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import requests
 
 from dk_results.feed.dk_recording import RecordedCall, match_key
-from dk_results.persistence.contestdatabase import ContestDatabase
-from dk_results.sheets.no_sheet import NoSheet
 
 
 class UnrecordedCall(BaseException):
@@ -25,24 +22,22 @@ class RecordedError(Exception):
 class ReplayDraftKings:
     """Serves ``DkPort`` and ``SnapshotDkPort`` calls from a recording; any call it lacks fails loudly.
 
-    A call made again with the same arguments gets the next recorded response, then the last one again.
+    Every call with the same match key gets that key's LAST recorded response, however often it is
+    made and in whatever order. Today a feed run fetches each sport twice (the processor for the sheet,
+    then the collector for the snapshot) and the snapshot is built from the second, last fetch; after
+    relomy/dk_results#398 there is one fetch. Serving the last response replays the payload's own data
+    either way, so the replay does not depend on how many times, or in what order, the build calls.
     """
 
     def __init__(self, calls: list[RecordedCall]) -> None:
-        self._recorded: dict[str, list[RecordedCall]] = {}
-        for call in calls:
-            self._recorded.setdefault(call.key, []).append(call)
-        self._served: Counter[str] = Counter()
-        self.served_keys: list[str] = []
+        # Later calls overwrite earlier ones: the last recorded response per key wins.
+        self._last: dict[str, RecordedCall] = {call.key: call for call in calls}
 
     def _serve(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> RecordedCall:
         key = match_key(method, args, kwargs)
-        responses = self._recorded.get(key)
-        if not responses:
+        call = self._last.get(key)
+        if call is None:
             raise UnrecordedCall(f"not in the recording: {key}")
-        call = responses[min(self._served[key], len(responses) - 1)]
-        self._served[key] += 1
-        self.served_keys.append(key)
         if call.error:
             raise RecordedError(f"{call.error['type']}: {call.error['message']}")
         return call
@@ -84,32 +79,3 @@ class ReplayDraftKings:
     ) -> list[list[str]] | None:
         rows = self._serve("download_contest_rows", (contest_id,), {"timeout": timeout}).standings_rows
         return copy.deepcopy(rows)
-
-
-class FakeSheet(NoSheet):
-    """A sheet that takes every write and keeps none; it stands in for a sport with a tab."""
-
-    def write_vip_lineups(self, lineups, /):
-        return True
-
-
-class FakeSender:
-    """A Discord sender that keeps its messages instead of posting them."""
-
-    def __init__(self) -> None:
-        self.messages: list[str] = []
-
-    def send_message(self, message: str) -> None:
-        self.messages.append(message)
-
-
-def seeded_contest_db(path: Path, rows: list[dict[str, Any]]) -> ContestDatabase:
-    """A contest DB at ``path`` holding exactly the recorded ``contests`` rows."""
-    db = ContestDatabase(str(path))
-    db.ensure_schema()
-    for row in rows:
-        columns = ", ".join(f'"{name}"' for name in row)
-        marks = ", ".join("?" for _ in row)
-        db.conn.execute(f"INSERT INTO contests ({columns}) VALUES ({marks})", list(row.values()))
-    db.conn.commit()
-    return db
