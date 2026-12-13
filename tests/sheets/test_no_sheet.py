@@ -1,8 +1,11 @@
 import logging
+import re
 
 from dk_results.domain.sport import NBAShowdownSport, iter_sports
 from dk_results.sheets.no_sheet import NoSheet
 from dk_results.sheets.sheets_service import sheet_for_sport
+from tests.conftest import _FakeDraftKings
+from tests.test_vip_lineups import _scorecard_entry, _scorecard_response
 
 
 def test_every_sport_with_a_tab_has_a_lineup_range_and_none_without_does():
@@ -37,23 +40,26 @@ def test_sheet_for_sport_with_sheet_name_builds_that_tab():
     assert built == ["NBA"]
 
 
-class _FakeVipLineup:
-    def to_dict(self) -> dict:
-        return {
-            "user": "UserA",
-            "entry_key": "ek1",
-            "rank": "1",
-            "pts": "1",
-            "pmr": "0",
-            "total_salary": 0,
-            "players": [],
-        }
+class _DkServingOneScorecard(_FakeDraftKings):
+    """Serves one VIP Scorecard, so the run reaches the sheet write with a real lineup."""
+
+    def __init__(self):
+        self.entry_requests: list[tuple[int, str]] = []
+
+    def get_entry(self, draft_group, entry_key, *, timeout=None, session=None):
+        self.entry_requests.append((draft_group, entry_key))
+        return _scorecard_response(_scorecard_entry(display_name="Tom Brady", roster_position="QB"))
+
+
+def _elapsed_ms_normalized(message: str) -> str:
+    # elapsed_ms comes from time.perf_counter, which SportProcessor does not inject.
+    return re.sub(r"elapsed_ms=\d+", "elapsed_ms=<ms>", message)
 
 
 def test_sport_without_sheet_is_selected_persisted_and_writes_nothing(
-    monkeypatch, tmp_path, live_contest_db, make_sport_processor, caplog
+    tmp_path, live_contest_db, make_sport_processor, caplog
 ):
-    monkeypatch.setattr("dk_results.sport_processor.fetch_vip_lineups", lambda *_a, **_kw: [_FakeVipLineup()])
+    dk = _DkServingOneScorecard()
 
     def real_factory(sport):
         def builder(_tab):
@@ -62,14 +68,15 @@ def test_sport_without_sheet_is_selected_persisted_and_writes_nothing(
         return sheet_for_sport(sport, builder)
 
     processor = make_sport_processor(
-        live_contest_db, vips=["UserA"], sheet_factory=real_factory, salary_dir=str(tmp_path)
+        live_contest_db, vips=["UserA"], dk=dk, sheet_factory=real_factory, salary_dir=str(tmp_path)
     )
 
     with caplog.at_level(logging.INFO):
         assert processor.run("NBAShowdown", NBAShowdownSport) == 123
 
-    assert live_contest_db.cash_lines
-    writes = [r.message for r in caplog.records if r.message.startswith("vip_sheet_write ")]
-    assert len(writes) == 1
-    assert "written=false" in writes[0].lower()
-    assert "reason=no_sheet" in writes[0]
+    assert dk.entry_requests == [(999, "111")]
+    assert live_contest_db.cash_lines == {123: (1, 120.0)}
+    writes = [_elapsed_ms_normalized(r.message) for r in caplog.records if r.message.startswith("vip_sheet_write ")]
+    assert writes == [
+        "vip_sheet_write sport=NBAShowdown contest_id=123 lineups=1 written=false elapsed_ms=<ms> reason=no_sheet"
+    ]
