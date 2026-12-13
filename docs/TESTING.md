@@ -96,6 +96,8 @@ payloads (standings CSV rows, scorecards, leaderboard), so prod-shaped input qui
 `nfl_live_selection` reuses those payloads but selects its contest by live selection, with state,
 metadata and `completed_at` read from a stubbed contest DB. The envelope carries no candidate
 summary, so its order is pinned in `test_snapshot_v3_collector_contest_resolution.py`.
+`nba_showdown` also runs the real collector, on a Showdown salary file that lists every player
+as Captain and as UTIL.
 
 To add a scenario, write one bundle builder and add one `Scenario` entry to
 `SCENARIOS` in `tests/services/snapshot_scenarios.py`, then run the command above.

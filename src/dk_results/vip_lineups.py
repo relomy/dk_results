@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import math
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -10,6 +9,8 @@ from typing import Any, Protocol
 import requests
 import yaml
 
+from dk_results.domain.lineup import normalize_name
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.paths import repo_file
 
 logger = logging.getLogger(__name__)
@@ -131,24 +132,10 @@ def build_vip_entries(vip_list: list[Any]) -> dict[str, dict[str, Any]]:
 # ── Salary helpers ────────────────────────────────────────────────────────────
 
 
-def _normalize_name(name: str) -> str:
-    if not isinstance(name, str):
-        return ""
-    return "".join(c for c in unicodedata.normalize("NFD", name) if unicodedata.category(c) != "Mn")
-
-
-def _lookup_salary(player_name: str, player_salary_map: dict[str, int] | None) -> int | None:
-    if not player_salary_map or not player_name:
-        return None
-    clean = player_name.strip()
-    if not clean:
-        return None
-    if clean in player_salary_map:
-        return player_salary_map[clean]
-    normalized = _normalize_name(clean)
-    if normalized in player_salary_map:
-        return player_salary_map[normalized]
-    return None
+def _listing_salary(display_name: str, slot: str, slot_listings: SlotListings) -> int | None:
+    """The salary of the listing ``display_name`` was drafted from in ``slot``, if the salary file has one."""
+    listing = slot_listings.listing(normalize_name(display_name), slot)
+    return listing.salary if listing else None
 
 
 # ── Scorecard parsing ─────────────────────────────────────────────────────────
@@ -179,10 +166,8 @@ def _resolve_ownership(sc: dict[str, Any]) -> float | str:
     return float(percent) / 100 if percent not in (None, "") else ""
 
 
-def _resolve_scorecard_salary(
-    display_name: str, sc: dict[str, Any], player_salary_map: dict[str, int] | None
-) -> int | None:
-    salary_val = _lookup_salary(display_name, player_salary_map)
+def _resolve_scorecard_salary(display_name: str, sc: dict[str, Any], slot_listings: SlotListings) -> int | None:
+    salary_val = _listing_salary(display_name, sc.get("rosterPosition", "") or "", slot_listings)
     if salary_val is not None:
         return salary_val
     salary_raw = sc.get("salary")
@@ -222,10 +207,10 @@ def _raw_scorecard_facts(sc: dict[str, Any], projection: dict[str, Any]) -> dict
     }
 
 
-def _build_vip_player(sc: dict[str, Any], player_salary_map: dict[str, int] | None) -> tuple[VipPlayer, int | None]:
+def _build_vip_player(sc: dict[str, Any], slot_listings: SlotListings) -> tuple[VipPlayer, int | None]:
     projection = sc.get("projection", {}) or {}
     display_name = sc.get("displayName", "") or "LOCKED 🔒"
-    salary_val = _resolve_scorecard_salary(display_name, sc, player_salary_map)
+    salary_val = _resolve_scorecard_salary(display_name, sc, slot_listings)
     pts, value = _pts_and_value(sc.get("score", "") or "", salary_val)
 
     player = VipPlayer(
@@ -247,7 +232,7 @@ def _build_vip_player(sc: dict[str, Any], player_salary_map: dict[str, int] | No
 
 def _parse_scorecard(
     scorecard_js: dict[str, Any],
-    player_salary_map: dict[str, int] | None,
+    slot_listings: SlotListings,
 ) -> tuple[list[VipPlayer], int]:
     entries = scorecard_js.get("entries", [])
     if not entries:
@@ -258,7 +243,7 @@ def _parse_scorecard(
     players: list[VipPlayer] = []
     total_salary = 0
     for sc in scorecards:
-        player, salary_val = _build_vip_player(sc, player_salary_map)
+        player, salary_val = _build_vip_player(sc, slot_listings)
         players.append(player)
         if salary_val is not None:
             total_salary += salary_val
@@ -278,7 +263,7 @@ def _fetch_one(
     http: DkHttpPort,
     user_dict: dict[str, Any],
     draft_group: int,
-    player_salary_map: dict[str, int] | None,
+    slot_listings: SlotListings,
     timeout: int | None,
 ) -> VipLineup | None:
     entry_key = user_dict.get("entryKey") or user_dict.get("entry_key")
@@ -288,7 +273,7 @@ def _fetch_one(
     thread_sess = requests.Session()
     http.clone_auth_to(thread_sess)
     scorecard_js = http.get_entry(draft_group, str(entry_key), timeout=timeout, session=thread_sess)
-    players, total_salary = _parse_scorecard(scorecard_js, player_salary_map)
+    players, total_salary = _parse_scorecard(scorecard_js, slot_listings)
     if not players:
         return None
 
@@ -354,7 +339,7 @@ def _run_vip_fetches(
     http: DkHttpPort,
     users_to_fetch: list[dict[str, Any]],
     draft_group: int,
-    player_salary_map: dict[str, int] | None,
+    slot_listings: SlotListings,
     timeout: int | None,
     max_workers: int,
 ) -> tuple[list[VipLineup], int, int]:
@@ -364,9 +349,7 @@ def _run_vip_fetches(
     failures = 0
 
     with ThreadPoolExecutor(max_workers=n_workers) as executor:
-        futures = {
-            executor.submit(_fetch_one, http, u, draft_group, player_salary_map, timeout): u for u in users_to_fetch
-        }
+        futures = {executor.submit(_fetch_one, http, u, draft_group, slot_listings, timeout): u for u in users_to_fetch}
         for fut in as_completed(futures):
             user = futures[fut].get("userName", "<unknown>")
             fetch_error: Exception | None = None
@@ -394,7 +377,7 @@ def fetch_vip_lineups(
     *,
     vips: list[str] | None = None,
     vip_entries: dict[str, dict[str, Any]] | None = None,
-    player_salary_map: dict[str, int] | None = None,
+    slot_listings: SlotListings,
     timeout: int | None = None,
     max_workers: int = 8,
 ) -> list[VipLineup]:
@@ -411,7 +394,7 @@ def fetch_vip_lineups(
         return []
 
     lineups, missing_roster, failures = _run_vip_fetches(
-        http, users_to_fetch, draft_group, player_salary_map, timeout, max_workers
+        http, users_to_fetch, draft_group, slot_listings, timeout, max_workers
     )
 
     logger.info(

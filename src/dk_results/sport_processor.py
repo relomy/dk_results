@@ -329,7 +329,6 @@ class SportProcessor:
     ) -> tuple[list[dict[str, Any]], str]:
         vip_entries = build_vip_entries(results.vip_list)
         fetch_requested = len(vip_entries) if vip_entries else requested_vips
-        player_salary_map: dict[str, int] = {n: p.salary for n, p in results.players.items()}
         fetch_failures = 0
         fetch_reason = "not_applicable"
         try:
@@ -339,7 +338,7 @@ class SportProcessor:
                 self._dk,
                 vips=self._vips,
                 vip_entries=vip_entries,
-                player_salary_map=player_salary_map,
+                slot_listings=results.slot_listings,
             )
             vip_lineups = [vl.to_dict() for vl in raw_lineups]
             if not vip_lineups:

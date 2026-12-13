@@ -36,9 +36,13 @@ the Scorecard fields from the VIP Scorecards, matched by draftable id; golf
 [`live_golf`](live-golf.md) from DataGolf, matched by golfer name. The
 draftable id is a join key only and is not emitted.
 
-**Limitation (Showdown).** A pool row stands for one draftable. A Scorecard row
-for a different draftable of the same player (a Captain versus Flex of one
-Showdown player, whose projections differ) does not match and is omitted.
+**Showdown.** DraftKings lists each Showdown player twice, once priced for the
+Captain slot and once for UTIL/FLEX, each with its own draftable id. A pool row
+stands for the person and is priced UTIL/FLEX, so Scorecard fields match by the
+UTIL/FLEX draftable id. A Scorecard that holds the player as Captain also
+contributes `stats_text` and `time_remaining_minutes` (the UTIL/FLEX Scorecard's
+values win). Its `rt_projection` and `value_icon` are not copied: a Captain's
+points and projection are 1.5×, and normalizing them is not done yet.
 
 ## VIP lineup rows
 

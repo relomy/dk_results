@@ -174,6 +174,33 @@ def test_zero_vip_golden_carries_field_metrics_and_no_vip_metrics() -> None:
     assert "vip_vs_field_leverage" not in contest["metrics"]["threat"]
 
 
+def test_nba_showdown_golden_prices_each_vip_captain_from_its_captain_listing() -> None:
+    contest = _committed_contest("nba_showdown")
+    captains = {
+        vip["display_name"]: (slot["player_name"], slot["salary"])
+        for vip in contest["vip_lineups"]
+        for slot in vip["players_live"]
+        if slot["slot"] == "CPT"
+    }
+    remaining = {row["username"]: row["remaining_salary"] for row in contest["standings"] if row["is_vip"]}
+
+    assert captains == {"captain_wemby": ("Victor Wembanyama", 16500), "captain_fox": ("De'Aaron Fox", 13800)}
+    # 50000 minus the Captain price and the five UTIL prices.
+    assert remaining == {"captain_wemby": 1300, "captain_fox": 1800}
+
+
+def test_nba_showdown_golden_gives_a_captain_only_pool_row_unmultiplied_scorecard_facts_only() -> None:
+    envelope = json.loads(_golden_path("nba_showdown").read_text())
+    (payload,) = envelope["sports"].values()
+    players = {player["name"]: player for player in payload["players"]}
+    fox, wembanyama = players["De'Aaron Fox"], players["Victor Wembanyama"]
+
+    assert (fox["salary"], fox["stats_text"], fox["time_remaining_minutes"]) == (9200, "CPT 38.0 fantasy points", 0)
+    assert not {"rt_projection", "value_icon"} & fox.keys()
+    # Held as Captain by one VIP and UTIL by another: the UTIL Scorecard's facts win.
+    assert (wembanyama["stats_text"], wembanyama["rt_projection"]) == ("UTIL 54.5 fantasy points", 54.5)
+
+
 def test_mlb_golden_has_no_non_cashing_tally_and_no_swing_players() -> None:
     contest = _committed_contest("mlb")
 

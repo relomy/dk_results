@@ -235,3 +235,48 @@ def test_nba_showdown_resolves_same_player_as_captain_and_as_util():
             ("UTIL", "Victor Wembanyama"),
         ],
     }
+
+
+def test_nba_showdown_each_slot_carries_its_own_salary_and_draftable_id():
+    standings = parse_contest_standings(
+        NBAShowdownSport,
+        _nba_showdown_salary(),
+        _nba_showdown_standings(),
+        positions_paid=1,
+        vips=["VIP", "other"],
+    )
+
+    by_vip = {
+        vip.name: {(slot.pos, slot.name): (slot.salary, slot.draftable_id) for slot in vip.lineup}
+        for vip in standings.vip_list
+    }
+    # Wembanyama: util 13000 (id 200), captain 19500 (id 100). Tatum: util 11200 (id 201), captain 16800 (id 101).
+    assert by_vip["VIP"][("CPT", "Victor Wembanyama")] == (19500, "100")
+    assert by_vip["VIP"][("UTIL", "Jayson Tatum")] == (11200, "201")
+    assert by_vip["other"][("CPT", "Jayson Tatum")] == (16800, "101")
+    assert by_vip["other"][("UTIL", "Victor Wembanyama")] == (13000, "200")
+    # The pool keeps one row per person, priced UTIL/FLEX.
+    assert standings.players["Victor Wembanyama"].salary == 13000
+    assert standings.players["Victor Wembanyama"].draftable_id == "200"
+
+
+def test_nba_showdown_remaining_salary_deducts_the_captain_price():
+    standings = parse_contest_standings(NBAShowdownSport, _nba_showdown_salary(), _nba_showdown_standings())
+
+    # Captain Wembanyama 19500 + UTIL 11200 + 9400 + 7600 + 5800 + 4000 = 57500.
+    # Captain Tatum 16800 + UTIL 13000 + 9400 + 7600 + 5800 + 4000 = 56600.
+    assert {user.name: user.salary for user in standings.users} == {"VIP": 50000 - 57500, "other": 50000 - 56600}
+
+
+def test_nfl_showdown_vip_captain_carries_the_captain_listing():
+    standings = parse_contest_standings(
+        NFLShowdownSport,
+        _showdown_salary_with_dst(),
+        _showdown_standings_with_trailing_space(),
+        positions_paid=1,
+        vips=["dlmurray24"],
+    )
+
+    slots = {slot.pos: (slot.name, slot.salary, slot.draftable_id) for slot in standings.vip_list[0].lineup}
+    assert slots == {"CPT": ("Josh Allen", 17100, "1"), "FLEX": ("Lions", 3400, "4")}
+    assert standings.players["Josh Allen"].salary == 11400

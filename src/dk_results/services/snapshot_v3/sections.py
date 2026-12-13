@@ -17,6 +17,7 @@ from dk_results.analytics.game_status import classify_slot_game_status
 from dk_results.analytics.trainfinder import TrainFinder
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.player import Player
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.services.snapshot_v3.normalize import to_float
 
 SALARY_LIMIT = 40000
@@ -142,14 +143,38 @@ def build_standings_rows(
     return standings
 
 
+CAPTAIN_POOL_FACTS = ("stats_text", "time_remaining_minutes")
+"""Scorecard facts of a Captain listing that are not multiplied, so safe to show on the pool row.
+
+Points and projection are left out: a Captain scores 1.5x (#388)."""
+
+
+def _captain_facts_by_name(
+    slot_listings: SlotListings, scorecard_facts: Mapping[str, Mapping[str, Any]] | None
+) -> dict[str, dict[str, Any]]:
+    """Unmultiplied facts of each person's Captain listing, from the Scorecards that hold it."""
+    by_name: dict[str, dict[str, Any]] = {}
+    for draftable_id, facts in sorted((scorecard_facts or {}).items()):
+        listing = slot_listings.owner(draftable_id)
+        if listing is None or not listing.is_captain:
+            continue
+        merged = by_name.setdefault(listing.name, {})
+        for key in CAPTAIN_POOL_FACTS:
+            if key in facts:
+                merged.setdefault(key, facts[key])
+    return by_name
+
+
 def _pool_enrichment(
     player: Player,
     matchups: Mapping[str, str | None] | None,
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None,
+    captain_facts: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Fields joined onto a pool row by the player's draftable ID."""
+    """Fields joined onto a pool row by the player's draftable ID (and by name for Captain-only facts)."""
     draftable_id = player.draftable_id or ""
-    extra: dict[str, Any] = dict((scorecard_facts or {}).get(draftable_id, {}))
+    extra: dict[str, Any] = dict(captain_facts.get(player.name, {}))
+    extra.update((scorecard_facts or {}).get(draftable_id, {}))
     matchup = (matchups or {}).get(draftable_id)
     if matchup:
         extra["matchup"] = matchup
@@ -160,6 +185,7 @@ def _player_row(
     player: Player,
     matchups: Mapping[str, str | None] | None,
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None,
+    captain_facts: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
     return {
         "name": player.name,
@@ -171,7 +197,7 @@ def _player_row(
         "ownership_pct": float(player.ownership) * 100,
         "fantasy_points": player.fpts,
         "value": player.value,
-        **_pool_enrichment(player, matchups, scorecard_facts),
+        **_pool_enrichment(player, matchups, scorecard_facts, captain_facts),
     }
 
 
@@ -186,9 +212,13 @@ def build_players(
     ``matchups`` maps draftable ID to Matchup (from draftables). ``matchup`` is
     present only when a player's Matchup is known; it is never filled from
     ``game_status``. ``scorecard_facts`` maps draftable ID to the facts the VIP
-    Scorecards carry for that player; they are merged onto the matching row.
+    Scorecards carry for that player; they are merged onto the matching row. A
+    Showdown Captain's Scorecard facts that are not multiplied (stats text, time
+    remaining) are merged onto the person's row too, the UTIL/FLEX listing's facts
+    winning.
     """
-    players = [_player_row(player, matchups, scorecard_facts) for player in results.players.values()]
+    captain_facts = _captain_facts_by_name(results.slot_listings, scorecard_facts)
+    players = [_player_row(player, matchups, scorecard_facts, captain_facts) for player in results.players.values()]
     players.sort(
         key=lambda item: (
             item["position"] or "",

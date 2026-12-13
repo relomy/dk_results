@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import os
 from types import SimpleNamespace
@@ -9,11 +8,11 @@ from typing import Any
 import pytest
 
 import dk_results.vip_lineups as vip_mod
+from dk_results.domain.player import Player
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.vip_lineups import (
     VipLineup,
     VipPlayer,
-    _lookup_salary,
-    _normalize_name,
     _parse_scorecard,
     build_vip_entries,
     fetch_vip_lineups,
@@ -81,39 +80,45 @@ class _FakeHttp:
         pass
 
 
-# ── _normalize_name ───────────────────────────────────────────────────────────
+def _listings(name: str, roster_position: str, salary: int) -> SlotListings:
+    """A classic salary file listing one player."""
+    return SlotListings.from_players([Player(name, roster_position, roster_position, salary, "Final", "NE")])
 
 
-def test_normalize_name_strips_accents():
-    assert _normalize_name("José") == "Jose"
-    assert _normalize_name("Ångström") == "Angstrom"
+NO_LISTINGS = SlotListings()
 
 
-def test_normalize_name_non_string_returns_empty():
-    assert _normalize_name(json.loads("123")) == ""
+# ── VIP slot salary from the slot listings ────────────────────────────────────
 
 
-# ── _lookup_salary ────────────────────────────────────────────────────────────
+def _fetch_single_lineup(scorecard: dict[str, Any], slot_listings: SlotListings) -> VipLineup:
+    http = _FakeHttp(scorecard=_scorecard_response(scorecard))
+    (lineup,) = fetch_vip_lineups(1, 2, http, vip_entries={"Alice": {"entry_key": "ek1"}}, slot_listings=slot_listings)
+    return lineup
 
 
-def test_lookup_salary_exact_match():
-    assert _lookup_salary("Tom Brady", {"Tom Brady": 7000}) == 7000
+@pytest.mark.parametrize(("slot", "salary"), [("CPT", 9000), ("UTIL", 6000)])
+def test_fetch_vip_lineups_prices_a_showdown_slot_from_its_own_listing(showdown_slot_listings, slot, salary):
+    lineup = _fetch_single_lineup(_scorecard_entry(roster_position=slot, salary=1), showdown_slot_listings)
+
+    assert lineup.players[0].salary == salary
+    assert lineup.total_salary == salary
 
 
-def test_lookup_salary_accent_normalization():
-    assert _lookup_salary("José Ramírez", {"Jose Ramirez": 5500}) == 5500
+def test_fetch_vip_lineups_matches_an_accented_scorecard_name_to_its_listing():
+    lineup = _fetch_single_lineup(
+        _scorecard_entry(display_name="José Ramírez", roster_position="UTIL"), _listings("Jose Ramirez", "UTIL", 5500)
+    )
+
+    assert lineup.players[0].salary == 5500
 
 
-def test_lookup_salary_empty_name():
-    assert _lookup_salary("", {"Tom Brady": 7000}) is None
+def test_fetch_vip_lineups_keeps_the_scorecard_salary_of_an_unlisted_name():
+    lineup = _fetch_single_lineup(
+        _scorecard_entry(display_name="Unknown Player", salary=5000), _listings("Tom Brady", "QB", 7000)
+    )
 
-
-def test_lookup_salary_no_map():
-    assert _lookup_salary("Tom Brady", None) is None
-
-
-def test_lookup_salary_missing_name():
-    assert _lookup_salary("Unknown Player", {"Tom Brady": 7000}) is None
+    assert lineup.players[0].salary == 5000
 
 
 # ── load_vips ─────────────────────────────────────────────────────────────────
@@ -222,7 +227,7 @@ def test_build_vip_entries_skips_missing_name_or_id():
 
 def test_parse_scorecard_basic():
     sc = _scorecard_response(_scorecard_entry(score="10.5", percent_drafted=50))
-    players, total = _parse_scorecard(sc, None)
+    players, total = _parse_scorecard(sc, NO_LISTINGS)
     assert len(players) == 1
     p = players[0]
     assert p.name == "Player A"
@@ -231,9 +236,9 @@ def test_parse_scorecard_basic():
     assert total == 0
 
 
-def test_parse_scorecard_uses_salary_map():
+def test_parse_scorecard_uses_slot_listing_salary():
     sc = _scorecard_response(_scorecard_entry(score="20", percent_drafted=30))
-    players, total = _parse_scorecard(sc, {"Player A": 6000})
+    players, total = _parse_scorecard(sc, _listings("Player A", "RB", 6000))
     assert players[0].salary == 6000
     assert total == 6000
     assert players[0].value == 20.0 / 6.0
@@ -241,26 +246,26 @@ def test_parse_scorecard_uses_salary_map():
 
 def test_parse_scorecard_uses_inline_salary_when_no_map():
     sc = _scorecard_response(_scorecard_entry(score="10", percent_drafted=50, salary=5000))
-    players, total = _parse_scorecard(sc, None)
+    players, total = _parse_scorecard(sc, NO_LISTINGS)
     assert players[0].salary == 5000
     assert total == 5000
 
 
 def test_parse_scorecard_locked_player():
     sc = _scorecard_response({"rosterPosition": "FLEX", "projection": {}})
-    players, _ = _parse_scorecard(sc, None)
+    players, _ = _parse_scorecard(sc, NO_LISTINGS)
     assert players[0].name == "LOCKED 🔒"
 
 
 def test_parse_scorecard_no_entries_returns_empty():
-    players, total = _parse_scorecard({"entries": []}, None)
+    players, total = _parse_scorecard({"entries": []}, NO_LISTINGS)
     assert players == []
     assert total == 0
 
 
 def test_parse_scorecard_invalid_score_value_clears_value():
     sc = _scorecard_response(_scorecard_entry(score="bad", rt_proj="bad"))
-    players, _ = _parse_scorecard(sc, {"Player A": 4000})
+    players, _ = _parse_scorecard(sc, _listings("Player A", "RB", 4000))
     assert players[0].pts == "bad"
     assert players[0].value == ""
     assert players[0].rt_proj == "bad"
@@ -268,7 +273,7 @@ def test_parse_scorecard_invalid_score_value_clears_value():
 
 def test_parse_scorecard_rt_proj_none_becomes_empty():
     sc = _scorecard_response(_scorecard_entry(rt_proj=None))
-    players, _ = _parse_scorecard(sc, None)
+    players, _ = _parse_scorecard(sc, NO_LISTINGS)
     assert players[0].rt_proj == ""
 
 
@@ -283,6 +288,7 @@ def test_fetch_vip_lineups_entry_path_returns_typed_lineup():
         2,
         http,
         vip_entries={"Alice": {"entry_key": "ek1", "pmr": "5", "rank": "1", "pts": "300"}},
+        slot_listings=NO_LISTINGS,
     )
     assert len(result) == 1
     lineup = result[0]
@@ -295,7 +301,7 @@ def test_fetch_vip_lineups_entry_path_returns_typed_lineup():
 
 def test_fetch_vip_lineups_skips_empty_entry_key():
     http = _FakeHttp()
-    result = fetch_vip_lineups(1, 2, http, vip_entries={"Alice": {"entry_key": ""}})
+    result = fetch_vip_lineups(1, 2, http, vip_entries={"Alice": {"entry_key": ""}}, slot_listings=NO_LISTINGS)
     assert result == []
 
 
@@ -306,6 +312,7 @@ def test_fetch_vip_lineups_no_roster_data_excluded():
         2,
         http,
         vip_entries={"Alice": {"entry_key": "ek1"}},
+        slot_listings=NO_LISTINGS,
     )
     assert result == []
 
@@ -318,6 +325,7 @@ def test_fetch_vip_lineups_worker_exception_swallowed(caplog):
             2,
             http,
             vip_entries={"Alice": {"entry_key": "ek1"}},
+            slot_listings=NO_LISTINGS,
         )
     assert result == []
     (record,) = caplog.records
@@ -337,6 +345,7 @@ def test_fetch_vip_lineups_entry_path_lineup_pts_is_numeric():
         2,
         http,
         vip_entries={"Alice": {"entry_key": "ek1", "pmr": "5", "rank": "1", "pts": "300"}},
+        slot_listings=NO_LISTINGS,
     )
     assert result[0].pts == 300.0
 
@@ -350,7 +359,7 @@ def test_fetch_vip_lineups_leaderboard_path_filters_by_vip_set():
     }
     sc = _scorecard_response(_scorecard_entry())
     http = _FakeHttp(leaderboard=lb, scorecard=sc)
-    result = fetch_vip_lineups(1, 2, http, vips=["Alice"])
+    result = fetch_vip_lineups(1, 2, http, vips=["Alice"], slot_listings=NO_LISTINGS)
     assert len(result) == 1
     assert result[0].user == "Alice"
 
@@ -358,7 +367,7 @@ def test_fetch_vip_lineups_leaderboard_path_filters_by_vip_set():
 def test_fetch_vip_lineups_no_matching_vips_returns_empty():
     lb = {"leaderBoard": [{"userName": "Carol", "entryKey": "ek2"}]}
     http = _FakeHttp(leaderboard=lb)
-    result = fetch_vip_lineups(1, 2, http, vips=["Alice"])
+    result = fetch_vip_lineups(1, 2, http, vips=["Alice"], slot_listings=NO_LISTINGS)
     assert result == []
 
 
@@ -411,6 +420,7 @@ def test_fetch_does_not_log_per_user_found(caplog):
             2,
             http,
             vip_entries={"Alice": {"entry_key": "ek1", "pmr": "5", "rank": "1", "pts": "300"}},
+            slot_listings=NO_LISTINGS,
         )
     assert not any("Found VIP lineup for user" in r.message for r in caplog.records)
     assert any("vip_lineups_fetch" in r.message for r in caplog.records)

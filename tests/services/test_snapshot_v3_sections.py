@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.services.snapshot_v3 import sections
 
 
@@ -40,6 +41,7 @@ def _results(**kwargs):
         "non_cashing_users": 0,
         "non_cashing_players": {},
         "non_cashing_avg_pmr": None,
+        "slot_listings": SlotListings(),
     }
     base.update(kwargs)
     return SimpleNamespace(**base)
@@ -265,3 +267,37 @@ def test_build_train_clusters_ignores_users_above_salary_limit() -> None:
     )
 
     assert sections.build_train_clusters(results) == []
+
+
+def _showdown_results(slot_listings: SlotListings):
+    """The pool row of ``showdown_slot_listings``' player, priced and keyed as its UTIL listing."""
+    player = _player(name="Player A", pos="F", salary=6000, ownership=0.1, draftable_id="200")
+    return _results(players={"Player A": player}, slot_listings=slot_listings)
+
+
+def test_build_players_adds_unmultiplied_captain_facts_to_the_pool_row(showdown_slot_listings) -> None:
+    results = _showdown_results(showdown_slot_listings)
+    captain_only_facts = {
+        "100": {"stats_text": "30 pts", "time_remaining_minutes": 12.0, "rt_projection": 55.0, "value_icon": "up"}
+    }
+
+    row = sections.build_players(results, scorecard_facts=captain_only_facts)[0]
+
+    assert row["stats_text"] == "30 pts"
+    assert row["time_remaining_minutes"] == 12.0
+    assert "rt_projection" not in row
+    assert "value_icon" not in row
+
+
+def test_build_players_util_facts_win_over_captain_facts(showdown_slot_listings) -> None:
+    results = _showdown_results(showdown_slot_listings)
+    facts = {
+        "100": {"stats_text": "captain text", "time_remaining_minutes": 12.0},
+        "200": {"stats_text": "util text", "rt_projection": 30.0},
+    }
+
+    row = sections.build_players(results, scorecard_facts=facts)[0]
+
+    assert row["stats_text"] == "util text"
+    assert row["time_remaining_minutes"] == 12.0
+    assert row["rt_projection"] == 30.0
