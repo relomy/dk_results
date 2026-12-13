@@ -16,7 +16,7 @@ run() {
   "$@"
 }
 
-run uvx --from git+https://github.com/relomy/py-standard@v0.3.0 py-standard-check
+run uvx --from git+https://github.com/relomy/py-standard@v0.3.1 py-standard-check
 run uv run --locked --group quality ruff format --check .
 run uv run --locked --group quality ruff check .
 run uv run --locked --group quality ty check
