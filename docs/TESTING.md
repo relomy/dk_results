@@ -157,9 +157,11 @@ uv run pytest tests/feed
 
 and commit `tests/feed/recorded_run/`. The script swaps every username and DraftKings user id for
 a stand-in, keeping the names' sort order (the feed breaks rank ties by username), and fails if an
-original name survives. Its last argument prunes `contests.json` to the rows still open or starting
-on or after that date: set it a few days before the recording, so the selection window's completed
-contests stay. `test_replay.py`'s `test_a_changed_snapshot_field_fails_the_comparison` names the
+original name survives. It drops the rows that had not started when the run was recorded: the
+DB's live query compares `start_date` with the wall clock, so such a row would go live in a later
+replay (`test_dk_recording.py` fails on one). Its last argument then prunes `contests.json` to the
+rows still open or starting on or after that date: set it a few days before the recording, so the
+selection window's completed contests stay. `test_replay.py`'s `test_a_changed_snapshot_field_fails_the_comparison` names the
 NFL leader's recorded points; update it to the new recording's. Live golf is not recorded (DataGolf is not a DraftKings
 call), so record while golf is idle or not requested (`-s` the other sports), or the replay lacks
 its `live_golf` fields. The contest DB's live selection compares `start_date` with the

@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -91,6 +92,17 @@ def test_the_committed_recording_names_no_real_draftkings_user(recorded_run_dir:
 
     assert names
     assert sorted(name for name in names if not stand_in.fullmatch(name)) == []
+
+
+def test_every_committed_contest_had_started_when_the_run_was_recorded(recorded_run_dir: Path) -> None:
+    """The DB's live query compares ``start_date`` (Eastern) with the wall clock, not the recording's.
+
+    A row that had not started yet would go live in a later replay and ask for calls never recorded.
+    """
+    recording = read_recording(recorded_run_dir)
+    started_by = recording.clock.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M:%S")
+
+    assert [row["dk_id"] for row in recording.contests if row["start_date"] > started_by] == []
 
 
 def _dk_user_names(node: Any) -> list[str]:

@@ -5,7 +5,10 @@ usage: uv run python scripts/anonymize-recording.py SRC_DIR DST_DIR KEEP_SINCE
 - Every DraftKings username, VIPs included, becomes ``user0001``, ``user0002``, ... in the ``str`` order
   of the originals: the feed breaks rank ties by ``str(username)``, so that order must survive.
 - Every DraftKings ``userKey`` becomes a made-up number.
-- ``contests.json`` keeps the rows still open or starting on or after ``KEEP_SINCE`` (``YYYY-MM-DD``).
+- ``contests.json`` keeps the rows that had started by the recording's clock and are still open or
+  started on or after ``KEEP_SINCE`` (``YYYY-MM-DD``). A row not started yet is dropped: the DB's live
+  query compares ``start_date`` (Eastern, as the Pi stores it) with the wall clock, so it would go
+  live in a later replay. The feed never reads upcoming rows.
 
 Every other byte is kept. The script fails if any original username of 5+ characters survives.
 See ``docs/TESTING.md``, "Recording a feed run".
@@ -14,6 +17,7 @@ See ``docs/TESTING.md``, "Recording a feed run".
 from __future__ import annotations
 
 import csv
+import datetime
 import io
 import json
 import re
@@ -21,6 +25,7 @@ import shutil
 import sys
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from dk_results.services.json_stable import to_stable_json
 
@@ -116,9 +121,19 @@ def _pseudonyms(src: Path, recording: dict[str, Any]) -> _Pseudonyms:
     return _Pseudonyms(names, keys)
 
 
-def _kept_contests(src: Path, keep_since: str) -> list[dict[str, Any]]:
+def _kept_contests(src: Path, clock: str, keep_since: datetime.date) -> list[dict[str, Any]]:
+    recorded_at = datetime.datetime.fromisoformat(clock).astimezone(ZoneInfo("America/New_York"))
+    started_by = recorded_at.strftime("%Y-%m-%d %H:%M:%S")
     contests = json.loads((src / "contests.json").read_text(encoding="utf-8"))
-    return [row for row in contests if not row["completed"] or (row["start_date"] or "") >= keep_since]
+    kept = [
+        row
+        for row in contests
+        if row["start_date"] <= started_by and (not row["completed"] or row["start_date"] >= keep_since.isoformat())
+    ]
+    unstamped = [row["dk_id"] for row in kept if row["completed"] and not row["completed_at"]]
+    if unstamped:  # the replay's seeder always stamps completed_at, so it could not reproduce these rows
+        raise SystemExit(f"completed rows without completed_at survive the cut: {unstamped}; raise KEEP_SINCE")
+    return kept
 
 
 def _fail_on_survivors(dst: Path, names: dict[str, str]) -> None:
@@ -128,7 +143,7 @@ def _fail_on_survivors(dst: Path, names: dict[str, str]) -> None:
         raise SystemExit(f"{len(survivors)} original usernames survive in {dst}; do not commit it")
 
 
-def anonymize(src: Path, dst: Path, keep_since: str) -> None:
+def anonymize(src: Path, dst: Path, keep_since: datetime.date) -> None:
     recording = json.loads((src / "recording.json").read_text(encoding="utf-8"))
     pseudonyms = _pseudonyms(src, recording)
     dst.mkdir(parents=True)
@@ -139,7 +154,7 @@ def anonymize(src: Path, dst: Path, keep_since: str) -> None:
     recording["calls"] = pseudonyms.rewrite(recording["calls"])
     recording["vips"] = [pseudonyms.name(vip) for vip in recording["vips"]]
     (dst / "recording.json").write_text(_json_text(recording), encoding="utf-8")
-    kept = _kept_contests(src, keep_since)
+    kept = _kept_contests(src, recording["clock"], keep_since)
     (dst / "contests.json").write_text(_json_text(kept), encoding="utf-8")
     payload = json.loads((src / "payload.json").read_text(encoding="utf-8"))
     (dst / "payload.json").write_text(to_stable_json(pseudonyms.rewrite(payload)), encoding="utf-8")
@@ -150,4 +165,4 @@ def anonymize(src: Path, dst: Path, keep_since: str) -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 4:
         raise SystemExit(__doc__)
-    anonymize(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+    anonymize(Path(sys.argv[1]), Path(sys.argv[2]), datetime.date.fromisoformat(sys.argv[3]))
