@@ -24,10 +24,10 @@ def test_collect_reads_standings_and_draftables_for_a_completed_contest(make_sou
     standings_rows = [STANDINGS_HEADER, ["1", "e1", "u1", "0", "10", ""], ["2", "e2", "u2", "0", "10", ""]]
     dk = make_dk(standings_rows=standings_rows, leaderboard={})
 
-    raw = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db)).bundle
+    bundle = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db))
 
-    assert raw["contest"]["state"] == "completed"
-    assert [row["entry_key"] for row in raw["standings"]] == ["e1", "e2"]
+    assert bundle.state == "completed"
+    assert [row["entry_key"] for row in bundle.standings] == ["e1", "e2"]
     assert dk.draftables_requests == [8]
     assert dk.salary_path is not None
 
@@ -60,19 +60,18 @@ def _collect_contest_with_state(make_sources, make_contest_db, *, state, complet
     )
     db = make_contest_db(by_id=row)
     dk = _StandingsRecordingDK(standings_rows=[["header"], ["row"]], leaderboard={})
-    raw = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db)).bundle
-    return raw, dk
+    return collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db)), dk
 
 
 def test_completed_contest_carries_its_stored_completed_at_and_still_reads_standings(
     make_sources, make_contest_db
 ) -> None:
-    raw, dk = _collect_contest_with_state(
+    bundle, dk = _collect_contest_with_state(
         make_sources, make_contest_db, state=("COMPLETED", 1), completed_at="2026-10-10T12:00:00Z"
     )
 
-    assert raw["contest"]["state"] == "completed"
-    assert raw["contest"]["completed_at"] == "2026-10-10T12:00:00Z"
+    assert bundle.state == "completed"
+    assert bundle.completed_at == "2026-10-10T12:00:00Z"
     assert dk.standings_requests == [321]
 
 
@@ -86,9 +85,9 @@ def test_completed_contest_carries_its_stored_completed_at_and_still_reads_stand
         (("COMPLETED", 1), None),  # completed before the stamp existed
     ],
 )
-def test_completed_at_key_is_absent_unless_the_contest_is_completed_and_stamped(
+def test_completed_at_is_none_unless_the_contest_is_completed_and_stamped(
     make_sources, make_contest_db, state, completed_at
 ) -> None:
-    raw, _dk = _collect_contest_with_state(make_sources, make_contest_db, state=state, completed_at=completed_at)
+    bundle, _dk = _collect_contest_with_state(make_sources, make_contest_db, state=state, completed_at=completed_at)
 
-    assert "completed_at" not in raw["contest"]
+    assert bundle.completed_at is None

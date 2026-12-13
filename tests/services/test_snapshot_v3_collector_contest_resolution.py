@@ -12,6 +12,20 @@ from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 
+_CONTEST_FIELDS = (
+    "sport",
+    "contest_id",
+    "name",
+    "state",
+    "start_time",
+    "completed_at",
+    "entry_fee_cents",
+    "prize_pool_cents",
+    "max_entries",
+    "max_entries_per_user",
+    "positions_paid",
+)
+
 _CANDIDATES = [
     LiveContestCandidate(400, "NBA $25 Double Up", 25, "2026-01-04T19:00:00", 50, 0),
     LiveContestCandidate(401, "NBA $5 Double Up", 5, "2026-01-04T19:00:00", 100, 1),
@@ -21,9 +35,14 @@ _CANDIDATES = [
 def _collect(tmp_path, *, dk, contest_db, contest_id):
     """``collect_snapshot`` with the DraftKings and contest DB edges passed as sources."""
     sources = SnapshotSources(
-        dk=dk, contest_db=contest_db, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=[]
+        dk=dk, contest_db=contest_db, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=()
     )
-    return collect_snapshot(sport="NBA", contest_id=contest_id, sources=sources).bundle
+    return collect_snapshot(sport="NBA", contest_id=contest_id, sources=sources)
+
+
+def _contest_facts(bundle) -> dict:
+    """The bundle's contest fields, by name."""
+    return {name: getattr(bundle, name) for name in _CONTEST_FIELDS}
 
 
 def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(
@@ -45,33 +64,28 @@ def test_explicit_id_takes_state_metadata_and_completed_at_from_the_contest_db(
     )
     db = make_contest_db(by_id=row, candidates=_CANDIDATES)
 
-    bundle = _collect(tmp_path, dk=make_dk(), contest_db=db, contest_id=321)
+    dk = make_dk()
 
-    assert bundle["contest"] == {
-        "contest_id": 321,
-        "name": "NBA $5 Double Up",
+    bundle = _collect(tmp_path, dk=dk, contest_db=db, contest_id=321)
+
+    assert _contest_facts(bundle) == {
         "sport": "nba",
-        "draft_group": 8,
-        "start_time_utc": "2026-01-05T00:00:00Z",
-        "is_primary": True,
-        "contest_type": "classic",
+        "contest_id": "321",
+        "name": "NBA $5 Double Up",
         "state": "completed",
+        "start_time": "2026-01-05T00:00:00Z",
         "completed_at": "2026-01-05T04:00:00Z",
-        "entry_fee": 5,
-        "currency": "USD",
-        "entries": 100,
+        "entry_fee_cents": 500,
+        "prize_pool_cents": 45000,
         "max_entries": 100,
         "max_entries_per_user": 3,
-        "prize_pool": 450,
         "positions_paid": 10,
     }
-    assert bundle["selected_contest_id"] == 321
-    assert (bundle["selection_reason"]["criteria"], bundle["selection_reason"]["selected_from_candidate_count"]) == (
+    assert dk.draftables_requests == [8]
+    assert (bundle.selection_reason["criteria"], bundle.selection_reason["selected_from_candidate_count"]) == (
         {"contest_id": "321"},
         2,
     )
-    # An explicit ID still reads and summarizes the live candidates.
-    assert [candidate["contest_id"] for candidate in bundle["candidates"]] == ["400", "401"]
 
 
 @pytest.mark.parametrize("db_misses", [False, True], ids=["no_db", "db_miss"])
@@ -96,49 +110,31 @@ def test_contest_detail_fallback_turns_empty_prize_pool_and_per_user_limit_into_
     }
     db = make_contest_db(by_id=None) if db_misses else None
 
-    bundle = _collect(tmp_path, dk=make_dk(detail=detail), contest_db=db, contest_id=999)
+    dk = make_dk(detail=detail)
 
-    assert bundle["contest"] == {
-        "contest_id": 999,
-        "name": "FromDetail",
+    bundle = _collect(tmp_path, dk=dk, contest_db=db, contest_id=999)
+
+    assert _contest_facts(bundle) == {
         "sport": "nba",
-        "draft_group": 9,
-        "start_time_utc": "2026-01-02T20:00:00Z",
-        "is_primary": True,
-        "contest_type": "classic",
+        "contest_id": "999",
+        "name": "FromDetail",
         "state": "live",
-        "entry_fee": 10,
-        "currency": "USD",
-        "entries": 50,
+        "start_time": "2026-01-02T20:00:00Z",
+        "completed_at": None,
+        "entry_fee_cents": 1000,
+        "prize_pool_cents": None,
         "max_entries": 50,
         "max_entries_per_user": None,
-        "prize_pool": None,
         "positions_paid": 5,
     }
-    assert bundle["selection_reason"]["criteria"] == {"contest_id": "999"}
-    assert bundle["candidates"] == []
+    assert dk.draftables_requests == [9]
+    reason = bundle.selection_reason
+    assert (reason["criteria"], reason["selected_from_candidate_count"]) == ({"contest_id": "999"}, 0)
 
 
-def test_live_selection_picks_the_first_candidate_and_summarizes_the_candidates_in_selection_order() -> None:
-    """The ``nfl_live_selection`` golden carries no candidate summary, so its order is pinned here."""
+def test_live_selection_picks_the_first_candidate() -> None:
     bundle = _nfl_live_selection_bundle()
 
-    assert bundle["selected_contest_id"] == 300600
-    assert bundle["selection_reason"]["mode"] == "primary_live"
-    assert bundle["selection_reason"]["selected_from_candidate_count"] == 5
-    # Ties on fee and entries keep the read's start_date desc, dk_id desc order, so the selected contest leads.
-    assert [candidate["contest_id"] for candidate in bundle["candidates"]] == [
-        "300600",
-        "300598",
-        "300590",
-        "300620",
-        "300630",
-    ]
-    assert bundle["candidates"][0] == {
-        "contest_id": "300600",
-        "name": "NFL $50 Double Up [Single Entry]",
-        "entry_fee": 50,
-        "entries": 20,
-        "start_time_utc": "2026-10-04T17:00:00Z",
-        "selection_priority": 0,
-    }
+    assert bundle.contest_id == "300600"
+    assert bundle.selection_reason["mode"] == "primary_live"
+    assert bundle.selection_reason["selected_from_candidate_count"] == 5

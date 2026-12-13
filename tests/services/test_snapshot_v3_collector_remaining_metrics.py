@@ -207,12 +207,12 @@ def test_collector_keeps_each_vips_own_completeness_beyond_standings_limit(make_
     )
 
     sources = make_sources(dk, make_contest_db(by_id=row), vips=["hidden-vip", "complete-vip"])
-    raw = collect_snapshot(sport="NBA", contest_id=321, standings_limit=1, sources=sources).bundle
+    bundle = collect_snapshot(sport="NBA", contest_id=321, standings_limit=1, sources=sources)
 
-    assert [row["entry_key"] for row in raw["standings"]] == ["e1"]
-    assert raw["ownership"]["field_remaining_pct"] == 180.0
-    assert raw["ownership"]["field_remaining_is_partial"] is True
-    assert raw["ownership"]["vip_remaining_is_partial_by_entry_key"] == {"e2": True, "e3": False}
+    assert [row["entry_key"] for row in bundle.standings] == ["e1"]
+    assert bundle.field_remaining_pct == 180.0
+    assert bundle.field_remaining_is_partial is True
+    assert bundle.vip_remaining_is_partial_by_entry_key == {"e2": True, "e3": False}
 
     envelope = build_snapshot_v3_envelope(
         {"NBA": 321},
@@ -243,9 +243,9 @@ def test_collector_excludes_unusable_empty_lineup_from_field_and_vip_remaining(m
     )
 
     sources = make_sources(dk, make_contest_db(by_id=row), vips=["empty-vip"])
-    raw = collect_snapshot(sport="NBA", contest_id=321, standings_limit=1, sources=sources).bundle
+    bundle = collect_snapshot(sport="NBA", contest_id=321, standings_limit=1, sources=sources)
 
-    assert raw["ownership"]["field_remaining_pct"] == 195.0
-    assert raw["ownership"]["field_remaining_is_partial"] is True
-    assert raw["ownership"]["vip_remaining_by_entry_key"] == {}
-    assert raw["ownership"]["vip_remaining_is_partial_by_entry_key"] == {}
+    assert bundle.field_remaining_pct == 195.0
+    assert bundle.field_remaining_is_partial is True
+    assert bundle.vip_remaining_by_entry_key == {}
+    assert bundle.vip_remaining_is_partial_by_entry_key == {}

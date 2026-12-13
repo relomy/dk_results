@@ -4,6 +4,7 @@ import pytest
 
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import collector
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from tests.services.conftest import STANDINGS_HEADER
 
@@ -22,13 +23,11 @@ def test_collect_snapshot_runs_end_to_end_through_injected_fakes(make_sources, m
     db = make_contest_db(by_id=row)
     dk = make_dk(standings_rows=[["header"], ["row"]], leaderboard={})
 
-    raw = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db)).bundle
+    bundle = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db))
 
-    assert raw["sport"] == sport_cls.name
-    assert raw["contest"]["contest_id"] == 321
-    assert raw["selected_contest_id"] == 321
-    assert raw["standings"] == []
-    assert raw["truncation"]["applied"] is False
+    assert bundle.sport == sport_cls.name.lower()
+    assert bundle.contest_id == "321"
+    assert bundle.standings == []
     assert dk.salary_path is not None  # salary download was wired
     assert db.closed is False  # an injected DB is never closed by the collector
 
@@ -75,16 +74,15 @@ def test_collect_snapshot_no_draft_group_skips_salary_and_vip_fetch(
         encoding="utf-8",
     )
 
-    raw = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db, vips=["vipuser"])).bundle
+    bundle = collect_snapshot(sport="NBA", contest_id=321, sources=make_sources(dk, db, vips=["vipuser"]))
 
-    assert raw["contest"]["draft_group"] is None
-    assert raw["vip_lineups"] == []
+    assert bundle.vip_lineups == []
     assert dk.salary_path is None  # download_salary_csv was never called
     assert dk.draftables_requests == []  # no draft group, no draftables read
     assert dk.entry_requests == []  # no draft group, no VIP lineup fetch
 
 
-def test_collect_snapshot_called_directly_returns_collected_snapshot(make_sources, make_contest_db, make_dk) -> None:
+def test_collect_snapshot_called_directly_returns_a_source_bundle(make_sources, make_contest_db, make_dk) -> None:
     row = ContestRow(
         dk_id=321,
         name="Contest",
@@ -96,14 +94,15 @@ def test_collect_snapshot_called_directly_returns_collected_snapshot(make_source
     )
     sources = make_sources(make_dk(), make_contest_db(by_id=row))
 
-    snapshot = collect_snapshot(sport="nba", contest_id=321, sources=sources)
+    bundle = collect_snapshot(sport="nba", contest_id=321, sources=sources)
 
-    assert snapshot.bundle["sport"] == "NBA"
-    assert snapshot.bundle["selected_contest_id"] == 321
-    assert snapshot.bundle["selection_reason"] == {
+    assert isinstance(bundle, SourceBundle)
+    assert bundle.sport == "nba"
+    assert bundle.contest_id == "321"
+    assert bundle.selection_reason == {
         "mode": "explicit_id",
         "criteria": {"contest_id": "321"},
         "tie_breakers": ["entry_fee desc", "entries desc", "start_date desc", "dk_id desc"],
         "selected_from_candidate_count": 0,
     }
-    assert snapshot.bundle["standings"] == []
+    assert bundle.standings == []

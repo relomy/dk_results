@@ -53,8 +53,8 @@ def _collect_with_scorecards(make_sources, make_contest_db, by_name, *, salary_r
     )
     vips = [f"vip{key}" for key in scorecards]
     sources = make_sources(dk, make_contest_db(by_id=row), vips=vips)
-    raw = collect_snapshot(sport="NFL", contest_id=321, sources=sources).bundle
-    return by_name(raw["players"]), dk, raw
+    bundle = collect_snapshot(sport="NFL", contest_id=321, sources=sources)
+    return by_name(bundle.players), dk, bundle
 
 
 def _pool(salary_row, *ids_and_names) -> list:
@@ -64,7 +64,7 @@ def _pool(salary_row, *ids_and_names) -> list:
 def test_held_player_gets_stats_text_and_value_icon_and_others_get_none(
     make_sources, make_contest_db, salary_row, by_name
 ) -> None:
-    rows, dk, _raw = _collect_with_scorecards(
+    rows, dk, _bundle = _collect_with_scorecards(
         make_sources,
         make_contest_db,
         by_name,

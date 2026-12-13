@@ -7,12 +7,12 @@ written by the regenerate command documented in ``docs/TESTING.md``.
 from __future__ import annotations
 
 from collections.abc import Callable
-from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from read_datagolf.live import LiveField
 
+from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.live_golf_payload import assumed_cut_in_play_field, live_golf_field
@@ -30,7 +30,7 @@ class Scenario:
     name: str
     sport: str
     contest_id: int | None
-    bundle: Callable[[], dict[str, Any]]
+    bundle: Callable[[], SourceBundle]
 
 
 def build_envelope(scenario: Scenario) -> dict[str, Any]:
@@ -39,7 +39,7 @@ def build_envelope(scenario: Scenario) -> dict[str, Any]:
         {scenario.sport: scenario.contest_id},
         generated_at=GENERATED_AT,
         producer_commit=PRODUCER_COMMIT,
-        collector=lambda **_: deepcopy(scenario.bundle()),
+        collector=lambda **_: scenario.bundle(),
     )
 
 
@@ -67,7 +67,7 @@ def _golf_player_key(name: str) -> str:
     return f"golf:{name.lower().replace(' ', '-')}"
 
 
-def _golf_bundle(fetch: Callable[[], LiveField] = live_golf_field) -> dict[str, Any]:
+def _golf_bundle(fetch: Callable[[], LiveField] = live_golf_field) -> SourceBundle:
     """Golf: every player's status is the tournament name, so the sport has no Game status.
 
     Live golf is joined from ``fetch``'s synthetic DataGolf field, which does not list "Sahith Theegala". It
@@ -104,35 +104,27 @@ def _golf_bundle(fetch: Callable[[], LiveField] = live_golf_field) -> dict[str, 
     slots = [_slot("G", name, _golf_player_key(name), salary, live=False) for name, salary, _own in field[:6]]
     live_golf = LiveGolfSource(fetch)
     players = live_golf.add_to(players)
-    live_cut = live_golf.live_cut(players)
-    return {
-        **({} if live_cut is None else {"live_cut": live_cut}),
-        "sport": "GOLF",
-        "contest": {
-            "contest_id": "300100",
-            "name": "PGA $20 Double Up",
-            "sport": "golf",
-            "contest_type": "classic",
-            "start_time_utc": "2026-04-09T12:00:00Z",
-            "state": "live",
-            "entry_fee": 20,
-            "prize_pool": 8000,
-            "currency": "USD",
-            "max_entries": 100,
-            "positions_paid": 40,
-            "max_entries_per_user": 1,
-        },
-        "selected_contest_id": "300100",
-        "selection_reason": {"mode": "explicit_id", "criteria": {"contest_id": "300100"}},
-        "players": players,
-        "standings": [
+    return SourceBundle(
+        sport="golf",
+        contest_id="300100",
+        name="PGA $20 Double Up",
+        state="live",
+        start_time="2026-04-09T12:00:00Z",
+        entry_fee_cents=2000,
+        prize_pool_cents=800000,
+        max_entries=100,
+        max_entries_per_user=1,
+        positions_paid=40,
+        selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "300100"}},
+        players=players,
+        standings=[
             _standing(1, "g1", "birdie_hunter", 412.5, 0.0, payout_cents=4000, is_cashing=True),
             _standing(2, "g2", "vipgolfer", 405.0, 0.0, payout_cents=4000, is_cashing=True, is_vip=True),
             _standing(3, "g3", "eagle_eye", 398.25, 0.0, payout_cents=4000, is_cashing=True),
             _standing(41, "g4", "bogey_free", 371.0, 0.0),
             _standing(42, "g5", "scrambler", 368.5, 0.0),
         ],
-        "vip_lineups": [
+        vip_lineups=[
             {
                 "display_name": "vipgolfer",
                 "entry_key": "g2",
@@ -143,24 +135,15 @@ def _golf_bundle(fetch: Callable[[], LiveField] = live_golf_field) -> dict[str, 
                 "players_live": slots,
             }
         ],
-        "train_clusters": [],
-        "ownership": {
-            "non_cashing_user_count": 58,
-            "non_cashing_avg_pmr": 0.0,
-            "non_cashing_top_remaining_players": [],
-            "top_remaining_players": [],
-            "watchlist_entries": [],
-            "field_remaining_pct": None,
-            "field_remaining_is_partial": False,
-            "vip_remaining_by_entry_key": {},
-            "vip_remaining_is_partial_by_entry_key": {},
-            "avg_salary_per_player_remaining": None,
-        },
-        "cash_line": {"cutoff_type": "positions_paid", "rank": 40, "points": 372.75},
-    }
+        non_cashing_user_count=58,
+        non_cashing_avg_pmr=0.0,
+        cash_rank=40,
+        cash_points=372.75,
+        live_cut=live_golf.live_cut(players),
+    )
 
 
-def _golf_assumed_cut_bundle() -> dict[str, Any]:
+def _golf_assumed_cut_bundle() -> SourceBundle:
     """The golf bundle with a cut in play, on an assumed DataGolf payload."""
     return _golf_bundle(assumed_cut_in_play_field)
 
@@ -185,7 +168,7 @@ def _team_player(
     }
 
 
-def _zero_vip_bundle() -> dict[str, Any]:
+def _zero_vip_bundle() -> SourceBundle:
     """NBA with no tracked VIP: field-level metrics are emitted, VIP metrics are not."""
     final, live, pregame = "Final", "In Progress", "LAL@BOS 07:30PM ET"
     players = [
@@ -196,26 +179,42 @@ def _zero_vip_bundle() -> dict[str, Any]:
         _team_player("Jalen Brunson", "PG", 8600, "NYK", pregame, 19.0, sport="nba"),
         _team_player("Derrick White", "SG", 5400, "BOS", live, 12.5, sport="nba", fpts=14.5),
     ]
-    return {
-        "sport": "NBA",
-        "contest": {
-            "contest_id": "300200",
-            "name": "NBA $5 Double Up",
-            "sport": "nba",
-            "contest_type": "classic",
-            "start_time_utc": "2026-10-04T23:00:00Z",
-            "state": "live",
-            "entry_fee": 5,
-            "prize_pool": 450,
-            "currency": "USD",
-            "max_entries": 100,
-            "positions_paid": 44,
-            "max_entries_per_user": 1,
+    swing = [
+        {"player_key": "nba:jayson-tatum", "player_name": "Jayson Tatum", "ownership_remaining_pct": 62.5},
+        {"player_key": "nba:anthony-davis", "player_name": "Anthony Davis", "ownership_remaining_pct": 41.1},
+    ]
+    watchlist = [
+        {
+            "entry_key": "z4",
+            "display_name": "buzzerbeater",
+            "ownership_remaining_pct": 55.0,
+            "current_rank": 45,
+            "current_points": 198.75,
+            "pmr": 210.0,
         },
-        "selected_contest_id": "300200",
-        "selection_reason": {"mode": "explicit_id", "criteria": {"contest_id": "300200"}},
-        "players": players,
-        "standings": [
+        {
+            "entry_key": "z3",
+            "display_name": "midrange",
+            "ownership_remaining_pct": 42.5,
+            "current_rank": 44,
+            "current_points": 201.0,
+            "pmr": 180.0,
+        },
+    ]
+    return SourceBundle(
+        sport="nba",
+        contest_id="300200",
+        name="NBA $5 Double Up",
+        state="live",
+        start_time="2026-10-04T23:00:00Z",
+        entry_fee_cents=500,
+        prize_pool_cents=45000,
+        max_entries=100,
+        max_entries_per_user=1,
+        positions_paid=44,
+        selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "300200"}},
+        players=players,
+        standings=[
             _standing(
                 1,
                 "z1",
@@ -253,71 +252,34 @@ def _zero_vip_bundle() -> dict[str, Any]:
                 45, "z4", "buzzerbeater", 198.75, 210.0, ownership_remaining_total_pct=55.0, remaining_salary=2400
             ),
         ],
-        "vip_lineups": [],
-        "train_clusters": [],
-        "ownership": {
-            "non_cashing_user_count": 56,
-            "non_cashing_avg_pmr": 187.456,
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:jayson-tatum", "player_name": "Jayson Tatum", "ownership_remaining_pct": 62.5},
-                {"player_key": "nba:anthony-davis", "player_name": "Anthony Davis", "ownership_remaining_pct": 41.1},
-            ],
-            "top_remaining_players": [
-                {"player_key": "nba:jayson-tatum", "player_name": "Jayson Tatum", "ownership_remaining_pct": 62.5},
-                {"player_key": "nba:anthony-davis", "player_name": "Anthony Davis", "ownership_remaining_pct": 41.1},
-            ],
-            "watchlist_entries": [
-                {
-                    "entry_key": "z4",
-                    "display_name": "buzzerbeater",
-                    "ownership_remaining_pct": 55.0,
-                    "current_rank": 45,
-                    "current_points": 198.75,
-                    "pmr": 210.0,
-                },
-                {
-                    "entry_key": "z3",
-                    "display_name": "midrange",
-                    "ownership_remaining_pct": 42.5,
-                    "current_rank": 44,
-                    "current_points": 201.0,
-                    "pmr": 180.0,
-                },
-            ],
-            "ownership_remaining_total_pct": 36.75,
-            "field_remaining_pct": 36.754,
-            "field_remaining_is_partial": False,
-            "vip_remaining_by_entry_key": {},
-            "vip_remaining_is_partial_by_entry_key": {},
-            "avg_salary_per_player_remaining": 6543.219,
-        },
-        "cash_line": {"cutoff_type": "positions_paid", "rank": 44, "points": 201.0},
-    }
-
-
-def _completed_nba_bundle() -> dict[str, Any]:
-    """NBA contest that finished: state ``completed`` plus the producer's ``completed_at`` stamp."""
-    bundle = deepcopy(_zero_vip_bundle())
-    contest_id = "300500"
-    bundle["contest"].update(
-        {
-            "contest_id": contest_id,
-            "name": "NBA $5 Double Up (Final)",
-            "state": "completed",
-            "completed_at": "2026-10-05T04:12:30Z",
-        }
+        watchlist_entries=watchlist,
+        top_remaining_players=swing,
+        non_cashing_user_count=56,
+        non_cashing_avg_pmr=187.456,
+        field_remaining_pct=36.75,
+        avg_salary_per_player_remaining=6543.219,
+        cash_rank=44,
+        cash_points=201.0,
     )
-    bundle["selected_contest_id"] = contest_id
-    bundle["selection_reason"] = {"mode": "explicit_id", "criteria": {"contest_id": contest_id}}
-    for player in bundle["players"]:
-        player["game_status"] = "Final"
-    for row in bundle["standings"]:
-        row["ownership_remaining_total_pct"] = 0.0
-        row["remaining_salary"] = 0
-    return bundle
 
 
-def _mlb_bundle() -> dict[str, Any]:
+def _completed_nba_bundle() -> SourceBundle:
+    """NBA contest that finished: state ``completed`` plus the producer's ``completed_at`` stamp."""
+    live = _zero_vip_bundle()
+    contest_id = "300500"
+    return replace(
+        live,
+        contest_id=contest_id,
+        name="NBA $5 Double Up (Final)",
+        state="completed",
+        completed_at="2026-10-05T04:12:30Z",
+        selection_reason={"mode": "explicit_id", "criteria": {"contest_id": contest_id}},
+        players=[{**player, "game_status": "Final"} for player in live.players],
+        standings=[{**row, "ownership_remaining_total_pct": 0.0, "remaining_salary": 0} for row in live.standings],
+    )
+
+
+def _mlb_bundle() -> SourceBundle:
     """MLB: Game status present, but no non-cashing player tally and so no swing players."""
     final, live, pregame = "Final", "In Progress", "NYY@BOS 07:10PM ET"
     pool = [
@@ -342,26 +304,20 @@ def _mlb_bundle() -> dict[str, Any]:
         player = by_name[name]
         return _slot(label, name, player["player_key"], player["salary"], live=player["game_status"] == live)
 
-    return {
-        "sport": "MLB",
-        "contest": {
-            "contest_id": "300300",
-            "name": "MLB $10 Double Up",
-            "sport": "mlb",
-            "contest_type": "classic",
-            "start_time_utc": "2026-09-20T23:05:00Z",
-            "state": "live",
-            "entry_fee": 10,
-            "prize_pool": 900,
-            "currency": "USD",
-            "max_entries": 100,
-            "positions_paid": 18,
-            "max_entries_per_user": 3,
-        },
-        "selected_contest_id": "300300",
-        "selection_reason": {"mode": "explicit_id", "criteria": {"contest_id": "300300"}},
-        "players": players,
-        "standings": [
+    return SourceBundle(
+        sport="mlb",
+        contest_id="300300",
+        name="MLB $10 Double Up",
+        state="live",
+        start_time="2026-09-20T23:05:00Z",
+        entry_fee_cents=1000,
+        prize_pool_cents=90000,
+        max_entries=100,
+        max_entries_per_user=3,
+        positions_paid=18,
+        selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "300300"}},
+        players=players,
+        standings=[
             _standing(
                 1,
                 "m1",
@@ -398,7 +354,7 @@ def _mlb_bundle() -> dict[str, Any]:
             ),
             _standing(61, "m4", "closerzone", 96.0, 140.0, ownership_remaining_total_pct=63.0, remaining_salary=1800),
         ],
-        "vip_lineups": [
+        vip_lineups=[
             {
                 "display_name": "vipslugger",
                 "entry_key": "m2",
@@ -415,7 +371,7 @@ def _mlb_bundle() -> dict[str, Any]:
                 ],
             }
         ],
-        "train_clusters": [
+        train_clusters=[
             {
                 "cluster_id": "5c1b7d0e9a",
                 "cluster_rule": "salary_remaining<=40000_and_same_points_pmr",
@@ -427,30 +383,25 @@ def _mlb_bundle() -> dict[str, Any]:
                 "entry_keys": ["m2", "m3"],
             }
         ],
-        "ownership": {
-            "non_cashing_user_count": 82,
-            "non_cashing_avg_pmr": 151.2,
-            "non_cashing_top_remaining_players": [],
-            "top_remaining_players": [],
-            "watchlist_entries": [
-                {
-                    "entry_key": "m4",
-                    "display_name": "closerzone",
-                    "ownership_remaining_pct": 63.0,
-                    "current_rank": 61,
-                    "current_points": 96.0,
-                    "pmr": 140.0,
-                }
-            ],
-            "ownership_remaining_total_pct": 52.5,
-            "field_remaining_pct": 52.5,
-            "field_remaining_is_partial": False,
-            "vip_remaining_by_entry_key": {"m2": 40.25},
-            "vip_remaining_is_partial_by_entry_key": {"m2": True},
-            "avg_salary_per_player_remaining": 6120.5,
-        },
-        "cash_line": {"cutoff_type": "positions_paid", "rank": 18, "points": 118.25},
-    }
+        watchlist_entries=[
+            {
+                "entry_key": "m4",
+                "display_name": "closerzone",
+                "ownership_remaining_pct": 63.0,
+                "current_rank": 61,
+                "current_points": 96.0,
+                "pmr": 140.0,
+            }
+        ],
+        non_cashing_user_count=82,
+        non_cashing_avg_pmr=151.2,
+        field_remaining_pct=52.5,
+        vip_remaining_by_entry_key={"m2": 40.25},
+        vip_remaining_is_partial_by_entry_key={"m2": True},
+        avg_salary_per_player_remaining=6120.5,
+        cash_rank=18,
+        cash_points=118.25,
+    )
 
 
 SCENARIOS: tuple[Scenario, ...] = (

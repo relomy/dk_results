@@ -50,12 +50,10 @@ def run_export_fixture(args: Any) -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json_text, encoding="utf-8")
 
-    candidates: list[Any] = []
     missing: list[str] = []
     warning_count = 0
 
     logger.info("selected contest id=%s", selected_id)
-    logger.info("candidate count=%d", len(candidates))
     logger.info("missing fields=%s", ",".join(missing))
     logger.info("warning count=%d", warning_count)
     logger.info("output path=%s", out_path)

@@ -1,6 +1,6 @@
-"""The snapshot_v3 modules keep re-exporting the names that moved to presence_rules and source_bundle."""
+"""The snapshot_v3 modules keep re-exporting the names that moved to presence_rules."""
 
-from dk_results.services.snapshot_v3 import collector, presence_rules, source_bundle, validate
+from dk_results.services.snapshot_v3 import collector, presence_rules, validate
 
 
 def test_validate_re_exports_the_presence_rule_names() -> None:
@@ -18,15 +18,8 @@ def test_validate_declares_its_public_names() -> None:
     ]
 
 
-def test_collector_re_exports_field_remaining() -> None:
-    assert collector.FieldRemaining is source_bundle.FieldRemaining
-
-
 def test_collector_declares_its_public_names() -> None:
     assert sorted(collector.__all__) == [
-        "CollectedSnapshot",
-        "FieldRemaining",
-        "collect_raw_bundle",
         "collect_snapshot",
         "production_sources",
     ]

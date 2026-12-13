@@ -197,7 +197,14 @@ The scheduled job that publishes snapshot artifacts to the object store the dash
 The canonical schema-3 multi-sport JSON envelope produced for downstream consumers. Rollback restores a known-good artifact or producer version; it does not require runtime compatibility with retired schemas.
 
 **Snapshot collector**:
-The collect step of the snapshot pipeline: resolves one contest and gathers its DraftKings and `ContestDatabase` data into one frozen bundle for derive and build. Module: `services/snapshot_v3/collector.py` (IO and orchestration); its pure parts are in `contest_selection.py`, `sections.py`, `source_bundle.py` and `vip_normalize.py`.
+The collect step of the snapshot pipeline: resolves one contest and gathers its DraftKings and `ContestDatabase` data into one **Source bundle** for derive and build. Module: `services/snapshot_v3/collector.py` (IO and orchestration); its pure parts are in `bundle.py`, `contest_selection.py`, `sections.py`, `source_bundle.py` and `vip_normalize.py`.
+
+**Source bundle**:
+Everything the **Snapshot collector** hands to build for one contest: the frozen `SourceBundle`, each fact under one name and in published units (cents, UTC). Module: `services/snapshot_v3/bundle.py`; it is assembled in `source_bundle.py`.
+_Avoid_: raw bundle, collected bundle.
+
+**Sport payload**:
+One sport's section of the **Snapshot artifact**, built from one **Source bundle**. The snapshot pipeline's build step, `build_sport_payload(bundle, generated_at)`, returns it and runs every derive step; the pipeline calls it once per sport. Module: `services/snapshot_v3/builder.py`; the derive steps are in `derive.py`.
 
 **`SnapshotSources`**:
 Everything the **Snapshot collector** reads from outside, passed to `collect_snapshot` as one frozen value: the DraftKings and contest DB ports, a `now` clock, the salary directory, the VIP list and the **Live golf** source. Omitted, the collector builds today's production sources (`production_sources`), with no Live golf. Tests pass fakes and values here; the standings parser and VIP lineup fetcher still run for real. Module: `services/snapshot_v3/ports.py`.
