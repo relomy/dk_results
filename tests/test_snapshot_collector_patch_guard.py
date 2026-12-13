@@ -5,11 +5,18 @@ Fakes go through the ``SnapshotSources`` seam instead. Later tickets extend
 """
 
 import ast
+import textwrap
 from pathlib import Path
+from typing import Literal
 
-PROTECTED_MODULES = frozenset({"dk_results.services.snapshot_v3.collector"})
+import pytest
+
+COLLECTOR = "dk_results.services.snapshot_v3.collector"
+PROTECTED_MODULES = frozenset({COLLECTOR})
 
 TESTS_DIR = Path(__file__).resolve().parent
+
+PatchKind = Literal["setattr", "patch", "object", "multiple"]
 
 
 def _dotted(node: ast.AST) -> str | None:
@@ -33,7 +40,7 @@ def _import_aliases(tree: ast.AST) -> dict[str, str]:
                 else:
                     root = alias.name.split(".", 1)[0]
                     aliases[root] = root
-        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
             for alias in node.names:
                 aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
     return aliases
@@ -48,41 +55,58 @@ def _resolve(node: ast.AST, aliases: dict[str, str]) -> str | None:
     return f"{resolved}.{rest}" if rest else resolved
 
 
-def _patch_kind(func: ast.AST) -> str | None:
-    """Classify a call target: 'setattr', 'patch' (string target) or 'object'."""
-    if isinstance(func, ast.Name):
-        return "patch" if func.id == "patch" else None
+def _last_name(node: ast.AST, aliases: dict[str, str]) -> str | None:
+    """Return the final name ``node`` refers to, following an import alias."""
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    resolved = _resolve(node, aliases)
+    return resolved.rpartition(".")[2] if resolved else None
+
+
+def _patch_kind(func: ast.AST, aliases: dict[str, str]) -> PatchKind | None:
+    """Classify the called name as a kind of patch call."""
+    name = _last_name(func, aliases)
+    if name == "patch":
+        return "patch"
     if not isinstance(func, ast.Attribute):
         return None
-    if func.attr == "setattr":
+    if name == "setattr":
         return "setattr"
-    if func.attr == "patch":
-        return "patch"
-    if func.attr == "object":
-        owner = _dotted(func.value)
-        if owner is not None and owner.split(".")[-1] == "patch":
-            return "object"
-    return None
-
-
-def _object_name(node: ast.Call) -> str:
-    if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
-        return str(node.args[1].value)
-    return "?"
-
-
-def _patched_target(node: ast.Call, aliases: dict[str, str], protected: frozenset[str]) -> str | None:
-    kind = _patch_kind(node.func)
-    if kind is None or not node.args:
+    if _last_name(func.value, aliases) != "patch":
         return None
-    first = node.args[0]
-    if isinstance(first, ast.Constant) and isinstance(first.value, str):
-        is_hit = kind != "object" and first.value.rpartition(".")[0] in protected
-        return first.value if is_hit else None
-    module = _resolve(first, aliases)
-    if kind == "patch" or module not in protected:
+    if name == "object":
+        return "object"
+    return "multiple" if name == "multiple" else None
+
+
+def _argument(node: ast.Call, position: int, *keywords: str) -> ast.expr | None:
+    """Return the argument passed at ``position`` or under one of ``keywords``."""
+    if len(node.args) > position:
+        return node.args[position]
+    return next((keyword.value for keyword in node.keywords if keyword.arg in keywords), None)
+
+
+def _attribute_target(node: ast.Call, module: str) -> str:
+    """Name the patched attribute, or just the module when the name is not a literal."""
+    attribute = _argument(node, 1, "attribute", "name")
+    if isinstance(attribute, ast.Constant):
+        return f"{module}.{attribute.value}"
+    return module
+
+
+def _protected_target(node: ast.Call, aliases: dict[str, str], protected: frozenset[str]) -> str | None:
+    kind = _patch_kind(node.func, aliases)
+    target = _argument(node, 0, "target")
+    if kind is None or target is None:
         return None
-    return f"{module}.{_object_name(node)}"
+    if isinstance(target, ast.Constant) and isinstance(target.value, str):
+        # patch.multiple takes the module itself; the others take module.attribute.
+        module = target.value if kind == "multiple" else target.value.rpartition(".")[0]
+        return target.value if module in protected else None
+    module = _resolve(target, aliases)
+    if module is None or module not in protected:
+        return None
+    return module if kind == "multiple" else _attribute_target(node, module)
 
 
 def find_protected_patches(source: str, protected: frozenset[str] = PROTECTED_MODULES) -> list[tuple[int, str]]:
@@ -92,100 +116,197 @@ def find_protected_patches(source: str, protected: frozenset[str] = PROTECTED_MO
     hits: list[tuple[int, str]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            target = _patched_target(node, aliases, protected)
+            target = _protected_target(node, aliases, protected)
             if target is not None:
                 hits.append((node.lineno, target))
     return sorted(hits)
 
 
-COLLECTOR = "dk_results.services.snapshot_v3.collector"
+def assert_no_protected_patches(tests_dir: Path) -> None:
+    """Fail, naming each ``file:line`` and target, if a test file patches a protected module."""
+    failures: list[str] = []
+    for path in sorted(tests_dir.rglob("*.py")):
+        for line, target in find_protected_patches(path.read_text(encoding="utf-8")):
+            failures.append(f"{path.relative_to(tests_dir.parent)}:{line} patches {target}")
+
+    if failures:
+        raise AssertionError(
+            "Tests must not patch protected snapshot_v3 module globals; inject fakes through SnapshotSources instead:\n"
+            + "\n".join(failures)
+        )
 
 
 def test_detects_monkeypatch_setattr_on_module_object():
-    src = (
-        "from dk_results.services.snapshot_v3 import collector as c\n\n"
-        "def t(monkeypatch):\n"
-        "    monkeypatch.setattr(\n"
-        "        c,\n"
-        "        'fetch', None)\n"
-    )
+    src = textwrap.dedent("""\
+        from dk_results.services.snapshot_v3 import collector as c
+
+        def t(monkeypatch):
+            monkeypatch.setattr(
+                c,
+                'fetch', None)
+    """)
     assert find_protected_patches(src) == [(4, f"{COLLECTOR}.fetch")]
 
 
 def test_detects_monkeypatch_setattr_on_plain_import_alias():
-    src = f"import {COLLECTOR} as c\n\ndef t(monkeypatch):\n    monkeypatch.setattr(c, 'fetch', None)\n"
+    src = textwrap.dedent(f"""\
+        import {COLLECTOR} as c
+
+        def t(monkeypatch):
+            monkeypatch.setattr(c, 'fetch', None)
+    """)
     assert find_protected_patches(src) == [(4, f"{COLLECTOR}.fetch")]
 
 
 def test_detects_monkeypatch_setattr_dotted_string():
-    src = f"def t(monkeypatch):\n    monkeypatch.setattr('{COLLECTOR}.fetch', None)\n"
+    src = textwrap.dedent(f"""\
+        def t(monkeypatch):
+            monkeypatch.setattr('{COLLECTOR}.fetch', None)
+    """)
     assert find_protected_patches(src) == [(2, f"{COLLECTOR}.fetch")]
 
 
 def test_detects_mock_patch_call_decorator_and_context_manager():
-    src = (
-        "from unittest import mock\n"
-        "from unittest.mock import patch\n"
-        f"@mock.patch('{COLLECTOR}.a')\n"
-        "def t1(): pass\n"
-        "def t2():\n"
-        f"    with patch('{COLLECTOR}.b'):\n"
-        "        pass\n"
-        f"    mock.patch('{COLLECTOR}.c')\n"
-    )
-    assert [target for _, target in find_protected_patches(src)] == [
-        f"{COLLECTOR}.a",
-        f"{COLLECTOR}.b",
-        f"{COLLECTOR}.c",
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        from unittest.mock import patch
+        @mock.patch('{COLLECTOR}.a')
+        def t1(): pass
+        def t2():
+            with patch('{COLLECTOR}.b'):
+                pass
+            mock.patch('{COLLECTOR}.c')
+    """)
+    assert find_protected_patches(src) == [
+        (3, f"{COLLECTOR}.a"),
+        (6, f"{COLLECTOR}.b"),
+        (8, f"{COLLECTOR}.c"),
     ]
 
 
 def test_detects_patch_object_on_module_object():
-    src = (
-        "from unittest import mock\n"
-        "from unittest.mock import patch\n"
-        "from dk_results.services.snapshot_v3 import collector\n"
-        "def t():\n"
-        "    mock.patch.object(collector, 'x')\n"
-        "    patch.object(collector, 'y')\n"
-    )
-    assert [target for _, target in find_protected_patches(src)] == [f"{COLLECTOR}.x", f"{COLLECTOR}.y"]
+    src = textwrap.dedent("""\
+        from unittest import mock
+        from unittest.mock import patch
+        from dk_results.services.snapshot_v3 import collector
+        def t():
+            mock.patch.object(collector, 'x')
+            patch.object(collector, 'y')
+    """)
+    assert find_protected_patches(src) == [(5, f"{COLLECTOR}.x"), (6, f"{COLLECTOR}.y")]
 
 
-def test_ignores_unprotected_module():
-    src = (
-        "import db_main\n\n"
-        "def t(monkeypatch):\n"
-        "    monkeypatch.setattr(db_main, 'x', 1)\n"
-        "    monkeypatch.setattr('db_main.y', 1)\n"
-    )
+@pytest.mark.parametrize(
+    ("imports", "call"),
+    [
+        ("from unittest.mock import patch as p", f"p('{COLLECTOR}.x')"),
+        ("from unittest.mock import patch as p", "p.object(collector, 'x')"),
+        ("import unittest.mock as um", f"um.patch('{COLLECTOR}.x')"),
+        ("import unittest.mock as um", "um.patch.object(collector, 'x')"),
+        ("from unittest import mock as m", f"m.patch('{COLLECTOR}.x')"),
+    ],
+)
+def test_detects_patch_called_through_an_import_alias(imports, call):
+    src = textwrap.dedent(f"""\
+        {imports}
+        from dk_results.services.snapshot_v3 import collector
+        {call}
+    """)
+    assert find_protected_patches(src) == [(3, f"{COLLECTOR}.x")]
+
+
+@pytest.mark.parametrize(
+    ("call", "target"),
+    [
+        (f"mock.patch(target='{COLLECTOR}.x')", f"{COLLECTOR}.x"),
+        ("mock.patch.object(target=collector, attribute='x')", f"{COLLECTOR}.x"),
+        ("mock.patch.object(collector, attribute='x')", f"{COLLECTOR}.x"),
+        (f"monkeypatch.setattr(target='{COLLECTOR}.x', name=None)", f"{COLLECTOR}.x"),
+        ("monkeypatch.setattr(target=collector, name='x', value=None)", f"{COLLECTOR}.x"),
+        ("monkeypatch.setattr(collector, attr_name, None)", COLLECTOR),
+    ],
+)
+def test_detects_patch_with_keyword_or_computed_arguments(call, target):
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        from dk_results.services.snapshot_v3 import collector
+        {call}
+    """)
+    assert find_protected_patches(src) == [(3, target)]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        f"mock.patch.multiple('{COLLECTOR}', x=None)",
+        f"patch.multiple(target='{COLLECTOR}', x=None)",
+        "mock.patch.multiple(collector, x=None)",
+        "mock.patch.multiple(collector, name='y')",
+        f"p.multiple('{COLLECTOR}', x=None)",
+    ],
+)
+def test_detects_patch_multiple(call):
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        from unittest.mock import patch, patch as p
+        from dk_results.services.snapshot_v3 import collector
+        {call}
+    """)
+    assert find_protected_patches(src) == [(4, COLLECTOR)]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "monkeypatch.setattr(db_main, 'x', 1)",
+        "monkeypatch.setattr('db_main.y', 1)",
+        "monkeypatch.setattr(fake, 'x', 1)",
+        "monkeypatch.setattr(make_fake(), 'x', 1)",
+        "monkeypatch.setenv('collector', '1')",
+        "mock.patch.object(fake, 'y')",
+        "mock.patch.dict('os.environ', {})",
+        "registry.object(collector, 'x')",
+        "client.patch(url='/contests')",
+        "handlers['patch'](collector)",
+    ],
+)
+def test_ignores_calls_that_patch_no_protected_module(call):
+    src = textwrap.dedent(f"""\
+        from unittest import mock
+        import db_main
+        from dk_results.services.snapshot_v3 import collector
+        {call}
+    """)
     assert find_protected_patches(src) == []
 
 
-def test_ignores_patch_on_fake_object():
-    src = (
-        "from unittest import mock\n\n"
-        "def t(monkeypatch, fake):\n"
-        "    monkeypatch.setattr(fake, 'x', 1)\n"
-        "    mock.patch.object(fake, 'y')\n"
+def test_ignores_relative_import_of_a_same_named_local_package():
+    src = textwrap.dedent("""\
+        from .dk_results.services.snapshot_v3 import collector
+
+        def t(monkeypatch):
+            monkeypatch.setattr(collector, 'x', 1)
+    """)
+    assert find_protected_patches(src) == []
+
+
+def test_scan_failure_names_file_line_target_and_the_seam(tmp_path):
+    tests_dir = tmp_path / "tests"
+    (tests_dir / "services").mkdir(parents=True)
+    source = textwrap.dedent(f"""\
+        def test_bad(monkeypatch):
+            monkeypatch.setattr('{COLLECTOR}.fetch', None)
+    """)
+    (tests_dir / "services" / "test_bad.py").write_text(source, encoding="utf-8")
+
+    with pytest.raises(AssertionError) as excinfo:
+        assert_no_protected_patches(tests_dir)
+
+    assert str(excinfo.value) == (
+        "Tests must not patch protected snapshot_v3 module globals; inject fakes through SnapshotSources instead:\n"
+        f"tests/services/test_bad.py:2 patches {COLLECTOR}.fetch"
     )
-    assert find_protected_patches(src) == []
-
-
-def test_ignores_monkeypatch_setenv():
-    src = "def t(monkeypatch):\n    monkeypatch.setenv('collector', '1')\n"
-    assert find_protected_patches(src) == []
 
 
 def test_no_test_patches_a_protected_snapshot_module():
-    failures: list[str] = []
-    for path in sorted(TESTS_DIR.rglob("*.py")):
-        if path == Path(__file__).resolve():
-            continue
-        for line, target in find_protected_patches(path.read_text(encoding="utf-8")):
-            failures.append(f"{path.relative_to(TESTS_DIR.parent)}:{line} patches {target}")
-
-    assert failures == [], (
-        "Tests must not patch protected snapshot_v3 module globals; inject fakes through SnapshotSources instead:\n"
-        + "\n".join(failures)
-    )
+    assert_no_protected_patches(TESTS_DIR)
