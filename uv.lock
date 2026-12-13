@@ -327,8 +327,8 @@ wheels = [
 
 [[package]]
 name = "dfs-common"
-version = "0.2.0"
-source = { git = "https://github.com/relomy/dfs-common?tag=v0.2.0#5dce677237fae56617c7da223f0a2764a1845efe" }
+version = "0.3.0"
+source = { git = "https://github.com/relomy/dfs-common?tag=v0.3.0#c1ed3266e5a5461b659413141fded5e543f53914" }
 dependencies = [
     { name = "cryptography" },
     { name = "google-api-python-client" },
@@ -410,7 +410,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.4" },
     { name = "boto3", specifier = ">=1.35" },
     { name = "cryptography", specifier = ">=50.0.0" },
-    { name = "dfs-common", git = "https://github.com/relomy/dfs-common?tag=v0.2.0" },
+    { name = "dfs-common", git = "https://github.com/relomy/dfs-common?tag=v0.3.0" },
     { name = "discord" },
     { name = "google-api-python-client" },
     { name = "httplib2", specifier = ">=0.32.0" },
