@@ -5,7 +5,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
-from dfs_common.sheets import SheetClient, get_sheet_gids, service_account_provider
+from dfs_common.sheets import SheetClient, service_account_provider
 
 from dk_results.domain.sport import get_sheet_name
 
@@ -22,39 +22,39 @@ def _resolve_spreadsheet_id(spreadsheet_id: str | None) -> str | None:
 def _make_sheet_client(
     spreadsheet_id: str | None = None,
     *,
-    service: Any | None = None,
+    session: Any | None = None,
     credentials_provider: Any | None = None,
     logger: logging.Logger | None = None,
 ) -> SheetClient:
     resolved_spreadsheet_id = _resolve_spreadsheet_id(spreadsheet_id)
     if resolved_spreadsheet_id is None:
         raise RuntimeError("SPREADSHEET_ID is not set.")
-    if credentials_provider is None and service is None:
+    if credentials_provider is None and session is None:
         credentials_provider = service_account_provider("client_secret.json")
     return SheetClient(
         spreadsheet_id=resolved_spreadsheet_id,
-        service=service,
+        session=session,
         credentials_provider=credentials_provider,
         logger=logger,
     )
 
 
-def fetch_sheet_gids(spreadsheet_id: str | None = None) -> dict[str, int]:
-    client = _make_sheet_client(spreadsheet_id=spreadsheet_id)
-    return get_sheet_gids(client.service, client.spreadsheet_id)
+def fetch_sheet_gids(spreadsheet_id: str | None = None, *, session: Any | None = None) -> dict[str, int]:
+    client = _make_sheet_client(spreadsheet_id=spreadsheet_id, session=session)
+    return client.get_sheet_gids()
 
 
 def build_dfs_sheet_service(
     sport: str,
     *,
     spreadsheet_id: str | None = None,
-    service: Any | None = None,
+    session: Any | None = None,
     credentials_provider: Any | None = None,
     logger: logging.Logger | None = None,
 ) -> DfsSheetService:
     client = _make_sheet_client(
         spreadsheet_id=spreadsheet_id,
-        service=service,
+        session=session,
         credentials_provider=credentials_provider,
         logger=logger,
     )

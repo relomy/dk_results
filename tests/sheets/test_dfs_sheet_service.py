@@ -1,20 +1,22 @@
 from __future__ import annotations
 
 import datetime
+import json
 from typing import Any
+from urllib.parse import unquote
 
 from dfs_common.sheets import NumberFormat, SheetClient
 
 from dk_results.domain.dfs_sheet_domain import CellFormat
 from dk_results.sheets.dfs_sheet_service import DfsSheetService
-from dk_results.sheets.sheets_service import build_dfs_sheet_service
+from dk_results.sheets.sheets_service import build_dfs_sheet_service, fetch_sheet_gids
 
 
 class RecordingClient(SheetClient):
     """Records the exact SheetClient calls DfsSheetService makes, without exercising the Sheets API."""
 
     def __init__(self, values_by_range: dict[str, list[list[Any]]] | None = None) -> None:
-        super().__init__(spreadsheet_id="sheet-id", service=FakeService())
+        super().__init__(spreadsheet_id="sheet-id", session=FakeSession())
         self.values_by_range = values_by_range or {}
         self.calls: list[tuple[Any, ...]] = []
         self.write_values_calls: list[tuple[list[list[Any]], str, str]] = []
@@ -51,59 +53,54 @@ def _recording_service(sport: str, values_by_range=None) -> tuple[DfsSheetServic
     return DfsSheetService(client, sport), client
 
 
-class FakeService:
+class FakeResponse:
+    def __init__(self, payload, status_code=200):
+        self.status_code = status_code
+        self.content = json.dumps(payload).encode()
+
+    def json(self):
+        return json.loads(self.content)
+
+
+class FakeSession:
+    """Stands in for google-auth's ``AuthorizedSession``: records each request and answers with canned JSON."""
+
     def __init__(self, values_by_range=None, sheets_metadata=None):
         self.values_by_range = values_by_range or {}
         self.sheets_metadata = sheets_metadata or []
+        self.calls = []
         self.updated = []
         self.cleared = []
         self.gets = []
-        self._action = None
-        self._range = None
-        self._body = None
 
-    def spreadsheets(self):
-        return self
+    def request(self, method, url, params=None, json=None, timeout=None):
+        self.calls.append((method, url, params, json))
+        _, is_values, encoded_range = url.partition("/values/")
+        if is_values:
+            return FakeResponse(self._values(method, encoded_range, json))
+        if method == "GET":  # spreadsheet metadata
+            return FakeResponse({"sheets": self.sheets_metadata})
+        raise AssertionError(f"Unexpected request: {method} {url}")
 
-    def values(self):
-        return self
-
-    def get(self, spreadsheetId=None, range=None):
-        self._action = "get"
-        self._range = range
-        return self
-
-    def update(self, spreadsheetId=None, range=None, valueInputOption=None, body=None):
-        self._action = "update"
-        self._range = range
-        self._body = body
-        return self
-
-    def clear(self, spreadsheetId=None, range=None, body=None):
-        self._action = "clear"
-        self._range = range
-        return self
-
-    def execute(self):
-        if self._action == "get":
-            if self._range is None:
-                return {"sheets": self.sheets_metadata}
-            self.gets.append(self._range)
-            return {"values": self.values_by_range.get(self._range, [])}
-        if self._action == "update":
-            self.updated.append((self._range, self._body))
-            updated_cells = sum(len(row) for row in (self._body or {}).get("values", []))
-            return {"updatedCells": updated_cells}
-        if self._action == "clear":
-            self.cleared.append(self._range)
-            return {"clearedRange": self._range}
-        raise AssertionError("Unexpected action")
+    def _values(self, method, encoded_range, body):
+        if method == "GET":
+            cell_range = unquote(encoded_range)
+            self.gets.append(cell_range)
+            return {"values": self.values_by_range.get(cell_range, [])}
+        if method == "PUT":
+            self.updated.append((unquote(encoded_range), body))
+            return {"updatedCells": sum(len(row) for row in (body or {}).get("values", []))}
+        if method == "POST" and encoded_range.endswith(":clear"):
+            cell_range = unquote(encoded_range.removesuffix(":clear"))
+            self.cleared.append(cell_range)
+            return {"clearedRange": cell_range}
+        raise AssertionError(f"Unexpected values request: {method} {encoded_range}")
 
 
 def _make_service(sport, values_by_range=None, sheets_metadata=None):
-    service = FakeService(values_by_range=values_by_range, sheets_metadata=sheets_metadata)
-    client = SheetClient(spreadsheet_id="sheet-id", service=service)
-    return DfsSheetService(client, sport), service
+    session = FakeSession(values_by_range=values_by_range, sheets_metadata=sheets_metadata)
+    client = SheetClient(spreadsheet_id="sheet-id", session=session)
+    return DfsSheetService(client, sport), session
 
 
 def test_service_init_and_get_players():
@@ -111,7 +108,7 @@ def test_service_init_and_get_players():
         "NBA!A1:H1": [["Name", "Other"]],
         "NBA!A2:H": [["Alice", "x"], ["Bob", "y"]],
     }
-    sheet, _service = _make_service("NBA", values_by_range=values_by_range)
+    sheet, _session = _make_service("NBA", values_by_range=values_by_range)
 
     assert sheet.get_players() == ["Alice", "Bob"]
 
@@ -121,7 +118,7 @@ def test_service_clear_and_write_methods():
         "NBA!A1:H1": [["Name"]],
         "NBA!A2:H": [["Alice"]],
     }
-    sheet, service = _make_service("NBA", values_by_range=values_by_range)
+    sheet, session = _make_service("NBA", values_by_range=values_by_range)
 
     sheet.clear_standings()
     sheet.clear_lineups()
@@ -129,10 +126,10 @@ def test_service_clear_and_write_methods():
     sheet.write_column("F", [["B"]])
     sheet.write_columns("F", "J", [["C", "D", "E", "F", "G"]])
 
-    assert service.cleared == ["NBA!A2:H", "NBA!J3:W999"]
-    assert service.updated[0][0] == "NBA!A2:H"
-    assert service.updated[1][0] == "NBA!F2:F"
-    assert service.updated[2][0] == "NBA!F2:J"
+    assert session.cleared == ["NBA!A2:H", "NBA!J3:W999"]
+    assert session.updated[0][0] == "NBA!A2:H"
+    assert session.updated[1][0] == "NBA!F2:F"
+    assert session.updated[2][0] == "NBA!F2:J"
 
 
 def test_write_players_without_format_plan_uses_plain_write_range():
@@ -140,11 +137,11 @@ def test_write_players_without_format_plan_uses_plain_write_range():
         "NBA!A1:H1": [["Name"]],
         "NBA!A2:H": [["Alice"]],
     }
-    sheet, service = _make_service("NBA", values_by_range=values_by_range)
+    sheet, session = _make_service("NBA", values_by_range=values_by_range)
 
     sheet.write_players([["A", 8000]])
 
-    assert service.updated[-1][0] == "NBA!A2:H"
+    assert session.updated[-1][0] == "NBA!A2:H"
 
 
 def test_write_players_with_format_plan_writes_values_with_format():
@@ -242,7 +239,7 @@ def test_service_header_writes():
         "NBA!A1:H1": [["Name"]],
         "NBA!A2:H": [["Alice"]],
     }
-    sheet, service = _make_service("NBA", values_by_range=values_by_range)
+    sheet, session = _make_service("NBA", values_by_range=values_by_range)
 
     sheet.add_last_updated(datetime.datetime(2024, 1, 2, 3, 4, 5))
     sheet.add_contest_details("Contest", 10)
@@ -251,7 +248,7 @@ def test_service_header_writes():
     sheet.add_train_info([["C", "D"]])
     sheet.add_optimal_lineup([["E", "F"]])
 
-    ranges = [call[0] for call in service.updated]
+    ranges = [call[0] for call in session.updated]
     assert "NBA!L1:Q1" in ranges
     assert "NBA!X1:Y1" in ranges
     assert "NBA!W1:W1" in ranges
@@ -331,7 +328,7 @@ def test_add_train_info_expands_range_for_wide_rows():
         "MLB!A1:H1": [["Name"]],
         "MLB!A2:H": [["Alice"]],
     }
-    sheet, service = _make_service("MLB", values_by_range=values_by_range)
+    sheet, session = _make_service("MLB", values_by_range=values_by_range)
 
     sheet.add_train_info(
         [
@@ -354,13 +351,32 @@ def test_add_train_info_expands_range_for_wide_rows():
         ]
     )
 
-    assert service.updated[0][0] == "MLB!AA4:AN11"
+    assert session.updated[0][0] == "MLB!AA4:AN11"
 
 
-def test_build_dfs_sheet_service_uses_injected_service():
-    service = FakeService()
-    sheet = build_dfs_sheet_service("NBA", service=service, spreadsheet_id="sheet-id")
+def test_build_dfs_sheet_service_uses_injected_session():
+    session = FakeSession()
+    sheet = build_dfs_sheet_service("NBA", session=session, spreadsheet_id="sheet-id")
 
     sheet.write_column("A", [["X"]])
 
-    assert service.updated[0][0] == "NBA!A2:A"
+    assert session.updated[0][0] == "NBA!A2:A"
+
+
+def test_fetch_sheet_gids_maps_titles_to_ids_with_one_masked_metadata_request():
+    session = FakeSession(
+        sheets_metadata=[
+            {"properties": {"title": "NBA", "sheetId": 7}},
+            {"properties": {"title": "MLB", "sheetId": 0}},
+        ]
+    )
+
+    assert fetch_sheet_gids("sheet-id", session=session) == {"NBA": 7, "MLB": 0}
+    assert session.calls == [
+        (
+            "GET",
+            "https://sheets.googleapis.com/v4/spreadsheets/sheet-id",
+            {"fields": "sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))"},
+            None,
+        )
+    ]
