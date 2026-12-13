@@ -43,7 +43,7 @@ def _unique_keys_by_name(rows: list[dict[str, Any]], name_field: str) -> dict[st
     return {name: next(iter(keys)) for name, keys in keys_by_name.items() if len(keys) == 1}
 
 
-def _normalize_players(rows: list[dict[str, Any]], sport: str) -> tuple[list[dict[str, Any]], dict[str, str]]:
+def normalize_players(rows: list[dict[str, Any]], sport: str) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """The pool rows, each with its composite key, and the lookup of unambiguous names."""
     players: list[dict[str, Any]] = []
     for row in rows:
@@ -52,7 +52,7 @@ def _normalize_players(rows: list[dict[str, Any]], sport: str) -> tuple[list[dic
     return players, _unique_keys_by_name(players, "name")
 
 
-def _normalize_vip_lineup_rows(lineups: list[VipLineup], sport: str, pool_keys: dict[str, str]) -> list[dict[str, Any]]:
+def normalize_vip_lineup_rows(lineups: list[VipLineup], sport: str, pool_keys: dict[str, str]) -> list[dict[str, Any]]:
     rows = [_normalize_vip_lineup_row(lineup, sport, pool_keys) for lineup in lineups]
     # The fetcher returns lineups in worker-thread completion order; emit a stable order instead.
     return sorted(rows, key=_vip_lineup_order)
@@ -106,11 +106,11 @@ def _normalize_vip_player_slot(player: VipPlayer, sport: str, pool_keys: dict[st
     return live_slot
 
 
-def _build_unique_name_to_player_key_from_vip_lineups(vip_rows: list[dict[str, Any]]) -> dict[str, str]:
+def build_unique_name_to_player_key_from_vip_lineups(vip_rows: list[dict[str, Any]]) -> dict[str, str]:
     return _unique_keys_by_name([slot for row in vip_rows for slot in row.get("players_live", [])], "player_name")
 
 
-def _normalize_top_remaining_players(
+def normalize_top_remaining_players(
     rows: list[dict[str, Any]], unique_name_to_player_key: dict[str, str]
 ) -> list[dict[str, Any]]:
     normalized_rows: list[dict[str, Any]] = []

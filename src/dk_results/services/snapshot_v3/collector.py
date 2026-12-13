@@ -25,8 +25,8 @@ from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.contest_selection import (
     CANDIDATE_LIMIT,
+    ResolvedContest,
     _contest_row_from_detail,
-    _ResolvedContest,
 )
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
@@ -94,7 +94,7 @@ def _select_contest(
     contest_db: SnapshotContestDbPort | None,
     contest_id: int | None,
     dk: SnapshotDkPort,
-) -> _ResolvedContest:
+) -> ResolvedContest:
     """Resolve which contest to snapshot: a full ContestRow from the DB, else from its DraftKings detail."""
     candidates: list[LiveContestCandidate] = []
     if contest_db is not None:
@@ -110,7 +110,7 @@ def _select_contest(
     )
     if not selected:
         raise RuntimeError(f"No contest found for sport={sport_cls.name}")
-    return _ResolvedContest(mode=mode, candidates=candidates, contest=selected)
+    return ResolvedContest(mode=mode, candidates=candidates, contest=selected)
 
 
 def _fetch_leaderboard_payouts(dk: SnapshotDkPort, dk_id: Any) -> dict[str, int]:

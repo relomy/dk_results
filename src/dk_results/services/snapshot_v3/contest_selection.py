@@ -15,7 +15,7 @@ from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandid
 CANDIDATE_LIMIT = 5
 
 
-def _build_selection_reason(
+def build_selection_reason(
     *,
     mode: str,
     sport: str,
@@ -90,7 +90,7 @@ def _contest_row_from_detail(dk_id: int, detail: dict[str, Any]) -> ContestRow:
     )
 
 
-def _normalize_contest_state(raw_state: Any, completed: Any) -> str | None:
+def normalize_contest_state(raw_state: Any, completed: Any) -> str | None:
     if completed in (1, True, "1", "true", "True"):
         return "completed"
     text = str(raw_state or "").strip().lower()
@@ -107,7 +107,7 @@ def _normalize_contest_state(raw_state: Any, completed: Any) -> str | None:
     return None
 
 
-def _completed_at_for(contest: ContestRow, state: str | None) -> str | None:
+def completed_at_for(contest: ContestRow, state: str | None) -> str | None:
     """The stored ``completed_at``, only for a genuinely completed (never cancelled) contest.
 
     ``update_contest`` never stamps ``CANCELLED``; this guard is defence in depth against a
@@ -119,7 +119,7 @@ def _completed_at_for(contest: ContestRow, state: str | None) -> str | None:
 
 
 @dataclass(frozen=True)
-class _ResolvedContest:
+class ResolvedContest:
     """The selected contest's full row (from the DB, else its DK detail) and the live candidates."""
 
     mode: str

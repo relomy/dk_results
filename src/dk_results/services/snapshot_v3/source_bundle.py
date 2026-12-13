@@ -18,18 +18,18 @@ from dk_results.domain.sport import Sport
 from dk_results.services.snapshot_v3 import sections
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.contest_selection import (
-    _build_selection_reason,
-    _completed_at_for,
-    _normalize_contest_state,
-    _ResolvedContest,
+    ResolvedContest,
+    build_selection_reason,
+    completed_at_for,
+    normalize_contest_state,
 )
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.normalize import money_to_cents, to_float, to_positions_paid, to_utc_iso
 from dk_results.services.snapshot_v3.vip_normalize import (
-    _build_unique_name_to_player_key_from_vip_lineups,
-    _normalize_players,
-    _normalize_top_remaining_players,
-    _normalize_vip_lineup_rows,
+    build_unique_name_to_player_key_from_vip_lineups,
+    normalize_players,
+    normalize_top_remaining_players,
+    normalize_vip_lineup_rows,
 )
 from dk_results.vip_lineups import VipLineup, scorecard_facts_by_draftable_id
 
@@ -129,7 +129,7 @@ def _add_live_golf(
 def assemble_source_bundle(
     *,
     sport_cls: type[Sport],
-    resolved: _ResolvedContest,
+    resolved: ResolvedContest,
     results: ContestStandings,
     vip_lineups: list[VipLineup],
     matchups: dict[str, str | None],
@@ -140,8 +140,8 @@ def assemble_source_bundle(
     """One contest's ``SourceBundle`` from what the collector read."""
     sport = sport_cls.name.lower()
     contest = resolved.contest
-    state = _normalize_contest_state(contest.contest_state, contest.contest_completed)
-    completed_at = _completed_at_for(contest, state)
+    state = normalize_contest_state(contest.contest_state, contest.contest_completed)
+    completed_at = completed_at_for(contest, state)
     metrics = _build_source_metrics(
         results,
         leaderboard_payout_by_entry=leaderboard_payout_by_entry,
@@ -152,10 +152,10 @@ def assemble_source_bundle(
         standings_limit=standings_limit,
     )
     players, live_cut = _add_live_golf(metrics.players, sport_cls, live_golf)
-    players, player_keys = _normalize_players(players, sport)
-    vip_rows = _normalize_vip_lineup_rows(vip_lineups, sport, player_keys)
+    players, player_keys = normalize_players(players, sport)
+    vip_rows = normalize_vip_lineup_rows(vip_lineups, sport, player_keys)
     # A name the pool cannot settle can still take the one key the VIP slots give it.
-    player_keys = {**_build_unique_name_to_player_key_from_vip_lineups(vip_rows), **player_keys}
+    player_keys = {**build_unique_name_to_player_key_from_vip_lineups(vip_rows), **player_keys}
     return SourceBundle(
         sport=sport,
         contest_id=str(contest.dk_id),
@@ -168,7 +168,7 @@ def assemble_source_bundle(
         max_entries=contest.entries,
         max_entries_per_user=contest.max_entries_per_user,
         positions_paid=to_positions_paid(contest.positions_paid),
-        selection_reason=_build_selection_reason(
+        selection_reason=build_selection_reason(
             mode=resolved.mode,
             sport=sport_cls.name,
             min_entry_fee=sport_cls.sheet_min_entry_fee,
@@ -183,7 +183,7 @@ def assemble_source_bundle(
         vip_lineups=vip_rows,
         train_clusters=metrics.train_clusters,
         watchlist_entries=metrics.watchlist_entries,
-        top_remaining_players=_normalize_top_remaining_players(metrics.top_remaining_players, player_keys),
+        top_remaining_players=normalize_top_remaining_players(metrics.top_remaining_players, player_keys),
         field_remaining_pct=metrics.field_remaining.pct,
         field_remaining_is_partial=metrics.field_remaining.is_partial,
         vip_remaining_by_entry_key=metrics.vip_remaining_by_entry_key,
