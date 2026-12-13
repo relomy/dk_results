@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 import re
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from dk_results.feed.dk_recording import (
     Recording,
     RecordingDraftKings,
     match_key,
+    read_contest_rows,
     read_recording,
     scrub,
     write_recording,
@@ -210,3 +212,17 @@ def test_the_recording_round_trips_standings_rows_and_salary_bytes(tmp_path: Pat
     assert back.calls == calls
     assert (back.clock, back.vips, back.contests, back.payload) == (clock, ["v"], [{"dk_id": 1}], {"x": 1})
     assert _meta(tmp_path)["calls"][1]["standings_file"] is None
+
+
+def test_contest_rows_leave_out_the_updated_at_bookkeeping_column():
+    # The Pi's contests table (dfs_common schema) stamps updated_at on every write; a replay can't reproduce it.
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE contests (dk_id INTEGER, sport TEXT, status TEXT, updated_at TEXT)")
+    conn.execute("INSERT INTO contests VALUES (2, 'NBA', 'LIVE', '2026-12-13 00:10:22')")
+    conn.execute("INSERT INTO contests VALUES (1, 'NBA', 'LIVE', '2026-12-13 00:09:01')")
+    conn.execute("INSERT INTO contests VALUES (3, 'NFL', 'LIVE', '2026-12-13 00:08:00')")
+
+    assert read_contest_rows(conn, ["NBA"]) == [
+        {"dk_id": 1, "sport": "NBA", "status": "LIVE"},
+        {"dk_id": 2, "sport": "NBA", "status": "LIVE"},
+    ]

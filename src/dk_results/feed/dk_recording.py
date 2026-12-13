@@ -299,11 +299,21 @@ def read_recording(directory: Path) -> Recording:
 
 
 def read_contest_rows(conn: sqlite3.Connection, sport_names: list[str]) -> list[dict[str, Any]]:
-    """Every ``contests`` row for ``sport_names``, as column -> value, ordered by ``dk_id``."""
+    """Every ``contests`` row for ``sport_names``, as column -> value, ordered by ``dk_id``.
+
+    ``updated_at`` is left out: it is DB bookkeeping that dfs_common's schema stamps on every write (the
+    Pi's DB has it), nothing in the feed reads it, and a replay cannot reproduce it when seeding.
+    """
     if not sport_names:
         return []
     marks = ", ".join("?" for _ in sport_names)
     # Raw SELECT *: the recording dumps rows verbatim, every column; ContestDatabase has no such read.
     cur = conn.execute(f"SELECT * FROM contests WHERE sport IN ({marks}) ORDER BY dk_id", sport_names)
     columns = [col[0] for col in cur.description]
-    return [dict(zip(columns, row, strict=True)) for row in cur.fetchall()]
+    return [_recorded_row(columns, row) for row in cur.fetchall()]
+
+
+def _recorded_row(columns: list[str], values: tuple[Any, ...]) -> dict[str, Any]:
+    row = dict(zip(columns, values, strict=True))
+    row.pop("updated_at", None)
+    return row
