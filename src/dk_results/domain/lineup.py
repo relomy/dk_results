@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from dk_results.domain.sport import Sport
 
 from .player import Player
+from .slot_listings import SlotListings
 
 
 class LineupParseError(ValueError):
@@ -34,10 +35,25 @@ def normalize_name(name: str) -> str:
     return stripped.strip()
 
 
+def _slot_player(player: Player, position: str, slot_listings: SlotListings | None) -> Player:
+    """The pool player as held in ``position``, with that slot's salary and draftable ID."""
+    listing = slot_listings.entry(player.name, position) if slot_listings else None
+    draftable_id, salary = listing or (player.draftable_id, player.salary)
+    if position == player.pos and salary == player.salary and draftable_id == player.draftable_id:
+        return player
+    # copy so the sheet shows this slot's label and listing without touching the pool row
+    slot_player = copy.deepcopy(player)
+    slot_player.pos = position
+    slot_player.salary = salary
+    slot_player.draftable_id = draftable_id
+    return slot_player
+
+
 def parse_lineup_string(
     sport_obj: Sport | type[Sport],
     players: dict[str, Player],
     lineup_str: str,
+    slot_listings: SlotListings | None = None,
 ) -> list[LineupSlot]:
     """Parse lineup_str and return resolved players and explicit locked slots."""
     player_list: list[LineupSlot] = []
@@ -69,14 +85,7 @@ def parse_lineup_string(
             name = normalize_name(name)
 
             if name in players:
-                # check if position is different (FLEX, etc.)
-                if position != players[name].pos:
-                    # create copy of local Player to update player's position for the sheet
-                    player_copy = copy.deepcopy(players[name])
-                    player_copy.pos = position
-                    player_list.append(player_copy)
-                else:
-                    player_list.append(players[name])
+                player_list.append(_slot_player(players[name], position, slot_listings))
             else:
                 raise LineupParseError(f"Unresolved lineup slot {position}: {name}")
 
@@ -90,11 +99,17 @@ def parse_lineup_string(
 class Lineup:
     """A representation of a list of Players"""
 
-    def __init__(self, sport_obj: Sport | type[Sport], players: dict[str, Player], lineup_str: str) -> None:
+    def __init__(
+        self,
+        sport_obj: Sport | type[Sport],
+        players: dict[str, Player],
+        lineup_str: str,
+        slot_listings: SlotListings | None = None,
+    ) -> None:
         self.sport_obj = sport_obj
         self.players = players
 
-        self.lineup: list[LineupSlot] = parse_lineup_string(self.sport_obj, self.players, lineup_str)
+        self.lineup: list[LineupSlot] = parse_lineup_string(self.sport_obj, self.players, lineup_str, slot_listings)
 
     def __str__(self) -> str:
         text = ""

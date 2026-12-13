@@ -32,6 +32,9 @@ A user's roster of player assignments for a sport variant. Each slot is either a
 The one Showdown roster slot whose player scores 1.5× points and costs 1.5× salary. The other five slots are FLEX in NFL Showdown and UTIL in NBA Showdown.
 _Avoid_: CPT as a standalone term (it is the slot code, not the concept).
 
+**Slot listings**:
+The salary file's rows kept per roster slot, so a slot resolves to its own salary and draftable ID. DraftKings lists every Showdown player twice, once priced for the Captain slot and once for UTIL/FLEX; the pool keeps one row per person at the UTIL/FLEX price, and the slot listings answer "this player in this slot" (`entry`) and "whose listing is this draftable ID" (`owner`). A classic sport has one listing per player, whatever the slot.
+
 **Scorecard**:
 DraftKings' per-entry roster readout (`/scores/v2/entries/{draft group}/{entry key}`): one row per roster slot, each carrying the player's live points, stats summary, real-time projection, value icon and time remaining, plus the player's `draftableId`. Fetched per tracked VIP. Only the slot's identity (which entry holds it) is the entry's; every other field is a player fact, the same in every entry. A locked slot carries no player facts.
 _Avoid_: treating its per-player fields as lineup facts.

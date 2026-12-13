@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import os
 from types import SimpleNamespace
@@ -9,11 +8,11 @@ from typing import Any
 import pytest
 
 import dk_results.vip_lineups as vip_mod
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.vip_lineups import (
     VipLineup,
     VipPlayer,
-    _lookup_salary,
-    _normalize_name,
+    _listing_salary,
     _parse_scorecard,
     build_vip_entries,
     fetch_vip_lineups,
@@ -81,39 +80,40 @@ class _FakeHttp:
         pass
 
 
-# ── _normalize_name ───────────────────────────────────────────────────────────
+# ── _listing_salary ───────────────────────────────────────────────────────────
 
 
-def test_normalize_name_strips_accents():
-    assert _normalize_name("José") == "Jose"
-    assert _normalize_name("Ångström") == "Angstrom"
+def _listings(*rows: tuple[str, str, str, int]) -> SlotListings:
+    listings = SlotListings()
+    for name, slot, draftable_id, salary in rows:
+        listings.add(name, slot, draftable_id, salary)
+    return listings
 
 
-def test_normalize_name_non_string_returns_empty():
-    assert _normalize_name(json.loads("123")) == ""
+def test_listing_salary_exact_match():
+    assert _listing_salary("Tom Brady", "QB", _listings(("Tom Brady", "QB", "1", 7000))) == 7000
 
 
-# ── _lookup_salary ────────────────────────────────────────────────────────────
+def test_listing_salary_accent_normalization():
+    assert _listing_salary("José Ramírez", "UTIL", _listings(("Jose Ramirez", "UTIL", "1", 5500))) == 5500
 
 
-def test_lookup_salary_exact_match():
-    assert _lookup_salary("Tom Brady", {"Tom Brady": 7000}) == 7000
+def test_listing_salary_empty_name():
+    assert _listing_salary("", "QB", _listings(("Tom Brady", "QB", "1", 7000))) is None
 
 
-def test_lookup_salary_accent_normalization():
-    assert _lookup_salary("José Ramírez", {"Jose Ramirez": 5500}) == 5500
+def test_listing_salary_no_listings():
+    assert _listing_salary("Tom Brady", "QB", None) is None
 
 
-def test_lookup_salary_empty_name():
-    assert _lookup_salary("", {"Tom Brady": 7000}) is None
+def test_listing_salary_missing_name():
+    assert _listing_salary("Unknown Player", "QB", _listings(("Tom Brady", "QB", "1", 7000))) is None
 
 
-def test_lookup_salary_no_map():
-    assert _lookup_salary("Tom Brady", None) is None
-
-
-def test_lookup_salary_missing_name():
-    assert _lookup_salary("Unknown Player", {"Tom Brady": 7000}) is None
+def test_listing_salary_showdown_captain_and_util():
+    listings = _listings(("Player A", "CPT", "1", 9000), ("Player A", "UTIL", "2", 6000))
+    assert _listing_salary("Player A", "CPT", listings) == 9000
+    assert _listing_salary("Player A", "UTIL", listings) == 6000
 
 
 # ── load_vips ─────────────────────────────────────────────────────────────────
@@ -231,9 +231,9 @@ def test_parse_scorecard_basic():
     assert total == 0
 
 
-def test_parse_scorecard_uses_salary_map():
+def test_parse_scorecard_uses_slot_listing_salary():
     sc = _scorecard_response(_scorecard_entry(score="20", percent_drafted=30))
-    players, total = _parse_scorecard(sc, {"Player A": 6000})
+    players, total = _parse_scorecard(sc, _listings(("Player A", "RB", "1", 6000)))
     assert players[0].salary == 6000
     assert total == 6000
     assert players[0].value == 20.0 / 6.0
@@ -260,7 +260,7 @@ def test_parse_scorecard_no_entries_returns_empty():
 
 def test_parse_scorecard_invalid_score_value_clears_value():
     sc = _scorecard_response(_scorecard_entry(score="bad", rt_proj="bad"))
-    players, _ = _parse_scorecard(sc, {"Player A": 4000})
+    players, _ = _parse_scorecard(sc, _listings(("Player A", "RB", "1", 4000)))
     assert players[0].pts == "bad"
     assert players[0].value == ""
     assert players[0].rt_proj == "bad"
@@ -431,3 +431,11 @@ def test_vip_player_to_dict_none_salary_becomes_empty_string():
         stats="",
     )
     assert player.to_dict()["salary"] == ""
+
+
+def test_parse_scorecard_showdown_captain_takes_captain_salary():
+    sc = _scorecard_response(_scorecard_entry(roster_position="CPT", salary=1))
+    listings = _listings(("Player A", "CPT", "10", 9000), ("Player A", "UTIL", "20", 6000))
+    players, total = _parse_scorecard(sc, listings)
+    assert players[0].salary == 9000
+    assert total == 9000

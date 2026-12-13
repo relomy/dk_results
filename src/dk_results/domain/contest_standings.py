@@ -10,6 +10,7 @@ from dfs_common.sheets import NumberFormat
 from .dfs_sheet_domain import CellFormat
 from .lineup import Lineup, LockedSlot, normalize_name, parse_lineup_string
 from .player import Player
+from .slot_listings import SlotListings
 from .sport import Sport
 from .user import User
 
@@ -30,6 +31,7 @@ class ContestStandings:
     non_cashing_users: int
     non_cashing_avg_pmr: float
     non_cashing_players: dict[str, int]
+    slot_listings: SlotListings = field(default_factory=SlotListings)
 
 
 def _coerce_positions_paid_str(value: str) -> int | None:
@@ -134,12 +136,13 @@ def _parse_salary_row(row: list[str], row_number: int, indexes: _SalaryColumnInd
     return name, Player(name, pos, roster_pos, salary, game_info, team_abbv, draftable_id=draftable_id)
 
 
-def _parse_salary_rows(rows: Iterable[list[str]]) -> dict[str, Player]:
+def _parse_salary_rows(rows: Iterable[list[str]]) -> tuple[dict[str, Player], SlotListings]:
     players: dict[str, Player] = {}
+    listings = SlotListings()
     rows_iter = iter(rows)
     header = next(rows_iter, None)
     if not header:
-        return players
+        return players, listings
 
     indexes = _resolve_salary_column_indexes(header)
 
@@ -149,7 +152,8 @@ def _parse_salary_rows(rows: Iterable[list[str]]) -> dict[str, Player]:
             continue
         name, player = parsed
         players[name] = player
-    return players
+        listings.add(name, player.roster_pos_raw or "", player.draftable_id, player.salary)
+    return players, listings
 
 
 def _extract_player_stats(row: list[str]) -> tuple[str, str, float, float] | None:
@@ -431,7 +435,7 @@ def parse_contest_standings(
     coerced_positions_paid = _coerce_positions_paid(positions_paid)
     vip_names = list(vips) if vips else []
 
-    players = _parse_salary_rows(salary_rows)
+    players, slot_listings = _parse_salary_rows(salary_rows)
 
     (
         users,
@@ -445,7 +449,7 @@ def parse_contest_standings(
 
     for vip in vip_list:
         salary_rem = vip.salary
-        vip.set_lineup(parse_lineup_string(sport, players, vip.lineup_str))
+        vip.set_lineup(parse_lineup_string(sport, players, vip.lineup_str, slot_listings))
         lineup_fmt = "/".join(f"{p.pos} {p.name.split()[-1]}" for p in vip.lineup) if vip.lineup else vip.lineup_str
         log.debug(
             "vip_user name=%s rank=%s pmr=%s pts=%s salary_rem=%d lineup=%r",
@@ -467,6 +471,7 @@ def parse_contest_standings(
         non_cashing_users=non_cashing_users,
         non_cashing_avg_pmr=non_cashing_avg_pmr,
         non_cashing_players=non_cashing_players,
+        slot_listings=slot_listings,
     )
 
 

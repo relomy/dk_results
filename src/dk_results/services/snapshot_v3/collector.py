@@ -16,6 +16,7 @@ from dfs_common import state
 
 from dk_results.domain.contest_standings import ContestStandings, parse_contest_standings
 from dk_results.domain.draftables import Draftables
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings as Draftkings
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
@@ -190,7 +191,7 @@ def _fetch_vip_lineups_for_contest(
     draft_group: Any,
     vips: list[str],
     vip_entries: dict[str, dict[str, Any]],
-    player_salary_map: dict[str, int],
+    slot_listings: SlotListings,
 ) -> list[VipLineup]:
     """Fetch the VIP lineups; none without a draft group."""
     if not draft_group:
@@ -201,7 +202,7 @@ def _fetch_vip_lineups_for_contest(
         dk,
         vips=vips,
         vip_entries=vip_entries,
-        player_salary_map=player_salary_map,
+        slot_listings=slot_listings,
     )
 
 
@@ -250,9 +251,8 @@ def _collect_from_sources(
     )
 
     vip_entries = build_vip_entries(results.vip_list)
-    player_salary_map = {name: player.salary for name, player in results.players.items()}
     vip_lineups = _fetch_vip_lineups_for_contest(
-        dk, dk_id, draft_group, list(sources.vips), vip_entries, player_salary_map
+        dk, dk_id, draft_group, list(sources.vips), vip_entries, results.slot_listings
     )
 
     return assemble_source_bundle(
