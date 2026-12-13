@@ -177,7 +177,7 @@ The goldens in `contract/goldens/` carry the fixed placeholder
 It comes from `Sport.get_draftkings_sport()` on the sport class, never from the
 payload's name: `golf`, `pgaweekend` and `pgashowdown` carry `"GOLF"`;
 `nflshowdown` and `nflafternoon` carry `"NFL"`; `nbashowdown` carries `"NBA"`. A
-variant with no separate code carries its own name (`"MLB"`). Consumers group
+variant that declares no DraftKings sport carries its own name (`"MLB"`). Consumers group
 variants by it instead of keeping their own list of names. Adding it is
 non-breaking for the compatibility gate.
 
