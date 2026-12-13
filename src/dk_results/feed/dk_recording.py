@@ -27,7 +27,7 @@ import requests
 from dk_results.services.json_stable import to_stable_json
 
 if TYPE_CHECKING:
-    from dk_results.cli.db_main import FeedDkPort
+    from dk_results.feed.live_selection import FeedDkPort
 
 FORMAT_VERSION = 2
 RECORDING_FILE = "recording.json"

@@ -116,8 +116,9 @@ Discord sender.
 
 Calls match on method and the arguments that pick the data (not timeouts, sessions or local
 paths). Every call to one match key gets that key's **last** recorded response: today the feed
-fetches each sport twice (the processor, then the collector) and the snapshot is built from the
-second fetch; after #398 it fetches once, so the test passes unchanged either way. The recorder
+fetched each sport twice (the processor, then the collector) and the snapshot was built from the
+second fetch; since #398 it fetches once (`tests/feed/test_fetch_once.py` counts the downloads), so
+the test passes unchanged either way. The recorder
 writes the keys whose repeated calls got different answers to `divergent_duplicates`.
 
 Only the timestamps the feed stamps from its own clock are normalized, by name: the envelope's

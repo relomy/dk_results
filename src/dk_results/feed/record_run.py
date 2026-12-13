@@ -11,10 +11,10 @@ from typing import Any
 
 from dfs_common import state
 
-from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings import DraftKings
 from dk_results.feed.dk_recording import Recording, RecordingDraftKings, read_contest_rows, write_recording
+from dk_results.feed.live_selection import FeedDkPort, build_live_snapshot
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.vip_lineups import load_vips
 

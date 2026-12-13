@@ -2,62 +2,74 @@
 
 import json
 import logging
+import os
 from argparse import Namespace
 from collections import OrderedDict
+from types import SimpleNamespace
 
 from dk_results.cli import db_main
-from dk_results.sport_processor import (
-    NoLiveContestError,
-)
 
 
-def test_main_snapshot_out_writes_opt_in_envelope(monkeypatch, tmp_path):
-    out = tmp_path / "snapshot.json"
+def _fetched(dk_id: int) -> SimpleNamespace:
+    return SimpleNamespace(contest=SimpleNamespace(dk_id=dk_id))
+
+
+class _Wiring:
+    """What ``main`` built and did: the writer's vips and writes, and the sports it selected."""
+
+    def __init__(self) -> None:
+        self.vips: list[str] | None = None
+        self.written: list[tuple[str, int]] = []
+        self.selected_sports: list[str] = []
+        self.load_vips_calls = 0
+
+
+def _wire(monkeypatch, tmp_path, *, args: Namespace, live: dict[str, int] | None = None) -> _Wiring:
+    """Stub every edge of ``main``; ``live`` maps the sports the database finds live to their contest IDs."""
+    wiring = _Wiring()
+    live_contests: dict[str, int] = live or {}
+
+    class _FakeProcessor:
+        def write(self, sport, fetched):
+            wiring.written.append((sport.name, fetched.contest.dk_id))
+
+    def _build_processor(*, vips, **_kwargs):
+        wiring.vips = vips
+        return _FakeProcessor()
+
+    def _select(_contest_db, sport_names, _choices, _fetch):
+        wiring.selected_sports = list(sport_names)
+        return {name: _fetched(live_contests[name]) for name in sport_names if name in live_contests}
+
+    def _load_vips():
+        wiring.load_vips_calls += 1
+        return ["UserA"]
+
     monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
     monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
     monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
     monkeypatch.setattr(db_main, "DraftKings", lambda: object())
-    monkeypatch.setattr(db_main, "load_vips", list)
-    monkeypatch.setattr(
-        db_main.argparse.ArgumentParser,
-        "parse_args",
-        lambda _self: Namespace(
-            sport=["NFL", "GOLF"],
-            nolineups=False,
-            verbose=None,
-            snapshot_out=str(out),
-            standings_limit=123,
-        ),
-    )
+    monkeypatch.setattr(db_main, "load_vips", _load_vips)
+    monkeypatch.setattr(db_main, "build_default_processor", _build_processor)
+    monkeypatch.setattr(db_main, "select_live_contests", _select)
+    monkeypatch.setattr(db_main.argparse.ArgumentParser, "parse_args", lambda _self: args)
+    return wiring
 
-    class _FakeSportProcessor:
-        def __init__(self, **kwargs):
-            pass
 
-        def run(self, sport_name, sport_cls):
-            return 111 if sport_name == "NFL" else 222
+def _fake_snapshot(
+    selected_contests, *, standings_limit: int, generated_at=None, producer_commit=None, open_sources=None
+):
+    assert selected_contests == {"NFL": 111, "GOLF": 222}
+    stamp = generated_at or "2026-02-14T10:00:00Z"
+    return {
+        "schema_version": 3,
+        "snapshot_at": stamp,
+        "generated_at": stamp,
+        "sports": {"nfl": {"primary_contest": {"contest_id": "111"}, "contests": [{}]}, "golf": {"contests": [{}]}},
+    }
 
-    monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
 
-    def _fake_snapshot(
-        selected_contests, *, standings_limit: int, generated_at=None, producer_commit=None, open_sources=None
-    ):
-        assert selected_contests == {"NFL": 111, "GOLF": 222}
-        return {
-            "schema_version": 3,
-            "snapshot_at": generated_at or "2026-02-14T10:00:00Z",
-            "generated_at": generated_at or "2026-02-14T10:00:00Z",
-            "sports": {
-                "nfl": {"primary_contest": {"contest_id": "111"}, "contests": [{}]},
-                "golf": {"contests": [{}]},
-            },
-        }
-
-    monkeypatch.setattr(db_main, "build_snapshot_v3_envelope", _fake_snapshot)
-
-    db_main.main()
-
-    payload = json.loads(out.read_text(encoding="utf-8"))
+def _assert_envelope(payload: dict) -> None:
     assert payload["schema_version"] == 3
     assert sorted(payload["sports"].keys()) == ["golf", "nfl"]
     assert payload["sports"]["nfl"]["primary_contest"]["contest_id"] == "111"
@@ -66,35 +78,34 @@ def test_main_snapshot_out_writes_opt_in_envelope(monkeypatch, tmp_path):
     assert payload["snapshot_at"].endswith("Z")
 
 
+def _args(**overrides) -> Namespace:
+    fields = {"sport": ["NFL"], "nolineups": False, "verbose": False, "snapshot_out": None, "standings_limit": 123}
+    return Namespace(**{**fields, **overrides})
+
+
+def test_main_snapshot_out_writes_opt_in_envelope(monkeypatch, tmp_path):
+    out = tmp_path / "snapshot.json"
+    wiring = _wire(
+        monkeypatch,
+        tmp_path,
+        args=_args(sport=["NFL", "GOLF"], snapshot_out=str(out)),
+        live={"NFL": 111, "GOLF": 222},
+    )
+
+    monkeypatch.setattr(db_main, "build_snapshot_v3_envelope", _fake_snapshot)
+
+    db_main.main()
+
+    _assert_envelope(json.loads(out.read_text(encoding="utf-8")))
+    assert wiring.written == [("NFL", 111), ("GOLF", 222)]
+
+
 def test_main_snapshot_out_skips_and_preserves_existing_output_when_no_contests(monkeypatch, tmp_path):
     out = tmp_path / "snapshot.json"
     original = '{"schema_version":3,"sports":{"nba":{}}}\n'
     out.write_text(original, encoding="utf-8")
-    monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
-    monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
-    monkeypatch.setattr(db_main, "DraftKings", lambda: object())
-    monkeypatch.setattr(db_main, "load_vips", list)
-    monkeypatch.setattr(
-        db_main.argparse.ArgumentParser,
-        "parse_args",
-        lambda _self: Namespace(
-            sport=["NFL"],
-            nolineups=False,
-            verbose=False,
-            snapshot_out=str(out),
-            standings_limit=123,
-        ),
-    )
+    _wire(monkeypatch, tmp_path, args=_args(snapshot_out=str(out)))
 
-    class _FakeSportProcessor:
-        def __init__(self, **kwargs):
-            pass
-
-        def run(self, sport_name, sport_cls):
-            raise NoLiveContestError("none")
-
-    monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
     db_main.main()
 
     assert out.read_text(encoding="utf-8") == original
@@ -102,32 +113,7 @@ def test_main_snapshot_out_skips_and_preserves_existing_output_when_no_contests(
 
 def test_main_verbose_enables_debug_without_mutating_log_level_env(monkeypatch, tmp_path):
     monkeypatch.setenv("LOG_LEVEL", "INFO")
-    monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
-    monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
-    monkeypatch.setattr(db_main, "DraftKings", lambda: object())
-    monkeypatch.setattr(db_main, "load_vips", list)
-
-    class _FakeSportProcessor:
-        def __init__(self, **kwargs):
-            pass
-
-        def run(self, sport_name, sport_cls):
-            return None
-
-    monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
-    monkeypatch.setattr(
-        db_main.argparse.ArgumentParser,
-        "parse_args",
-        lambda _self: Namespace(
-            sport=["NFL"],
-            nolineups=False,
-            verbose=True,
-            snapshot_out=None,
-            standings_limit=123,
-        ),
-    )
-
+    _wire(monkeypatch, tmp_path, args=_args(verbose=True))
     root = logging.getLogger()
     root.setLevel(logging.WARNING)
     root.handlers.clear()
@@ -135,25 +121,11 @@ def test_main_verbose_enables_debug_without_mutating_log_level_env(monkeypatch, 
     db_main.main()
 
     assert root.level == logging.DEBUG
-    assert db_main.os.environ["LOG_LEVEL"] == "INFO"
+    assert os.environ["LOG_LEVEL"] == "INFO"
 
 
 def test_main_verbose_flag_is_boolean(monkeypatch, tmp_path):
-    monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
-    monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
-    monkeypatch.setattr(db_main, "DraftKings", lambda: object())
-    monkeypatch.setattr(db_main, "load_vips", list)
-
-    class _FakeSportProcessor:
-        def __init__(self, **kwargs):
-            pass
-
-        def run(self, sport_name, sport_cls):
-            return None
-
-    monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
-
+    _wire(monkeypatch, tmp_path, args=_args())
     observed: dict[str, str | None] = {"action": None}
     original_add_argument = db_main.argparse.ArgumentParser.add_argument
 
@@ -163,17 +135,6 @@ def test_main_verbose_flag_is_boolean(monkeypatch, tmp_path):
         return original_add_argument(parser, *names, **kwargs)
 
     monkeypatch.setattr(db_main.argparse.ArgumentParser, "add_argument", _capture_add_argument)
-    monkeypatch.setattr(
-        db_main.argparse.ArgumentParser,
-        "parse_args",
-        lambda _self: Namespace(
-            sport=["NFL"],
-            nolineups=False,
-            verbose=False,
-            snapshot_out=None,
-            standings_limit=123,
-        ),
-    )
 
     db_main.main()
 
@@ -181,81 +142,24 @@ def test_main_verbose_flag_is_boolean(monkeypatch, tmp_path):
 
 
 def test_main_verbose_uses_explicit_logging_override(monkeypatch, tmp_path):
-    monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
-    monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
-    monkeypatch.setattr(db_main, "DraftKings", lambda: object())
-    monkeypatch.setattr(db_main, "load_vips", list)
-
-    class _FakeSportProcessor:
-        def __init__(self, **kwargs):
-            pass
-
-        def run(self, sport_name, sport_cls):
-            return None
-
-    monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
-
+    _wire(monkeypatch, tmp_path, args=_args(verbose=True))
     observed: list[str | int | None] = []
     monkeypatch.setattr(db_main, "configure_logging", lambda level_override=None: observed.append(level_override))
-    monkeypatch.setattr(
-        db_main.argparse.ArgumentParser,
-        "parse_args",
-        lambda _self: Namespace(
-            sport=["NFL"],
-            nolineups=False,
-            verbose=True,
-            snapshot_out=None,
-            standings_limit=123,
-        ),
-    )
 
     db_main.main()
 
     assert observed == ["DEBUG"]
 
 
-def test_main_loads_vips_once_per_invocation(monkeypatch, tmp_path):
-    monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
-    monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
-    monkeypatch.setattr(db_main, "DraftKings", lambda: object())
-
-    calls = {"load_vips": 0}
-
-    def _load_vips_once():
-        calls["load_vips"] += 1
-        return ["UserA"]
-
-    captured_vips: list[str] = []
-    run_sports: list[str] = []
-
-    class _FakeSportProcessor:
-        def __init__(self, *, vips, **kwargs):
-            captured_vips.extend(vips)
-
-        def run(self, sport_name, sport_cls):
-            run_sports.append(sport_name)
-
-    monkeypatch.setattr(db_main, "load_vips", _load_vips_once)
-    monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
-    monkeypatch.setattr(
-        db_main.argparse.ArgumentParser,
-        "parse_args",
-        lambda _self: Namespace(
-            sport=["NFL", "GOLF"],
-            nolineups=False,
-            verbose=False,
-            snapshot_out=None,
-            standings_limit=123,
-        ),
-    )
+def test_main_loads_vips_once_per_invocation_and_writes_each_live_sport(monkeypatch, tmp_path):
+    wiring = _wire(monkeypatch, tmp_path, args=_args(sport=["NFL", "GOLF"]), live={"NFL": 1, "GOLF": 2})
 
     db_main.main()
 
-    assert calls["load_vips"] == 1
-    assert captured_vips == ["UserA"]
-    assert run_sports == ["NFL", "GOLF"]
+    assert wiring.load_vips_calls == 1
+    assert wiring.vips == ["UserA"]
+    assert wiring.selected_sports == ["NFL", "GOLF"]
+    assert wiring.written == [("NFL", 1), ("GOLF", 2)]
 
 
 def test_write_snapshot_payload_is_byte_stable(tmp_path):

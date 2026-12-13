@@ -10,35 +10,49 @@ decisions live in [`adr/`](adr/).
 ```
 Root shims (dkcontests.py, db_main.py, …)      thin sys.path adapters → cli.*
   └─ cli/            argument parsing + wiring  (adapters over deep modules)
-  └─ sport_processor.py  ORCHESTRATOR      (SportProcessor.run)
-            ├─ DkPort  ──── draftkings/client.py + session.py + cookies.py
-            ├─ SheetPort ── sheets/dfs_sheet_service → repository → dfs_common
-            └─ BonusSenderPort ── bot/discord_rest, dfs_common WebhookSender
+  └─ feed/live_selection.py  choose contest → fetch_contest (once per sport)
+            ├─ contest_fetch.py ── ContestFetchPort ── draftkings/client.py + session.py + cookies.py
+            ├─ collector (snapshot section, built first)
+            └─ sport_processor.py  WRITER  (SportProcessor.write)
+                  ├─ SheetPort ── sheets/dfs_sheet_service → repository → dfs_common
+                  └─ BonusSenderPort ── bot/discord_rest, dfs_common WebhookSender
 ```
 
-Dependencies point toward pure, dependency-light modules. The three `Protocol`
-ports in `sport_processor.py` and `DkHttpPort` in `vip_lineups.py` are the
+Dependencies point toward pure, dependency-light modules. The two `Protocol`
+ports in `sport_processor.py`, `ContestFetchPort` in `contest_fetch.py` and `DkHttpPort` in `vip_lineups.py` are the
 load-bearing seams that keep orchestration testable and HTTP, Sheets, and
 Discord edges substitutable.
 
 ## 1. Orchestration
 
-### SportProcessor — `sport_processor.py`
+### Fetch and write — `contest_fetch.py`, `sport_processor.py`, `feed/live_selection.py`
 
-The workflow spine. `SportProcessor.run(sport_name, sport_cls) -> int` hides the
-"find live contest → download rows → parse standings → compute analytics → write
-sheet → announce bonuses" pipeline behind one call.
+```text
+choose contest (live_selection)  ->  ContestRow
+fetch_contest(sport, contest)    ->  FetchedContest   # once per sport
+collector.collect_snapshot(...)  ->  snapshot section # built first
+SportProcessor.write(sport, f)   ->  sheet, cash status, bonuses (never raises)
+```
 
-- **Seams / adapters:** `DkPort` (DraftKings HTTP), `SheetPort` (Google Sheets,
-  built via injected `sheet_factory: Callable[[str], SheetPort]`), and
-  `BonusSenderPort` (Discord). `ContestDatabase` is injected directly and is
-  locally substitutable: it reads the live contest and publishes the parsed
-  standings' cash line and full `VipCashStatus` set together through
-  `persist_standings_cash_snapshot` (ADR-0011).
-- **Error modes as control flow:** `NoLiveContestError`,
-  `StandingsUnavailableError`, and `StandsParseError` signal "skip this sport";
-  frozen `SportProcessorConfig` carries filesystem and limit config.
-- **Depth:** high — the biggest leverage-per-interface unit in the repo.
+- **Fetch:** `fetch_contest(sport, contest, dk=..., ...)` downloads the salary file
+  (`DKSalaries_{sport.name}_{Eastern weekday}.csv`, read as `utf-8-sig`) and the
+  standings, parses them and fetches the VIP lineups, returning a `FetchedContest`.
+  It never queries the contest DB and takes its own narrow `ContestFetchPort`.
+  `StandingsUnavailableError` and `StandsParseError` mean "skip this sport".
+- **Choose:** `feed/live_selection.py` owns contest selection: `select_live_contests`
+  and `build_live_snapshot`. Live picks, completed-contest fills and `--contest-id`
+  differ only in how the `ContestRow` is chosen. `snapshot_feed` and `db_main`'s
+  sheet-only run share the fetch module and the writer.
+- **Write:** `SportProcessor.write(sport, fetched)` writes the sheet, persists the cash
+  status through `persist_standings_cash_snapshot` (ADR-0011) and announces the
+  bonuses, each isolated (`<output>_write failed sport=...` with a traceback); it
+  never raises an `Exception`. `build_live_snapshot` calls it after that sport's
+  section is built (`after_section`), so the sheet cannot block a sport. A
+  completed-contest fill is not written and announces nothing.
+- **Seams / adapters:** `SheetPort` (Google Sheets, built via injected
+  `sheet_factory: Callable[[str], SheetPort]`) and `BonusSenderPort` (Discord);
+  `ContestDatabase` is injected directly and is locally substitutable.
+  `feed/default_writer.py` wires the production writer.
 
 ### CompletionProcessor — `completion_processor/`
 
@@ -90,7 +104,9 @@ surface is `pipeline.build_snapshot_v3_envelope`.
 - **Sport payload:** `builder.build_sport_payload(bundle, generated_at)` turns
   one `SourceBundle` into its sport payload. It runs every derive step in
   `derive.py`, so the pipeline calls only it for each sport.
-- **Collector seam:** `collect_snapshot(..., sources=...)` takes one frozen
+- **Collector seam:** `collect_snapshot(..., sources=..., fetched=...)` builds on the
+  contest's `FetchedContest` and downloads none of it (without one it calls
+  `fetch_contest` itself). It takes one frozen
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
   `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and
   the **Live golf** source.
@@ -143,7 +159,7 @@ See [`GLOSSARY.md`](../GLOSSARY.md) for domain ownership and vocabulary.
 
 ## 3. DraftKings access tier
 
-`draftkings/client.py` is the concrete `DkPort` adapter and owns HTTP access.
+`draftkings/client.py` is the concrete adapter behind the DraftKings ports (ADR-0001) and owns HTTP access.
 `AuthSession` constructs authenticated `requests.Session` instances;
 `draftkings/cookies.py` is the cookie acquisition and persistence seam beneath
 it. Its `CookieStore` owns the cookie pickle: a cron job (`refresh_cookies.py`)
@@ -236,7 +252,7 @@ to a deep module, as the sheet pipeline did with `SportProcessor`.
   separately owns notification and VIP-presence state.
 - **Snapshot storage:** `ObjectStore` exposes `get_json(key)` and
   `put_json(key, body, content_type)`; `R2ObjectStore` is its boto3 adapter
-  (ADR-0007). The feed builds through `db_main.build_live_snapshot`, so
+  (ADR-0007). The feed builds through `feed/live_selection.build_live_snapshot`, so
   per-sport `status`/`error` carries partial failure.
 - **Snapshot feed (`feed/`):** `pipeline.run_feed` publishes one built snapshot
   and uploads it, `latest.json` last; `object_store.py` and `r2.py` are the

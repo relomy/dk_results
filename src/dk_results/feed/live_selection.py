@@ -1,0 +1,192 @@
+"""Choose each sport's contest for a live snapshot, fetch it once, and build the snapshot from it.
+
+Live picks, completed-contest fills and ``--contest-id`` differ only in how the ``ContestRow`` is
+chosen; ``fetch_contest`` then fetches it, the collector builds the sport's section from that, and the
+writer follows (a live pick only).
+"""
+
+from __future__ import annotations
+
+import datetime
+import logging
+from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
+from functools import partial
+from typing import Any
+
+from dfs_common import state
+
+from dk_results.contest_fetch import FetchedContest, StandingsUnavailableError, StandsParseError, fetch_contest
+from dk_results.domain.sport import Sport, get_sport_choices
+from dk_results.feed.default_writer import build_default_processor
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
+from dk_results.services.snapshot_v3.bundle import SourceBundle
+from dk_results.services.snapshot_v3.collector import collect_snapshot
+from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
+from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope, production_sources_with_live_golf
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
+from dk_results.sport_processor import SportProcessor
+
+logger = logging.getLogger(__name__)
+
+SportType = type[Sport]
+FeedDkPort = SnapshotDkPort
+Fetch = Callable[[SportType, ContestRow], FetchedContest]
+SourcesOpener = Callable[[], AbstractContextManager[SnapshotSources]]
+
+
+def _log_contest_selection(selected: Mapping[str, Any], idle: list[str], failed: list[str], *, requested: int) -> None:
+    logger.info(
+        "contest_selection selected=%s no_live=%d requested=%d",
+        ",".join(selected) or "none",
+        len(idle),
+        requested,
+    )
+    if failed:
+        logger.warning("contest_selection failed=%s", ",".join(failed))
+    if idle:
+        logger.debug("contest_selection idle=%s", ",".join(idle))
+
+
+def _fetch_or_skip(
+    sport_name: str, sport: SportType, row: ContestRow, fetch: Fetch, failed: list[str]
+) -> FetchedContest | None:
+    """``fetch(sport, row)``, or None when the sport is skipped: unavailable or unparseable standings, or an error."""
+    try:
+        return fetch(sport, row)
+    except (StandingsUnavailableError, StandsParseError):
+        return None
+    except Exception:
+        logger.exception("contest_selection sport=%s failed unexpectedly; skipping it", sport_name)
+        failed.append(sport_name)
+        return None
+
+
+def _partition_live_contests(
+    contest_db: ContestDatabase, sport_names: list[str], choices: Mapping[str, SportType], fetch: Fetch
+) -> tuple[dict[str, FetchedContest], list[str], list[str]]:
+    """Fetch each sport's live contest; return (fetched, idle, failed) sports.
+
+    Only a sport with no live contest is idle. A sport whose standings were unavailable/unparseable,
+    or that raised an unexpected error (logged with its traceback and returned in ``failed``), is
+    neither fetched nor idle, so one bad sport degrades that sport only.
+    """
+    fetched: dict[str, FetchedContest] = {}
+    idle: list[str] = []
+    failed: list[str] = []
+    for sport_name in sport_names:
+        sport = choices[sport_name]
+        row = _contest_row(
+            contest_db.get_live_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword), contest_db
+        )
+        if row is None:
+            idle.append(sport_name)
+        elif (contest := _fetch_or_skip(sport_name, sport, row, fetch, failed)) is not None:
+            fetched[sport_name] = contest
+    return fetched, idle, failed
+
+
+def _contest_row(picked: tuple | None, contest_db: ContestDatabase) -> ContestRow | None:
+    """The full row of a contest the DB picked (its tuple leads with the contest ID), if it is still there."""
+    return contest_db.get_contest_by_id(int(picked[0])) if picked else None
+
+
+def select_live_contests(
+    contest_db: ContestDatabase, sport_names: list[str], choices: Mapping[str, SportType], fetch: Fetch
+) -> dict[str, FetchedContest]:
+    """Fetch each sport's live contest; the database decides which are live.
+
+    A sport with no live contest (or unavailable/unparseable standings) is skipped (an unexpected
+    error is logged and skipped too), so one bad sport degrades that sport only. Idle sports are the
+    normal case, so they are reported in one summary line (and one DEBUG line naming them) rather
+    than logged individually.
+    """
+    fetched, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch)
+    _log_contest_selection(fetched, idle, failed, requested=len(sport_names))
+    return fetched
+
+
+def _recently_completed_contests(
+    contest_db: ContestDatabase,
+    idle: list[str],
+    choices: Mapping[str, SportType],
+    now: datetime.datetime | None,
+    fetch: Fetch,
+    failed: list[str],
+) -> dict[str, FetchedContest]:
+    """Fetch each idle sport's primary contest completed inside the completion window."""
+    now = now or datetime.datetime.now(datetime.UTC)
+    filled: dict[str, FetchedContest] = {}
+    for sport_name in idle:
+        sport = choices[sport_name]
+        picked = contest_db.get_recently_completed_contest(
+            sport.name, sport.sheet_min_entry_fee, sport.keyword, now=now
+        )
+        row = _contest_row(picked, contest_db)
+        if row is not None and (contest := _fetch_or_skip(sport_name, sport, row, fetch, failed)) is not None:
+            filled[sport_name] = contest
+    if filled:
+        logger.info("contest_selection completed_in_window=%s", ",".join(filled))
+    return filled
+
+
+def build_live_snapshot(
+    sport_names: list[str],
+    *,
+    standings_limit: int = DEFAULT_STANDINGS_LIMIT,
+    producer_commit: str | None = None,
+    processor: SportProcessor | None = None,
+    contest_db: ContestDatabase | None = None,
+    now: datetime.datetime | None = None,
+    open_sources: SourcesOpener | None = None,
+    dk: FeedDkPort | None = None,
+) -> dict[str, Any] | None:
+    """Fetch each sport's contest once and build a multi-sport snapshot envelope from it.
+
+    Returns ``None`` when no contest was selected. A sport with no live contest is filled from its
+    primary ``COMPLETED`` contest still inside the completion window (ADR-0015); a live contest in
+    the same sport always wins. ``now`` (tz-aware) exists for testing. ``open_sources`` replaces the
+    production sources the build reads through (the replay test).
+
+    The writer (``processor``) runs for a live sport after that sport's section is built, so the sheet
+    cannot keep a sport out of the snapshot; a completed fill is neither written nor announced.
+    ``dk`` replaces only the DraftKings client, in the default sources (``--record-dk`` passes its recorder).
+    """
+    choices = get_sport_choices()
+    contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
+    processor = processor if processor is not None else build_default_processor(contest_db=contest_db)
+    open_sources = open_sources or partial(production_sources_with_live_golf, dk)
+    with open_sources() as sources:
+
+        def fetch(sport: SportType, row: ContestRow) -> FetchedContest:
+            return fetch_contest(
+                sport, row, dk=sources.dk, salary_dir=sources.salary_dir, now=sources.now(), vips=sources.vips
+            )
+
+        live, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch)
+        _log_contest_selection(live, idle, failed, requested=len(sport_names))
+        completed = _recently_completed_contests(contest_db, idle, choices, now, fetch, failed)
+        fetched = {**live, **completed}
+        if not fetched:
+            return None
+
+        def collect(*, sport: str, contest_id: int | None, standings_limit: int) -> SourceBundle:
+            return collect_snapshot(
+                sport=sport,
+                contest_id=contest_id,
+                standings_limit=standings_limit,
+                sources=sources,
+                fetched=fetched[sport],
+            )
+
+        def write_live(sport_name: str) -> None:
+            if sport_name in live:
+                processor.write(choices[sport_name], live[sport_name])
+
+        return build_snapshot_v3_envelope(
+            {name: int(contest.contest.dk_id) for name, contest in fetched.items()},
+            standings_limit=standings_limit,
+            producer_commit=producer_commit,
+            collector=collect,
+            after_section=write_live,
+        )

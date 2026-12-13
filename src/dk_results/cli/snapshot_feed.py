@@ -25,10 +25,10 @@ from typing import Any
 from dfs_common import contests, state
 from dfs_common.discord import WebhookSender
 
-from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings.cookies import CookieStore
+from dk_results.feed.live_selection import FeedDkPort, build_live_snapshot
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
 from dk_results.feed.r2 import R2ObjectStore

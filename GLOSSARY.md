@@ -78,6 +78,10 @@ A group of lobby contests sharing a calendar date and the same displayed local s
 **ContestStandings**:
 The data structure produced by parsing a DraftKings contest's salary and standings CSVs. Owns players, users, VIP list, cash line, and non-cashing stats. Contest metadata (`contest_id`, `name`) stays with callers. Module: `domain/contest_standings.py`.
 
+**FetchedContest**:
+One contest's DraftKings data, downloaded and parsed once per run: its `ContestRow`, the `ContestStandings` (with its slot listings) and its VIP lineups. The snapshot collector and the sheet writer both read it, so a feed run fetches each sport once. Chosen by the caller, built by `fetch_contest(sport, contest)`, which never queries the contest DB. Module: `contest_fetch.py`.
+_Avoid_: calling it the processor's or the collector's result; it belongs to neither.
+
 **Remaining salary**:
 The salary cap minus the salaries of a lineup's revealed players. DraftKings reveals a player when their game starts, so mid-slate this is the unspent budget *plus* the salary of players who haven't started yet (mostly the latter); once every game has started it is exactly the unspent budget. Part of the `User` domain state.
 _Avoid_: reading it as unspent money mid-slate, or as all salary still to play (in-progress players are already subtracted); **Average salary remaining** (a contest-level figure over unfinished slots).

@@ -14,26 +14,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from dk_results.contest_fetch import ContestFetchPort
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
-from dk_results.vip_lineups import DkHttpPort
 
 
-class SnapshotDkPort(DkHttpPort, Protocol):
-    """DraftKings reads the collector makes, plus the VIP lineup fetch surface of ``DkHttpPort``."""
+class SnapshotDkPort(ContestFetchPort, Protocol):
+    """DraftKings reads the collector makes, plus what ``fetch_contest`` reads when the collector fetches itself."""
 
     def get_contest_detail(self, dk_id: int, /) -> dict[str, Any]: ...
     def get_draftables(self, draft_group: int, /) -> dict[str, Any]: ...
-    def download_salary_csv(self, sport: str, draft_group: int, filename: str, /) -> None: ...
-    def download_contest_rows(
-        self,
-        contest_id: int,
-        /,
-        *,
-        timeout: int = 30,
-        cookies_dump_file: str | None = None,
-        contest_dir: str | None = None,
-    ) -> list[list[str]] | None: ...
 
 
 class SnapshotContestDbPort(Protocol):

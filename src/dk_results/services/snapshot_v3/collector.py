@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import csv
 import datetime
 import logging
 import sqlite3
@@ -10,17 +9,14 @@ from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from dfs_common import state
 
-from dk_results.domain.contest_standings import ContestStandings, parse_contest_standings
+from dk_results.contest_fetch import SALARY_DIR, FetchedContest, fetch_contest
 from dk_results.domain.draftables import Draftables
-from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings as Draftkings
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
-from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
@@ -32,15 +28,11 @@ from dk_results.services.snapshot_v3.contest_selection import (
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
 from dk_results.services.snapshot_v3.source_bundle import assemble_source_bundle
-from dk_results.vip_lineups import VipLineup, build_vip_entries, fetch_vip_lineups, load_vips
+from dk_results.vip_lineups import load_vips
 
 __all__ = ["collect_snapshot", "production_sources"]
 
 logger = logging.getLogger(__name__)
-
-CONTEST_DIR = str(repo_file("contests"))
-SALARY_DIR = str(repo_file("salary"))
-COOKIES_FILE = str(repo_file("pickled_cookies_works.txt"))
 
 
 def _sport_choices() -> dict[str, type[Sport]]:
@@ -95,8 +87,9 @@ def _select_contest(
     contest_db: SnapshotContestDbPort | None,
     contest_id: int | None,
     dk: SnapshotDkPort,
+    fetched: FetchedContest | None,
 ) -> ResolvedContest:
-    """Resolve which contest to snapshot: a full ContestRow from the DB, else from its DraftKings detail."""
+    """Resolve which contest to snapshot: the fetched one, else a full ContestRow from the DB, else its DK detail."""
     candidates: list[LiveContestCandidate] = []
     if contest_db is not None:
         candidates = contest_db.get_live_contest_candidates(
@@ -104,6 +97,13 @@ def _select_contest(
             entry_fee=sport_cls.sheet_min_entry_fee,
             keyword=sport_cls.keyword,
             limit=CANDIDATE_LIMIT,
+        )
+
+    if fetched is not None:
+        return ResolvedContest(
+            mode="explicit_id" if contest_id is not None else "primary_live",
+            candidates=candidates,
+            contest=fetched.contest,
         )
 
     mode, selected = _resolve_selected_contest(
@@ -173,95 +173,37 @@ def production_sources(
             contest_db.close()
 
 
-def _download_standings_rows(dk: SnapshotDkPort, dk_id: Any) -> list[list[str]]:
-    standings_rows = dk.download_contest_rows(
-        int(dk_id),
-        timeout=30,
-        cookies_dump_file=COOKIES_FILE,
-        contest_dir=CONTEST_DIR,
-    )
-    if not standings_rows:
-        raise RuntimeError(f"Contest standings unavailable for contest_id={dk_id}")
-    return standings_rows
-
-
-def _fetch_vip_lineups_for_contest(
-    dk: SnapshotDkPort,
-    dk_id: Any,
-    draft_group: Any,
-    vips: list[str],
-    vip_entries: dict[str, dict[str, Any]],
-    slot_listings: SlotListings,
-) -> list[VipLineup]:
-    """Fetch the VIP lineups; none without a draft group."""
-    if not draft_group:
-        return []
-    return fetch_vip_lineups(
-        int(dk_id),
-        int(draft_group),
-        dk,
-        vips=vips,
-        vip_entries=vip_entries,
-        slot_listings=slot_listings,
-    )
-
-
-def _parse_contest_standings(
-    *,
-    sport_cls: type[Sport],
-    salary_path: str,
-    standings_rows: list[list[str]],
-    positions_paid: Any,
-    vips: list[str],
-) -> ContestStandings:
-    with open(salary_path, newline="", encoding="utf-8") as salary_file:
-        salary_rows = list(csv.reader(salary_file))
-    return parse_contest_standings(sport_cls, salary_rows, standings_rows, positions_paid=positions_paid, vips=vips)
-
-
 def _collect_from_sources(
     *,
     sport: str,
     contest_id: int | None,
     standings_limit: int,
     sources: SnapshotSources,
+    fetched: FetchedContest | None,
 ) -> SourceBundle:
     sport_cls = _sport_choices()[sport.upper()]
     dk = sources.dk
-    resolved = _select_contest(sport_cls=sport_cls, contest_db=sources.contest_db, contest_id=contest_id, dk=dk)
-    dk_id = resolved.contest.dk_id
-    draft_group = resolved.contest.draft_group
-    logger.info("selected contest id=%s mode=%s", dk_id, resolved.mode)
-
-    now_et = sources.now().astimezone(ZoneInfo("America/New_York"))
-    salary_path = str(sources.salary_dir / f"DKSalaries_{sport_cls.name}_{now_et:%A}.csv")
-    if draft_group:
-        dk.download_salary_csv(sport_cls.name, draft_group, salary_path)
-    matchups = _fetch_matchups(dk, draft_group)
-
-    standings_rows = _download_standings_rows(dk, dk_id)
-    leaderboard_payout_by_entry = _fetch_leaderboard_payouts(dk, dk_id)
-
-    results = _parse_contest_standings(
-        sport_cls=sport_cls,
-        salary_path=salary_path,
-        standings_rows=standings_rows,
-        positions_paid=resolved.contest.positions_paid,
-        vips=list(sources.vips),
+    resolved = _select_contest(
+        sport_cls=sport_cls, contest_db=sources.contest_db, contest_id=contest_id, dk=dk, fetched=fetched
     )
-
-    vip_entries = build_vip_entries(results.vip_list)
-    vip_lineups = _fetch_vip_lineups_for_contest(
-        dk, dk_id, draft_group, list(sources.vips), vip_entries, results.slot_listings
-    )
+    if fetched is None:
+        fetched = fetch_contest(
+            sport_cls,
+            resolved.contest,
+            dk=dk,
+            salary_dir=sources.salary_dir,
+            now=sources.now(),
+            vips=sources.vips,
+        )
+    logger.info("selected contest id=%s mode=%s", fetched.contest.dk_id, resolved.mode)
 
     return assemble_source_bundle(
         sport_cls=sport_cls,
         resolved=resolved,
-        results=results,
-        vip_lineups=vip_lineups,
-        matchups=matchups,
-        leaderboard_payout_by_entry=leaderboard_payout_by_entry,
+        results=fetched.standings,
+        vip_lineups=fetched.vip_lineups,
+        matchups=_fetch_matchups(dk, fetched.contest.draft_group),
+        leaderboard_payout_by_entry=_fetch_leaderboard_payouts(dk, fetched.contest.dk_id),
         standings_limit=standings_limit,
         live_golf=sources.live_golf,
     )
@@ -273,14 +215,17 @@ def collect_snapshot(
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     sources: SnapshotSources | None = None,
+    fetched: FetchedContest | None = None,
 ) -> SourceBundle:
     """Collect one contest's ``SourceBundle`` from ``sources``.
 
-    None builds today's production sources, which have no Live golf.
+    None builds today's production sources, which have no Live golf. ``fetched`` is the contest's
+    already fetched standings, salary file and VIP lineups: the collector then downloads none of them
+    and builds on that contest. Without it the collector fetches the contest itself.
     """
     with ExitStack() as stack:
         if sources is None:
             sources = stack.enter_context(production_sources())
         return _collect_from_sources(
-            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources
+            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources, fetched=fetched
         )

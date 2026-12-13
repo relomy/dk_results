@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.domain.contest import Contest
+from dk_results.feed.live_selection import FeedDkPort, build_live_snapshot
 from dk_results.feed.record_run import RunInputs, contest_rows_for, record_live_snapshot
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json

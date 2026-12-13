@@ -23,8 +23,8 @@ class ReplayDraftKings:
     """Serves ``DkPort`` and ``SnapshotDkPort`` calls from a recording; any call it lacks fails loudly.
 
     Every call with the same match key gets that key's LAST recorded response, however often it is
-    made and in whatever order. Today a feed run fetches each sport twice (the processor for the sheet,
-    then the collector for the snapshot) and the snapshot is built from the second, last fetch; after
+    made and in whatever order. A feed run once fetched each sport twice (the processor for the sheet,
+    then the collector for the snapshot) and built the snapshot from the second, last fetch; since
     relomy/dk_results#398 there is one fetch. Serving the last response replays the payload's own data
     either way, so the replay does not depend on how many times, or in what order, the build calls.
     """

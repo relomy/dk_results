@@ -47,6 +47,10 @@ def production_sources_with_live_golf(dk: SnapshotDkPort | None = None) -> Abstr
     return production_sources(dk=dk, live_golf=production_live_golf())
 
 
+def _ignore_section(_sport_name: str) -> None:
+    """The default ``after_section``: nothing follows a section."""
+
+
 def build_snapshot_v3_envelope(
     selected_contests: dict[str, int | None],
     *,
@@ -55,8 +59,12 @@ def build_snapshot_v3_envelope(
     producer_commit: str | None = None,
     collector: Callable[..., SourceBundle] | None = None,
     open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = production_sources_with_live_golf,
+    after_section: Callable[[str], None] = _ignore_section,
 ) -> dict[str, Any]:
     """Build and validate the envelope for ``selected_contests``.
+
+    ``after_section`` is called with each sport's name once that sport's section is built, so work
+    that must follow it (the sheet writer) cannot hold the section back.
 
     Without a ``collector``, the build opens its sources once through ``open_sources``, so every golf
     payload shares one DataGolf fetch. A ``collector`` replaces collection, and ``open_sources`` is unused.
@@ -76,6 +84,7 @@ def build_snapshot_v3_envelope(
                 standings_limit=standings_limit,
             )
             sports[sport_name.lower()] = build_sport_payload(bundle, resolved_generated_at)
+            after_section(sport_name)
 
     envelope = {
         "schema_version": SCHEMA_VERSION,
