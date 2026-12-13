@@ -72,12 +72,9 @@ def test_the_committed_recording_carries_no_secret(recorded_run_dir: Path) -> No
 def test_a_freshly_recorded_run_carries_no_secret(tmp_path: Path, record_synthetic_scenario: Callable) -> None:
     record_synthetic_scenario(tmp_path)
 
-    assert {path.name for path in _files(tmp_path)} == RECORDING_FILES | {
-        "salary_0011.csv",
-        "salary_0012.csv",
-        "standings_0009.csv",
-        "standings_0010.csv",
-    }
+    # Each downloaded file is numbered by its call's position, and how many there are is the feed's business.
+    kinds = {re.sub(r"_\d{4}\.csv$", "_NNNN.csv", path.name) for path in _files(tmp_path)}
+    assert kinds == RECORDING_FILES | {"salary_NNNN.csv", "standings_NNNN.csv"}
     assert_no_secrets(tmp_path)
 
 

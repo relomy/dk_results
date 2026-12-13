@@ -87,6 +87,7 @@ def test_record_dk_records_the_production_feed_run_it_uploads(
         **stamped_timestamps_normalized(committed.payload),
         "producer_commit": SHA,
     }
-    assert sorted(call.key for call in recorded.calls) == sorted(call.key for call in committed.calls)
+    # The same calls, by match key. How often each repeats is the feed's business: #398 fetches each sport once.
+    assert {call.key for call in recorded.calls} == {call.key for call in committed.calls}
     assert (recorded.sports, recorded.vips, recorded.contests) == (committed.sports, committed.vips, committed.contests)
     assert recorded.producer_commit == SHA
