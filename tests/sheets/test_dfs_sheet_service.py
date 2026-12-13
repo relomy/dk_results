@@ -9,7 +9,7 @@ from dfs_common.sheets import NumberFormat, SheetClient
 
 from dk_results.domain.dfs_sheet_domain import CellFormat
 from dk_results.sheets.dfs_sheet_service import DfsSheetService
-from dk_results.sheets.sheets_service import build_dfs_sheet_service
+from dk_results.sheets.sheets_service import build_dfs_sheet_service, fetch_sheet_gids
 
 
 class RecordingClient(SheetClient):
@@ -68,11 +68,13 @@ class FakeSession:
     def __init__(self, values_by_range=None, sheets_metadata=None):
         self.values_by_range = values_by_range or {}
         self.sheets_metadata = sheets_metadata or []
+        self.calls = []
         self.updated = []
         self.cleared = []
         self.gets = []
 
     def request(self, method, url, params=None, json=None, timeout=None):
+        self.calls.append((method, url, params, json))
         _, is_values, encoded_range = url.partition("/values/")
         if is_values:
             return FakeResponse(self._values(method, encoded_range, json))
@@ -359,3 +361,22 @@ def test_build_dfs_sheet_service_uses_injected_session():
     sheet.write_column("A", [["X"]])
 
     assert session.updated[0][0] == "NBA!A2:A"
+
+
+def test_fetch_sheet_gids_maps_titles_to_ids_with_one_masked_metadata_request():
+    session = FakeSession(
+        sheets_metadata=[
+            {"properties": {"title": "NBA", "sheetId": 7}},
+            {"properties": {"title": "MLB", "sheetId": 0}},
+        ]
+    )
+
+    assert fetch_sheet_gids("sheet-id", session=session) == {"NBA": 7, "MLB": 0}
+    assert session.calls == [
+        (
+            "GET",
+            "https://sheets.googleapis.com/v4/spreadsheets/sheet-id",
+            {"fields": "sheets.properties(sheetId,title,gridProperties(rowCount,columnCount))"},
+            None,
+        )
+    ]

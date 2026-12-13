@@ -39,8 +39,8 @@ def _make_sheet_client(
     )
 
 
-def fetch_sheet_gids(spreadsheet_id: str | None = None) -> dict[str, int]:
-    client = _make_sheet_client(spreadsheet_id=spreadsheet_id)
+def fetch_sheet_gids(spreadsheet_id: str | None = None, *, session: Any | None = None) -> dict[str, int]:
+    client = _make_sheet_client(spreadsheet_id=spreadsheet_id, session=session)
     return client.get_sheet_gids()
 
 
