@@ -73,7 +73,8 @@ def test_positions_paid_stored_as_text_is_a_count(make_sources, make_contest_db,
 
 @pytest.mark.parametrize(
     ("stored", "cents"),
-    [(19.99, 1999), ("$1,000", 100000), (" 2.5 ", 250), ("", None), ("free", None), ("nan", None), (True, None)],
+    [(19.99, 1999), ("$1,000", 100000), (" 2.5 ", 250), ("", None), ("free", None), ("nan", None), (True, None)]
+    + [(bad, None) for bad in ("inf", "-inf", "Infinity", "1e999", float("nan"), float("inf"), float("-inf"), 10**400)],
 )
 def test_contest_money_is_published_in_whole_cents(make_sources, make_contest_db, make_dk, stored, cents) -> None:
     row = replace(_ROW, entry_fee=stored, prize_pool=stored)
