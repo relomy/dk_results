@@ -30,11 +30,10 @@ from dk_results.services.snapshot_v3.contest_selection import (
 )
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotContestDbPort, SnapshotDkPort, SnapshotSources
-from dk_results.services.snapshot_v3.source_bundle import FieldRemaining, assemble_source_bundle
+from dk_results.services.snapshot_v3.source_bundle import assemble_source_bundle
 from dk_results.vip_lineups import VipLineup, build_vip_entries, fetch_vip_lineups, load_vips
 
-# FieldRemaining is imported from source_bundle and re-exported: the public name from the original path.
-__all__ = ["FieldRemaining", "collect_snapshot", "production_sources"]
+__all__ = ["collect_snapshot", "production_sources"]
 
 logger = logging.getLogger(__name__)
 
