@@ -19,7 +19,10 @@ def feed_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         calls.append(kwargs)
         return {"sports": {}}
 
-    monkeypatch.setattr(snapshot_feed, "load_and_apply_settings", lambda: None)
+    monkeypatch.setattr(
+        snapshot_feed, "load_and_apply_settings", lambda: SimpleNamespace(discord_notifications_enabled=False)
+    )
+    monkeypatch.setattr(snapshot_feed, "_alert_if_cookies_stale", lambda notifications_enabled: None)
     monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)
     monkeypatch.setattr(snapshot_feed, "build_live_snapshot", _build_live_snapshot)
     monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: object()))

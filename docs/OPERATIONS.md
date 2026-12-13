@@ -23,7 +23,7 @@ directory that holds both checkouts, and `YYYY-MM` is the current month.
 | `read_datagolf.py` | `<read_datagolf>` | every 20 min | `4-59/20` | `<desktop>/YYYY-MM_datagolf.log` |
 | `update_contests.py` | `<dk_results>` | every 10 min | `2-59/10` | `<desktop>/YYYY-MM_update_contests.log` |
 | `find_new_double_ups.py` | `<dk_results>` | every 10 min | `3-59/10` | `<desktop>/YYYY-MM_dubs.log` |
-| `refresh_cookies.py` | `<dk_results>` | every 20 min | `2,22,42` | `<dk_results>/logs/refresh_cookies.log` |
+| `refresh_cookies.py` | `<dk_results>` | every 20 min | `4,24,44` | `<dk_results>/logs/refresh_cookies.log` |
 
 `db_main.py` is commented out in the crontab and does not run.
 
@@ -40,19 +40,26 @@ What each job does:
   update and new double-up jobs in dk_results.
 - **`refresh_cookies.py`** exports the DraftKings cookies from Chromium with
   yt-dlp and atomically rewrites `dk_auth_cookies.pkl`. It exits non-zero and
-  logs on failure. The feed and the other cron jobs only read the pickle and
-  never run yt-dlp. A pickle older than 2 hours logs a WARNING and is still
-  used. The feed also sends one Discord message per day saying the cookies have
-  not refreshed. With no pickle, DraftKings calls fail with an error naming
-  `refresh_cookies.py`. Crontab line, niced so it stays out of the way of NBA
-  Sheet's Chromium:
+  logs on failure. It is the only job that runs yt-dlp: every other script,
+  cron or manual, only reads the pickle. A pickle older than 2 hours logs a
+  WARNING and is still used. With no pickle, DraftKings calls fail with an
+  error naming `refresh_cookies.py`. The feed also sends one Discord message
+  per day (Eastern) when the pickle is older than 2 hours or missing, unless
+  `DISCORD_NOTIFICATIONS_ENABLED` is false. Crontab line, niced so it stays out
+  of the way of NBA Sheet's Chromium:
 
   ```cron
-  2,22,42 * * * * nice -n 19 ionice -c3 <uv run> refresh_cookies.py >> logs/refresh_cookies.log 2>&1
+  4,24,44 * * * * export DISPLAY=:0 && cd <dk_results> && nice -n 19 ionice -c3 .venv/bin/python refresh_cookies.py >> logs/refresh_cookies.log 2>&1
   ```
 
-  Use the same `DISPLAY=:0`, `cd <dk_results>` and interpreter prefix as the
-  other entries.
+  Minutes `4,24,44` miss the feed's runs (`1-59/5`: minutes 1, 6, 11, …) and
+  `update_contests.py` (`2-59/10`), so the export (about 30 s on the Pi) does
+  not start alongside them. They share `read_datagolf.py`'s minutes
+  (`4-59/20`); that job does not use DraftKings cookies.
+
+  **A fresh machine, or a dev machine, has no pickle.** Run
+  `.venv/bin/python refresh_cookies.py` once in the checkout before any other
+  script that talks to DraftKings.
 
 ### Recording a feed run (`--record-dk`)
 

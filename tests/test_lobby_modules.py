@@ -41,12 +41,11 @@ def test_import_find_new_double_ups_has_no_runtime_side_effects(monkeypatch):
     class FakeCookiesModule(types.ModuleType):
         def __init__(self):
             super().__init__("dk_results.draftkings.cookies")
-            self.get_dk_cookies = self._get_dk_cookies
+            self.CookieStore = self._cookie_store
 
         @staticmethod
-        def _get_dk_cookies(*_args, **_kwargs):
+        def _cookie_store(*_args, **_kwargs):
             calls["cookies"] += 1
-            return ({}, {})
 
     class FakeContestDatabase:
         def __init__(self, *_args, **_kwargs):

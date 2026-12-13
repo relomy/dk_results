@@ -1,42 +1,39 @@
 """Export DraftKings browser cookies and atomically rewrite the cookie pickle.
 
-Run from cron, outside the snapshot feed:
+Run from cron, outside the snapshot feed (docs/OPERATIONS.md):
 
-    uv run python refresh_cookies.py
+    .venv/bin/python refresh_cookies.py
+
+This is the only path that runs yt-dlp; every other DraftKings caller only
+reads the pickle (CookieStore.load).
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from typing import Any
 
 from dk_results.config import load_and_apply_settings
-from dk_results.draftkings.cookies import PICKLE_FILE, get_browser_cookies, write_cookies_pickle_atomic
+from dk_results.draftkings.cookies import CookieStore
 from dk_results.logging import configure_logging
 
 logger = logging.getLogger(__name__)
 
 
-def refresh(
-    export: Callable[[], list[dict[str, Any]]] = get_browser_cookies,
-    write: Callable[[list[dict[str, Any]]], None] = write_cookies_pickle_atomic,
-) -> int:
+def refresh(store: CookieStore) -> int:
     """Export and persist cookies; return a process exit code."""
     try:
-        cookies = export()
-        write(cookies)
+        cookies = store.export_and_save()
     except Exception:
-        logger.exception("Failed to refresh DraftKings cookies")
+        logger.exception("Failed to refresh DraftKings cookies into %s", store.path)
         return 1
-    logger.info("Refreshed %d DraftKings cookies into %s", len(cookies), PICKLE_FILE)
+    logger.info("Refreshed %d DraftKings cookies into %s", len(cookies), store.path)
     return 0
 
 
 def main() -> int:
     load_and_apply_settings()
     configure_logging()
-    return refresh()
+    return refresh(CookieStore())
 
 
 if __name__ == "__main__":

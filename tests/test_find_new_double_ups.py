@@ -262,10 +262,7 @@ def test_parse_args_parses_sport_and_quiet(monkeypatch):
 
 
 def test_main_executes_with_fakes(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        "dk_results.draftkings.cookies.get_dk_cookies",
-        lambda *_a, **_k: ({}, RequestsCookieJar()),
-    )
+    monkeypatch.setattr("dk_results.cli.find_new_double_ups._load_lobby_cookies", RequestsCookieJar)
 
     class FakeDB:
         def __init__(self, *_a, **_k):
@@ -301,10 +298,7 @@ def test_main_executes_with_fakes(monkeypatch, tmp_path):
 
 
 def test_main_with_webhook_and_quiet(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        "dk_results.draftkings.cookies.get_dk_cookies",
-        lambda *_a, **_k: ({}, RequestsCookieJar()),
-    )
+    monkeypatch.setattr("dk_results.cli.find_new_double_ups._load_lobby_cookies", RequestsCookieJar)
 
     class FakeDB:
         def __init__(self, *_a, **_k):
@@ -340,10 +334,7 @@ def test_main_with_webhook_and_quiet(monkeypatch, tmp_path):
 
 
 def test_main_resolves_db_path_once(monkeypatch):
-    monkeypatch.setattr(
-        "dk_results.draftkings.cookies.get_dk_cookies",
-        lambda *_a, **_k: ({}, RequestsCookieJar()),
-    )
+    monkeypatch.setattr("dk_results.cli.find_new_double_ups._load_lobby_cookies", RequestsCookieJar)
 
     class FakeDB:
         def __init__(self, *_a, **_k):

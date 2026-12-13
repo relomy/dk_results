@@ -18,7 +18,6 @@ import logging
 import os
 import sqlite3
 import subprocess
-import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -29,6 +28,7 @@ from dfs_common.discord import WebhookSender
 from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
+from dk_results.draftkings.cookies import CookieStore
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
 from dk_results.feed.r2 import R2ObjectStore
@@ -99,8 +99,8 @@ def _build_snapshot(
     )
 
 
-def _alert_if_cookies_stale() -> None:
-    """Best-effort stale-cookie alert; never fails the feed."""
+def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
+    """Best-effort missing/stale-cookie alert; never fails the feed."""
     webhook = os.getenv("DISCORD_WEBHOOK")
     try:
         db_path = str(contests.init_schema(state.contests_db_path()))
@@ -109,7 +109,8 @@ def _alert_if_cookies_stale() -> None:
             alert_if_cookies_stale(
                 NotificationStore(conn),
                 WebhookSender(webhook) if webhook else None,
-                clock=time.time,
+                notifications_enabled=notifications_enabled,
+                cookies=CookieStore(),
             )
         finally:
             conn.close()
@@ -119,13 +120,13 @@ def _alert_if_cookies_stale() -> None:
 
 def main(argv: Sequence[str] | None = None, *, dk: FeedDkPort | None = None) -> int:
     """Build, publish and load one snapshot; ``dk`` replaces the real DraftKings client (tests)."""
-    load_and_apply_settings()
+    settings = load_and_apply_settings()
 
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     configure_logging(level_override="DEBUG" if args.verbose else None)
 
-    _alert_if_cookies_stale()
+    _alert_if_cookies_stale(settings.discord_notifications_enabled)
 
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 
