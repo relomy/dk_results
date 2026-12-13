@@ -19,13 +19,13 @@ bypass the check. For the limit and conditional file-splitting procedure, see
 
 ## py-standard
 
-The repo follows [py-standard](https://github.com/relomy/py-standard) v0.3.0.
+The repo follows [py-standard](https://github.com/relomy/py-standard) v0.3.1.
 `scripts/check-quality.sh` runs `py-standard-check` first.
 
 - The base families come first in `[tool.ruff.lint] extend-select`; never use
   `select`. The repo's own rules follow, under a comment saying so.
 - Local mode, after `uv sync --locked --all-groups`:
-  `uvx --from git+https://github.com/relomy/py-standard@v0.3.0 py-standard-check --local`.
+  `uvx --from git+https://github.com/relomy/py-standard@v0.3.1 py-standard-check --local`.
   Fix a mismatch with `uv sync`.
 - Upgrades are manual tag bumps: the base list, the ruff/ty/xenon pins,
   `uv.lock`, and the tag in the script and this doc, together.
