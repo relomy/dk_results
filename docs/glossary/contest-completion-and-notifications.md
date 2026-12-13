@@ -1,0 +1,35 @@
+# Contest completion & notifications
+
+Part of the [glossary](../../GLOSSARY.md); terms shared across areas live there.
+
+**CompletionProcessor**:
+The workflow that advances each tracked contest and announces its milestones (warning, live, completed, soft-finish), and owns when a milestone announcement is suppressed (ADR-0008). Module: `completion_processor/` (package).
+
+**Notification event**:
+The identity of a single announcement about a contest, used to keep announcing idempotent. One per milestone: starting-soon warning, live, completed, soft-finish.
+
+**NotificationStore**:
+Persistence that keeps a milestone from being announced twice, and caches VIP presence. Module: `persistence/notification_store.py`.
+_Avoid_: ContestDatabase (owns contest rows, not notifications).
+
+**Warning schedule**:
+The per-sport list of "minutes before start" at which a starting-soon warning fires, with a default.
+_Avoid_: cron interval (schedules the run itself, not the warning).
+
+**Soft-finish**:
+The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary.
+_Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
+
+**VipPresence**:
+The oracle answering whether *any* tracked VIP is entered in a contest, returning a presence verdict. Reads the persisted standings poll when it has a cash line (ADR-0018), else short-circuits an entrant-page scan at the first tracked VIP found. `present_vips` returns which configured names the last usable standings poll found. Module: `notifications/vip_presence.py`.
+
+**Presence verdict**:
+A VipPresence result: `present`, `absent`, `unknown`, or `unknown_capped`. `unknown_capped` is a distinct variant of `unknown`: the entrant-page cap was hit before a conclusive read (the field is too large to scan), not a transient failure. Which verdicts suppress an announcement differs by milestone; see ADR-0008.
+
+**ContestResultsPort**:
+The seam through which the completion workflow reads one contest's live DraftKings readouts (state, entrants, leaderboard) by `dk_id`.
+_Avoid_: Lobby feed (the anonymous per-sport listing of new contests); stored contest state (the `ContestRow` from `ContestDatabase.get_contest_by_id`).
+
+**Announcement**:
+The shared visual chrome (sport emoji, header line, bulleted detail lines, inline sheet link) every push notification, and the `!contests`/`!live` bot commands, render through. Module: `discord_announcements.py`. See ADR-0010.
+_Avoid_: Notification event (the dedup identity, not the message text).
