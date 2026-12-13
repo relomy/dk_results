@@ -128,38 +128,51 @@ The recording is scrubbed (secret-named keys dropped, webhook URLs, bearer token
 replaced). `scrubbed_fields` names each dropped field as `<method>: <path>`, and
 `tests/feed/test_dk_recording.py` fails if any other part of the recording carries a secret.
 
-The committed recording is synthetic: the NFL mid-slate golden scenario run through the recorder
-(the `record_synthetic_scenario` fixture in `tests/feed/conftest.py`). Regenerate it with:
+The committed recording is a real Pi run from 2026-12-13 15:16 ET: a live NFL slate, plus the NBA
+contest that had completed inside the selection window. The tests that exercise the recorder itself
+record the NFL mid-slate golden scenario instead (the `record_synthetic_scenario` fixture in
+`tests/feed/conftest.py`).
 
-```bash
-UPDATE_RECORDING=1 uv run pytest tests/feed/test_dk_recording.py -k reproducible
-```
-
-The test records the scenario twice and requires the same files. A regenerated `payload.json`
-differs only in the stamped timestamps above.
-
-To replace it with a real run, record on the Pi while 2-3 sports are live, in the dk_results
-checkout, the way the cron job runs the feed (`docs/OPERATIONS.md`):
+The repo is public, so the committed recording is anonymized: every DraftKings username, entry
+key and lineup id is a stand-in (`user0001`, `9000000001`, `8000000001`), and `test_dk_recording.py`
+fails on any other. That stops casual reading and search, not a determined lookup: the contest ids
+and scores are real, and DraftKings shows a contest's leaderboard to any logged-in user. To replace
+it, record on
+the Pi while 2-3 sports are live, in the dk_results checkout, the way the cron job runs the feed
+(`docs/OPERATIONS.md`):
 
 ```bash
 .venv/bin/python snapshot_feed.py --record-dk /tmp/dk_recording
 ```
 
 The cron job runs the feed every 5 minutes, at minute `1-59/5` (:01, :06, ...). Start this right
-after a cron tick, once that run has finished (`pgrep -f snapshot_feed.py` prints nothing), so it
-does not overlap the cron's run on either side. `--record-dk DIR` is the
-normal feed run (it uploads and writes sheets and Discord messages as usual) plus the recording.
-Then in a dev checkout:
+after a cron tick, once that run has finished (`pgrep -f "[p]ython snapshot_feed"` prints
+nothing; the brackets stop it matching its own shell), so it does not overlap the cron's run on
+either side. `--record-dk DIR` is the normal feed run (it uploads and writes sheets and Discord
+messages as usual) plus the recording. Copy `DIR` to the dev machine, outside the repo, then in a
+dev checkout:
 
 ```bash
-rm -rf tests/feed/recorded_run && cp -r /tmp/dk_recording tests/feed/recorded_run
+rm -rf tests/feed/recorded_run
+uv run python scripts/prepare-recording.py /path/to/dk_recording tests/feed/recorded_run 2026-12-10
 uv run pytest tests/feed
 ```
 
-and commit `tests/feed/recorded_run/`. Live golf is not recorded (DataGolf is not a DraftKings
-call), so record while golf is idle or not requested (`-s` the other sports), or the replay lacks
-its `live_golf` fields. The contest DB's live selection compares `start_date` with the
-machine's clock at query time, so a recorded contest must have started in the past (always true).
+and commit `tests/feed/recorded_run/`. The script:
+
+- swaps every username, entry key, lineup id and DraftKings user id for a stand-in, keeping the
+  originals' sort order (the feed breaks rank ties by username, then entry key), and fails if an
+  original survives;
+- drops the contest rows that had not started when the run was recorded: the DB's live query
+  compares `start_date` with the wall clock, so such a row would go live in a later replay
+  (`test_dk_recording.py` fails on one);
+- prunes `contests.json` to the rows still open or starting on or after its last argument: set it
+  a few days before the recording, so the selection window's completed contests stay;
+- trims each `get_draftables` draftable to the fields `Draftables.from_payload` parses (about 3 MB
+  the feed ignores). If that model starts parsing a new field, record again.
+
+Live golf is not recorded (DataGolf is not a DraftKings call), so record while golf is idle or not
+requested (`-s` the other sports), or the replay lacks its `live_golf` fields.
 
 ## dfs-common is a git dependency
 

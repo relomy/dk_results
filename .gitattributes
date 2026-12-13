@@ -45,5 +45,6 @@ src/dk_results/persistence/contestdatabase.py token-budget=6347
 src/dk_results/sport_processor.py token-budget=5355
 tests/persistence/test_contestdatabase.py token-budget=5997
 
-# The recorded feed run the replay test pins (tests/feed/recorded_run/); written by the recorder, not by hand.
+# The recorded feed run the replay test pins (tests/feed/recorded_run/); written by the recorder and
+# scripts/prepare-recording.py, not by hand.
 tests/feed/recorded_run/*   linguist-generated

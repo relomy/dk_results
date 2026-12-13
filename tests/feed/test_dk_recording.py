@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import csv
 import datetime
+import io
 import json
-import os
 import re
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -25,7 +27,6 @@ from dk_results.feed.dk_recording import (
     write_recording,
 )
 
-REGENERATE_ENV = "UPDATE_RECORDING"
 FORBIDDEN_TEXT = (
     re.compile(r"discord(?:app)?\.com/api/webhooks", re.IGNORECASE),
     re.compile(r"/webhooks?/", re.IGNORECASE),
@@ -80,18 +81,71 @@ def test_a_freshly_recorded_run_carries_no_secret(tmp_path: Path, record_synthet
     assert_no_secrets(tmp_path)
 
 
+def test_the_committed_recording_identifies_no_real_draftkings_user(recorded_run_dir: Path) -> None:
+    """Every username, entry key and lineup id is a ``scripts/prepare-recording.py`` stand-in: the repo is public."""
+    found = _recorded_identities(recorded_run_dir)
+    stand_in = {"names": r"user\d{4}(?: \(\d+/\d+\))?", "entry keys": r"9\d{9}", "lineups": r"8\d{9}"}
+
+    real = {kind: sorted(v for v in values if not re.fullmatch(stand_in[kind], v)) for kind, values in found.items()}
+
+    assert real == {"names": [], "entry keys": [], "lineups": []}
+    firsts = ("user0001" in found["names"], "9000000001" in found["entry keys"], "8000000001" in found["lineups"])
+    assert firsts == (True, True, True)
+
+
+def _recorded_identities(directory: Path) -> dict[str, set[str]]:
+    """Every username, entry key and lineup id in a recording dir, wherever the recorder or feed puts one."""
+    meta = _meta(directory)
+    sources = [meta["calls"], json.loads((directory / "payload.json").read_text(encoding="utf-8"))]
+    entry_args = [call["args"][1] for call in meta["calls"] if call["method"] == "get_entry"]
+    found = {
+        "names": {*meta["vips"], *_field_values(sources, {"userName", "userNameOpponent", "username", "display_name"})},
+        "entry keys": {*entry_args, *_field_values(sources, {"entryKey", "entry_key", "vip_entry_key", "entry_keys"})},
+        "lineups": {str(value) for value in _field_values(sources, {"lineupId", "rosterKey"})},
+    }
+    for path in directory.glob("standings_*.csv"):
+        for row in list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))[1:]:
+            found["entry keys"].update(row[1:2])  # EntryId
+            found["names"].update(row[2:3])  # EntryName
+    found["lineups"].discard("-1")  # DraftKings' lineupId for a hidden lineup
+    for values in found.values():
+        values.difference_update({"", None})
+    return found
+
+
+def test_every_committed_contest_had_started_when_the_run_was_recorded(recorded_run_dir: Path) -> None:
+    """The DB's live query compares ``start_date`` (Eastern) with the wall clock, not the recording's.
+
+    A row that had not started yet would go live in a later replay and ask for calls never recorded.
+    """
+    recording = read_recording(recorded_run_dir)
+    started_by = recording.clock.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M:%S")
+
+    assert [row["dk_id"] for row in recording.contests if row["start_date"] > started_by] == []
+
+
+def _field_values(node: Any, fields: set[str], found: list[Any] | None = None) -> list[Any]:
+    """Every value held under one of ``fields`` anywhere in ``node``; a list value is flattened."""
+    found = [] if found is None else found
+    if isinstance(node, list):
+        for value in node:
+            _field_values(value, fields, found)
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key in fields:
+                found.extend(value if isinstance(value, list) else [value])
+            else:
+                _field_values(value, fields, found)
+    return found
+
+
 def test_the_synthetic_recording_is_reproducible(
-    tmp_path: Path,
-    record_synthetic_scenario: Callable,
-    recorded_run_dir: Path,
-    stamped_timestamps_normalized: Callable,
+    tmp_path: Path, record_synthetic_scenario: Callable, stamped_timestamps_normalized: Callable
 ) -> None:
-    """Recording the scenario twice gives the same files. ``UPDATE_RECORDING=1`` also writes it as the committed one."""
+    """Recording the NFL mid-slate scenario twice gives the same files."""
     first, second = tmp_path / "first", tmp_path / "second"
     record_synthetic_scenario(first)
     record_synthetic_scenario(second)
-    if os.environ.get(REGENERATE_ENV) == "1":
-        record_synthetic_scenario(recorded_run_dir)
 
     assert [path.name for path in _files(first)] == [path.name for path in _files(second)]
     for path in _files(first):
