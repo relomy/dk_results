@@ -57,7 +57,7 @@ The single owner of the sport-specific rules for which draft groups a sport play
 A raw DraftKings draft group whose `DraftGroupTag` is exactly `Featured`.
 
 **DraftKings sport**:
-The sport DraftKings files a sport variant (a `Sport` class) under, from `Sport.get_draftkings_sport()`: `GOLF` for `GOLF`, `PGAWeekend` and `PGAShowdown`; `NFL` for `NFL`, `NFLShowdown` and `NFLAfternoon`. A variant that declares none is its own DraftKings sport (`MLB`). It rides every snapshot sport payload as `draftkings_sport`.
+The sport DraftKings files a sport variant (a `Sport` class) under, from `Sport.get_draftkings_sport()`: `GOLF` for `GOLF`, `PGAWeekend` and `PGAShowdown`; `NFL` for `NFL`, `NFLShowdown` and `NFLAfternoon`. A variant that declares no `draftkings_sport` is its own DraftKings sport (`MLB`). It rides every snapshot sport payload as `draftkings_sport`.
 _Avoid_: sport code, sport family.
 
 **Featured Showdown**:

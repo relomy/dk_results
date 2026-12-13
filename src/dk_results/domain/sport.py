@@ -19,8 +19,9 @@ class Sport:
     """Base class-level configuration for a DraftKings DFS sport variant.
 
     ``name`` is the canonical application-level variant identity (for example,
-    ``NFLShowdown``); ``draftkings_sport`` is its DraftKings sport, the
-    sport the lobby and API file it under (for example, ``NFL``). When the latter is omitted, the variant name is used.
+    ``NFLShowdown``); ``draftkings_sport`` is its DraftKings sport, the sport
+    the lobby and API file it under (for example, ``NFL``). When the latter is
+    omitted, the variant name is used.
     """
 
     draftkings_sport: str = ""
