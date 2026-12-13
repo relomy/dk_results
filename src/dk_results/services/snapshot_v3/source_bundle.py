@@ -146,6 +146,7 @@ def _assemble_source_bundle(
             "contest_id": dk_id,
             "name": contest.name,
             "sport": sport_cls.name.lower(),
+            "draftkings_sport": sport_cls.get_draftkings_sport(),
             "draft_group": draft_group,
             "start_time_utc": to_utc_iso(contest.start_date),
             "is_primary": True,

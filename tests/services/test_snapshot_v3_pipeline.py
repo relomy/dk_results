@@ -98,6 +98,7 @@ def _bundle_with_vip_lineup() -> dict:
             "contest_id": "188080404",
             "name": "NBA Single Entry $10 Double Up",
             "sport": "nba",
+            "draftkings_sport": "NBA",
             "contest_type": "classic",
             "start_time_utc": "2026-02-15T01:00:00Z",
             "state": "live",

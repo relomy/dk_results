@@ -166,14 +166,20 @@ change.
 The goldens in `contract/goldens/` carry the fixed placeholder
 `0123456789abcdef0123456789abcdef01234567`.
 
-## `sports.<name>.draftkings_sport`
+## `draftkings_sport`
 
-A required string on every sport payload: DraftKings' own sport code for the
-variant, from `Sport.get_draftkings_sport()`. `nflshowdown` and `nflafternoon`
-carry `"NFL"`, `nbashowdown` carries `"NBA"`, and `golf`, `pgaweekend` and
-`pgashowdown` carry `"GOLF"`. A sport without a separate code carries its own
-name (`"MLB"`). Consumers use it to group variants instead of keeping their own
-list of names. Adding it is non-breaking for the compatibility gate.
+| | |
+|---|---|
+| Type | string, required and never empty |
+| Location | every sport payload: `sports.<name>.draftkings_sport` |
+| Meaning | The **DraftKings sport** the payload's sport variant belongs to. |
+
+It comes from `Sport.get_draftkings_sport()` on the sport class, never from the
+payload's name: `golf`, `pgaweekend` and `pgashowdown` carry `"GOLF"`;
+`nflshowdown` and `nflafternoon` carry `"NFL"`; `nbashowdown` carries `"NBA"`. A
+variant with no separate code carries its own name (`"MLB"`). Consumers group
+variants by it instead of keeping their own list of names. Adding it is
+non-breaking for the compatibility gate.
 
 ## Per-metric reference
 

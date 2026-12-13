@@ -162,7 +162,17 @@ def test_format_sport_class_game_type_help_lists_constraints():
 def test_game_type_help_omits_the_showdown_with_no_single_game_type():
     help_text = dkcontests.format_sport_class_game_type_help(dkcontests.get_sport_class_choices())
 
-    assert "PGAShowdown:" not in help_text
+    assert help_text.splitlines()[1:] == [
+        "  GOLF: 6",
+        "  NBA: 70",
+        "  NBAShowdown: 81",
+        "  NFL: 1",
+        "  NFLAfternoon: 1",
+        "  NFLShowdown: 96",
+        "  PGAWeekend: 33",
+        "  SOC: 122",
+        "  SOCShowdown: 123",
+    ]
 
 
 def test_from_lobby_maps_readable_fields_and_flags():

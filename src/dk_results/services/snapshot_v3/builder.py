@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from dk_results.domain.sport import get_sport
 from dk_results.services.snapshot_v3.derive import bundle_has_game_status
 from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field
 
@@ -187,10 +186,11 @@ def _add_derived_metrics(contest: dict[str, Any], derived: dict[str, Any], gener
 
 
 def _draftkings_sport(raw_bundle: dict[str, Any]) -> str:
-    """The lobby sport code of the bundle's sport variant (``NFLShowdown`` -> ``NFL``)."""
-    name = str(raw_bundle.get("sport") or dict(raw_bundle.get("contest") or {}).get("sport") or "")
-    sport_cls = get_sport(name)
-    return sport_cls.get_draftkings_sport() if sport_cls else name.upper()
+    """The DraftKings sport the collector took from the sport class; never guessed here."""
+    value = dict(raw_bundle.get("contest") or {}).get("draftkings_sport")
+    if not isinstance(value, str) or not value:
+        raise ValueError("Raw bundle contest is missing a non-empty 'draftkings_sport'")
+    return value
 
 
 def build_sport_payload(raw_bundle: dict[str, Any], *, derived: dict[str, Any], generated_at: str) -> dict[str, Any]:

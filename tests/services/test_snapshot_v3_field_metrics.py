@@ -35,6 +35,7 @@ def _bundle(sport: str = "NBA", **ownership: Any) -> dict[str, Any]:
             "contest_id": "900",
             "name": f"{sport} Contest",
             "sport": sport.lower(),
+            "draftkings_sport": sport.upper(),
             "start_time_utc": "2026-10-04T00:00:00Z",
             "state": "live",
             "entry_fee": 10,

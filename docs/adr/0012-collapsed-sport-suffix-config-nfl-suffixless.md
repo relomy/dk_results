@@ -37,7 +37,7 @@ suffixless-or-pattern behavior is preserved exactly as
 suffix." A future `Sport` subclass can no longer reintroduce this class of
 leak by leaving `suffixes` unset to `()`.
 
-Deferred (settled by ADR-0022): the Golf cluster (`GolfSport`, `PGAMainSport`, `PGAWeekendSport`,
+Deferred: the Golf cluster (`GolfSport`, `PGAMainSport`, `PGAWeekendSport`,
 `PGAShowdownSport`, `WeekendGolfSport`) has the same shape of gap — none set
 `allow_suffixless_draft_groups`, so all were suffixless-open — but there was
 no live PGA slate to verify real suffix/`gameTypeId` combinations against
@@ -46,3 +46,7 @@ spec with live data. Also deferred: tracking `(Thu-Mon)`, `(Sun-Mon)`,
 `(Early Only)`, or `(Afternoon Turbo)` NFL contests under any sport —
 `NFLSport` rejects them outright and nothing else claims them; that is
 intentional for now, not an oversight.
+
+## Update: golf cluster settled (2026-12-13, issue #373)
+
+The deferred golf note above is settled by ADR-0022: one `Sport` class per golf contest kind (`GOLF`, `PGAWeekend`, `PGAShowdown`), each with a real suffix filter. `PGAMain` and `WeekendGolf` are deleted.

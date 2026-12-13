@@ -27,8 +27,8 @@ removed.
 A sport is optimized only once its `positions` layout is confirmed against a real
 DraftKings salary/standings file, so an unverified sport cannot silently ship a
 wrong lineup. Enabled at introduction, from confirmed layouts: **NFL, NBA, MLB,
-SOC, CFB, GOLF, PGAWeekend**. Everything else — NHL, NASCAR, Tennis, MMA, LOL,
-PGAShowdown, all Showdown variants, and XFL/USFL — stays off until confirmed.
+SOC, CFB, GOLF, WeekendGolf**. Everything else — NHL, NASCAR, Tennis, MMA, LOL,
+the PGA variants, all Showdown variants, and XFL/USFL — stays off until confirmed.
 
 **Showdown is confirmed but still gated.** NFL Showdown's layout is known from a
 real file (1 `CPT` + 5 `FLEX`), and `positions` records it, but the `CPT` slot
@@ -52,3 +52,7 @@ they stay gated and the splitter is left unchanged.
 returning, and logs distinctly for an infeasible solve versus a short (roster
 misconfiguration) one — so a wrong-size lineup is discarded and surfaced rather
 than written.
+
+## Update: golf classes (2026-12-13, issue #373)
+
+`WeekendGolf` is now `PGAWeekend` and carries its six `WG` slots with the optimizer on, and `PGAMain` is gone. The enabled list above is read with `PGAWeekend` in place of `WeekendGolf`. See ADR-0022.

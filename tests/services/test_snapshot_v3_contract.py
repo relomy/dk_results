@@ -24,6 +24,7 @@ def _bundle(**contest: Any) -> dict[str, Any]:
             "contest_id": "900",
             "name": "NBA Contest",
             "sport": "nba",
+            "draftkings_sport": "NBA",
             "start_time_utc": "2026-10-04T00:00:00Z",
             "state": "live",
             "entry_fee": 10,

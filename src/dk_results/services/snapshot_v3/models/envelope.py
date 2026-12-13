@@ -45,7 +45,7 @@ class SportPayload(ContractModel):
     """One sport's slice of the snapshot."""
 
     draftkings_sport: StrictStr = Field(
-        description="DraftKings' sport code for this variant, e.g. `GOLF` for `pgashowdown`, `NFL` for `nflshowdown`."
+        description="The DraftKings sport of this variant, e.g. `GOLF` for `pgashowdown`, `NFL` for `nflshowdown`."
     )
     status: Literal["ok", "stale", "error"]
     updated_at: StrictStr

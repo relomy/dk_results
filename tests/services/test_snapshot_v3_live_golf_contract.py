@@ -39,6 +39,7 @@ def _build(live_golf: Any, **sections: Any) -> dict[str, Any]:
             "contest_id": "900",
             "name": "PGA Contest",
             "sport": "golf",
+            "draftkings_sport": "GOLF",
             "start_time_utc": "2026-10-04T00:00:00Z",
             "state": "live",
             "entry_fee": 10,

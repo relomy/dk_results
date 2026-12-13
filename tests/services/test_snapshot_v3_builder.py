@@ -1,3 +1,5 @@
+import pytest
+
 from dk_results.services.snapshot_v3.builder import build_sport_payload
 
 
@@ -8,6 +10,7 @@ def _raw_bundle_seed() -> dict:
             "contest_id": "188080404",
             "name": "NBA Single Entry $10 Double Up",
             "sport": "nba",
+            "draftkings_sport": "NBA",
             "contest_type": "classic",
             "start_time_utc": "2026-02-15T01:00:00Z",
             "state": "live",
@@ -115,3 +118,23 @@ def test_builder_copies_completed_at_when_the_bundle_has_it() -> None:
 
 def test_builder_omits_completed_at_when_the_bundle_lacks_it() -> None:
     assert "completed_at" not in _build_contest(_raw_bundle_seed())
+
+
+def test_builder_reads_draftkings_sport_from_the_bundle_even_when_the_name_differs() -> None:
+    raw = _raw_bundle_seed()
+    raw["sport"] = "PGAShowdown"
+    raw["contest"]["sport"] = "pgashowdown"
+    raw["contest"]["draftkings_sport"] = "GOLF"
+
+    payload = build_sport_payload(raw, derived={}, generated_at="2026-02-25T10:11:12Z")
+
+    assert payload["draftkings_sport"] == "GOLF"
+
+
+@pytest.mark.parametrize("value", [None, ""], ids=["missing", "empty"])
+def test_builder_rejects_a_bundle_without_draftkings_sport(value) -> None:
+    raw = _raw_bundle_seed()
+    raw["contest"]["draftkings_sport"] = value
+
+    with pytest.raises(ValueError, match="draftkings_sport"):
+        build_sport_payload(raw, derived={}, generated_at="2026-02-25T10:11:12Z")
