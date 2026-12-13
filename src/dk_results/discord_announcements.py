@@ -108,7 +108,10 @@ def relative_time_from_seconds(seconds_remaining: int) -> str:
     return "".join(parts)
 
 
-def dk_and_sheet_parts(
+NO_LINKS_PART = "📊 Sheet: n/a"
+
+
+def dk_and_links_parts(
     dk_id: int,
     sport_name: str,
     sheet_link_url: str | None,
@@ -129,7 +132,7 @@ def dk_and_sheet_parts(
         parts.append(f"📈 Dashboard: [{sport_name}]({dashboard_url})")
     if sheet_link_url:
         parts.append(f"📊 Sheet: [{sport_name}]({sheet_link_url})")
-    links_part = " | ".join(parts) or "📊 Sheet: n/a"
+    links_part = " | ".join(parts) or NO_LINKS_PART
     return f"🔗 DK: [{dk_id}]({_contest_url(dk_id)})", links_part
 
 
@@ -167,11 +170,11 @@ def build_milestone_announcement(
     """
     header = _header(prefix, sport_name, contest_name, emoji_map)
     relative_part = f" (⏳ {relative_time})" if relative_time else ""
-    dk_part, sheet_part = dk_and_sheet_parts(dk_id, sport_name, sheet_link_url, dashboard_base_url)
+    dk_part, links_part = dk_and_links_parts(dk_id, sport_name, sheet_link_url, dashboard_base_url)
     detail_lines = [
         f"🕒 {start_date}{relative_part}",
         dk_part,
-        sheet_part,
+        links_part,
     ]
     if vip_presence is not None:
         detail_lines.append(f"⭐ VIP: {vip_presence}")

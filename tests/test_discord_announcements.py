@@ -11,7 +11,7 @@ from dk_results.discord_announcements import (
     build_milestone_announcement,
     build_soft_finish_announcement,
     dashboard_link,
-    dk_and_sheet_parts,
+    dk_and_links_parts,
     relative_time_from_seconds,
     sheet_link,
     sport_emoji,
@@ -49,10 +49,10 @@ def test_relative_time_from_seconds_formats_compact_duration():
     assert relative_time_from_seconds(90061) == "1d1h1m"
 
 
-def test_dk_and_sheet_parts_with_sheet_link():
-    dk_part, sheet_part = dk_and_sheet_parts(1, "NBA", "<https://sheet.example/1>", "https://dashboard.example")
+def test_dk_and_links_parts_with_sheet_link():
+    dk_part, links_part = dk_and_links_parts(1, "NBA", "<https://sheet.example/1>", "https://dashboard.example")
     assert dk_part == "🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)"
-    assert sheet_part == (
+    assert links_part == (
         "📈 Dashboard: [NBA](<https://dashboard.example/live/nba>) | 📊 Sheet: [NBA](<https://sheet.example/1>)"
     )
 
@@ -65,19 +65,19 @@ def test_dashboard_link_uses_configured_origin_and_direct_variant_route():
     assert dashboard_link("NBA", "") is None
 
 
-def test_dk_and_sheet_parts_no_sheet_link():
-    dk_part, sheet_part = dk_and_sheet_parts(1, "NBA", None)
+def test_dk_and_links_parts_no_sheet_link():
+    dk_part, links_part = dk_and_links_parts(1, "NBA", None)
     assert dk_part == "🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)"
-    assert sheet_part == "📊 Sheet: n/a"
+    assert links_part == "📊 Sheet: n/a"
 
 
-def test_dk_and_sheet_parts_dashboard_without_sheet_link():
-    _, links_part = dk_and_sheet_parts(1, "NBAShowdown", None, "https://dashboard.example")
+def test_dk_and_links_parts_dashboard_without_sheet_link():
+    _, links_part = dk_and_links_parts(1, "NBAShowdown", None, "https://dashboard.example")
     assert links_part == "📈 Dashboard: [NBAShowdown](<https://dashboard.example/live/nbashowdown>)"
 
 
-def test_dk_and_sheet_parts_sheet_without_dashboard():
-    _, links_part = dk_and_sheet_parts(1, "NBA", "<https://sheet.example/1>", None)
+def test_dk_and_links_parts_sheet_without_dashboard():
+    _, links_part = dk_and_links_parts(1, "NBA", "<https://sheet.example/1>", None)
     assert links_part == "📊 Sheet: [NBA](<https://sheet.example/1>)"
 
 

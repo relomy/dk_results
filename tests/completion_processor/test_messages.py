@@ -131,3 +131,17 @@ def test_time_left_is_read_from_a_datetime_or_an_iso_string_and_absent_for_anyth
     assert relative_time("2026-01-01 12:00:00", now) == "1h30m"
     assert relative_time("bad-date", now) is None
     assert relative_time("", now) is None
+
+
+def test_milestone_with_a_dashboard_and_no_sheet_puts_the_dashboard_on_its_own_bullet(run_live, scenario):
+    sender = run_live(dashboard_base_url="https://dashboard.example")
+    assert sender.messages == [
+        "\n".join(
+            [
+                f"Contest started: 🏀 NBA — {scenario.name}",
+                f"• 🕒 {scenario.started}",
+                f"• 🔗 DK: [{scenario.dk_id}](<https://www.draftkings.com/contest/gamecenter/{scenario.dk_id}#/>)",
+                "• 📈 Dashboard: [NBA](<https://dashboard.example/live/nba>)",
+            ]
+        )
+    ]

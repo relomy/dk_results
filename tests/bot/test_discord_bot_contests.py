@@ -131,3 +131,28 @@ async def test_contests_invalid_sport_config(monkeypatch, ctx, as_context, make_
 
     await discord_bot.contests(make_settings(), as_context(ctx), "nba")
     assert ctx.sent == ["Invalid sport configuration."]
+
+
+@pytest.mark.asyncio
+async def test_contests_puts_the_dashboard_on_its_own_bullet_without_a_sheet(
+    monkeypatch, ctx, as_context, make_settings, dummy_sport
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    monkeypatch.setattr(
+        discord_bot,
+        "_fetch_live_contest",
+        lambda sport_cls: (1, "Contest", None, None, "2000-01-01"),
+    )
+    monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
+    monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
+
+    await discord_bot.contests(make_settings(dashboard_base_url="https://dashboard.example/"), as_context(ctx), "nba")
+
+    assert ctx.sent == [
+        (
+            "Live: 🏀 NBA — Contest\n"
+            "• 🕒 2000-01-01\n"
+            "• 🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)\n"
+            "• 📈 Dashboard: [NBA](<https://dashboard.example/live/nba>)"
+        )
+    ]

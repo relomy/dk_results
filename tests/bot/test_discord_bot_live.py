@@ -74,6 +74,49 @@ async def test_live_lists_all_live_contests(monkeypatch, ctx, as_context, make_s
 
 
 @pytest.mark.asyncio
+async def test_live_puts_the_dashboard_on_its_own_bullet_without_a_sheet(
+    monkeypatch, ctx, as_context, make_settings, dummy_sport, dummy_sport_two
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport, "nfl": dummy_sport_two})
+    monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
+
+    class FakeContestDatabase:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+            return [
+                (1, "ContestA", None, None, "2000-01-01", "NBA"),
+                (2, "ContestB", None, None, "2000-01-02", "NFL"),
+            ]
+
+        def get_standings_cash_snapshot(self, dk_id):
+            return None
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(discord_bot, "ContestDatabase", FakeContestDatabase)
+
+    await discord_bot.live(make_settings(dashboard_base_url="https://dashboard.example/"), as_context(ctx))
+
+    assert ctx.sent == [
+        (
+            "Live: 🏀 NBA — ContestA\n"
+            "• 🕒 2000-01-01\n"
+            "• 🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)\n"
+            "• 📈 Dashboard: [NBA](<https://dashboard.example/live/nba>)\n\n"
+            "Live: 🏈 NFL — ContestB\n"
+            "• 🕒 2000-01-02\n"
+            "• 🔗 DK: [2](<https://www.draftkings.com/contest/gamecenter/2#/>)\n"
+            "• 📈 Dashboard: [NFL](<https://dashboard.example/live/nfl>)"
+        )
+    ]
+
+
+@pytest.mark.asyncio
 async def test_live_shows_vip_presence_per_contest(
     monkeypatch, ctx, as_context, make_settings, dummy_sport, dummy_sport_two
 ):
