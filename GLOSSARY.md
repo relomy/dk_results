@@ -134,8 +134,8 @@ The orchestrator that solves for a single sport's optimal lineup behind a swappa
 The port the Optimizer solves behind, keeping the LP backend swappable; its PuLP adapter, `PulpHighsSolver`, solves with HiGHS through PuLP 4. See ADR-0004 and ADR-0019. Module: `analytics/lineup_solver.py`.
 
 **Roster slot**:
-One fillable position in a lineup. `Sport.positions` enumerates every slot with its multiplicity (NFL lists `RB` twice, Golf lists `G` six times) and is the **sole source of truth** for a lineup's required composition and size. A player may fill a slot only if that slot appears in the player's `roster_pos` — DraftKings' per-player slot eligibility; flex slots (`FLEX`, `G`, `F`, `UTIL`, `S-FLEX`) are ordinary slots. See ADR-0005.
-_Avoid_: min/max position ranges (`positions_count` / `position_constraints` — an abandoned alternative model, retired in ADR-0005).
+One fillable position in a lineup. `Sport.positions` enumerates every slot with its multiplicity (NFL lists `RB` twice, Golf lists `G` six times) and is the **sole source of truth** for a lineup's required composition and size. A player may fill a slot only if that slot appears in the player's `roster_pos`, DraftKings' per-player slot eligibility; flex slots (`FLEX`, `G`, `F`, `UTIL`, `S-FLEX`) are ordinary slots. See ADR-0005.
+_Avoid_: min/max position ranges (`positions_count` / `position_constraints`, an abandoned alternative model, retired in ADR-0005).
 
 **Optimizer eligibility**:
 Whether a sport's lineups are optimized (`Sport.allow_optimizer`). Opt-in: a sport is optimized only once its `positions` layout is confirmed against real DraftKings data, so an unverified sport never silently ships a wrong lineup. See ADR-0005.
@@ -183,13 +183,13 @@ The state where a live contest's scoring is effectively final though DraftKings 
 _Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
 
 **VipPresence**:
-The oracle answering whether *any* tracked VIP is entered in a contest, returning a presence verdict. Reads the persisted standings poll when it has a cash line (ADR-0018), else short-circuits an entrant-page scan at the first tracked VIP found. Its `present_vips` method returns which configured names the last usable standings poll found. Module: `notifications/vip_presence.py`.
+The oracle answering whether *any* tracked VIP is entered in a contest, returning a presence verdict. Reads the persisted standings poll when it has a cash line (ADR-0018), else short-circuits an entrant-page scan at the first tracked VIP found. `present_vips` returns which configured names the last usable standings poll found. Module: `notifications/vip_presence.py`.
 
 **Presence verdict**:
-A VipPresence result: `present`, `absent`, `unknown`, or `unknown_capped`. `unknown_capped` is `unknown` because the entrant-page cap was hit before a conclusive read (the field is too large to scan), not because of a transient failure. Which verdicts suppress an announcement differs by milestone; see ADR-0008.
+A VipPresence result: `present`, `absent`, `unknown`, or `unknown_capped`. `unknown_capped` is a distinct variant of `unknown`: the entrant-page cap was hit before a conclusive read (the field is too large to scan), not a transient failure. Which verdicts suppress an announcement differs by milestone; see ADR-0008.
 
 **ContestResultsPort**:
-The seam through which the completion workflow reads one contest's live DraftKings readouts — state, entrants, leaderboard — by `dk_id`.
+The seam through which the completion workflow reads one contest's live DraftKings readouts (state, entrants, leaderboard) by `dk_id`.
 _Avoid_: Lobby feed (the anonymous per-sport listing of new contests); stored contest state (the `ContestRow` from `ContestDatabase.get_contest_by_id`).
 
 **Announcement**:
@@ -220,21 +220,21 @@ _Avoid_: patching collector module globals (`SALARY_DIR`, `load_vips`, the inter
 
 **Object store**:
 The keyed JSON store the feed loads into and the dashboard reads from. Modules: `feed/object_store.py`, `feed/r2.py`.
-_Avoid_: `wrangler` (rejected in ADR-0007); the dashboard's HTTP API (a separate read edge — the feed writes object keys, not `/api/*`).
+_Avoid_: `wrangler` (rejected in ADR-0007); the dashboard's HTTP API (a separate read edge; the feed writes object keys, not `/api/*`).
 
 **Latest pointer**:
 `latest.json`, naming the current snapshot key plus the today/yesterday manifest paths. It only ever names a snapshot already in the object store.
 
 **Day manifest**:
 `manifest/<date>.json`, the list of one UTC day's snapshots, kept in the object store.
-_Avoid_: local snapshot state on the Pi (there is none — the object store is the source of truth).
+_Avoid_: local snapshot state on the Pi (there is none; the object store is the source of truth).
 
 **Producer commit**:
 The dk_results commit that built a snapshot artifact, or unknown when it cannot be told (such as a checkout with uncommitted changes).
 _Avoid_: producer version, build ID.
 
 **Completed at**:
-The UTC moment the producer first observed DraftKings reporting a contest `COMPLETED`; it never changes afterwards. An observation time, not DraftKings' real end time; unset for contests not completed, cancelled, or completed before it was recorded. A contest in the snapshot feed carries it only once completed.
+The UTC moment the producer first observed DraftKings reporting a contest `COMPLETED`; it never changes afterwards. An observation time, not DraftKings' real end time. Unset for contests not yet completed, for cancelled contests, and for contests completed before it was recorded. A contest in the snapshot feed carries it only once completed.
 _Avoid_: end time, finished at (they suggest DraftKings' own clock); the snapshot's `generated_at`.
 
 **Completion window**:
