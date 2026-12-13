@@ -2,47 +2,30 @@ import argparse
 import datetime
 import logging
 import pathlib
-from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager
+from collections.abc import Mapping
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from dfs_common import state
 
 from dk_results.config import load_and_apply_settings
-from dk_results.contest_fetch import SALARY_DIR, FetchedContest, fetch_contest
+from dk_results.contest_fetch import SALARY_DIR, fetch_with
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.draftkings import DraftKings
 from dk_results.feed.default_writer import build_default_processor
 from dk_results.feed.live_selection import build_live_snapshot, select_live_contests
 from dk_results.logging import configure_logging
-from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
+from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
-from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope, production_sources_with_live_golf
 from dk_results.services.snapshot_v3.ports import SnapshotSources
+from dk_results.sport_processor import SportProcessor
 from dk_results.vip_lineups import load_vips
 
-__all__ = ["build_live_snapshot", "build_snapshot_payload", "main", "write_snapshot_payload"]
+__all__ = ["build_live_snapshot", "main", "write_snapshot_payload"]
 
 logger = logging.getLogger(__name__)
 
 SportType = type[Sport]
-SourcesOpener = Callable[[], AbstractContextManager[SnapshotSources]]
-
-
-def build_snapshot_payload(
-    selected_contests: dict[str, int],
-    standings_limit: int = DEFAULT_STANDINGS_LIMIT,
-    producer_commit: str | None = None,
-    open_sources: SourcesOpener = production_sources_with_live_golf,
-) -> dict[str, Any]:
-    return build_snapshot_v3_envelope(
-        dict(selected_contests),
-        standings_limit=standings_limit,
-        producer_commit=producer_commit,
-        open_sources=open_sources,
-    )
 
 
 def write_snapshot_payload(path: pathlib.Path, payload: dict[str, Any]) -> None:
@@ -51,38 +34,40 @@ def write_snapshot_payload(path: pathlib.Path, payload: dict[str, Any]) -> None:
 
 
 def _write_live_sports(
-    sport_names: list[str], choices: Mapping[str, SportType], *, write_optimal_lineup: bool
-) -> dict[str, int]:
-    """Fetch each live sport once and write it to its sheet; map each written sport to its contest ID."""
-    contest_db = ContestDatabase(str(state.contests_db_path()))
-    vips = load_vips()
-    processor = build_default_processor(write_optimal_lineup=write_optimal_lineup, contest_db=contest_db, vips=vips)
-    dk = DraftKings()
-
-    def fetch(sport: SportType, row: ContestRow) -> FetchedContest:
-        return fetch_contest(
-            sport,
-            row,
-            dk=dk,
-            salary_dir=pathlib.Path(SALARY_DIR),
-            now=datetime.datetime.now(ZoneInfo("America/New_York")),
-            vips=vips,
-        )
-
-    fetched = select_live_contests(contest_db, sport_names, choices, fetch)
-    for sport_name, contest in fetched.items():
-        processor.write(choices[sport_name], contest)
-    return {sport_name: int(contest.contest.dk_id) for sport_name, contest in fetched.items()}
+    sport_names: list[str],
+    choices: Mapping[str, SportType],
+    *,
+    processor: SportProcessor,
+    contest_db: ContestDatabase,
+    vips: list[str],
+    now: datetime.datetime,
+) -> None:
+    """Fetch each live sport once and write it to its sheet."""
+    sources = SnapshotSources(
+        dk=DraftKings(), contest_db=contest_db, now=lambda: now, salary_dir=pathlib.Path(SALARY_DIR), vips=tuple(vips)
+    )
+    for contest in select_live_contests(contest_db, sport_names, choices, fetch_with(sources)).values():
+        processor.write(contest)
 
 
-def main() -> None:
-    """
-    Use database and update Google Sheet with contest standings from DraftKings.
-    """
-    load_and_apply_settings()
+def _write_snapshot(
+    args: argparse.Namespace, *, processor: SportProcessor, contest_db: ContestDatabase, now: datetime.datetime
+) -> None:
+    """Fetch each sport once, write its sheet and the snapshot envelope at ``--snapshot-out``."""
+    payload = build_live_snapshot(
+        args.sport, standings_limit=args.standings_limit, processor=processor, contest_db=contest_db, now=now
+    )
+    if payload is None:
+        logger.info("snapshot skipped: no contests selected; existing output preserved")
+        return
+    out_path = pathlib.Path(args.snapshot_out)
+    write_snapshot_payload(out_path, payload)
+    logger.info("snapshot selected_contests=%d", len(payload["sports"]))
+    logger.info("snapshot output path=%s", out_path)
 
+
+def _parse_args(choices: Mapping[str, SportType]) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    choices: Mapping[str, SportType] = get_sport_choices()
     parser.add_argument(
         "-s",
         "--sport",
@@ -108,23 +93,27 @@ def main() -> None:
         default=DEFAULT_STANDINGS_LIMIT,
         help="Standings row limit used for snapshot export output.",
     )
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main() -> None:
+    """
+    Use database and update Google Sheet with contest standings from DraftKings.
+    """
+    load_and_apply_settings()
+
+    choices: Mapping[str, SportType] = get_sport_choices()
+    args = _parse_args(choices)
     configure_logging(level_override="DEBUG" if args.verbose else None)
 
-    selected_contests = _write_live_sports(args.sport, choices, write_optimal_lineup=args.nolineups)
-
+    contest_db = ContestDatabase(str(state.contests_db_path()))
+    vips = load_vips()
+    processor = build_default_processor(write_optimal_lineup=args.nolineups, contest_db=contest_db, vips=vips)
+    now = datetime.datetime.now(datetime.UTC)
     if args.snapshot_out:
-        if not selected_contests:
-            logger.info("snapshot skipped: no contests selected; existing output preserved")
-            return
-        payload = build_snapshot_payload(
-            selected_contests,
-            standings_limit=args.standings_limit,
-        )
-        out_path = pathlib.Path(args.snapshot_out)
-        write_snapshot_payload(out_path, payload)
-        logger.info("snapshot selected_contests=%d", len(selected_contests))
-        logger.info("snapshot output path=%s", out_path)
+        _write_snapshot(args, processor=processor, contest_db=contest_db, now=now)
+    else:
+        _write_live_sports(args.sport, choices, processor=processor, contest_db=contest_db, vips=vips, now=now)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 
 ``fetch_contest`` is the only code that downloads and parses a contest's standings. It never queries the
 contest DB: the caller chooses the ``ContestRow``. The snapshot collector and the sheet writer both read
-the ``FetchedContest`` it returns, so a feed run fetches each sport once.
+the ``FetchedContest`` it returns, so a feed run fetches each sport once. ``fetch_with(sources)`` binds
+it to a run's ``SnapshotSources``.
 """
 
 from __future__ import annotations
@@ -10,10 +11,10 @@ from __future__ import annotations
 import csv
 import datetime
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from zoneinfo import ZoneInfo
 
 from dk_results.domain.contest_standings import ContestStandings, parse_contest_standings
@@ -21,6 +22,9 @@ from dk_results.domain.sport import Sport
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.vip_lineups import DkHttpPort, VipLineup, build_vip_entries, fetch_vip_lineups
+
+if TYPE_CHECKING:
+    from dk_results.services.snapshot_v3.ports import SnapshotSources
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +59,20 @@ class StandsParseError(Exception):
 
 @dataclass(frozen=True)
 class FetchedContest:
-    """One contest as fetched and parsed once: its row, its standings with slot listings, and its VIP lineups."""
+    """One contest as fetched and parsed once: its sport, row, standings with slot listings, and VIP lineups.
 
+    ``vip_fetch_reason`` is the ``vip_fetch`` log line's ``reason``: why no lineups were fetched, else
+    ``not_applicable``.
+    """
+
+    sport: type[Sport]
     contest: ContestRow
     standings: ContestStandings
     vip_lineups: list[VipLineup]
+    vip_fetch_reason: str = "not_applicable"
+
+
+Fetch = Callable[[type[Sport], ContestRow], FetchedContest]
 
 
 def salary_path(salary_dir: Path, sport: type[Sport], now: datetime.datetime) -> Path:
@@ -95,7 +108,8 @@ def fetch_contest(
     """Download and parse ``contest``'s salary file, standings and VIP lineups.
 
     ``now`` (tz-aware) names the salary file. Raises ``StandingsUnavailableError`` when the standings
-    download is empty and ``StandsParseError`` when they do not parse.
+    download is empty and ``StandsParseError`` when they do not parse. A failed VIP lineup fetch is
+    logged and leaves the contest without VIP lineups.
     """
     dk_id = int(contest.dk_id)
     draft_group = contest.draft_group
@@ -113,23 +127,65 @@ def fetch_contest(
 
     vip_names = list(vips)
     standings = _parse(sport, contest, salary_file, standings_rows, vip_names)
-    vip_lineups: list[VipLineup] = []
-    attempted = bool(draft_group and vip_names)
-    if attempted:
-        vip_lineups = fetch_vip_lineups(
+    vip_lineups, reason = _vip_lineups(sport, contest, dk, vip_names, standings)
+    return FetchedContest(
+        sport=sport, contest=contest, standings=standings, vip_lineups=vip_lineups, vip_fetch_reason=reason
+    )
+
+
+def _vip_lineups(
+    sport: type[Sport], contest: ContestRow, dk: ContestFetchPort, vip_names: list[str], standings: ContestStandings
+) -> tuple[list[VipLineup], str]:
+    """The VIP lineups and the ``vip_fetch`` reason; a failed fetch is logged and yields no lineups."""
+    dk_id = int(contest.dk_id)
+    requested = len(standings.vip_list)
+    if not vip_names:
+        _log_vip_fetch(sport, dk_id, requested=0, fetched=0, attempted=False, reason="empty_vip_set")
+        return [], "empty_vip_set"
+    if not contest.draft_group:
+        logger.warning("No draft group found for sport, cannot pull VIP lineups from API.")
+        _log_vip_fetch(sport, dk_id, requested=requested, fetched=0, attempted=False, reason="no_draft_group")
+        return [], "no_draft_group"
+    vip_entries = build_vip_entries(standings.vip_list)
+    requested = len(vip_entries) or requested
+    try:
+        lineups = fetch_vip_lineups(
             dk_id,
-            int(draft_group),
+            int(contest.draft_group),
             dk,
             vips=vip_names,
-            vip_entries=build_vip_entries(standings.vip_list),
+            vip_entries=vip_entries,
             slot_listings=standings.slot_listings,
         )
+    except Exception:
+        logger.exception("Failed VIP lineup fetch: sport=%s contest_id=%s", sport.name, dk_id)
+        lineups, reason = [], "fetch_error"
+    else:
+        reason = "not_applicable" if lineups else "empty_vip_lineups"
+    _log_vip_fetch(sport, dk_id, requested=requested, fetched=len(lineups), attempted=True, reason=reason)
+    return lineups, reason
+
+
+def _log_vip_fetch(
+    sport: type[Sport], dk_id: int, *, requested: int, fetched: int, attempted: bool, reason: str
+) -> None:
     logger.info(
-        "vip_fetch sport=%s contest_id=%s requested=%d fetched=%d attempted=%s",
+        "vip_fetch sport=%s contest_id=%s requested=%d fetched=%d attempted=%s reason=%s",
         sport.name,
         dk_id,
-        len(standings.vip_list),
-        len(vip_lineups),
+        requested,
+        fetched,
         str(attempted).lower(),
+        reason,
     )
-    return FetchedContest(contest=contest, standings=standings, vip_lineups=vip_lineups)
+
+
+def fetch_with(sources: SnapshotSources) -> Fetch:
+    """A ``fetch(sport, row)`` reading the DraftKings port, salary dir, clock and VIPs from ``sources``."""
+
+    def fetch(sport: type[Sport], contest: ContestRow) -> FetchedContest:
+        return fetch_contest(
+            sport, contest, dk=sources.dk, salary_dir=sources.salary_dir, now=sources.now(), vips=sources.vips
+        )
+
+    return fetch

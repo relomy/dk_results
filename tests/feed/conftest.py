@@ -13,11 +13,11 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from dk_results.domain.contest import Contest
-from dk_results.feed.live_selection import FeedDkPort, build_live_snapshot
+from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.feed.record_run import RunInputs, contest_rows_for, record_live_snapshot
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
-from dk_results.services.snapshot_v3.ports import SnapshotSources
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
 from tests.services.scenario_nfl_mid_slate import (
     NFL_MID_SLATE_NOW,
@@ -172,7 +172,7 @@ def recorded_run_dir() -> Path:
 
 @pytest.fixture
 def record_synthetic_scenario(
-    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch, fake_sheet: Any, fake_sender: FakeSender
+    tmp_path_factory: pytest.TempPathFactory, fake_sheet: Any, fake_sender: FakeSender
 ) -> Callable[[Path], dict[str, Any] | None]:
     """``record(out_dir)``: the NFL mid-slate golden scenario run through ``record_live_snapshot``.
 
@@ -182,18 +182,14 @@ def record_synthetic_scenario(
 
     def record(out_dir: Path) -> dict[str, Any] | None:
         scratch = tmp_path_factory.mktemp("synthetic_run")
-        # The processor's bonus announcements open the contests DB at DFS_STATE_DIR.
-        monkeypatch.setenv("DFS_STATE_DIR", str(scratch))
         db = _seed_contest_db(scratch / "contests.db", [_NFL_MID_SLATE_CONTEST])
-        config = SportProcessorConfig(salary_dir=str(scratch), contest_dir=str(scratch), cookies_file=f"{scratch}/c")
 
-        def build(dk: FeedDkPort) -> dict[str, Any] | None:
+        def build(dk: SnapshotDkPort) -> dict[str, Any] | None:
             processor = SportProcessor(
                 contest_db=db,
-                dk=dk,
                 sheet_factory=lambda _sport: fake_sheet,
                 bonus_sender=fake_sender,
-                config=config,
+                config=SportProcessorConfig(),
                 now=NFL_MID_SLATE_NOW.astimezone(ZoneInfo("America/New_York")),
                 vips=list(NFL_MID_SLATE_VIPS),
             )

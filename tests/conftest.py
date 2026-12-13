@@ -1,6 +1,7 @@
 import datetime
 import os
 import pickle
+import sqlite3
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -169,11 +170,12 @@ def _standings_rows_with_missing_vip_entry() -> list[list[str]]:
 
 
 class _FakeContestDb:
-    """The writer's contest DB: it only keeps the cash status it is asked to persist."""
+    """The writer's contest DB: it keeps the cash status it is asked to persist; bonus state goes to ``conn``."""
 
     def __init__(self):
         self.cash_lines: dict[int, tuple[int | None, float | None]] = {}
         self.vip_statuses: dict[int, list] = {}
+        self.conn = sqlite3.connect(":memory:")
 
     def persist_standings_cash_snapshot(self, dk_id, rank, points, statuses):
         self.cash_lines[dk_id] = (rank, points)
@@ -204,6 +206,24 @@ class _FakeDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         pass
+
+
+class _FakeDraftKingsWithEntries(_FakeDraftKings):
+    """Serves UserA's entry (key "111"): Derrick Henry at RB with a 100-yard rushing bonus."""
+
+    def __init__(self) -> None:
+        self.entry_requests: list[tuple[int, str]] = []
+
+    def get_entry(self, draft_group, entry_key, *, timeout=None, session=None):
+        self.entry_requests.append((draft_group, entry_key))
+        scorecard = {
+            "displayName": "Derrick Henry",
+            "rosterPosition": "RB",
+            "score": "24.5",
+            "statsDescription": "1 RUSH TD, 100YdRush",
+            "projection": {},
+        }
+        return {"entries": [{"roster": {"scorecards": [scorecard]}}]}
 
 
 class _FakeDraftKingsNoStandings(_FakeDraftKings):
@@ -299,12 +319,24 @@ def make_contest_row() -> Callable[..., ContestRow]:
 
 
 @pytest.fixture
+def fake_dk() -> _FakeDraftKings:
+    """DraftKings serving UserA's standings and the salary file; its VIP entry reads fail."""
+    return _FakeDraftKings()
+
+
+@pytest.fixture
+def dk_with_vip_entries() -> _FakeDraftKingsWithEntries:
+    return _FakeDraftKingsWithEntries()
+
+
+@pytest.fixture
 def dk_no_standings() -> _FakeDraftKingsNoStandings:
     return _FakeDraftKingsNoStandings()
 
 
 @pytest.fixture
 def dk_track_vip_entries() -> _FakeDraftKingsTrackVipEntries:
+    """Standings where VIP UserB has no entry key, so fetching UserB's lineup reads the (failing) leaderboard."""
     return _FakeDraftKingsTrackVipEntries()
 
 
@@ -325,7 +357,7 @@ def capturing_sheet() -> _CapturingSheet:
 
 @pytest.fixture
 def make_sport_processor() -> Callable[..., SportProcessor]:
-    """``make_processor(db, vips=..., dk=..., sheet=..., nolineups=..., salary_dir=..., bonus_sender=...)``."""
+    """``make_sport_processor(db, vips, sheet=..., nolineups=..., bonus_sender=..., sheet_factory=...)``."""
     return _build_processor
 
 

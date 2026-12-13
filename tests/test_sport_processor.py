@@ -1,7 +1,7 @@
 """SportProcessor.write: the sheet, the cash status and the bonus announcements, each isolated."""
 
-import dataclasses
 import logging
+import re
 import sqlite3
 from types import SimpleNamespace
 
@@ -10,24 +10,16 @@ import pytest
 from dk_results.domain.sport import NFLSport
 from dk_results.domain.user import User
 from dk_results.persistence.contestdatabase import VipCashStatus
-from dk_results.vip_lineups import VipLineup
+
+_WRITER_LOGGER = "dk_results.sport_processor"
+_HENRY_BONUS = "🏈 NFL — Derrick Henry (0.0%) recorded a 100+ yard rushing game (+3 pts) (VIPs: UserA)"
 
 
-def _lineup() -> VipLineup:
-    return VipLineup(user="UserA", rank="1", pts="336.25", pmr="0", entry_key="ek1", total_salary=0, players=[])
-
-
-def _event_messages(caplog, event_name: str) -> list[str]:
-    return [record.message for record in caplog.records if record.message.startswith(f"{event_name} ")]
-
-
-def _parse_event_fields(message: str) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for part in message.split()[1:]:
-        if "=" in part:
-            key, value = part.split("=", 1)
-            out[key] = value
-    return out
+def _writer_messages(caplog) -> list[str]:
+    """The writer's log lines, with the unclocked ``elapsed_ms`` normalized."""
+    return [
+        re.sub(r"elapsed_ms=\d+", "elapsed_ms=<ms>", r.getMessage()) for r in caplog.records if r.name == _WRITER_LOGGER
+    ]
 
 
 class _BrokenSheet:
@@ -59,7 +51,7 @@ def test_write_puts_player_stats_only_rows_on_the_sheet_and_skips_blank_users(
     )
     processor = make_sport_processor(live_contest_db, vips=[], sheet=fake_sheet)
 
-    processor.write(NFLSport, make_fetched())
+    processor.write(make_fetched())
 
     # Player-only standings row should update ownership/fpts, so Tom Brady appears in player output.
     assert any(row[1] == "Tom Brady" for row in fake_sheet.players)
@@ -70,7 +62,7 @@ def test_write_puts_player_stats_only_rows_on_the_sheet_and_skips_blank_users(
 def test_write_persists_cash_line_and_vip_status(live_contest_db, make_sport_processor, make_fetched):
     processor = make_sport_processor(live_contest_db, vips=["UserA"])
 
-    processor.write(NFLSport, make_fetched(vips=("UserA",)))
+    processor.write(make_fetched(vips=("UserA",)))
 
     assert live_contest_db.cash_lines[123] == (1, 120.0)
     assert live_contest_db.vip_statuses[123] == [VipCashStatus(vip_name="UserA", rank=1, points=120.0)]
@@ -81,7 +73,7 @@ def test_write_sheet_non_cashing_block_excludes_rows_tied_inside_the_cash_line(
 ):
     processor = make_sport_processor(live_contest_db, vips=[], sheet=capturing_sheet)
 
-    processor.write(NFLSport, make_fetched(dk=dk_tied_at_top, contest=make_contest_row(positions_paid=2)))
+    processor.write(make_fetched(dk=dk_tied_at_top, contest=make_contest_row(positions_paid=2)))
 
     assert capturing_sheet.non_cashing_info == [
         ["Non-Cashing Info", ""],
@@ -97,7 +89,7 @@ def test_write_persists_none_cash_line_when_positions_paid_missing(
 ):
     processor = make_sport_processor(live_contest_db, vips=["UserA"])
 
-    processor.write(NFLSport, make_fetched(vips=("UserA",), contest=make_contest_row(positions_paid=None)))
+    processor.write(make_fetched(vips=("UserA",), contest=make_contest_row(positions_paid=None)))
 
     assert live_contest_db.cash_lines[123] == (None, None)
     # A VIP rank means nothing without a cash line to compare it against, so no
@@ -105,21 +97,59 @@ def test_write_persists_none_cash_line_when_positions_paid_missing(
     assert live_contest_db.vip_statuses[123] == []
 
 
-def test_write_logs_the_sheet_events_on_the_happy_path(caplog, live_contest_db, make_sport_processor, make_fetched):
-    fetched = dataclasses.replace(make_fetched(vips=("UserA",)), vip_lineups=[_lineup()])
-    processor = make_sport_processor(live_contest_db, vips=["UserA"])
+def test_write_logs_the_sheet_events_on_the_happy_path(
+    caplog, live_contest_db, dk_with_vip_entries, make_sport_processor, make_fetched
+):
+    fetched = make_fetched(dk=dk_with_vip_entries, vips=("UserA",))
+    processor = make_sport_processor(live_contest_db, vips=["UserA"], nolineups=False)
 
-    with caplog.at_level(logging.INFO):
-        processor.write(NFLSport, fetched)
+    with caplog.at_level(logging.INFO, logger=_WRITER_LOGGER):
+        processor.write(fetched)
 
-    detection = _parse_event_fields(_event_messages(caplog, "vip_detection")[0])
-    sheet_write = _event_messages(caplog, "vip_sheet_write")
-    assert (detection["requested"], detection["found"], detection["attempted"]) == ("1", "1", "true")
-    assert len(sheet_write) == 1
-    assert _parse_event_fields(sheet_write[0])["written"] == "true"
-    assert _parse_event_fields(sheet_write[0])["lineups"] == "1"
-    assert "sheet_write_players sport=NFL" in caplog.text
-    assert "min_cash_pts sport=NFL" in caplog.text
+    assert _writer_messages(caplog) == [
+        "Skipping optimal lineup for NFL",
+        "sheet_write_players sport=NFL",
+        "min_cash_pts sport=NFL pts=120",
+        "vip_detection sport=NFL contest_id=123 requested=1 found=1 attempted=true reason=not_applicable",
+        "vip_sheet_write sport=NFL contest_id=123 lineups=1 written=true elapsed_ms=<ms> reason=not_applicable",
+        "train_summary total_users=1 salary_limit=40000 users_above_salary=1",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("dk_fixture", "vips", "reason"),
+    [
+        ("fake_dk", (), "empty_vip_lineups"),
+        ("fake_dk", ("UserA",), "empty_vip_lineups"),
+        ("dk_track_vip_entries", ("UserB",), "fetch_error"),
+    ],
+)
+def test_write_without_vip_lineups_logs_why_none_were_written(
+    request, caplog, live_contest_db, fake_sheet, make_sport_processor, make_fetched, dk_fixture, vips, reason
+):
+    fetched = make_fetched(dk=request.getfixturevalue(dk_fixture), vips=vips)
+    processor = make_sport_processor(live_contest_db, vips=list(vips), sheet=fake_sheet)
+
+    with caplog.at_level(logging.INFO, logger=_WRITER_LOGGER):
+        processor.write(fetched)
+
+    (sheet_write,) = [m for m in _writer_messages(caplog) if m.startswith("vip_sheet_write ")]
+    assert sheet_write == (
+        f"vip_sheet_write sport=NFL contest_id=123 lineups=0 written=false elapsed_ms=<ms> reason={reason}"
+    )
+
+
+def test_a_failed_vip_lineup_fetch_still_writes_the_sheet(
+    live_contest_db, dk_track_vip_entries, fake_sheet, make_sport_processor, make_fetched
+):
+    fetched = make_fetched(dk=dk_track_vip_entries, vips=("UserB",))
+    processor = make_sport_processor(live_contest_db, vips=["UserB"], sheet=fake_sheet)
+
+    processor.write(fetched)
+
+    assert fetched.vip_lineups == []
+    assert [row[1] for row in fake_sheet.players if row[1] == "Tom Brady"] == ["Tom Brady"]
+    assert live_contest_db.cash_lines[123] == (1, 120.0)
 
 
 def test_write_with_no_draft_group_logs_that_no_lineups_were_written(
@@ -130,61 +160,45 @@ def test_write_with_no_draft_group_logs_that_no_lineups_were_written(
     fetched = make_fetched(vips=("UserA",), contest=make_contest_row(draft_group=None))
     processor = make_sport_processor(live_contest_db, vips=["UserA"])
 
-    with caplog.at_level(logging.INFO):
-        processor.write(NFLSport, fetched)
+    with caplog.at_level(logging.INFO, logger=_WRITER_LOGGER):
+        processor.write(fetched)
 
-    (sheet_write,) = _event_messages(caplog, "vip_sheet_write")
-    fields = _parse_event_fields(sheet_write)
-    assert (fields["written"], fields["reason"]) == ("false", "no_draft_group")
-
-
-def test_write_logs_optimizer_skip(caplog, live_contest_db, make_sport_processor, make_fetched):
-    processor = make_sport_processor(live_contest_db, vips=[], nolineups=False)
-
-    with caplog.at_level(logging.INFO):
-        processor.write(NFLSport, make_fetched())
-
-    assert "Skipping optimal lineup for NFL" in caplog.text
+    (sheet_write,) = [m for m in _writer_messages(caplog) if m.startswith("vip_sheet_write ")]
+    assert sheet_write == (
+        "vip_sheet_write sport=NFL contest_id=123 lineups=0 written=false elapsed_ms=<ms> reason=no_draft_group"
+    )
 
 
 def test_write_announces_bonuses_when_a_bonus_sender_is_configured(
-    monkeypatch, tmp_path, live_contest_db, make_sport_processor, make_fetched
+    live_contest_db, dk_with_vip_entries, make_sport_processor, make_fetched
 ):
-    monkeypatch.setattr("dk_results.sport_processor.state.contests_db_path", lambda: tmp_path / "contests.db")
-    captured: dict = {}
-    monkeypatch.setattr("dk_results.sport_processor.announce_vip_bonuses", lambda **kwargs: captured.update(kwargs))
-    sender = object()
-    fetched = dataclasses.replace(make_fetched(), vip_lineups=[_lineup()])
+    sender = _RecordingSender()
+    fetched = make_fetched(dk=dk_with_vip_entries, vips=("UserA",))
 
-    make_sport_processor(live_contest_db, vips=["UserA"], bonus_sender=sender).write(NFLSport, fetched)
+    make_sport_processor(live_contest_db, vips=["UserA"], bonus_sender=sender).write(fetched)
 
-    assert captured["sport"] == "NFL"
-    assert captured["contest_id"] == 123
-    assert captured["sender"] is sender
-    assert captured["vip_lineups"] == [_lineup().to_dict()]
+    assert sender.messages == [_HENRY_BONUS]
 
 
-def test_write_announces_nothing_without_vip_lineups(monkeypatch, live_contest_db, make_sport_processor, make_fetched):
-    monkeypatch.setattr(
-        "dk_results.sport_processor.announce_vip_bonuses", lambda **_: pytest.fail("no lineups, no announcement")
-    )
+def test_write_announces_nothing_without_vip_lineups(live_contest_db, make_sport_processor, make_fetched):
+    sender = _RecordingSender()
 
-    make_sport_processor(live_contest_db, vips=[], bonus_sender=object()).write(NFLSport, make_fetched())
+    make_sport_processor(live_contest_db, vips=[], bonus_sender=sender).write(make_fetched())
+
+    assert sender.messages == []
 
 
 def test_write_logs_a_bonus_announcement_db_failure_with_its_traceback(
-    monkeypatch, tmp_path, caplog, live_contest_db, make_sport_processor, make_fetched
+    monkeypatch, caplog, live_contest_db, dk_with_vip_entries, make_sport_processor, make_fetched
 ):
-    monkeypatch.setattr("dk_results.sport_processor.state.contests_db_path", lambda: tmp_path / "contests.db")
-
     def _locked(**_kwargs):
         raise sqlite3.OperationalError("database is locked")
 
     monkeypatch.setattr("dk_results.sport_processor.announce_vip_bonuses", _locked)
-    fetched = dataclasses.replace(make_fetched(), vip_lineups=[_lineup()])
+    fetched = make_fetched(dk=dk_with_vip_entries, vips=("UserA",))
 
-    with caplog.at_level(logging.ERROR, logger="dk_results.sport_processor"):
-        make_sport_processor(live_contest_db, vips=["UserA"], bonus_sender=object()).write(NFLSport, fetched)
+    with caplog.at_level(logging.ERROR, logger=_WRITER_LOGGER):
+        make_sport_processor(live_contest_db, vips=["UserA"], bonus_sender=_RecordingSender()).write(fetched)
 
     (error,) = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert error.getMessage() == "bonuses_write failed sport=NFL"
@@ -193,21 +207,19 @@ def test_write_logs_a_bonus_announcement_db_failure_with_its_traceback(
 
 
 def test_a_failing_sheet_still_persists_the_cash_status_and_announces_bonuses(
-    monkeypatch, tmp_path, caplog, live_contest_db, make_sport_processor, make_fetched
+    caplog, live_contest_db, dk_with_vip_entries, make_sport_processor, make_fetched
 ):
-    announced: list[dict] = []
-    monkeypatch.setattr("dk_results.sport_processor.state.contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr("dk_results.sport_processor.announce_vip_bonuses", lambda **kwargs: announced.append(kwargs))
-    fetched = dataclasses.replace(make_fetched(), vip_lineups=[_lineup()])
+    sender = _RecordingSender()
+    fetched = make_fetched(dk=dk_with_vip_entries, vips=("UserA",))
     processor = make_sport_processor(
-        live_contest_db, vips=["UserA"], bonus_sender=object(), sheet_factory=lambda _sport: _BrokenSheet()
+        live_contest_db, vips=["UserA"], bonus_sender=sender, sheet_factory=lambda _sport: _BrokenSheet()
     )
 
-    with caplog.at_level(logging.ERROR, logger="dk_results.sport_processor"):
-        processor.write(NFLSport, fetched)
+    with caplog.at_level(logging.ERROR, logger=_WRITER_LOGGER):
+        processor.write(fetched)
 
     assert live_contest_db.cash_lines[123] == (1, 120.0)
-    assert len(announced) == 1
+    assert sender.messages == [_HENRY_BONUS]
     (error,) = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert error.getMessage() == "sheet_write failed sport=NFL"
     assert error.exc_info is not None
@@ -223,8 +235,8 @@ def test_a_failing_cash_status_write_still_writes_the_sheet(
     live_contest_db.persist_standings_cash_snapshot = _fail
     processor = make_sport_processor(live_contest_db, vips=[], sheet=fake_sheet)
 
-    with caplog.at_level(logging.ERROR, logger="dk_results.sport_processor"):
-        processor.write(NFLSport, make_fetched())
+    with caplog.at_level(logging.ERROR, logger=_WRITER_LOGGER):
+        processor.write(make_fetched())
 
     assert any(row[1] == "Tom Brady" for row in fake_sheet.players)
     (error,) = [r for r in caplog.records if r.levelno == logging.ERROR]
@@ -242,7 +254,7 @@ def test_a_keyboard_interrupt_propagates_out_of_write(live_contest_db, make_spor
     processor = make_sport_processor(live_contest_db, vips=[], sheet_factory=lambda _sport: _InterruptedSheet())
 
     with pytest.raises(KeyboardInterrupt):
-        processor.write(NFLSport, make_fetched())
+        processor.write(make_fetched())
 
 
 def test_write_logs_one_debug_line_for_all_train_clusters(
@@ -326,6 +338,6 @@ def test_optimal_lineup_failure_is_logged_once_with_traceback(
         )
 
     (error,) = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert "NFL" in error.getMessage()
+    assert error.getMessage() == "Error in optimal lineup: sport=NFL"
     assert error.exc_info is not None
     assert error.exc_info[0] is RuntimeError

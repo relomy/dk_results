@@ -46,14 +46,11 @@ class _BrokenSheet:
 
 
 @pytest.fixture
-def run_feed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_contest_db: Callable, fake_sender: Any, recorded_run_dir: Path
-) -> Callable[..., Any]:
+def run_feed(tmp_path: Path, seed_contest_db: Callable, fake_sender: Any, recorded_run_dir: Path) -> Callable[..., Any]:
     """``run_feed(sheet_factory)``: ``build_live_snapshot`` over the recording, as (payload, dk, db)."""
 
     def run(sheet_factory: Callable[[str], Any]) -> tuple[dict[str, Any] | None, _CountingDraftKings, Any]:
         recording = read_recording(recorded_run_dir)
-        monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
         db = seed_contest_db(tmp_path / "contests.db", recording.contests)
         dk = _CountingDraftKings(recording)
 
@@ -115,6 +112,9 @@ def test_a_failing_sheet_leaves_the_sport_in_the_snapshot(
 
     assert payload is not None
     assert sorted(payload["sports"]) == ["nba", "nfl"]
-    assert "sheet_write failed sport=NFL" in [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR] == [
+        "Error in optimal lineup: sport=NFL",
+        "sheet_write failed sport=NFL",
+    ]
     nfl_id = int(payload["sports"]["nfl"]["primary_contest"]["contest_id"])
     assert db.get_standings_cash_snapshot(nfl_id) is not None

@@ -1,5 +1,6 @@
-"""db_main.main and the snapshot payload writer and builder."""
+"""db_main.main and the snapshot payload writer."""
 
+import datetime
 import json
 import logging
 import os
@@ -10,36 +11,51 @@ from types import SimpleNamespace
 from dk_results.cli import db_main
 
 
-def _fetched(dk_id: int) -> SimpleNamespace:
-    return SimpleNamespace(contest=SimpleNamespace(dk_id=dk_id))
+def _fetched(sport: str, dk_id: int) -> SimpleNamespace:
+    return SimpleNamespace(sport=SimpleNamespace(name=sport), contest=SimpleNamespace(dk_id=dk_id))
 
 
 class _Wiring:
-    """What ``main`` built and did: the writer's vips and writes, and the sports it selected."""
+    """What ``main`` built and did: the writer's vips and writes, the sports it selected and its fetch clock."""
 
     def __init__(self) -> None:
         self.vips: list[str] | None = None
         self.written: list[tuple[str, int]] = []
         self.selected_sports: list[str] = []
         self.load_vips_calls = 0
+        self.fetch_now: datetime.datetime | None = None
+        self.snapshot_calls: list[dict] = []
 
 
 def _wire(monkeypatch, tmp_path, *, args: Namespace, live: dict[str, int] | None = None) -> _Wiring:
     """Stub every edge of ``main``; ``live`` maps the sports the database finds live to their contest IDs."""
     wiring = _Wiring()
     live_contests: dict[str, int] = live or {}
+    contest_db = object()
 
     class _FakeProcessor:
-        def write(self, sport, fetched):
-            wiring.written.append((sport.name, fetched.contest.dk_id))
+        def write(self, fetched):
+            wiring.written.append((fetched.sport.name, fetched.contest.dk_id))
 
     def _build_processor(*, vips, **_kwargs):
         wiring.vips = vips
         return _FakeProcessor()
 
-    def _select(_contest_db, sport_names, _choices, _fetch):
+    def _select(db, sport_names, _choices, _fetch):
+        assert db is contest_db
         wiring.selected_sports = list(sport_names)
-        return {name: _fetched(live_contests[name]) for name in sport_names if name in live_contests}
+        return {name: _fetched(name, live_contests[name]) for name in sport_names if name in live_contests}
+
+    def _fetch_with(sources):
+        wiring.fetch_now = sources.now()
+        return object()
+
+    def _build_live_snapshot(sport_names, *, standings_limit, processor, contest_db, now):
+        wiring.snapshot_calls.append({"sports": list(sport_names), "standings_limit": standings_limit, "now": now})
+        selected = {name: live_contests[name] for name in sport_names if name in live_contests}
+        for name, dk_id in selected.items():
+            processor.write(_fetched(name, dk_id))
+        return _snapshot(selected) if selected else None
 
     def _load_vips():
         wiring.load_vips_calls += 1
@@ -47,20 +63,20 @@ def _wire(monkeypatch, tmp_path, *, args: Namespace, live: dict[str, int] | None
 
     monkeypatch.setattr(db_main, "load_and_apply_settings", lambda: None)
     monkeypatch.setattr(db_main.state, "contests_db_path", lambda: tmp_path / "contests.db")
-    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: object())
+    monkeypatch.setattr(db_main, "ContestDatabase", lambda _path: contest_db)
     monkeypatch.setattr(db_main, "DraftKings", lambda: object())
     monkeypatch.setattr(db_main, "load_vips", _load_vips)
     monkeypatch.setattr(db_main, "build_default_processor", _build_processor)
     monkeypatch.setattr(db_main, "select_live_contests", _select)
+    monkeypatch.setattr(db_main, "fetch_with", _fetch_with)
+    monkeypatch.setattr(db_main, "build_live_snapshot", _build_live_snapshot)
     monkeypatch.setattr(db_main.argparse.ArgumentParser, "parse_args", lambda _self: args)
     return wiring
 
 
-def _fake_snapshot(
-    selected_contests, *, standings_limit: int, generated_at=None, producer_commit=None, open_sources=None
-):
+def _snapshot(selected_contests: dict[str, int]) -> dict:
     assert selected_contests == {"NFL": 111, "GOLF": 222}
-    stamp = generated_at or "2026-02-14T10:00:00Z"
+    stamp = "2026-02-14T10:00:00Z"
     return {
         "schema_version": 3,
         "snapshot_at": stamp,
@@ -83,7 +99,7 @@ def _args(**overrides) -> Namespace:
     return Namespace(**{**fields, **overrides})
 
 
-def test_main_snapshot_out_writes_opt_in_envelope(monkeypatch, tmp_path):
+def test_main_snapshot_out_fetches_once_through_the_live_snapshot_and_writes_the_envelope(monkeypatch, tmp_path):
     out = tmp_path / "snapshot.json"
     wiring = _wire(
         monkeypatch,
@@ -92,12 +108,14 @@ def test_main_snapshot_out_writes_opt_in_envelope(monkeypatch, tmp_path):
         live={"NFL": 111, "GOLF": 222},
     )
 
-    monkeypatch.setattr(db_main, "build_snapshot_v3_envelope", _fake_snapshot)
-
     db_main.main()
 
     _assert_envelope(json.loads(out.read_text(encoding="utf-8")))
     assert wiring.written == [("NFL", 111), ("GOLF", 222)]
+    assert wiring.selected_sports == []  # the sheet-only selection did not run: no second fetch
+    (call,) = wiring.snapshot_calls
+    assert (call["sports"], call["standings_limit"]) == (["NFL", "GOLF"], 123)
+    assert call["now"].tzinfo is datetime.UTC
 
 
 def test_main_snapshot_out_skips_and_preserves_existing_output_when_no_contests(monkeypatch, tmp_path):
@@ -160,6 +178,9 @@ def test_main_loads_vips_once_per_invocation_and_writes_each_live_sport(monkeypa
     assert wiring.vips == ["UserA"]
     assert wiring.selected_sports == ["NFL", "GOLF"]
     assert wiring.written == [("NFL", 1), ("GOLF", 2)]
+    assert wiring.snapshot_calls == []
+    assert wiring.fetch_now is not None
+    assert wiring.fetch_now.tzinfo is datetime.UTC
 
 
 def test_write_snapshot_payload_is_byte_stable(tmp_path):
@@ -188,22 +209,3 @@ def test_write_snapshot_payload_is_byte_stable(tmp_path):
         "  }\n"
         "}\n"
     )
-
-
-def test_build_snapshot_payload_forwards_the_producer_commit_to_the_envelope_builder(monkeypatch):
-    captured: dict = {}
-
-    def _fake(selected_contests, *, standings_limit, producer_commit, open_sources):
-        captured.update(selected=selected_contests, producer_commit=producer_commit, open_sources=open_sources)
-        return {}
-
-    monkeypatch.setattr(db_main, "build_snapshot_v3_envelope", _fake)
-    sha = "0123456789abcdef0123456789abcdef01234567"
-
-    db_main.build_snapshot_payload({"NBA": 1}, producer_commit=sha)
-
-    assert captured == {
-        "selected": {"NBA": 1},
-        "producer_commit": sha,
-        "open_sources": db_main.production_sources_with_live_golf,
-    }

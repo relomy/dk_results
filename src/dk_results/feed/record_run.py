@@ -14,8 +14,9 @@ from dfs_common import state
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings import DraftKings
 from dk_results.feed.dk_recording import Recording, RecordingDraftKings, read_contest_rows, write_recording
-from dk_results.feed.live_selection import FeedDkPort, build_live_snapshot
+from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort
 from dk_results.vip_lineups import load_vips
 
 logger = logging.getLogger(__name__)
@@ -39,8 +40,8 @@ def contest_rows_for(contest_db: ContestDatabase, sport_names: list[str]) -> lis
 
 
 def record_live_snapshot(
-    inner: FeedDkPort,
-    build: Callable[[FeedDkPort], dict[str, Any] | None],
+    inner: SnapshotDkPort,
+    build: Callable[[SnapshotDkPort], dict[str, Any] | None],
     *,
     inputs: RunInputs,
     out_dir: Path,
@@ -79,7 +80,7 @@ def record_feed_run(
     out_dir: Path,
     standings_limit: int,
     producer_commit: str | None,
-    inner: FeedDkPort | None = None,
+    inner: SnapshotDkPort | None = None,
 ) -> dict[str, Any] | None:
     """The feed's ``build_live_snapshot``, production wiring and all, with its DraftKings client recorded.
 

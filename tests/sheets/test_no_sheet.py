@@ -71,7 +71,7 @@ def test_sport_without_sheet_is_persisted_and_writes_nothing(
     processor = make_sport_processor(live_contest_db, vips=["UserA"], sheet_factory=real_factory)
 
     with caplog.at_level(logging.INFO):
-        processor.write(NBAShowdownSport, fetched)
+        processor.write(fetched)
 
     assert dk.entry_requests == [(999, "111")]
     assert live_contest_db.cash_lines == {123: (1, 120.0)}

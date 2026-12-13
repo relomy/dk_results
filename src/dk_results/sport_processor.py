@@ -2,14 +2,11 @@ from __future__ import annotations
 
 import datetime
 import logging
-import sqlite3
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
-
-from dfs_common import state
 
 from dk_results.analytics.optimizer import Optimizer
 from dk_results.analytics.trainfinder import TrainFinder
@@ -49,7 +46,7 @@ class BonusSenderPort(Protocol):
 
 @dataclass(frozen=True)
 class SportProcessorConfig:
-    """Writer limits. The three paths are unused: ``fetch_contest`` owns the files; kept for existing callers."""
+    """Writer limits. ``fetch_contest`` owns the files; the paths stay for the replay test, which passes them."""
 
     salary_dir: str = ""
     contest_dir: str = ""
@@ -59,6 +56,9 @@ class SportProcessorConfig:
 
 
 # ── Module ─────────────────────────────────────────────────────────────────────
+
+# The sheet line's reason for a contest without VIP lineups is the fetch's, except with no VIPs at all.
+_NO_LINEUPS_SHEET_REASON = {"empty_vip_set": "empty_vip_lineups"}
 
 
 def _format_train_clusters(clusters: Iterable[Any]) -> str:
@@ -91,7 +91,7 @@ class SportProcessor:
         config: SportProcessorConfig,
         now: datetime.datetime,
         vips: list[str],
-        dk: object = None,
+        dk: object = None,  # unused; the replay test passes it
     ) -> None:
         self._db = contest_db
         self._sheet_factory = sheet_factory
@@ -100,7 +100,7 @@ class SportProcessor:
         self._now = now
         self._vips = vips
 
-    def write(self, sport: type[Sport], fetched: FetchedContest) -> None:
+    def write(self, fetched: FetchedContest) -> None:
         """Write the sheet, persist the cash status and announce the bonuses for one fetched contest."""
         for output, step in (
             ("cash_status", self._persist_cash_status),
@@ -108,13 +108,14 @@ class SportProcessor:
             ("bonuses", self._announce_vip_bonuses),
         ):
             try:
-                step(sport, fetched)
+                step(fetched)
             except Exception:
-                logger.exception("%s_write failed sport=%s", output, sport.name)
+                logger.exception("%s_write failed sport=%s", output, fetched.sport.name)
 
     # ── Outputs ────────────────────────────────────────────────────────────────
 
-    def _write_sheet(self, sport: type[Sport], fetched: FetchedContest) -> None:
+    def _write_sheet(self, fetched: FetchedContest) -> None:
+        sport = fetched.sport
         sheet = self._sheet_factory(sport.name)
         results = fetched.standings
         self._maybe_write_optimal_lineup(sheet=sheet, results=results, sport_cls=sport, sport_name=sport.name)
@@ -123,7 +124,7 @@ class SportProcessor:
         self._write_non_cashing_info(sheet, results)
         self._write_train_info(sheet, results)
 
-    def _persist_cash_status(self, sport: type[Sport], fetched: FetchedContest) -> None:
+    def _persist_cash_status(self, fetched: FetchedContest) -> None:
         """
         Persist this poll's cash line and VIP cash-status rows (ADR-0011).
 
@@ -143,18 +144,17 @@ class SportProcessor:
         )
         self._db.persist_standings_cash_snapshot(int(fetched.contest.dk_id), cash_line_rank, cash_line_points, statuses)
 
-    def _announce_vip_bonuses(self, sport: type[Sport], fetched: FetchedContest) -> None:
+    def _announce_vip_bonuses(self, fetched: FetchedContest) -> None:
         if not self._bonus_sender or not fetched.vip_lineups:
             return
-        with sqlite3.connect(str(state.contests_db_path())) as conn:
-            announce_vip_bonuses(
-                conn=conn,
-                sport=sport.name,
-                contest_id=int(fetched.contest.dk_id),
-                vip_lineups=[lineup.to_dict() for lineup in fetched.vip_lineups],
-                sender=self._bonus_sender,
-                logger=logger,
-            )
+        announce_vip_bonuses(
+            conn=self._db.conn,
+            sport=fetched.sport.name,
+            contest_id=int(fetched.contest.dk_id),
+            vip_lineups=[lineup.to_dict() for lineup in fetched.vip_lineups],
+            sender=self._bonus_sender,
+            logger=logger,
+        )
 
     # ── Sheet steps ────────────────────────────────────────────────────────────
 
@@ -211,11 +211,6 @@ class SportProcessor:
             logger.info("min_cash_pts sport=%s pts=%d", sport_name, results.min_cash_pts)
             sheet.add_min_cash(results.min_cash_pts)
 
-    def _no_lineups_reason(self, fetched: FetchedContest) -> str:
-        if not self._vips:
-            return "empty_vip_set"
-        return "empty_vip_lineups" if fetched.contest.draft_group else "no_draft_group"
-
     def _write_vip_lineups(self, sheet: SheetPort, fetched: FetchedContest, sport_name: str) -> None:
         dk_id = int(fetched.contest.dk_id)
         self._log_vip_detection(
@@ -228,13 +223,14 @@ class SportProcessor:
         )
         lineups = [lineup.to_dict() for lineup in fetched.vip_lineups]
         if not lineups:
+            reason = fetched.vip_fetch_reason
             self._log_vip_sheet_write(
                 sport=sport_name,
                 contest_id=dk_id,
                 lineups=0,
                 written=False,
                 elapsed_ms=0,
-                reason=self._no_lineups_reason(fetched),
+                reason=_NO_LINEUPS_SHEET_REASON.get(reason, reason),
             )
             return
         started = time.perf_counter()

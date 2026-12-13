@@ -30,24 +30,31 @@ Discord edges substitutable.
 ```text
 choose contest (live_selection)  ->  ContestRow
 fetch_contest(sport, contest)    ->  FetchedContest   # once per sport
-collector.collect_snapshot(...)  ->  snapshot section # built first
-SportProcessor.write(sport, f)   ->  sheet, cash status, bonuses (never raises)
+collector.collect_snapshot(...)  ->  snapshot sections # built first
+SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
 ```
 
 - **Fetch:** `fetch_contest(sport, contest, dk=..., ...)` downloads the salary file
   (`DKSalaries_{sport.name}_{Eastern weekday}.csv`, read as `utf-8-sig`) and the
-  standings, parses them and fetches the VIP lineups, returning a `FetchedContest`.
-  It never queries the contest DB and takes its own narrow `ContestFetchPort`.
-  `StandingsUnavailableError` and `StandsParseError` mean "skip this sport".
+  standings, parses them and fetches the VIP lineups, returning a `FetchedContest`
+  (which carries its `sport`). It never queries the contest DB and takes its own
+  narrow `ContestFetchPort`. `StandingsUnavailableError` and `StandsParseError` mean
+  "skip this sport"; a failed VIP lineup fetch is logged and leaves the contest
+  without VIP lineups. `fetch_with(sources)` binds it to a run's `SnapshotSources`
+  (DraftKings port, salary dir, clock, VIPs).
 - **Choose:** `feed/live_selection.py` owns contest selection: `select_live_contests`
   and `build_live_snapshot`. Live picks, completed-contest fills and `--contest-id`
-  differ only in how the `ContestRow` is chosen. `snapshot_feed` and `db_main`'s
-  sheet-only run share the fetch module and the writer.
-- **Write:** `SportProcessor.write(sport, fetched)` writes the sheet, persists the cash
+  differ only in how the `ContestRow` is chosen. A run reads its clock once, for
+  both the completion window and the salary file names. `snapshot_feed` and
+  `db_main` share the fetch module and the writer; `db_main --snapshot-out` goes
+  through `build_live_snapshot`, so it too fetches each sport once.
+- **Write:** `SportProcessor.write(fetched)` writes the sheet, persists the cash
   status through `persist_standings_cash_snapshot` (ADR-0011) and announces the
-  bonuses, each isolated (`<output>_write failed sport=...` with a traceback); it
-  never raises an `Exception`. `build_live_snapshot` calls it after that sport's
-  section is built (`after_section`), so the sheet cannot block a sport. A
+  bonuses through the injected contest DB's connection, each isolated
+  (`<output>_write failed sport=...` with a traceback); it never raises an
+  `Exception`. `build_live_snapshot` writes every live sport once, after the
+  envelope is built or its build failed (the error then propagates), so the
+  sheet cannot block a sport and the snapshot cannot block a sheet. A
   completed-contest fill is not written and announces nothing.
 - **Seams / adapters:** `SheetPort` (Google Sheets, built via injected
   `sheet_factory: Callable[[str], SheetPort]`) and `BonusSenderPort` (Discord);
@@ -106,7 +113,7 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   `derive.py`, so the pipeline calls only it for each sport.
 - **Collector seam:** `collect_snapshot(..., sources=..., fetched=...)` builds on the
   contest's `FetchedContest` and downloads none of it (without one it calls
-  `fetch_contest` itself). It takes one frozen
+  `fetch_with(sources)` itself). It takes one frozen
   `SnapshotSources` (`ports.py`): the two ports, `SnapshotDkPort` and
   `SnapshotContestDbPort`, a `now` clock, the salary directory, the VIP list and
   the **Live golf** source.

@@ -7,6 +7,7 @@ writer follows (a live pick only).
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import logging
 from collections.abc import Callable, Mapping
@@ -16,7 +17,7 @@ from typing import Any
 
 from dfs_common import state
 
-from dk_results.contest_fetch import FetchedContest, StandingsUnavailableError, StandsParseError, fetch_contest
+from dk_results.contest_fetch import Fetch, FetchedContest, StandingsUnavailableError, StandsParseError, fetch_with
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.feed.default_writer import build_default_processor
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
@@ -30,8 +31,6 @@ from dk_results.sport_processor import SportProcessor
 logger = logging.getLogger(__name__)
 
 SportType = type[Sport]
-FeedDkPort = SnapshotDkPort
-Fetch = Callable[[SportType, ContestRow], FetchedContest]
 SourcesOpener = Callable[[], AbstractContextManager[SnapshotSources]]
 
 
@@ -76,9 +75,8 @@ def _partition_live_contests(
     failed: list[str] = []
     for sport_name in sport_names:
         sport = choices[sport_name]
-        row = _contest_row(
-            contest_db.get_live_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword), contest_db
-        )
+        picked = contest_db.get_live_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword)
+        row = _contest_row(sport, picked[0] if picked else None, contest_db)
         if row is None:
             idle.append(sport_name)
         elif (contest := _fetch_or_skip(sport_name, sport, row, fetch, failed)) is not None:
@@ -86,9 +84,23 @@ def _partition_live_contests(
     return fetched, idle, failed
 
 
-def _contest_row(picked: tuple | None, contest_db: ContestDatabase) -> ContestRow | None:
-    """The full row of a contest the DB picked (its tuple leads with the contest ID), if it is still there."""
-    return contest_db.get_contest_by_id(int(picked[0])) if picked else None
+def _contest_row(sport: SportType, dk_id: int | None, contest_db: ContestDatabase) -> ContestRow | None:
+    """The full row of the contest the DB picked for ``sport``; a pick with no row is logged and dropped."""
+    if dk_id is None:
+        return None
+    row = contest_db.get_contest_by_id(int(dk_id))
+    if row is None:
+        logger.warning("contest_selection sport=%s dk_id=%s has no contest row; skipping it", sport.name, dk_id)
+    return row
+
+
+def _select_live(
+    contest_db: ContestDatabase, sport_names: list[str], choices: Mapping[str, SportType], fetch: Fetch
+) -> tuple[dict[str, FetchedContest], list[str], list[str]]:
+    """Fetch each sport's live contest and log the selection; return (live, idle, failed) sports."""
+    live, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch)
+    _log_contest_selection(live, idle, failed, requested=len(sport_names))
+    return live, idle, failed
 
 
 def select_live_contests(
@@ -101,28 +113,25 @@ def select_live_contests(
     normal case, so they are reported in one summary line (and one DEBUG line naming them) rather
     than logged individually.
     """
-    fetched, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch)
-    _log_contest_selection(fetched, idle, failed, requested=len(sport_names))
-    return fetched
+    return _select_live(contest_db, sport_names, choices, fetch)[0]
 
 
 def _recently_completed_contests(
     contest_db: ContestDatabase,
     idle: list[str],
     choices: Mapping[str, SportType],
-    now: datetime.datetime | None,
+    now: datetime.datetime,
     fetch: Fetch,
     failed: list[str],
 ) -> dict[str, FetchedContest]:
     """Fetch each idle sport's primary contest completed inside the completion window."""
-    now = now or datetime.datetime.now(datetime.UTC)
     filled: dict[str, FetchedContest] = {}
     for sport_name in idle:
         sport = choices[sport_name]
         picked = contest_db.get_recently_completed_contest(
             sport.name, sport.sheet_min_entry_fee, sport.keyword, now=now
         )
-        row = _contest_row(picked, contest_db)
+        row = _contest_row(sport, picked[0] if picked else None, contest_db)
         if row is not None and (contest := _fetch_or_skip(sport_name, sport, row, fetch, failed)) is not None:
             filled[sport_name] = contest
     if filled:
@@ -139,33 +148,30 @@ def build_live_snapshot(
     contest_db: ContestDatabase | None = None,
     now: datetime.datetime | None = None,
     open_sources: SourcesOpener | None = None,
-    dk: FeedDkPort | None = None,
+    dk: SnapshotDkPort | None = None,
 ) -> dict[str, Any] | None:
     """Fetch each sport's contest once and build a multi-sport snapshot envelope from it.
 
     Returns ``None`` when no contest was selected. A sport with no live contest is filled from its
     primary ``COMPLETED`` contest still inside the completion window (ADR-0015); a live contest in
-    the same sport always wins. ``now`` (tz-aware) exists for testing. ``open_sources`` replaces the
-    production sources the build reads through (the replay test).
+    the same sport always wins. ``now`` (tz-aware) exists for testing; without it the sources' clock
+    is read once, and that one time picks the completion window and names the salary files.
+    ``open_sources`` replaces the production sources the build reads through (the replay test).
 
-    The writer (``processor``) runs for a live sport after that sport's section is built, so the sheet
-    cannot keep a sport out of the snapshot; a completed fill is neither written nor announced.
-    ``dk`` replaces only the DraftKings client, in the default sources (``--record-dk`` passes its recorder).
+    The writer (``processor``) writes each live sport once, after the envelope is built or its build
+    failed (the error then propagates), so neither blocks the other. A completed fill is neither
+    written nor announced. ``dk`` replaces only the DraftKings client, in the default sources
+    (``--record-dk`` passes its recorder).
     """
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
     processor = processor if processor is not None else build_default_processor(contest_db=contest_db)
     open_sources = open_sources or partial(production_sources_with_live_golf, dk)
     with open_sources() as sources:
-
-        def fetch(sport: SportType, row: ContestRow) -> FetchedContest:
-            return fetch_contest(
-                sport, row, dk=sources.dk, salary_dir=sources.salary_dir, now=sources.now(), vips=sources.vips
-            )
-
-        live, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch)
-        _log_contest_selection(live, idle, failed, requested=len(sport_names))
-        completed = _recently_completed_contests(contest_db, idle, choices, now, fetch, failed)
+        run_now = now or sources.now()
+        fetch = fetch_with(dataclasses.replace(sources, now=lambda: run_now))
+        live, idle, failed = _select_live(contest_db, sport_names, choices, fetch)
+        completed = _recently_completed_contests(contest_db, idle, choices, run_now, fetch, failed)
         fetched = {**live, **completed}
         if not fetched:
             return None
@@ -179,14 +185,13 @@ def build_live_snapshot(
                 fetched=fetched[sport],
             )
 
-        def write_live(sport_name: str) -> None:
-            if sport_name in live:
-                processor.write(choices[sport_name], live[sport_name])
-
-        return build_snapshot_v3_envelope(
-            {name: int(contest.contest.dk_id) for name, contest in fetched.items()},
-            standings_limit=standings_limit,
-            producer_commit=producer_commit,
-            collector=collect,
-            after_section=write_live,
-        )
+        try:
+            return build_snapshot_v3_envelope(
+                {name: int(contest.contest.dk_id) for name, contest in fetched.items()},
+                standings_limit=standings_limit,
+                producer_commit=producer_commit,
+                collector=collect,
+            )
+        finally:
+            for contest in live.values():
+                processor.write(contest)

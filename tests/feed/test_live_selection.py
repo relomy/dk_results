@@ -2,6 +2,8 @@
 
 import datetime
 import logging
+import sqlite3
+from contextlib import contextmanager
 
 import pytest
 
@@ -10,6 +12,7 @@ from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.sport import NFLSport, Sport, get_sport_choices
 from dk_results.feed import live_selection
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
+from dk_results.services.snapshot_v3.ports import SnapshotSources
 
 _NOW = datetime.datetime(2026, 10, 10, 12, 0, tzinfo=datetime.UTC)
 _CHOICES = get_sport_choices()
@@ -45,7 +48,7 @@ class _Fetch:
         self.calls.append((sport.name, int(row.dk_id)))
         if sport.name in self.raises:
             raise self.raises[sport.name]
-        return FetchedContest(contest=row, standings=self._standings, vip_lineups=[])
+        return FetchedContest(sport=sport, contest=row, standings=self._standings, vip_lineups=[])
 
 
 @pytest.fixture
@@ -149,3 +152,91 @@ def test_a_completed_fill_whose_standings_are_unavailable_is_skipped(fetch):
     )
 
     assert filled == {}
+
+
+def test_a_live_pick_without_a_contest_row_is_logged_and_left_idle(monkeypatch, caplog, fetch):
+    db = _db(("NFL", 123, "LIVE"))
+    monkeypatch.setattr(db, "get_contest_by_id", lambda _dk_id: None)  # the row vanished after the pick
+
+    with caplog.at_level(logging.INFO):
+        fetched = live_selection.select_live_contests(db, ["NFL"], _CHOICES, fetch)
+
+    assert fetched == {}
+    assert fetch.calls == []
+    assert _selection_messages(caplog) == [
+        "contest_selection sport=NFL dk_id=123 has no contest row; skipping it",
+        "contest_selection selected=none no_live=1 requested=1",
+    ]
+    assert [r.levelname for r in caplog.records if r.name == live_selection.logger.name] == ["WARNING", "INFO"]
+
+
+class _Writer:
+    """The sheet writer, keeping the sport of each contest it is asked to write."""
+
+    def __init__(self) -> None:
+        self.written: list[str] = []
+
+    def write(self, fetched: FetchedContest) -> None:
+        self.written.append(fetched.sport.name)
+
+
+class _FailingCandidatesDb:
+    """The collector's contest DB, failing every read, so each sport's collection raises."""
+
+    def get_contest_by_id(self, _dk_id):
+        raise sqlite3.OperationalError("database is locked")
+
+    def get_live_contest_candidates(self, *_args, **_kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    def close(self) -> None:
+        pass
+
+
+def _build(tmp_path, sports, *, dk, contest_db, sources_db, vips, writer):
+    """``build_live_snapshot`` over ``sports``; the collector reads ``sources_db``, the selection ``contest_db``."""
+
+    @contextmanager
+    def open_sources():
+        yield SnapshotSources(dk=dk, contest_db=sources_db, now=lambda: _NOW, salary_dir=tmp_path, vips=vips)
+
+    return live_selection.build_live_snapshot(
+        sports,
+        processor=writer,
+        contest_db=contest_db,
+        now=_NOW,
+        open_sources=open_sources,
+    )
+
+
+def test_a_failing_collection_still_writes_every_live_sport_and_propagates(tmp_path, fake_dk):
+    db = _db(("CFB", 1, "LIVE"), ("NFL", 2, "LIVE"))
+    writer = _Writer()
+
+    with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+        _build(
+            tmp_path,
+            ["CFB", "NFL"],
+            dk=fake_dk,
+            contest_db=db,
+            sources_db=_FailingCandidatesDb(),
+            vips=(),
+            writer=writer,
+        )
+
+    assert writer.written == ["CFB", "NFL"]
+
+
+def test_a_failed_vip_lineup_fetch_still_publishes_and_writes_the_sport(tmp_path, dk_track_vip_entries):
+    db = _db(("NFL", 123, "LIVE"))
+    db.update_contest(123, positions_paid=1, status="LIVE", completed=0, now=_NOW)  # the snapshot needs a state
+    writer = _Writer()
+
+    payload = _build(
+        tmp_path, ["NFL"], dk=dk_track_vip_entries, contest_db=db, sources_db=db, vips=("UserB",), writer=writer
+    )
+
+    assert payload is not None
+    assert list(payload["sports"]) == ["nfl"]
+    assert payload["sports"]["nfl"]["contests"][0]["vip_lineups"] == []
+    assert writer.written == ["NFL"]

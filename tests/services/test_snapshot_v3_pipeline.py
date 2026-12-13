@@ -165,20 +165,3 @@ def test_a_shape_violation_still_raises_even_when_a_presence_rule_is_also_broken
 
     with pytest.raises(ValueError, match="Snapshot v3 validation failed"):
         _build_with(bundle)
-
-
-def test_after_section_runs_once_for_a_sport_after_its_collection() -> None:
-    events: list[str] = []
-
-    def _collect(*, sport: str, contest_id: int | None, standings_limit: int):
-        events.append(f"collect:{sport}")
-        return _bundle_with_vip_lineup()
-
-    build_snapshot_v3_envelope(
-        {"NBA": 1},
-        generated_at="2026-10-04T12:00:00Z",
-        collector=_collect,
-        after_section=lambda sport: events.append(f"after:{sport}"),
-    )
-
-    assert events == ["collect:NBA", "after:NBA"]

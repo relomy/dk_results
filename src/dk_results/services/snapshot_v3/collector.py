@@ -12,7 +12,7 @@ from typing import Any
 
 from dfs_common import state
 
-from dk_results.contest_fetch import SALARY_DIR, FetchedContest, fetch_contest
+from dk_results.contest_fetch import SALARY_DIR, FetchedContest, fetch_with
 from dk_results.domain.draftables import Draftables
 from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings as Draftkings
@@ -181,20 +181,13 @@ def _collect_from_sources(
     sources: SnapshotSources,
     fetched: FetchedContest | None,
 ) -> SourceBundle:
-    sport_cls = _sport_choices()[sport.upper()]
+    sport_cls = fetched.sport if fetched is not None else _sport_choices()[sport.upper()]
     dk = sources.dk
     resolved = _select_contest(
         sport_cls=sport_cls, contest_db=sources.contest_db, contest_id=contest_id, dk=dk, fetched=fetched
     )
     if fetched is None:
-        fetched = fetch_contest(
-            sport_cls,
-            resolved.contest,
-            dk=dk,
-            salary_dir=sources.salary_dir,
-            now=sources.now(),
-            vips=sources.vips,
-        )
+        fetched = fetch_with(sources)(sport_cls, resolved.contest)
     logger.info("selected contest id=%s mode=%s", fetched.contest.dk_id, resolved.mode)
 
     return assemble_source_bundle(
