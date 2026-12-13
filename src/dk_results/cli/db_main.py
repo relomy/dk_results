@@ -89,13 +89,15 @@ def build_default_processor(
     )
 
 
-def _log_contest_selection(selected: Mapping[str, int], idle: list[str], *, requested: int) -> None:
+def _log_contest_selection(selected: Mapping[str, int], idle: list[str], failed: list[str], *, requested: int) -> None:
     logger.info(
         "contest_selection selected=%s no_live=%d requested=%d",
         ",".join(selected) or "none",
         len(idle),
         requested,
     )
+    if failed:
+        logger.warning("contest_selection failed=%s", ",".join(failed))
     if idle:
         logger.debug("contest_selection idle=%s", ",".join(idle))
 
@@ -104,15 +106,17 @@ def _partition_live_contests(
     processor: SportProcessor,
     sport_names: list[str],
     choices: Mapping[str, SportType],
-) -> tuple[dict[str, int], list[str]]:
-    """Run each sport through the processor; return (selected, idle) sports.
+) -> tuple[dict[str, int], list[str], list[str]]:
+    """Run each sport through the processor; return (selected, idle, failed) sports.
 
     Only a sport with no live contest is idle. A sport whose standings were
-    unavailable/unparseable is neither selected nor idle, so one bad sport
-    degrades that sport only.
+    unavailable/unparseable, or that raised an unexpected error (logged with
+    its traceback and returned in ``failed``), is neither selected nor idle,
+    so one bad sport degrades that sport only.
     """
     selected: dict[str, int] = {}
     idle: list[str] = []
+    failed: list[str] = []
     for sport_name in sport_names:
         try:
             selected[sport_name] = processor.run(sport_name, choices[sport_name])
@@ -120,7 +124,10 @@ def _partition_live_contests(
             idle.append(sport_name)
         except (StandingsUnavailableError, StandsParseError):
             continue
-    return selected, idle
+        except Exception:
+            logger.exception("contest_selection sport=%s failed unexpectedly; skipping it", sport_name)
+            failed.append(sport_name)
+    return selected, idle, failed
 
 
 def select_live_contests(
@@ -131,12 +138,13 @@ def select_live_contests(
     """Run each sport through the processor; the database decides which are live.
 
     A sport with no live contest (or unavailable/unparseable standings) is
-    skipped, so one bad sport degrades that sport only. Idle sports are the
-    normal case, so they are reported in one summary line (and one DEBUG line
-    naming them) rather than logged individually.
+    skipped (an unexpected error is logged and skipped too), so one bad sport
+    degrades that sport only. Idle sports are the normal case, so they are
+    reported in one summary line (and one DEBUG line naming them) rather than
+    logged individually.
     """
-    selected, idle = _partition_live_contests(processor, sport_names, choices)
-    _log_contest_selection(selected, idle, requested=len(sport_names))
+    selected, idle, failed = _partition_live_contests(processor, sport_names, choices)
+    _log_contest_selection(selected, idle, failed, requested=len(sport_names))
     return selected
 
 
@@ -183,8 +191,8 @@ def build_live_snapshot(
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
     processor = processor if processor is not None else build_default_processor(contest_db=contest_db)
-    selected, idle = _partition_live_contests(processor, sport_names, choices)
-    _log_contest_selection(selected, idle, requested=len(sport_names))
+    selected, idle, failed = _partition_live_contests(processor, sport_names, choices)
+    _log_contest_selection(selected, idle, failed, requested=len(sport_names))
     selected = {**selected, **_recently_completed_contest_ids(contest_db, idle, choices, now)}
     if not selected:
         return None

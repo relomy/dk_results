@@ -145,3 +145,22 @@ def test_build_live_snapshot_fills_an_idle_sport_but_not_one_with_unavailable_st
     )
 
     assert calls == [{"NBA": 901}]
+
+
+def test_build_live_snapshot_survives_an_unexpected_sport_error_and_does_not_fill_it(
+    monkeypatch, make_scripted_processor
+):
+    calls = _capture_selection(monkeypatch)
+    db = _completed_db(sport="NFL")
+
+    def _run(sport_name: str, sport_cls: type[Sport]) -> int:
+        if sport_name == "NFL":
+            raise RuntimeError("Unable to parse range")
+        return 5
+
+    payload = db_main.build_live_snapshot(
+        ["NBA", "NFL"], processor=make_scripted_processor(_run), contest_db=db, now=_NOW
+    )
+
+    assert payload == {"sports": {}}
+    assert calls == [{"NBA": 5}]
