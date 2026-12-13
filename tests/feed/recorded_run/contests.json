@@ -1,0 +1,20 @@
+[
+ {
+  "cash_line_points": null,
+  "cash_line_rank": null,
+  "completed": 0,
+  "completed_at": null,
+  "dk_id": 300400,
+  "draft_group": 154300,
+  "entries": 20,
+  "entry_count": 0,
+  "entry_fee": 50,
+  "max_entry_count": 1,
+  "name": "NFL $50 Double Up [Single Entry]",
+  "positions_paid": 10,
+  "sport": "NFL",
+  "start_date": "2026-10-04 13:00:00",
+  "status": "LIVE",
+  "total_prizes": 1000
+ }
+]

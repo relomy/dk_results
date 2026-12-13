@@ -41,7 +41,7 @@ def _live_for(make_scripted_processor, live: dict[str, int]) -> SportProcessor:
 def _capture_selection(monkeypatch) -> list[dict[str, int]]:
     calls: list[dict[str, int]] = []
 
-    def _fake(selected_contests, *, standings_limit, producer_commit=None):
+    def _fake(selected_contests, *, standings_limit, producer_commit=None, open_sources=None):
         calls.append(dict(selected_contests))
         return {"sports": {}}
 

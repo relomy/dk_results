@@ -3,7 +3,8 @@ import datetime
 import logging
 import os
 import pathlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -19,8 +20,10 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
+from dk_results.services.snapshot_v3.ports import SnapshotSources
 from dk_results.sheets.sheets_service import sheet_for_sport
 from dk_results.sport_processor import (
+    DkPort,
     NoLiveContestError,
     SportProcessor,
     SportProcessorConfig,
@@ -56,11 +59,19 @@ def build_snapshot_payload(
     selected_contests: dict[str, int],
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
     producer_commit: str | None = None,
+    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] | None = None,
 ) -> dict[str, Any]:
+    if open_sources is None:
+        return build_snapshot_v3_envelope(
+            dict(selected_contests),
+            standings_limit=standings_limit,
+            producer_commit=producer_commit,
+        )
     return build_snapshot_v3_envelope(
         dict(selected_contests),
         standings_limit=standings_limit,
         producer_commit=producer_commit,
+        open_sources=open_sources,
     )
 
 
@@ -70,12 +81,12 @@ def write_snapshot_payload(path: pathlib.Path, payload: dict[str, Any]) -> None:
 
 
 def build_default_processor(
-    *, write_optimal_lineup: bool = True, contest_db: ContestDatabase | None = None
+    *, write_optimal_lineup: bool = True, contest_db: ContestDatabase | None = None, dk: DkPort | None = None
 ) -> SportProcessor:
-    """Construct the production SportProcessor with its real ports and config."""
+    """Construct the production SportProcessor with its real ports and config; ``dk`` replaces the real client."""
     return SportProcessor(
         contest_db=contest_db if contest_db is not None else ContestDatabase(str(state.contests_db_path())),
-        dk=DraftKings(),
+        dk=dk if dk is not None else DraftKings(),
         sheet_factory=sheet_for_sport,
         bonus_sender=_build_bonus_sender(),
         config=SportProcessorConfig(
@@ -177,13 +188,15 @@ def build_live_snapshot(
     processor: SportProcessor | None = None,
     contest_db: ContestDatabase | None = None,
     now: datetime.datetime | None = None,
+    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] | None = None,
 ) -> dict[str, Any] | None:
     """Select live contests via the DB-driven processor and build a multi-sport
     snapshot envelope. Returns ``None`` when no contest was selected.
 
     A sport with no live contest is filled from its primary ``COMPLETED``
     contest still inside the completion window (ADR-0015); a live contest in
-    the same sport always wins. ``now`` (tz-aware) exists for testing.
+    the same sport always wins. ``now`` (tz-aware) exists for testing. ``open_sources`` replaces the
+    production sources the snapshot build reads through (recording and replay).
 
     This is the build step the snapshot feed reuses; it does not reimplement
     snapshot shaping (``build_snapshot_payload`` owns that).
@@ -196,7 +209,9 @@ def build_live_snapshot(
     selected = {**selected, **_recently_completed_contest_ids(contest_db, idle, choices, now)}
     if not selected:
         return None
-    return build_snapshot_payload(selected, standings_limit=standings_limit, producer_commit=producer_commit)
+    return build_snapshot_payload(
+        selected, standings_limit=standings_limit, producer_commit=producer_commit, open_sources=open_sources
+    )
 
 
 def main() -> None:

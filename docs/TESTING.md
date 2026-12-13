@@ -103,6 +103,42 @@ To add a scenario, write one bundle builder and add one `Scenario` entry to
 `SCENARIOS` in `tests/services/snapshot_scenarios.py`, then run the command above.
 Builders that drive the real collector live in their own `tests/services/scenario_<name>.py`.
 
+## Recording a feed run
+
+`tests/feed/test_replay.py` replays a recorded feed run through `build_live_snapshot` and requires
+the recorded payload exactly. `tests/feed/recorded_run/` holds the recording: one directory of
+`recording.json` (the DraftKings calls, clock, VIP list, sports), `contests.json` (the `contests`
+rows the run read, before it ran), `payload.json` (the snapshot) and the raw `salary_*.csv` /
+`standings_*.csv` files. The replay serves each DraftKings call from the recording, fails loudly on
+a call it lacks, seeds a temp contest DB, fixes the clock and VIPs, and uses fake sheets and a fake
+Discord sender. Only timestamps the feed stamps itself are normalized: values equal to the
+envelope's `generated_at` (so `snapshot_at` and each `updated_at`). Every other field must match.
+A call made again with the same arguments gets the next recorded response, then the last one again.
+
+The recording is scrubbed (secret-named keys dropped, webhook URLs, bearer tokens and cookies
+removed) and `tests/feed/test_dk_recording.py` fails if any file in it carries one.
+
+The committed recording is synthetic, built from the NFL mid-slate golden scenario
+(`uv run python -m tests.feed.synthetic_recording`). To replace it with a real run, on the Pi while
+2-3 sports are live, from the checkout the cron job runs:
+
+```bash
+uv run python snapshot_feed.py --record-dk /tmp/dk_recording
+```
+
+`--record-dk DIR` is the normal feed run (it uploads and writes sheets and Discord messages as
+usual) plus the recording. Then in a dev checkout:
+
+```bash
+rm -rf tests/feed/recorded_run && cp -r /tmp/dk_recording tests/feed/recorded_run
+uv run pytest tests/feed
+```
+
+and commit `tests/feed/recorded_run/`. Live golf is not recorded (DataGolf is not a DraftKings
+call), so record while golf is idle or not requested (`-s` the other sports), or the replay lacks
+its `live_golf` fields. The contest DB's live selection compares `start_date` with the
+machine's clock at query time, so a recorded contest must have started in the past (always true).
+
 ## dfs-common is a git dependency
 
 `dfs-common` is sourced from the private `relomy/dfs-common` GitHub repo, pinned

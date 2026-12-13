@@ -66,3 +66,25 @@ def test_feed_stamps_null_when_git_fails(feed_calls: list[dict[str, Any]], monke
     assert snapshot_feed.main(["-s", "NBA"]) == 0
 
     assert [call["producer_commit"] for call in feed_calls] == [None]
+
+
+def test_record_dk_flag_records_the_run_and_still_uploads(
+    feed_calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    recorded: list[Any] = []
+
+    def _record(args: Any, sport_names: list[str], producer_commit: str | None) -> dict[str, Any]:
+        recorded.append((args.record_dk, sport_names))
+        return {"sports": {}}
+
+    uploads: list[Any] = []
+    monkeypatch.setattr(snapshot_feed, "_record_snapshot", _record)
+    monkeypatch.setattr(
+        snapshot_feed, "run_feed", lambda snapshot, store: uploads.append(snapshot) or SimpleNamespace(uploaded_keys=[])
+    )
+
+    assert snapshot_feed.main(["-s", "NBA", "--record-dk", str(tmp_path)]) == 0
+
+    assert recorded == [(tmp_path, ["NBA"])]
+    assert uploads == [{"sports": {}}]
+    assert feed_calls == []
