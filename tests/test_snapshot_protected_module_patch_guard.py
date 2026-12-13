@@ -2,6 +2,9 @@
 
 Fakes go through the ``SnapshotSources`` seam instead. ``PROTECTED_MODULES`` lists
 the protected modules: the collector and the pipeline.
+
+Known gap: ``patch.dict`` with a module-object target (``patch.dict(collector.NAME, ...)``)
+is not detected; only its string form is.
 """
 
 import ast
