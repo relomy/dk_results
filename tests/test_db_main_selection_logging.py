@@ -3,6 +3,8 @@
 import logging
 from types import SimpleNamespace
 
+import pytest
+
 from dk_results.cli import db_main
 from dk_results.domain.sport import NFLSport, Sport
 from dk_results.domain.user import User
@@ -160,17 +162,17 @@ def test_unexpected_sport_error_is_isolated_logged_and_not_idle(caplog, make_scr
     assert selected == {"NFL": 7}
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1
-    assert "NBAShowdown" in errors[0].getMessage()
+    assert errors[0].getMessage() == "contest_selection sport=NBAShowdown failed unexpectedly; skipping it"
     _assert_traceback_is(errors[0], RuntimeError)
-    messages = _selection_messages(caplog)
-    assert "contest_selection selected=NFL no_live=1 requested=3" in messages
-    assert "contest_selection failed=NBAShowdown" in messages
-    assert "contest_selection idle=NHL" in messages
+    assert _selection_messages(caplog) == [
+        "contest_selection sport=NBAShowdown failed unexpectedly; skipping it",
+        "contest_selection selected=NFL no_live=1 requested=3",
+        "contest_selection failed=NBAShowdown",
+        "contest_selection idle=NHL",
+    ]
 
 
 def test_base_exceptions_still_propagate(make_scripted_processor):
-    import pytest
-
     def _run(sport_name: str, sport_cls: type[Sport]) -> int:
         raise KeyboardInterrupt
 

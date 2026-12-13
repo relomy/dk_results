@@ -162,5 +162,5 @@ def test_build_live_snapshot_survives_an_unexpected_sport_error_and_does_not_fil
         ["NBA", "NFL"], processor=make_scripted_processor(_run), contest_db=db, now=_NOW
     )
 
-    assert payload is not None
+    assert payload == {"sports": {}}
     assert calls == [{"NBA": 5}]
