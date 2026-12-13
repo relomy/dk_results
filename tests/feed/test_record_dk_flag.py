@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from dk_results.cli import db_main, snapshot_feed
-from dk_results.feed import record_run
+from dk_results.cli import snapshot_feed
+from dk_results.feed import default_writer, record_run
 from dk_results.feed.dk_recording import Recording, read_recording
 from dk_results.services.snapshot_v3 import collector
 from tests.feed.replay_dk import ReplayDraftKings
@@ -62,11 +62,11 @@ def store(
     )
     monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)
     monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: memory))
-    monkeypatch.setattr(db_main, "sheet_for_sport", lambda _sport: fake_sheet)
-    monkeypatch.setattr(db_main, "_build_bonus_sender", lambda: fake_sender)
-    for module in (db_main, collector):
+    monkeypatch.setattr(default_writer, "sheet_for_sport", lambda _sport: fake_sheet)
+    monkeypatch.setattr(default_writer, "build_bonus_sender", lambda: fake_sender)
+    for module in (collector,):
         monkeypatch.setattr(module, "SALARY_DIR", str(tmp_path / "salary"))
-    for module in (db_main, collector, record_run):
+    for module in (default_writer, collector, record_run):
         monkeypatch.setattr(module, "load_vips", lambda: list(committed.vips))
     return memory
 

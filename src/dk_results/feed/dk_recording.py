@@ -27,7 +27,7 @@ import requests
 from dk_results.services.json_stable import to_stable_json
 
 if TYPE_CHECKING:
-    from dk_results.cli.db_main import FeedDkPort
+    from dk_results.services.snapshot_v3.ports import SnapshotDkPort
 
 FORMAT_VERSION = 2
 RECORDING_FILE = "recording.json"
@@ -130,7 +130,7 @@ def divergent_duplicates(calls: list[RecordedCall]) -> list[str]:
 class RecordingDraftKings:
     """The real DraftKings client, passed through, keeping every call it serves."""
 
-    def __init__(self, inner: FeedDkPort) -> None:
+    def __init__(self, inner: SnapshotDkPort) -> None:
         self._inner = inner
         self._lock = threading.Lock()
         self.calls: list[RecordedCall] = []

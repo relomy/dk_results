@@ -1,6 +1,7 @@
 import datetime
 import os
 import pickle
+import sqlite3
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -10,13 +11,14 @@ from zoneinfo import ZoneInfo
 import pytest
 import requests
 
+from dk_results.contest_fetch import FetchedContest, fetch_contest
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
-from dk_results.domain.sport import Sport
+from dk_results.domain.sport import NFLSport, Sport
 from dk_results.domain.user import User
 from dk_results.draftkings.cookies import CookieStore
-from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.sheets.no_sheet import NoSheet
 from dk_results.sport_processor import (
     SportProcessor,
@@ -168,54 +170,16 @@ def _standings_rows_with_missing_vip_entry() -> list[list[str]]:
 
 
 class _FakeContestDb:
+    """The writer's contest DB: it keeps the cash status it is asked to persist; bonus state goes to ``conn``."""
+
     def __init__(self):
         self.cash_lines: dict[int, tuple[int | None, float | None]] = {}
         self.vip_statuses: dict[int, list] = {}
-
-    def get_live_contest(self, *_args, **_kwargs):
-        return (
-            123,
-            "Test Contest",
-            999,
-            1,
-            "2026-02-14 01:00:00",
-        )
+        self.conn = sqlite3.connect(":memory:")
 
     def persist_standings_cash_snapshot(self, dk_id, rank, points, statuses):
         self.cash_lines[dk_id] = (rank, points)
         self.vip_statuses[dk_id] = statuses
-
-
-class _FakeContestDbNoLive:
-    def get_live_contest(self, *_args, **_kwargs):
-        return None
-
-
-class _FakeContestDbNoPositionsPaid(_FakeContestDb):
-    def get_live_contest(self, *_args, **_kwargs):
-        return (
-            123,
-            "Test Contest",
-            999,
-            None,
-            "2026-02-14 01:00:00",
-        )
-
-
-class _FakeContestDbNoDraftGroup(_FakeContestDb):
-    def get_live_contest(self, *_args, **_kwargs):
-        return (
-            123,
-            "Test Contest",
-            None,
-            1,
-            "2026-02-14 01:00:00",
-        )
-
-
-class _FakeContestDbTwoPaid(_FakeContestDb):
-    def get_live_contest(self, *_args, **_kwargs):
-        return (123, "Test Contest", 999, 2, "2026-02-14 01:00:00")
 
 
 class _FakeDraftKings:
@@ -242,6 +206,24 @@ class _FakeDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         pass
+
+
+class _FakeDraftKingsWithEntries(_FakeDraftKings):
+    """Serves UserA's entry (key "111"): Derrick Henry at RB with a 100-yard rushing bonus."""
+
+    def __init__(self) -> None:
+        self.entry_requests: list[tuple[int, str]] = []
+
+    def get_entry(self, draft_group, entry_key, *, timeout=None, session=None):
+        self.entry_requests.append((draft_group, entry_key))
+        scorecard = {
+            "displayName": "Derrick Henry",
+            "rosterPosition": "RB",
+            "score": "24.5",
+            "statsDescription": "1 RUSH TD, 100YdRush",
+            "projection": {},
+        }
+        return {"entries": [{"roster": {"scorecards": [scorecard]}}]}
 
 
 class _FakeDraftKingsNoStandings(_FakeDraftKings):
@@ -288,54 +270,36 @@ class _CapturingSheet(_FakeSheet):
 
 
 def _build_processor(
-    db,
-    vips,
-    *,
-    dk=None,
-    sheet=None,
-    nolineups: bool = False,
-    salary_dir: str = "",
-    bonus_sender=None,
-    sheet_factory=None,
+    db, vips, *, sheet=None, nolineups: bool = False, bonus_sender=None, sheet_factory=None
 ) -> SportProcessor:
-    if dk is None:
-        dk = _FakeDraftKings()
     if sheet is None:
         sheet = _FakeSheet()
     return SportProcessor(
         contest_db=db,
-        dk=dk,
         sheet_factory=sheet_factory or (lambda _sport: sheet),
         bonus_sender=bonus_sender,
-        config=SportProcessorConfig(
-            salary_dir=salary_dir,
-            contest_dir=".",
-            cookies_file=".",
-            write_optimal_lineup=nolineups,
-        ),
+        config=SportProcessorConfig(write_optimal_lineup=nolineups),
         now=datetime.datetime(2026, 2, 14, 12, 0, 0),
         vips=vips,
     )
 
 
-class _ScriptedProcessor(SportProcessor):
-    """A SportProcessor whose ``run`` outcome is scripted by the test."""
+# 2026-02-14 is a Saturday in New York: the salary file is DKSalaries_<SPORT>_Saturday.csv.
+FETCH_NOW = datetime.datetime(2026, 2, 14, 12, 0, tzinfo=ZoneInfo("America/New_York"))
 
-    def __init__(self, run: Callable[[str, type[Sport]], int]):
-        super().__init__(
-            # ``run`` is overridden, so the database is never read: skip opening a real connection.
-            contest_db=ContestDatabase.__new__(ContestDatabase),
-            dk=_FakeDraftKings(),
-            sheet_factory=lambda _sport: _FakeSheet(),
-            bonus_sender=None,
-            config=SportProcessorConfig(salary_dir="", contest_dir=".", cookies_file="."),
-            now=datetime.datetime(2026, 2, 14, 12, 0, 0),
-            vips=[],
-        )
-        self._run = run
 
-    def run(self, sport_name: str, sport_cls: type[Sport]) -> int:
-        return self._run(sport_name, sport_cls)
+def _contest_row(**overrides: Any) -> ContestRow:
+    """The default live contest: 123, one position paid, a draft group."""
+    fields: dict[str, Any] = {
+        "dk_id": 123,
+        "name": "Test Contest",
+        "draft_group": 999,
+        "positions_paid": 1,
+        "start_date": "2026-02-14 01:00:00",
+        "entry_fee": 25,
+        "entries": 100,
+    }
+    return ContestRow(**{**fields, **overrides})
 
 
 @pytest.fixture
@@ -345,28 +309,24 @@ def salary_csv_text() -> str:
 
 @pytest.fixture
 def live_contest_db() -> _FakeContestDb:
-    """The default live contest: 123, one position paid, a draft group."""
     return _FakeContestDb()
 
 
 @pytest.fixture
-def contest_db_no_live() -> _FakeContestDbNoLive:
-    return _FakeContestDbNoLive()
+def make_contest_row() -> Callable[..., ContestRow]:
+    """``make_contest_row(**overrides)``: contest 123 (one position paid, a draft group) with fields replaced."""
+    return _contest_row
 
 
 @pytest.fixture
-def contest_db_no_positions_paid() -> _FakeContestDbNoPositionsPaid:
-    return _FakeContestDbNoPositionsPaid()
+def fake_dk() -> _FakeDraftKings:
+    """DraftKings serving UserA's standings and the salary file; its VIP entry reads fail."""
+    return _FakeDraftKings()
 
 
 @pytest.fixture
-def contest_db_no_draft_group() -> _FakeContestDbNoDraftGroup:
-    return _FakeContestDbNoDraftGroup()
-
-
-@pytest.fixture
-def contest_db_two_paid() -> _FakeContestDbTwoPaid:
-    return _FakeContestDbTwoPaid()
+def dk_with_vip_entries() -> _FakeDraftKingsWithEntries:
+    return _FakeDraftKingsWithEntries()
 
 
 @pytest.fixture
@@ -376,6 +336,7 @@ def dk_no_standings() -> _FakeDraftKingsNoStandings:
 
 @pytest.fixture
 def dk_track_vip_entries() -> _FakeDraftKingsTrackVipEntries:
+    """Standings where VIP UserB has no entry key, so fetching UserB's lineup reads the (failing) leaderboard."""
     return _FakeDraftKingsTrackVipEntries()
 
 
@@ -396,14 +357,30 @@ def capturing_sheet() -> _CapturingSheet:
 
 @pytest.fixture
 def make_sport_processor() -> Callable[..., SportProcessor]:
-    """``make_processor(db, vips=..., dk=..., sheet=..., nolineups=..., salary_dir=..., bonus_sender=...)``."""
+    """``make_sport_processor(db, vips, sheet=..., nolineups=..., bonus_sender=..., sheet_factory=...)``."""
     return _build_processor
 
 
 @pytest.fixture
-def make_scripted_processor() -> Callable[[Callable[[str, type[Sport]], int]], SportProcessor]:
-    """``make_scripted_processor(run)``: a processor whose ``run`` is the given callable."""
-    return _ScriptedProcessor
+def make_fetched(tmp_path: Path) -> Callable[..., FetchedContest]:
+    """``make_fetched(sport=NFLSport, contest=None, dk=None, vips=())``: ``fetch_contest`` over the fake DraftKings."""
+
+    def fetch(
+        sport: type[Sport] = NFLSport,
+        contest: ContestRow | None = None,
+        dk: Any = None,
+        vips: tuple[str, ...] = (),
+    ) -> FetchedContest:
+        return fetch_contest(
+            sport,
+            contest or _contest_row(),
+            dk=dk or _FakeDraftKings(),
+            salary_dir=tmp_path,
+            now=FETCH_NOW,
+            vips=vips,
+        )
+
+    return fetch
 
 
 @pytest.fixture

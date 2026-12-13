@@ -3,7 +3,7 @@
 Part of the [glossary](../../GLOSSARY.md); terms shared across areas live there.
 
 **SportProcessor**:
-The workflow that processes one live sport: parse its contest's standings, write them to the sheet, announce bonuses, and record the **cash line**. Module: `sport_processor.py`.
+The writer of one live sport's **FetchedContest**: `write(fetched)` writes the sheet, announces bonuses and records the **cash line**, each isolated so a failing output is logged and the rest still run. It never raises an `Exception`, so it cannot keep a sport out of the snapshot; it runs even when the snapshot build fails, so the snapshot cannot keep a sheet from being written. Module: `sport_processor.py`.
 
 **ContestDatabase**:
 The single boundary for reading and writing contest rows in SQLite (live, upcoming, incomplete, and completion state). Module: `persistence/contestdatabase.py`.

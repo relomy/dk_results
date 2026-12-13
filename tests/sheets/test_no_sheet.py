@@ -52,12 +52,12 @@ class _DkServingOneScorecard(_FakeDraftKings):
 
 
 def _elapsed_ms_normalized(message: str) -> str:
-    # elapsed_ms comes from time.perf_counter, which SportProcessor does not inject.
+    # elapsed_ms comes from time.perf_counter, which the writer does not inject.
     return re.sub(r"elapsed_ms=\d+", "elapsed_ms=<ms>", message)
 
 
-def test_sport_without_sheet_is_selected_persisted_and_writes_nothing(
-    tmp_path, live_contest_db, make_sport_processor, caplog
+def test_sport_without_sheet_is_persisted_and_writes_nothing(
+    live_contest_db, make_sport_processor, make_fetched, caplog
 ):
     dk = _DkServingOneScorecard()
 
@@ -67,12 +67,11 @@ def test_sport_without_sheet_is_selected_persisted_and_writes_nothing(
 
         return sheet_for_sport(sport, builder)
 
-    processor = make_sport_processor(
-        live_contest_db, vips=["UserA"], dk=dk, sheet_factory=real_factory, salary_dir=str(tmp_path)
-    )
+    fetched = make_fetched(NBAShowdownSport, dk=dk, vips=("UserA",))
+    processor = make_sport_processor(live_contest_db, vips=["UserA"], sheet_factory=real_factory)
 
     with caplog.at_level(logging.INFO):
-        assert processor.run("NBAShowdown", NBAShowdownSport) == 123
+        processor.write(fetched)
 
     assert dk.entry_requests == [(999, "111")]
     assert live_contest_db.cash_lines == {123: (1, 120.0)}

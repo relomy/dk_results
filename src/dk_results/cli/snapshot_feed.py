@@ -25,10 +25,10 @@ from typing import Any
 from dfs_common import contests, state
 from dfs_common.discord import WebhookSender
 
-from dk_results.cli.db_main import FeedDkPort, build_live_snapshot
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings.cookies import CookieStore
+from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
 from dk_results.feed.r2 import R2ObjectStore
@@ -38,6 +38,7 @@ from dk_results.notifications.stale_cookie_alert import alert_if_cookies_stale
 from dk_results.paths import repo_file
 from dk_results.persistence.notification_store import NotificationStore
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def _run_git(args: list[str]) -> str:
 
 
 def _build_snapshot(
-    args: argparse.Namespace, sport_names: list[str], producer_commit: str | None, dk: FeedDkPort | None
+    args: argparse.Namespace, sport_names: list[str], producer_commit: str | None, dk: SnapshotDkPort | None
 ) -> dict[str, Any] | None:
     """The feed's build; with ``--record-dk``, the same build with its DraftKings calls recorded."""
     if args.record_dk:
@@ -123,7 +124,7 @@ def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
         logger.exception("stale-cookie alert failed")
 
 
-def main(argv: Sequence[str] | None = None, *, dk: FeedDkPort | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, dk: SnapshotDkPort | None = None) -> int:
     """Build, publish and load one snapshot; ``dk`` replaces the real DraftKings client (tests)."""
     settings = load_and_apply_settings()
 

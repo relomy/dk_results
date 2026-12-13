@@ -1,54 +1,25 @@
 from __future__ import annotations
 
-import csv
 import datetime
 import logging
-import os
-import sqlite3
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-import requests
-from dfs_common import state
-
 from dk_results.analytics.optimizer import Optimizer
 from dk_results.analytics.trainfinder import TrainFinder
-from dk_results.domain.contest_standings import ContestStandings, parse_contest_standings, players_to_values
+from dk_results.contest_fetch import FetchedContest
+from dk_results.domain.contest_standings import ContestStandings, players_to_values
 from dk_results.domain.sport import Sport
 from dk_results.notifications.bonus_announcements import announce_vip_bonuses
-from dk_results.persistence.contestdatabase import ContestDatabase, VipCashStatus
-from dk_results.vip_lineups import build_vip_entries, fetch_vip_lineups
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, VipCashStatus
 
 logger = logging.getLogger(__name__)
 
 
 # ── Ports ──────────────────────────────────────────────────────────────────────
-
-
-@runtime_checkable
-class DkPort(Protocol):
-    def download_salary_csv(self, sport: str, draft_group: int, filename: str) -> None: ...
-    def download_contest_rows(
-        self,
-        contest_id: int,
-        *,
-        timeout: int = 30,
-        cookies_dump_file: str | None = None,
-        contest_dir: str | None = None,
-    ) -> list[list[str]] | None: ...
-    def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]: ...
-    def get_entry(
-        self,
-        draft_group: int,
-        entry_key: str,
-        *,
-        timeout: int | None = None,
-        session: requests.Session | None = None,
-    ) -> dict[str, Any]: ...
-    def clone_auth_to(self, target_session: requests.Session) -> None: ...
 
 
 @runtime_checkable
@@ -75,29 +46,19 @@ class BonusSenderPort(Protocol):
 
 @dataclass(frozen=True)
 class SportProcessorConfig:
-    salary_dir: str
-    contest_dir: str
-    cookies_file: str
+    """Writer limits. ``fetch_contest`` owns the files; the paths stay for the replay test, which passes them."""
+
+    salary_dir: str = ""
+    contest_dir: str = ""
+    cookies_file: str = ""
     salary_limit: int = 40_000
     write_optimal_lineup: bool = True
 
 
-# ── Exceptions ─────────────────────────────────────────────────────────────────
-
-
-class NoLiveContestError(Exception):
-    pass
-
-
-class StandingsUnavailableError(Exception):
-    pass
-
-
-class StandsParseError(Exception):
-    pass
-
-
 # ── Module ─────────────────────────────────────────────────────────────────────
+
+# The sheet line's reason for a contest without VIP lineups is the fetch's, except with no VIPs at all.
+_NO_LINEUPS_SHEET_REASON = {"empty_vip_set": "empty_vip_lineups"}
 
 
 def _format_train_clusters(clusters: Iterable[Any]) -> str:
@@ -110,19 +71,14 @@ def _format_player_events(selected_players: Iterable[Any]) -> str:
 
 class SportProcessor:
     """
-    Coordinates the full "process one sport → write sheet" workflow.
+    The writer: ``write`` puts one fetched contest into the outputs that follow a live poll.
 
-    Construction-time dependencies are injected; nothing is constructed inline.
-    One instance may be reused across sports in a run.
+    The outputs are the sheet, the persisted cash status (ADR-0011) and the bonus announcements.
+    Each is isolated: one that fails is logged as ``<output>_write failed sport=...`` with its
+    traceback and the others still run. ``write`` never raises an ``Exception`` subclass, so a
+    bad output cannot stop its sport from being published.
 
-    Ordering guarantee (enforced internally):
-      1. DB lookup → NoLiveContestError if no contest
-      2. Salary CSV download
-      3. Contest standings download → StandingsUnavailableError if empty
-      4. Parse standings → StandsParseError on failure
-      5. Sheet writes (clear → players → VIP lineups → non-cashing → train)
-      6. Bonus announcements (after VIP lineups written)
-
+    Construction-time dependencies are injected. One instance may be reused across sports.
     Not idempotent: sheet writes are destructive (clear then write).
     """
 
@@ -130,96 +86,45 @@ class SportProcessor:
         self,
         *,
         contest_db: ContestDatabase,
-        dk: DkPort,
         sheet_factory: Callable[[str], SheetPort],
         bonus_sender: BonusSenderPort | None,
         config: SportProcessorConfig,
         now: datetime.datetime,
         vips: list[str],
+        dk: object = None,  # unused; the replay test passes it
     ) -> None:
         self._db = contest_db
-        self._dk = dk
         self._sheet_factory = sheet_factory
         self._bonus_sender = bonus_sender
         self._config = config
         self._now = now
         self._vips = vips
 
-    def run(self, sport_name: str, sport_cls: type[Sport]) -> int:
-        """
-        Process one sport end-to-end: DB lookup → download → parse → sheet write.
+    def write(self, fetched: FetchedContest) -> None:
+        """Write the sheet, persist the cash status and announce the bonuses for one fetched contest."""
+        for output, step in (
+            ("cash_status", self._persist_cash_status),
+            ("sheet", self._write_sheet),
+            ("bonuses", self._announce_vip_bonuses),
+        ):
+            try:
+                step(fetched)
+            except Exception:
+                logger.exception("%s_write failed sport=%s", output, fetched.sport.name)
 
-        Returns the DraftKings contest_id on success.
-        Raises NoLiveContestError, StandingsUnavailableError, or StandsParseError
-        when the sport must be skipped; callers should catch and continue.
-        """
-        result = self._db.get_live_contest(sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword)
-        if not result:
-            raise NoLiveContestError(sport_name)
+    # ── Outputs ────────────────────────────────────────────────────────────────
 
-        dk_id, name, draft_group, positions_paid, _start_date = result
-        fn = os.path.join(self._config.salary_dir, f"DKSalaries_{sport_name}_{self._now:%A}.csv")
-
-        if draft_group:
-            logger.info("salary_download draft_group=%d", draft_group)
-            self._dk.download_salary_csv(sport_name, draft_group, fn)
-
-        contest_list = self._dk.download_contest_rows(
-            dk_id,
-            timeout=30,
-            cookies_dump_file=self._config.cookies_file,
-            contest_dir=self._config.contest_dir,
-        )
-        if not contest_list:
-            logger.warning("Contest standings download failed or was empty for dk_id=%s; skipping.", dk_id)
-            raise StandingsUnavailableError(sport_name)
-
-        sheet = self._sheet_factory(sport_name)
-
-        try:
-            results = self._build_results(
-                sport_cls=sport_cls,
-                contest_id=int(dk_id),
-                salary_csv=fn,
-                positions_paid=positions_paid,
-                standings_rows=contest_list,
-            )
-        except Exception as err:
-            logger.exception("Failed to parse contest standings: sport=%s contest_id=%s", sport_name, dk_id)
-            raise StandsParseError(sport_name) from err
-
-        self._persist_cash_status(int(dk_id), results)
-        self._maybe_write_optimal_lineup(sheet=sheet, results=results, sport_cls=sport_cls, sport_name=sport_name)
-        self._write_standings(sheet, results, sport_name, int(dk_id), name, positions_paid)
-        self._write_vip_lineups(sheet, results, sport_name, int(dk_id), draft_group)
+    def _write_sheet(self, fetched: FetchedContest) -> None:
+        sport = fetched.sport
+        sheet = self._sheet_factory(sport.name)
+        results = fetched.standings
+        self._maybe_write_optimal_lineup(sheet=sheet, results=results, sport_cls=sport, sport_name=sport.name)
+        self._write_standings(sheet, results, sport.name, fetched.contest)
+        self._write_vip_lineups(sheet, fetched, sport.name)
         self._write_non_cashing_info(sheet, results)
         self._write_train_info(sheet, results)
 
-        return int(dk_id)
-
-    # ── Private workflow steps ─────────────────────────────────────────────────
-
-    def _build_results(
-        self,
-        *,
-        sport_cls: type[Sport],
-        contest_id: int,
-        salary_csv: str,
-        positions_paid: int | None,
-        standings_rows: list[list[str]],
-    ) -> ContestStandings:
-        logger.debug("standings_parse sport=%s contest_id=%s", sport_cls.name, contest_id)
-        with open(salary_csv, encoding="utf-8-sig", newline="") as fp:
-            salary_rows = list(csv.reader(fp, delimiter=","))
-        return parse_contest_standings(
-            sport_cls,
-            salary_rows,
-            standings_rows,
-            positions_paid=positions_paid,
-            vips=self._vips,
-        )
-
-    def _persist_cash_status(self, dk_id: int, results: ContestStandings) -> None:
+    def _persist_cash_status(self, fetched: FetchedContest) -> None:
         """
         Persist this poll's cash line and VIP cash-status rows (ADR-0011).
 
@@ -229,6 +134,7 @@ class SportProcessor:
         VIP rank means nothing to render without a cash line to compare it
         against (spec #138), so `!live` must see no rows and skip its bullets.
         """
+        results = fetched.standings
         cash_line_rank = results.min_rank or None
         cash_line_points = results.min_cash_pts if cash_line_rank is not None else None
         statuses = (
@@ -236,7 +142,21 @@ class SportProcessor:
             if cash_line_rank is not None
             else []
         )
-        self._db.persist_standings_cash_snapshot(dk_id, cash_line_rank, cash_line_points, statuses)
+        self._db.persist_standings_cash_snapshot(int(fetched.contest.dk_id), cash_line_rank, cash_line_points, statuses)
+
+    def _announce_vip_bonuses(self, fetched: FetchedContest) -> None:
+        if not self._bonus_sender or not fetched.vip_lineups:
+            return
+        announce_vip_bonuses(
+            conn=self._db.conn,
+            sport=fetched.sport.name,
+            contest_id=int(fetched.contest.dk_id),
+            vip_lineups=[lineup.to_dict() for lineup in fetched.vip_lineups],
+            sender=self._bonus_sender,
+            logger=logger,
+        )
+
+    # ── Sheet steps ────────────────────────────────────────────────────────────
 
     def _maybe_write_optimal_lineup(
         self,
@@ -279,165 +199,51 @@ class SportProcessor:
             logger.exception("Error in optimal lineup: sport=%s", sport_name)
 
     def _write_standings(
-        self,
-        sheet: SheetPort,
-        results: ContestStandings,
-        sport_name: str,
-        dk_id: int,
-        contest_name: str,
-        positions_paid: int | None,
+        self, sheet: SheetPort, results: ContestStandings, sport_name: str, contest: ContestRow
     ) -> None:
         sheet.clear_standings()
         values, format_plan = players_to_values(results.players, sport_name)
         sheet.write_players(values, format_plan)
-        sheet.add_contest_details(contest_name, positions_paid)
+        sheet.add_contest_details(contest.name, contest.positions_paid)
         logger.info("sheet_write_players sport=%s", sport_name)
         sheet.add_last_updated(self._now)
         if results.min_cash_pts > 0:
             logger.info("min_cash_pts sport=%s pts=%d", sport_name, results.min_cash_pts)
             sheet.add_min_cash(results.min_cash_pts)
 
-    def _log_vip_skip(
-        self, sport_name: str, dk_id: int, requested_vips: int, fetch_reason: str, sheet_reason: str
-    ) -> None:
-        self._log_vip_fetch(
-            sport=sport_name,
-            contest_id=dk_id,
-            requested=requested_vips,
-            fetched=0,
-            missing_roster=requested_vips,
-            failures=0,
-            attempted=False,
-            reason=fetch_reason,
-        )
-        self._log_vip_sheet_write(
-            sport=sport_name,
-            contest_id=dk_id,
-            lineups=0,
-            written=False,
-            elapsed_ms=0,
-            reason=sheet_reason,
-        )
-
-    def _fetch_vip_lineups_for_sheet(
-        self,
-        results: ContestStandings,
-        sport_name: str,
-        dk_id: int,
-        draft_group: int,
-        requested_vips: int,
-    ) -> tuple[list[dict[str, Any]], str]:
-        vip_entries = build_vip_entries(results.vip_list)
-        fetch_requested = len(vip_entries) if vip_entries else requested_vips
-        fetch_failures = 0
-        fetch_reason = "not_applicable"
-        try:
-            raw_lineups = fetch_vip_lineups(
-                dk_id,
-                draft_group,
-                self._dk,
-                vips=self._vips,
-                vip_entries=vip_entries,
-                slot_listings=results.slot_listings,
-            )
-            vip_lineups = [vl.to_dict() for vl in raw_lineups]
-            if not vip_lineups:
-                fetch_reason = "empty_vip_lineups"
-        except Exception:
-            fetch_failures = 1
-            fetch_reason = "fetch_error"
-            vip_lineups = []
-            logger.exception("Failed VIP lineup fetch: sport=%s contest_id=%s", sport_name, dk_id)
-
-        fetched_count = len(vip_lineups)
-        self._log_vip_fetch(
-            sport=sport_name,
-            contest_id=dk_id,
-            requested=fetch_requested,
-            fetched=fetched_count,
-            missing_roster=max(fetch_requested - fetched_count, 0),
-            failures=fetch_failures,
-            attempted=True,
-            reason=fetch_reason,
-        )
-        return vip_lineups, fetch_reason
-
-    def _announce_vip_bonuses_for_sport(self, sport_name: str, dk_id: int, vip_lineups: list[dict[str, Any]]) -> None:
-        if not self._bonus_sender:
-            return
-        try:
-            with sqlite3.connect(str(state.contests_db_path())) as conn:
-                announce_vip_bonuses(
-                    conn=conn,
-                    sport=sport_name,
-                    contest_id=dk_id,
-                    vip_lineups=vip_lineups,
-                    sender=self._bonus_sender,
-                    logger=logger,
-                )
-        except sqlite3.Error:
-            logger.exception("Failed bonus announcement DB flow for %s (%s)", sport_name, dk_id)
-
-    def _write_vip_lineups_to_sheet(
-        self, sheet: SheetPort, sport_name: str, dk_id: int, vip_lineups: list[dict[str, Any]]
-    ) -> None:
-        started = time.perf_counter()
-        sheet.clear_lineups()
-        written = sheet.write_vip_lineups(vip_lineups)
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        self._log_vip_sheet_write(
-            sport=sport_name,
-            contest_id=dk_id,
-            lineups=len(vip_lineups),
-            written=written,
-            elapsed_ms=elapsed_ms,
-            reason="not_applicable" if written else "no_sheet",
-        )
-        self._announce_vip_bonuses_for_sport(sport_name, dk_id, vip_lineups)
-
-    def _write_vip_lineups(
-        self,
-        sheet: SheetPort,
-        results: ContestStandings,
-        sport_name: str,
-        dk_id: int,
-        draft_group: int | None,
-    ) -> None:
+    def _write_vip_lineups(self, sheet: SheetPort, fetched: FetchedContest, sport_name: str) -> None:
+        dk_id = int(fetched.contest.dk_id)
         self._log_vip_detection(
             sport=sport_name,
             contest_id=dk_id,
             requested=len(self._vips),
-            found=len(results.vip_list),
+            found=len(fetched.standings.vip_list),
             attempted=True,
             reason="empty_vip_set" if not self._vips else "not_applicable",
         )
-
-        requested_vips = len(results.vip_list)
-
-        if not self._vips:
-            self._log_vip_skip(sport_name, dk_id, 0, "empty_vip_set", "empty_vip_lineups")
-            return
-
-        if draft_group is None:
-            logger.warning("No draft group found for sport, cannot pull VIP lineups from API.")
-            self._log_vip_skip(sport_name, dk_id, requested_vips, "no_draft_group", "no_draft_group")
-            return
-
-        vip_lineups, fetch_reason = self._fetch_vip_lineups_for_sheet(
-            results, sport_name, dk_id, draft_group, requested_vips
-        )
-
-        if vip_lineups:
-            self._write_vip_lineups_to_sheet(sheet, sport_name, dk_id, vip_lineups)
-        else:
+        lineups = [lineup.to_dict() for lineup in fetched.vip_lineups]
+        if not lineups:
+            reason = fetched.vip_fetch_reason
             self._log_vip_sheet_write(
                 sport=sport_name,
                 contest_id=dk_id,
                 lineups=0,
                 written=False,
                 elapsed_ms=0,
-                reason=fetch_reason,
+                reason=_NO_LINEUPS_SHEET_REASON.get(reason, reason),
             )
+            return
+        started = time.perf_counter()
+        sheet.clear_lineups()
+        written = sheet.write_vip_lineups(lineups)
+        self._log_vip_sheet_write(
+            sport=sport_name,
+            contest_id=dk_id,
+            lineups=len(lineups),
+            written=written,
+            elapsed_ms=int((time.perf_counter() - started) * 1000),
+            reason="not_applicable" if written else "no_sheet",
+        )
 
     def _write_non_cashing_info(self, sheet: SheetPort, results: ContestStandings) -> None:
         if results.non_cashing_users > 0:
@@ -510,31 +316,6 @@ class SportProcessor:
             contest_id=contest_id,
             requested=requested,
             found=found,
-            attempted=attempted,
-            reason=reason,
-        )
-
-    @classmethod
-    def _log_vip_fetch(
-        cls,
-        *,
-        sport: str,
-        contest_id: int | None,
-        requested: int,
-        fetched: int,
-        missing_roster: int,
-        failures: int,
-        attempted: bool,
-        reason: str,
-    ) -> None:
-        cls._log_structured_info(
-            "vip_fetch",
-            sport=sport,
-            contest_id=contest_id,
-            requested=requested,
-            fetched=fetched,
-            missing_roster=missing_roster,
-            failures=failures,
             attempted=attempted,
             reason=reason,
         )
