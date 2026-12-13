@@ -16,6 +16,7 @@ from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.live_golf_payload import assumed_cut_in_play_field, live_golf_field
+from tests.services.scenario_nba_showdown import _nba_showdown_bundle
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 from tests.services.scenario_nfl_mid_slate import _nfl_mid_slate_bundle
 
@@ -415,4 +416,5 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario("completed_nba", "NBA", 300500, _completed_nba_bundle),
     Scenario("nfl_mid_slate", "NFL", 300400, _nfl_mid_slate_bundle),
     Scenario("nfl_live_selection", "NFL", None, _nfl_live_selection_bundle),
+    Scenario("nba_showdown", "NBAShowdown", 300600, _nba_showdown_bundle),
 )
