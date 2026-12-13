@@ -191,7 +191,9 @@ class SportProcessor:
         self._persist_cash_status(int(dk_id), results)
         self._maybe_write_optimal_lineup(sheet=sheet, results=results, sport_cls=sport_cls, sport_name=sport_name)
         self._write_standings(sheet, results, sport_name, int(dk_id), name, positions_paid)
-        self._write_vip_lineups(sheet, results, sport_name, int(dk_id), draft_group)
+        self._write_vip_lineups(
+            sheet, results, sport_name, int(dk_id), draft_group, has_sheet=sport_cls.sheet_name is not None
+        )
         self._write_non_cashing_info(sheet, results)
         self._write_train_info(sheet, results)
 
@@ -380,7 +382,13 @@ class SportProcessor:
             logger.exception("Failed bonus announcement DB flow for %s (%s)", sport_name, dk_id)
 
     def _write_vip_lineups_to_sheet(
-        self, sheet: SheetPort, sport_name: str, dk_id: int, vip_lineups: list[dict[str, Any]]
+        self,
+        sheet: SheetPort,
+        sport_name: str,
+        dk_id: int,
+        vip_lineups: list[dict[str, Any]],
+        *,
+        has_sheet: bool,
     ) -> None:
         started = time.perf_counter()
         sheet.clear_lineups()
@@ -390,9 +398,9 @@ class SportProcessor:
             sport=sport_name,
             contest_id=dk_id,
             lineups=len(vip_lineups),
-            written=True,
+            written=has_sheet,
             elapsed_ms=elapsed_ms,
-            reason="not_applicable",
+            reason="not_applicable" if has_sheet else "no_sheet",
         )
         self._announce_vip_bonuses_for_sport(sport_name, dk_id, vip_lineups)
 
@@ -403,6 +411,8 @@ class SportProcessor:
         sport_name: str,
         dk_id: int,
         draft_group: int | None,
+        *,
+        has_sheet: bool,
     ) -> None:
         self._log_vip_detection(
             sport=sport_name,
@@ -429,7 +439,7 @@ class SportProcessor:
         )
 
         if vip_lineups:
-            self._write_vip_lineups_to_sheet(sheet, sport_name, dk_id, vip_lineups)
+            self._write_vip_lineups_to_sheet(sheet, sport_name, dk_id, vip_lineups, has_sheet=has_sheet)
         else:
             self._log_vip_sheet_write(
                 sport=sport_name,

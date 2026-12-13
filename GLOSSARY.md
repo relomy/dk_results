@@ -117,6 +117,10 @@ _Avoid_: **Remaining salary** (one user's cap minus their revealed players' sala
 
 ### Sheets
 
+**Sheet tab**:
+The Google Sheet tab a sport writes its standings and VIP lineups to; a sport may have none. `Sport.sheet_name` is the single source of truth: `None` means no tab, and the sheet factory, `DfsSheetService`'s tab name and the Discord sheet link all read it. A sport with no tab is still selected for the snapshot but writes nothing and shows no sheet link.
+_Avoid_: deciding tab existence from `lineup_range` or `sheet_gids.yaml`.
+
 **Format plan**:
 The cell number formats a values-builder returns alongside the value grid it lays out, written together with the values and reasserted on every write, so the sheet's formatting heals itself instead of depending on formatting set once by hand. Modules: `domain/dfs_sheet_domain.py`, `domain/contest_standings.py`.
 _Avoid_: applying a `NumberFormat` via a second, separate write call — the point of the pattern is a single combined values+format write.

@@ -11,6 +11,7 @@ from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.sport import Sport
 from dk_results.domain.user import User
 from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.sheets.no_sheet import NoSheet
 from dk_results.sport_processor import (
     SportProcessor,
     SportProcessorConfig,
@@ -260,39 +261,12 @@ class _FakeDraftKingsTiedAtTop(_FakeDraftKings):
         ]
 
 
-class _FakeSheet:
+class _FakeSheet(NoSheet):
     def __init__(self):
         self.players = []
 
-    def clear_standings(self):
-        return None
-
     def write_players(self, values, format_plan=()):
         self.players = list(values)
-
-    def add_contest_details(self, *_args, **_kwargs):
-        return None
-
-    def add_last_updated(self, *_args, **_kwargs):
-        return None
-
-    def add_min_cash(self, *_args, **_kwargs):
-        return None
-
-    def clear_lineups(self):
-        return None
-
-    def write_vip_lineups(self, *_args, **_kwargs):
-        return None
-
-    def add_non_cashing_info(self, *_args, **_kwargs):
-        return None
-
-    def add_train_info(self, *_args, **_kwargs):
-        return None
-
-    def add_optimal_lineup(self, *_args, **_kwargs):
-        return None
 
 
 class _CapturingSheet(_FakeSheet):
@@ -313,6 +287,7 @@ def _build_processor(
     nolineups: bool = False,
     salary_dir: str = "",
     bonus_sender=None,
+    sheet_factory=None,
 ) -> SportProcessor:
     if dk is None:
         dk = _FakeDraftKings()
@@ -321,7 +296,7 @@ def _build_processor(
     return SportProcessor(
         contest_db=db,
         dk=dk,
-        sheet_factory=lambda _sport: sheet,
+        sheet_factory=sheet_factory or (lambda _sport: sheet),
         bonus_sender=bonus_sender,
         config=SportProcessorConfig(
             salary_dir=salary_dir,

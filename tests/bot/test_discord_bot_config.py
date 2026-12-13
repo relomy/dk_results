@@ -45,7 +45,12 @@ def test_sheet_link_builds_url(make_settings):
     assert discord_bot._sheet_link(settings, "NBA") == "<https://docs.google.com/spreadsheets/d/sheet/edit#gid=123>"
 
 
-def test_sport_sheet_title_prefers_sheet_name():
+def test_sheet_link_none_title_gives_no_link_even_with_a_gid(make_settings):
+    settings = make_settings(spreadsheet_id="sheet", sheet_gid_map={"NBA": 123})
+    assert discord_bot._sheet_link(settings, None) is None
+
+
+def test_sport_sheet_title_is_sheet_name_and_none_means_no_tab():
     class DummySport(discord_bot.Sport):
         name = "NBA"
         sheet_name = "NBA Sheet"
@@ -54,7 +59,7 @@ def test_sport_sheet_title_prefers_sheet_name():
         name = "NFL"
 
     assert discord_bot._sport_sheet_title(DummySport) == "NBA Sheet"
-    assert discord_bot._sport_sheet_title(DummySportNoSheet) == "NFL"
+    assert discord_bot._sport_sheet_title(DummySportNoSheet) is None
 
 
 def test_configure_discord_log_file_handles_exception(monkeypatch, make_settings):

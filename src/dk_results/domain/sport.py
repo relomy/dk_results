@@ -33,6 +33,8 @@ class Sport:
     sheet_min_entry_fee: int = 25
     keyword: str = "%"
 
+    # The Sheet tab this sport writes to; ``None`` means it has no tab.
+    sheet_name: str | None = None
     lineup_range: str | None = None
 
     dub_min_entry_fee: int = 5
@@ -121,6 +123,12 @@ def require_sport(name: str) -> type[Sport]:
     if sport_cls is None:
         raise ValueError(f"Unknown sport: {name}")
     return sport_cls
+
+
+def get_sheet_name(sport_name: str) -> str | None:
+    """Return the Sheet tab for a sport name, or ``None`` if it has no tab or is unknown."""
+    sport_cls = get_sport(sport_name)
+    return sport_cls.sheet_name if sport_cls else None
 
 
 def get_lineup_range(sport_name: str) -> str | None:
@@ -288,6 +296,7 @@ class PGAWeekendSport(Sport):
     """Weekend golf (rounds 3-4). The suffix and game type 33 are unconfirmed against live data (ADR-0022)."""
 
     name = "PGAWeekend"
+    sheet_name = "PGAWeekend"
     draftkings_sport = "GOLF"
     lineup_range = "L3:T999"
 
@@ -302,6 +311,7 @@ class PGAShowdownSport(Sport):
     """One-round golf Showdown. The game type is the round (84-87), so none is constrained (ADR-0022)."""
 
     name = "PGAShowdown"
+    sheet_name = "PGAShowdown"
     draftkings_sport = "GOLF"
     lineup_range = "L3:T999"
 
@@ -352,6 +362,7 @@ class NHLSport(Sport):
 
 class XFLSport(Sport):
     name = "XFL"
+    sheet_name = "XFL"
     lineup_range = "J3:Z56"
 
     positions = ("QB", "RB", "WR/TE", "WR/TE", "FLEX", "FLEX", "DST")
@@ -359,6 +370,7 @@ class XFLSport(Sport):
 
 class LOLSport(Sport):
     name = "LOL"
+    sheet_name = "LOL"
     lineup_range = "J3:W999"
 
     positions = ("CPT", "TOP", "JNG", "MID", "ADC", "SUP", "TEAM")
@@ -366,6 +378,7 @@ class LOLSport(Sport):
 
 class MMASport(Sport):
     name = "MMA"
+    sheet_name = "MMA"
     lineup_range = "J3:W999"
 
     positions = ("F",)
@@ -373,6 +386,7 @@ class MMASport(Sport):
 
 class USFLSport(Sport):
     name = "USFL"
+    sheet_name = "USFL"
     lineup_range = "J3:W999"
 
     positions = ("QB", "RB", "WR/TE", "WR/TE", "FLEX", "FLEX", "DST")
@@ -380,6 +394,7 @@ class USFLSport(Sport):
 
 class SOCSport(Sport):
     name = "SOC"
+    sheet_name = "SOC"
     lineup_range = "J3:W999"
 
     dub_min_entries = 50
@@ -394,7 +409,6 @@ class SOCSport(Sport):
 class SOCShowdownSport(Sport):
     name = "SOCShowdown"
     draftkings_sport = "SOC"
-    lineup_range = "J3:W999"
 
     contest_restraint_game_type_id = 123
 
