@@ -268,6 +268,9 @@ class _FakeSheet(NoSheet):
     def write_players(self, values, format_plan=()):
         self.players = list(values)
 
+    def write_vip_lineups(self, lineups, /):
+        return True  # stands in for a sport with a tab
+
 
 class _CapturingSheet(_FakeSheet):
     def __init__(self):

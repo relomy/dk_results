@@ -30,8 +30,9 @@ class NoSheet:
     def add_min_cash(self, pts: float, /) -> None:
         return None
 
-    def write_vip_lineups(self, lineups: list[dict[str, Any]], /) -> None:
-        return None
+    def write_vip_lineups(self, lineups: list[dict[str, Any]], /) -> bool:
+        """Write nothing; ``False`` tells the caller no tab received the lineups."""
+        return False
 
     def add_non_cashing_info(self, info: list[list[Any]], /) -> None:
         return None

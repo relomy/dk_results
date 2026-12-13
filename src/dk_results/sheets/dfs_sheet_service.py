@@ -140,9 +140,10 @@ class DfsSheetService:
         cell_range = f"{self.sport}!X25:AC35"
         self._write(optimal_lineup_info, cell_range)
 
-    def write_vip_lineups(self, vip_lineups: list[dict[str, Any]]) -> None:
+    def write_vip_lineups(self, vip_lineups: list[dict[str, Any]]) -> bool:
+        """Write the lineups to the tab; return whether anything was written."""
         if not vip_lineups:
-            return
+            return False
         vip_lineups.sort(key=lambda x: x["user"].lower())
         origin = parse_range(lineup_range_for_sport(self.sport))
         start_col_index = self._column_letters_to_index(origin.start_col)
@@ -162,6 +163,7 @@ class DfsSheetService:
         end_row = origin.start_row + len(all_lineup_values) - 1
         cell_range = f"{origin.sheet}!{origin.start_col}{origin.start_row}:{origin.end_col}{end_row}"
         self._write_with_format(all_lineup_values, cell_range, all_formats)
+        return True
 
     def get_players(self) -> list[str]:
         self._ensure_loaded()

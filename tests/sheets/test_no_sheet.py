@@ -22,6 +22,10 @@ def test_sheet_for_sport_without_sheet_name_is_no_sheet_and_never_builds():
     assert isinstance(sheet_for_sport("SOCShowdown", builder), NoSheet)
 
 
+def test_no_sheet_reports_vip_lineups_as_not_written():
+    assert NoSheet().write_vip_lineups([{"user": "vipA"}]) is False
+
+
 def test_sheet_for_sport_with_sheet_name_builds_that_tab():
     built = []
 
