@@ -39,7 +39,9 @@ def test_main_snapshot_out_writes_opt_in_envelope(monkeypatch, tmp_path):
 
     monkeypatch.setattr(db_main, "SportProcessor", _FakeSportProcessor)
 
-    def _fake_snapshot(selected_contests, *, standings_limit: int, generated_at=None, producer_commit=None):
+    def _fake_snapshot(
+        selected_contests, *, standings_limit: int, generated_at=None, producer_commit=None, open_sources=None
+    ):
         assert selected_contests == {"NFL": 111, "GOLF": 222}
         return {
             "schema_version": 3,
@@ -287,8 +289,8 @@ def test_write_snapshot_payload_is_byte_stable(tmp_path):
 def test_build_snapshot_payload_forwards_the_producer_commit_to_the_envelope_builder(monkeypatch):
     captured: dict = {}
 
-    def _fake(selected_contests, *, standings_limit, producer_commit):
-        captured.update(selected=selected_contests, producer_commit=producer_commit)
+    def _fake(selected_contests, *, standings_limit, producer_commit, open_sources):
+        captured.update(selected=selected_contests, producer_commit=producer_commit, open_sources=open_sources)
         return {}
 
     monkeypatch.setattr(db_main, "build_snapshot_v3_envelope", _fake)
@@ -296,4 +298,8 @@ def test_build_snapshot_payload_forwards_the_producer_commit_to_the_envelope_bui
 
     db_main.build_snapshot_payload({"NBA": 1}, producer_commit=sha)
 
-    assert captured == {"selected": {"NBA": 1}, "producer_commit": sha}
+    assert captured == {
+        "selected": {"NBA": 1},
+        "producer_commit": sha,
+        "open_sources": db_main.production_sources_with_live_golf,
+    }

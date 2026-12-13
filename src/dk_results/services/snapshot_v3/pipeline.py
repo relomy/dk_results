@@ -17,7 +17,7 @@ from dk_results.services.snapshot_v3.contracts import SCHEMA_VERSION
 from dk_results.services.snapshot_v3.live_golf import production_live_golf
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
-from dk_results.services.snapshot_v3.ports import SnapshotSources
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.services.snapshot_v3.serialize import normalize_rfc3339_utc_seconds
 from dk_results.services.snapshot_v3.validate import collect_presence_warnings, validate_v3_envelope
 
@@ -39,9 +39,12 @@ def _resolved_generated_at(generated_at: str | None) -> str:
     return fallback
 
 
-def _production_sources_with_live_golf() -> AbstractContextManager[SnapshotSources]:
-    """Today's production sources, with one Live golf source over the real DataGolf."""
-    return production_sources(live_golf=production_live_golf())
+def production_sources_with_live_golf(dk: SnapshotDkPort | None = None) -> AbstractContextManager[SnapshotSources]:
+    """Today's production sources, with one Live golf source over the real DataGolf.
+
+    ``dk`` replaces the real DraftKings client (a feed run recording its calls); everything else is unchanged.
+    """
+    return production_sources(dk=dk, live_golf=production_live_golf())
 
 
 def build_snapshot_v3_envelope(
@@ -51,7 +54,7 @@ def build_snapshot_v3_envelope(
     generated_at: str | None = None,
     producer_commit: str | None = None,
     collector: Callable[..., SourceBundle] | None = None,
-    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = _production_sources_with_live_golf,
+    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = production_sources_with_live_golf,
 ) -> dict[str, Any]:
     """Build and validate the envelope for ``selected_contests``.
 

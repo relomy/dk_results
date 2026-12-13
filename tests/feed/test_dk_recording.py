@@ -1,0 +1,212 @@
+"""The recorder: what it keeps, that none of it is a secret, and what it reports about itself."""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from dk_results.feed.dk_recording import (
+    SCRUBBED,
+    RecordedCall,
+    Recording,
+    RecordingDraftKings,
+    match_key,
+    read_recording,
+    scrub,
+    write_recording,
+)
+
+REGENERATE_ENV = "UPDATE_RECORDING"
+FORBIDDEN_TEXT = (
+    re.compile(r"discord(?:app)?\.com/api/webhooks", re.IGNORECASE),
+    re.compile(r"/webhooks?/", re.IGNORECASE),
+    re.compile(r"\bBearer\s+\S", re.IGNORECASE),
+    re.compile(r"\b(?:set-)?cookie\b", re.IGNORECASE),
+    re.compile(r"\bauthorization\b", re.IGNORECASE),
+    re.compile(r"\b(?:x-)?auth[-_]token\b", re.IGNORECASE),
+)
+WEBHOOK = "https://discord.com/api/webhooks/123456/abcdefSECRET"
+CLOCK = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+RECORDING_FILES = {"recording.json", "contests.json", "payload.json"}
+
+
+def _files(directory: Path) -> list[Path]:
+    return sorted(path for path in directory.iterdir() if path.is_file())
+
+
+def _text_without_scrubbed_field_names(path: Path) -> str:
+    """The file's text; for ``recording.json``, less ``scrubbed_fields``, which names (not holds) what was dropped."""
+    text = path.read_text(encoding="utf-8")
+    if path.name != "recording.json":
+        return text
+    meta = json.loads(text)
+    meta.pop("scrubbed_fields")
+    return json.dumps(meta)
+
+
+def assert_no_secrets(directory: Path) -> None:
+    for path in _files(directory):
+        text = _text_without_scrubbed_field_names(path)
+        for pattern in FORBIDDEN_TEXT:
+            assert not pattern.search(text), f"{path.name} matches {pattern.pattern}"
+
+
+def _meta(directory: Path) -> dict[str, Any]:
+    return json.loads((directory / "recording.json").read_text(encoding="utf-8"))
+
+
+def test_the_committed_recording_carries_no_secret(recorded_run_dir: Path) -> None:
+    assert_no_secrets(recorded_run_dir)
+
+
+def test_a_freshly_recorded_run_carries_no_secret(tmp_path: Path, record_synthetic_scenario: Callable) -> None:
+    record_synthetic_scenario(tmp_path)
+
+    assert {path.name for path in _files(tmp_path)} == RECORDING_FILES | {
+        "salary_0011.csv",
+        "salary_0012.csv",
+        "standings_0009.csv",
+        "standings_0010.csv",
+    }
+    assert_no_secrets(tmp_path)
+
+
+def test_the_synthetic_recording_is_reproducible(
+    tmp_path: Path,
+    record_synthetic_scenario: Callable,
+    recorded_run_dir: Path,
+    stamped_timestamps_normalized: Callable,
+) -> None:
+    """Recording the scenario twice gives the same files. ``UPDATE_RECORDING=1`` also writes it as the committed one."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    record_synthetic_scenario(first)
+    record_synthetic_scenario(second)
+    if os.environ.get(REGENERATE_ENV) == "1":
+        record_synthetic_scenario(recorded_run_dir)
+
+    assert [path.name for path in _files(first)] == [path.name for path in _files(second)]
+    for path in _files(first):
+        if path.name == "payload.json":
+            # The payload's stamped timestamps come from the wall clock at recording time.
+            pair = [stamped_timestamps_normalized(json.loads(p.read_text())) for p in (path, second / path.name)]
+        else:
+            pair = [path.read_bytes(), (second / path.name).read_bytes()]
+        assert pair[0] == pair[1], path.name
+
+
+def test_scrub_drops_secret_keys_and_replaces_secret_looking_text() -> None:
+    dirty = {
+        "Cookie": "sid=abc",
+        "headers": {"Authorization": "Bearer tok123"},
+        "note": f"posted to {WEBHOOK} ok",
+        "rows": [["a", "Bearer abc.def"], ["ok"], {"api_key": "k"}],
+        "score": 3,
+    }
+    dropped: list[str] = []
+
+    clean = scrub(dirty, dropped)
+
+    assert clean == {
+        "headers": {},
+        "note": f"posted to {SCRUBBED} ok",
+        "rows": [["a", SCRUBBED], ["ok"], {}],
+        "score": 3,
+    }
+    assert dropped == ["Cookie", "headers.Authorization", "rows[2].api_key"]
+
+
+class _LeakyDk:
+    def get_entry(self, draft_group: int, entry_key: str, **_kwargs: Any) -> dict[str, Any]:
+        return {"entries": [], "Set-Cookie": "sid=abc", "debug": WEBHOOK}
+
+    def get_leaderboard(self, contest_id: int, **_kwargs: Any) -> dict[str, Any]:
+        raise RuntimeError(f"failed posting {WEBHOOK}")
+
+
+def test_the_recorder_scrubs_what_it_keeps_names_what_it_dropped_and_passes_the_real_result_through(
+    tmp_path: Path,
+) -> None:
+    recorder = RecordingDraftKings(_LeakyDk())  # ty: ignore[invalid-argument-type]
+
+    real = recorder.get_entry(7, "e1", timeout=5, session=None)
+    with pytest.raises(RuntimeError, match=r"^failed posting https://discord\.com/api/webhooks/123456/abcdefSECRET$"):
+        recorder.get_leaderboard(9)
+    write_recording(
+        tmp_path,
+        Recording(["NFL"], 5, None, CLOCK, [], [], recorder.calls, {}, scrubbed_fields=recorder.scrubbed_fields),
+    )
+
+    assert real == {"entries": [], "Set-Cookie": "sid=abc", "debug": WEBHOOK}
+    assert_no_secrets(tmp_path)
+    back = read_recording(tmp_path)
+    assert [(call.method, call.args, call.kwargs, call.value) for call in back.calls] == [
+        ("get_entry", [7, "e1"], {}, {"entries": [], "debug": SCRUBBED}),
+        ("get_leaderboard", [9], {}, None),
+    ]
+    assert back.calls[1].error == {"type": "RuntimeError", "message": f"failed posting {SCRUBBED}"}
+    assert back.scrubbed_fields == ["get_entry: Set-Cookie"]
+    assert _meta(tmp_path)["scrubbed_fields"] == ["get_entry: Set-Cookie"]
+
+
+class _ChangingDk:
+    """A leaderboard that changes between fetches, as a live contest's does."""
+
+    def __init__(self) -> None:
+        self.fetches = 0
+
+    def get_leaderboard(self, contest_id: int, **_kwargs: Any) -> dict[str, Any]:
+        self.fetches += 1
+        return {"fetch": self.fetches}
+
+    def get_contest_detail(self, dk_id: int) -> dict[str, Any]:
+        return {"same": True}
+
+
+def test_the_recorder_reports_repeated_calls_that_got_different_answers(tmp_path: Path) -> None:
+    recorder = RecordingDraftKings(_ChangingDk())  # ty: ignore[invalid-argument-type]
+    recorder.get_leaderboard(9)
+    recorder.get_leaderboard(9, timeout=5)
+    recorder.get_contest_detail(4)
+    recorder.get_contest_detail(4)
+
+    write_recording(tmp_path, Recording(["NFL"], 5, None, CLOCK, [], [], recorder.calls, {}))
+
+    assert _meta(tmp_path)["divergent_duplicates"] == {
+        "count": 1,
+        "keys": [match_key("get_leaderboard", (9,), {})],
+    }
+
+
+def test_a_call_is_matched_by_its_data_not_its_timeout_session_or_local_paths() -> None:
+    assert match_key("get_entry", (1, "e"), {"timeout": 5, "session": object()}) == match_key("get_entry", (1, "e"), {})
+    assert match_key("download_salary_csv", ("NFL", 2, "/tmp/a.csv"), {}) == match_key(
+        "download_salary_csv", ("NFL", 2, "/elsewhere/b.csv"), {}
+    )
+    assert match_key("download_contest_rows", (3,), {"contest_dir": "/x", "cookies_dump_file": "/y"}) == match_key(
+        "download_contest_rows", (3,), {}
+    )
+    assert match_key("get_entry", (1, "e"), {}) != match_key("get_entry", (1, "f"), {})
+
+
+def test_the_recording_round_trips_standings_rows_and_salary_bytes(tmp_path: Path) -> None:
+    rows = [["a", "b,c", 'd"e'], ["", "line\nbreak", "x"]]
+    calls = [
+        RecordedCall("download_contest_rows", [1], {}, standings_rows=rows),
+        RecordedCall("download_contest_rows", [2], {}, standings_rows=None),
+        RecordedCall("download_salary_csv", ["NFL", 3], {}, salary_csv=b"A,B\r\n1,2\r\n"),
+    ]
+    clock = datetime.datetime(2026, 1, 1, 12, tzinfo=datetime.UTC)
+
+    write_recording(tmp_path, Recording(["NFL"], 5, "abc", clock, ["v"], [{"dk_id": 1}], calls, {"x": 1}))
+    back = read_recording(tmp_path)
+
+    assert back.calls == calls
+    assert (back.clock, back.vips, back.contests, back.payload) == (clock, ["v"], [{"dk_id": 1}], {"x": 1})
+    assert _meta(tmp_path)["calls"][1]["standings_file"] is None

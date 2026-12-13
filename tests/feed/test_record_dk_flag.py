@@ -1,0 +1,88 @@
+"""``snapshot_feed.py --record-dk``: the normal feed run, production wiring and all, plus its recording."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from dk_results.cli import db_main, snapshot_feed
+from dk_results.feed import record_run
+from dk_results.feed.dk_recording import Recording, read_recording
+from dk_results.services.snapshot_v3 import collector
+from tests.feed.replay_dk import ReplayDraftKings
+
+SHA = "fedcba9876543210fedcba9876543210fedcba98"
+
+
+class _MemoryStore:
+    """The R2 bucket, in memory."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, dict[str, Any]] = {}
+
+    def get_json(self, key: str) -> dict[str, Any] | None:
+        return self.objects.get(key)
+
+    def put_json(self, key: str, body: dict[str, Any], content_type: str = "application/json") -> None:
+        self.objects[key] = json.loads(json.dumps(body))
+
+
+@pytest.fixture
+def committed(recorded_run_dir: Path) -> Recording:
+    return read_recording(recorded_run_dir)
+
+
+@pytest.fixture
+def store(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    committed: Recording,
+    seed_contest_db: Callable,
+    fake_sheet: Any,
+    fake_sender: Any,
+) -> _MemoryStore:
+    """The R2 bucket the run uploads to, with every other edge past DraftKings faked as well.
+
+    The CLI builds these edges itself: settings, logging, R2, sheets, Discord, the contest DB at
+    ``DFS_STATE_DIR`` (seeded with the recording's rows), the salary download dir and the VIP list.
+    """
+    (tmp_path / "state").mkdir()
+    seed_contest_db(tmp_path / "state" / "contests.db", committed.contests).close()
+    memory = _MemoryStore()
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("DK_RESULTS_COMMIT", SHA)
+    monkeypatch.setattr(snapshot_feed, "load_and_apply_settings", lambda: None)
+    monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)
+    monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: memory))
+    monkeypatch.setattr(db_main, "sheet_for_sport", lambda _sport: fake_sheet)
+    monkeypatch.setattr(db_main, "_build_bonus_sender", lambda: fake_sender)
+    for module in (db_main, collector):
+        monkeypatch.setattr(module, "SALARY_DIR", str(tmp_path / "salary"))
+    for module in (db_main, collector, record_run):
+        monkeypatch.setattr(module, "load_vips", lambda: list(committed.vips))
+    return memory
+
+
+def test_record_dk_records_the_production_feed_run_it_uploads(
+    tmp_path: Path, committed: Recording, store: _MemoryStore, stamped_timestamps_normalized: Callable
+) -> None:
+    out = tmp_path / "recording"
+    argv = ["-s", *committed.sports, "--standings-limit", str(committed.standings_limit), "--record-dk", str(out)]
+
+    status = snapshot_feed.main(argv, dk=ReplayDraftKings(committed.calls))
+
+    recorded = read_recording(out)
+    (uploaded,) = (body for key, body in store.objects.items() if key.startswith("snapshots/"))
+    assert status == 0
+    assert uploaded == json.loads(json.dumps(recorded.payload))
+    assert stamped_timestamps_normalized(recorded.payload) == {
+        **stamped_timestamps_normalized(committed.payload),
+        "producer_commit": SHA,
+    }
+    assert sorted(call.key for call in recorded.calls) == sorted(call.key for call in committed.calls)
+    assert (recorded.sports, recorded.vips, recorded.contests) == (committed.sports, committed.vips, committed.contests)
+    assert recorded.producer_commit == SHA

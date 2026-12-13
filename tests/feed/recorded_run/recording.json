@@ -1,0 +1,1171 @@
+{
+ "calls": [
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [],
+   "kwargs": {},
+   "method": "clone_auth_to"
+  },
+  {
+   "args": [
+    300400
+   ],
+   "kwargs": {},
+   "method": "download_contest_rows",
+   "standings_file": "standings_0009.csv"
+  },
+  {
+   "args": [
+    300400
+   ],
+   "kwargs": {},
+   "method": "download_contest_rows",
+   "standings_file": "standings_0010.csv"
+  },
+  {
+   "args": [
+    "NFL",
+    154300
+   ],
+   "kwargs": {},
+   "method": "download_salary_csv",
+   "salary_file": "salary_0011.csv"
+  },
+  {
+   "args": [
+    "NFL",
+    154300
+   ],
+   "kwargs": {},
+   "method": "download_salary_csv",
+   "salary_file": "salary_0012.csv"
+  },
+  {
+   "args": [
+    154300
+   ],
+   "kwargs": {},
+   "method": "get_draftables",
+   "value": {
+    "competitions": [],
+    "draftables": []
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e08"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "Josh Allen",
+         "draftableId": "9000",
+         "percentDrafted": 14.0,
+         "projection": {
+          "pregameProjection": 21.5,
+          "realTimeProjection": 21.5
+         },
+         "rosterPosition": "QB",
+         "score": 21.5,
+         "statsDescription": "21.5 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "RB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Derrick Henry",
+         "draftableId": "9003",
+         "percentDrafted": 22.0,
+         "projection": {
+          "pregameProjection": 25.4,
+          "realTimeProjection": 25.4
+         },
+         "rosterPosition": "RB",
+         "score": 25.4,
+         "statsDescription": "25.4 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "WR",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Puka Nacua",
+         "draftableId": "9009",
+         "percentDrafted": 21.0,
+         "projection": {
+          "pregameProjection": 9.4,
+          "realTimeProjection": 9.4
+         },
+         "rosterPosition": "WR",
+         "score": 9.4,
+         "statsDescription": "9.4 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Amon-Ra St. Brown",
+         "draftableId": "9012",
+         "percentDrafted": 16.0,
+         "projection": {
+          "pregameProjection": 14.6,
+          "realTimeProjection": 14.6
+         },
+         "rosterPosition": "WR",
+         "score": 14.6,
+         "statsDescription": "14.6 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Travis Kelce",
+         "draftableId": "9013",
+         "percentDrafted": 13.5,
+         "projection": {
+          "pregameProjection": 6.8,
+          "realTimeProjection": 6.8
+         },
+         "rosterPosition": "TE",
+         "score": 6.8,
+         "statsDescription": "6.8 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "James Cook",
+         "draftableId": "9006",
+         "percentDrafted": 15.0,
+         "projection": {
+          "pregameProjection": 11.3,
+          "realTimeProjection": 11.3
+         },
+         "rosterPosition": "FLEX",
+         "score": 11.3,
+         "statsDescription": "11.3 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Rams ",
+         "draftableId": "9015",
+         "percentDrafted": 12.5,
+         "projection": {
+          "pregameProjection": 7.0,
+          "realTimeProjection": 7.0
+         },
+         "rosterPosition": "DST",
+         "score": 7.0,
+         "statsDescription": "7.0 fantasy points",
+         "timeRemaining": "35"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e08"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "Josh Allen",
+         "draftableId": "9000",
+         "percentDrafted": 14.0,
+         "projection": {
+          "pregameProjection": 21.5,
+          "realTimeProjection": 21.5
+         },
+         "rosterPosition": "QB",
+         "score": 21.5,
+         "statsDescription": "21.5 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "RB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Derrick Henry",
+         "draftableId": "9003",
+         "percentDrafted": 22.0,
+         "projection": {
+          "pregameProjection": 25.4,
+          "realTimeProjection": 25.4
+         },
+         "rosterPosition": "RB",
+         "score": 25.4,
+         "statsDescription": "25.4 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "WR",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Puka Nacua",
+         "draftableId": "9009",
+         "percentDrafted": 21.0,
+         "projection": {
+          "pregameProjection": 9.4,
+          "realTimeProjection": 9.4
+         },
+         "rosterPosition": "WR",
+         "score": 9.4,
+         "statsDescription": "9.4 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Amon-Ra St. Brown",
+         "draftableId": "9012",
+         "percentDrafted": 16.0,
+         "projection": {
+          "pregameProjection": 14.6,
+          "realTimeProjection": 14.6
+         },
+         "rosterPosition": "WR",
+         "score": 14.6,
+         "statsDescription": "14.6 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Travis Kelce",
+         "draftableId": "9013",
+         "percentDrafted": 13.5,
+         "projection": {
+          "pregameProjection": 6.8,
+          "realTimeProjection": 6.8
+         },
+         "rosterPosition": "TE",
+         "score": 6.8,
+         "statsDescription": "6.8 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "James Cook",
+         "draftableId": "9006",
+         "percentDrafted": 15.0,
+         "projection": {
+          "pregameProjection": 11.3,
+          "realTimeProjection": 11.3
+         },
+         "rosterPosition": "FLEX",
+         "score": 11.3,
+         "statsDescription": "11.3 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Rams ",
+         "draftableId": "9015",
+         "percentDrafted": 12.5,
+         "projection": {
+          "pregameProjection": 7.0,
+          "realTimeProjection": 7.0
+         },
+         "rosterPosition": "DST",
+         "score": 7.0,
+         "statsDescription": "7.0 fantasy points",
+         "timeRemaining": "35"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e10"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "Patrick Mahomes",
+         "draftableId": "9001",
+         "percentDrafted": 18.5,
+         "projection": {
+          "pregameProjection": 14.2,
+          "realTimeProjection": 14.2
+         },
+         "rosterPosition": "QB",
+         "score": 14.2,
+         "statsDescription": "14.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Derrick Henry",
+         "draftableId": "9003",
+         "percentDrafted": 22.0,
+         "projection": {
+          "pregameProjection": 25.4,
+          "realTimeProjection": 25.4
+         },
+         "rosterPosition": "RB",
+         "score": 25.4,
+         "statsDescription": "25.4 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "James Cook",
+         "draftableId": "9006",
+         "percentDrafted": 15.0,
+         "projection": {
+          "pregameProjection": 11.3,
+          "realTimeProjection": 11.3
+         },
+         "rosterPosition": "RB",
+         "score": 11.3,
+         "statsDescription": "11.3 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Ladd McConkey",
+         "draftableId": "9011",
+         "percentDrafted": 6.0,
+         "projection": {
+          "pregameProjection": 7.5,
+          "realTimeProjection": 7.5
+         },
+         "rosterPosition": "WR",
+         "score": 7.5,
+         "statsDescription": "7.5 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Ja'Marr Chase",
+         "draftableId": "9008",
+         "percentDrafted": 26.5,
+         "projection": {
+          "pregameProjection": 12.2,
+          "realTimeProjection": 12.2
+         },
+         "rosterPosition": "WR",
+         "score": 12.2,
+         "statsDescription": "12.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "WR",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Sam LaPorta",
+         "draftableId": "9014",
+         "percentDrafted": 9.0,
+         "projection": {
+          "pregameProjection": 10.2,
+          "realTimeProjection": 10.2
+         },
+         "rosterPosition": "TE",
+         "score": 10.2,
+         "statsDescription": "10.2 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "FLEX",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Jets ",
+         "draftableId": "9016",
+         "percentDrafted": 8.0,
+         "projection": {
+          "pregameProjection": 9.0,
+          "realTimeProjection": 9.0
+         },
+         "rosterPosition": "DST",
+         "score": 9.0,
+         "statsDescription": "9.0 fantasy points",
+         "timeRemaining": "0"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e10"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "Patrick Mahomes",
+         "draftableId": "9001",
+         "percentDrafted": 18.5,
+         "projection": {
+          "pregameProjection": 14.2,
+          "realTimeProjection": 14.2
+         },
+         "rosterPosition": "QB",
+         "score": 14.2,
+         "statsDescription": "14.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Derrick Henry",
+         "draftableId": "9003",
+         "percentDrafted": 22.0,
+         "projection": {
+          "pregameProjection": 25.4,
+          "realTimeProjection": 25.4
+         },
+         "rosterPosition": "RB",
+         "score": 25.4,
+         "statsDescription": "25.4 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "James Cook",
+         "draftableId": "9006",
+         "percentDrafted": 15.0,
+         "projection": {
+          "pregameProjection": 11.3,
+          "realTimeProjection": 11.3
+         },
+         "rosterPosition": "RB",
+         "score": 11.3,
+         "statsDescription": "11.3 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Ladd McConkey",
+         "draftableId": "9011",
+         "percentDrafted": 6.0,
+         "projection": {
+          "pregameProjection": 7.5,
+          "realTimeProjection": 7.5
+         },
+         "rosterPosition": "WR",
+         "score": 7.5,
+         "statsDescription": "7.5 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Ja'Marr Chase",
+         "draftableId": "9008",
+         "percentDrafted": 26.5,
+         "projection": {
+          "pregameProjection": 12.2,
+          "realTimeProjection": 12.2
+         },
+         "rosterPosition": "WR",
+         "score": 12.2,
+         "statsDescription": "12.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "WR",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Sam LaPorta",
+         "draftableId": "9014",
+         "percentDrafted": 9.0,
+         "projection": {
+          "pregameProjection": 10.2,
+          "realTimeProjection": 10.2
+         },
+         "rosterPosition": "TE",
+         "score": 10.2,
+         "statsDescription": "10.2 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "FLEX",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Jets ",
+         "draftableId": "9016",
+         "percentDrafted": 8.0,
+         "projection": {
+          "pregameProjection": 9.0,
+          "realTimeProjection": 9.0
+         },
+         "rosterPosition": "DST",
+         "score": 9.0,
+         "statsDescription": "9.0 fantasy points",
+         "timeRemaining": "0"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e13"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "",
+         "rosterPosition": "QB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "RB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Bijan Robinson",
+         "draftableId": "9004",
+         "percentDrafted": 17.5,
+         "projection": {
+          "pregameProjection": 8.1,
+          "realTimeProjection": 8.1
+         },
+         "rosterPosition": "RB",
+         "score": 8.1,
+         "statsDescription": "8.1 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "WR",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Ja'Marr Chase",
+         "draftableId": "9008",
+         "percentDrafted": 26.5,
+         "projection": {
+          "pregameProjection": 12.2,
+          "realTimeProjection": 12.2
+         },
+         "rosterPosition": "WR",
+         "score": 12.2,
+         "statsDescription": "12.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Puka Nacua",
+         "draftableId": "9009",
+         "percentDrafted": 21.0,
+         "projection": {
+          "pregameProjection": 9.4,
+          "realTimeProjection": 9.4
+         },
+         "rosterPosition": "WR",
+         "score": 9.4,
+         "statsDescription": "9.4 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Travis Kelce",
+         "draftableId": "9013",
+         "percentDrafted": 13.5,
+         "projection": {
+          "pregameProjection": 6.8,
+          "realTimeProjection": 6.8
+         },
+         "rosterPosition": "TE",
+         "score": 6.8,
+         "statsDescription": "6.8 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Sam LaPorta",
+         "draftableId": "9014",
+         "percentDrafted": 9.0,
+         "projection": {
+          "pregameProjection": 10.2,
+          "realTimeProjection": 10.2
+         },
+         "rosterPosition": "FLEX",
+         "score": 10.2,
+         "statsDescription": "10.2 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "DST",
+         "score": "",
+         "timeRemaining": "60"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e13"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "",
+         "rosterPosition": "QB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "RB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Bijan Robinson",
+         "draftableId": "9004",
+         "percentDrafted": 17.5,
+         "projection": {
+          "pregameProjection": 8.1,
+          "realTimeProjection": 8.1
+         },
+         "rosterPosition": "RB",
+         "score": 8.1,
+         "statsDescription": "8.1 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "WR",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Ja'Marr Chase",
+         "draftableId": "9008",
+         "percentDrafted": 26.5,
+         "projection": {
+          "pregameProjection": 12.2,
+          "realTimeProjection": 12.2
+         },
+         "rosterPosition": "WR",
+         "score": 12.2,
+         "statsDescription": "12.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Puka Nacua",
+         "draftableId": "9009",
+         "percentDrafted": 21.0,
+         "projection": {
+          "pregameProjection": 9.4,
+          "realTimeProjection": 9.4
+         },
+         "rosterPosition": "WR",
+         "score": 9.4,
+         "statsDescription": "9.4 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Travis Kelce",
+         "draftableId": "9013",
+         "percentDrafted": 13.5,
+         "projection": {
+          "pregameProjection": 6.8,
+          "realTimeProjection": 6.8
+         },
+         "rosterPosition": "TE",
+         "score": 6.8,
+         "statsDescription": "6.8 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Sam LaPorta",
+         "draftableId": "9014",
+         "percentDrafted": 9.0,
+         "projection": {
+          "pregameProjection": 10.2,
+          "realTimeProjection": 10.2
+         },
+         "rosterPosition": "FLEX",
+         "score": 10.2,
+         "statsDescription": "10.2 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "",
+         "rosterPosition": "DST",
+         "score": "",
+         "timeRemaining": "60"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e17"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "",
+         "rosterPosition": "QB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Bijan Robinson",
+         "draftableId": "9004",
+         "percentDrafted": 17.5,
+         "projection": {
+          "pregameProjection": 8.1,
+          "realTimeProjection": 8.1
+         },
+         "rosterPosition": "RB",
+         "score": 8.1,
+         "statsDescription": "8.1 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "James Cook",
+         "draftableId": "9006",
+         "percentDrafted": 15.0,
+         "projection": {
+          "pregameProjection": 11.3,
+          "realTimeProjection": 11.3
+         },
+         "rosterPosition": "RB",
+         "score": 11.3,
+         "statsDescription": "11.3 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Ja'Marr Chase",
+         "draftableId": "9008",
+         "percentDrafted": 26.5,
+         "projection": {
+          "pregameProjection": 12.2,
+          "realTimeProjection": 12.2
+         },
+         "rosterPosition": "WR",
+         "score": 12.2,
+         "statsDescription": "12.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Puka Nacua",
+         "draftableId": "9009",
+         "percentDrafted": 21.0,
+         "projection": {
+          "pregameProjection": 9.4,
+          "realTimeProjection": 9.4
+         },
+         "rosterPosition": "WR",
+         "score": 9.4,
+         "statsDescription": "9.4 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Justin Jefferson",
+         "draftableId": "9007",
+         "percentDrafted": 19.0,
+         "projection": {
+          "pregameProjection": 18.7,
+          "realTimeProjection": 18.7
+         },
+         "rosterPosition": "WR",
+         "score": 18.7,
+         "statsDescription": "18.7 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Travis Kelce",
+         "draftableId": "9013",
+         "percentDrafted": 13.5,
+         "projection": {
+          "pregameProjection": 6.8,
+          "realTimeProjection": 6.8
+         },
+         "rosterPosition": "TE",
+         "score": 6.8,
+         "statsDescription": "6.8 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Derrick Henry",
+         "draftableId": "9003",
+         "percentDrafted": 22.0,
+         "projection": {
+          "pregameProjection": 25.4,
+          "realTimeProjection": 25.4
+         },
+         "rosterPosition": "FLEX",
+         "score": 25.4,
+         "statsDescription": "25.4 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Rams ",
+         "draftableId": "9015",
+         "percentDrafted": 12.5,
+         "projection": {
+          "pregameProjection": 7.0,
+          "realTimeProjection": 7.0
+         },
+         "rosterPosition": "DST",
+         "score": 7.0,
+         "statsDescription": "7.0 fantasy points",
+         "timeRemaining": "35"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    154300,
+    "e17"
+   ],
+   "kwargs": {},
+   "method": "get_entry",
+   "value": {
+    "entries": [
+     {
+      "roster": {
+       "scorecards": [
+        {
+         "displayName": "",
+         "rosterPosition": "QB",
+         "score": "",
+         "timeRemaining": "60"
+        },
+        {
+         "displayName": "Bijan Robinson",
+         "draftableId": "9004",
+         "percentDrafted": 17.5,
+         "projection": {
+          "pregameProjection": 8.1,
+          "realTimeProjection": 8.1
+         },
+         "rosterPosition": "RB",
+         "score": 8.1,
+         "statsDescription": "8.1 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "James Cook",
+         "draftableId": "9006",
+         "percentDrafted": 15.0,
+         "projection": {
+          "pregameProjection": 11.3,
+          "realTimeProjection": 11.3
+         },
+         "rosterPosition": "RB",
+         "score": 11.3,
+         "statsDescription": "11.3 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Ja'Marr Chase",
+         "draftableId": "9008",
+         "percentDrafted": 26.5,
+         "projection": {
+          "pregameProjection": 12.2,
+          "realTimeProjection": 12.2
+         },
+         "rosterPosition": "WR",
+         "score": 12.2,
+         "statsDescription": "12.2 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Puka Nacua",
+         "draftableId": "9009",
+         "percentDrafted": 21.0,
+         "projection": {
+          "pregameProjection": 9.4,
+          "realTimeProjection": 9.4
+         },
+         "rosterPosition": "WR",
+         "score": 9.4,
+         "statsDescription": "9.4 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Justin Jefferson",
+         "draftableId": "9007",
+         "percentDrafted": 19.0,
+         "projection": {
+          "pregameProjection": 18.7,
+          "realTimeProjection": 18.7
+         },
+         "rosterPosition": "WR",
+         "score": 18.7,
+         "statsDescription": "18.7 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Travis Kelce",
+         "draftableId": "9013",
+         "percentDrafted": 13.5,
+         "projection": {
+          "pregameProjection": 6.8,
+          "realTimeProjection": 6.8
+         },
+         "rosterPosition": "TE",
+         "score": 6.8,
+         "statsDescription": "6.8 fantasy points",
+         "timeRemaining": "35"
+        },
+        {
+         "displayName": "Derrick Henry",
+         "draftableId": "9003",
+         "percentDrafted": 22.0,
+         "projection": {
+          "pregameProjection": 25.4,
+          "realTimeProjection": 25.4
+         },
+         "rosterPosition": "FLEX",
+         "score": 25.4,
+         "statsDescription": "25.4 fantasy points",
+         "timeRemaining": "0"
+        },
+        {
+         "displayName": "Rams ",
+         "draftableId": "9015",
+         "percentDrafted": 12.5,
+         "projection": {
+          "pregameProjection": 7.0,
+          "realTimeProjection": 7.0
+         },
+         "rosterPosition": "DST",
+         "score": 7.0,
+         "statsDescription": "7.0 fantasy points",
+         "timeRemaining": "35"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "args": [
+    300400
+   ],
+   "kwargs": {},
+   "method": "get_leaderboard",
+   "value": {
+    "leaderBoard": [
+     {
+      "entryKey": "e03",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e01",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e07",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e02",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e04",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e11",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "50.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e05",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e09",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e08",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e10",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "50.00"
+       }
+      ]
+     },
+     {
+      "entryKey": "e06",
+      "winnings": [
+       {
+        "payoutType": "CASH",
+        "winningValue": "100.00"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "clock": "2026-10-04T17:00:00+00:00",
+ "divergent_duplicates": {
+  "count": 0,
+  "keys": []
+ },
+ "format_version": 2,
+ "producer_commit": null,
+ "scrubbed_fields": [],
+ "sports": [
+  "NFL"
+ ],
+ "standings_limit": 6,
+ "vips": [
+  "EmpireMaker2",
+  "vip_at_line",
+  "vip_below_a",
+  "vip_below_b"
+ ]
+}

@@ -103,6 +103,64 @@ To add a scenario, write one bundle builder and add one `Scenario` entry to
 `SCENARIOS` in `tests/services/snapshot_scenarios.py`, then run the command above.
 Builders that drive the real collector live in their own `tests/services/scenario_<name>.py`.
 
+## Recording a feed run
+
+`tests/feed/test_replay.py` replays a recorded feed run through `build_live_snapshot` and requires
+the recorded payload exactly. `tests/feed/recorded_run/` holds the recording: one directory of
+`recording.json` (the DraftKings calls, clock, VIP list, sports, and two reports: `divergent_duplicates`
+and `scrubbed_fields`), `contests.json` (the `contests` rows the run read, before it ran),
+`payload.json` (the snapshot) and the raw `salary_*.csv` / `standings_*.csv` files. The replay
+serves each DraftKings call from the recording, fails loudly on a call it lacks, seeds a temp
+contest DB through `ContestDatabase`, fixes the clock and VIPs, and uses fake sheets and a fake
+Discord sender.
+
+Calls match on method and the arguments that pick the data (not timeouts, sessions or local
+paths). Every call to one match key gets that key's **last** recorded response: today the feed
+fetches each sport twice (the processor, then the collector) and the snapshot is built from the
+second fetch; after #398 it fetches once, so the test passes unchanged either way. The recorder
+writes the keys whose repeated calls got different answers to `divergent_duplicates`.
+
+Only the timestamps the feed stamps from its own clock are normalized, by name: the envelope's
+`generated_at` and `snapshot_at`, and per sport `updated_at`, `primary_contest.selected_at` and
+each contest's `live_metrics.updated_at` and `metrics.updated_at`. Every other field must match.
+
+The recording is scrubbed (secret-named keys dropped, webhook URLs, bearer tokens and cookies
+replaced). `scrubbed_fields` names each dropped field as `<method>: <path>`, and
+`tests/feed/test_dk_recording.py` fails if any other part of the recording carries a secret.
+
+The committed recording is synthetic: the NFL mid-slate golden scenario run through the recorder
+(the `record_synthetic_scenario` fixture in `tests/feed/conftest.py`). Regenerate it with:
+
+```bash
+UPDATE_RECORDING=1 uv run pytest tests/feed/test_dk_recording.py -k reproducible
+```
+
+The test records the scenario twice and requires the same files. A regenerated `payload.json`
+differs only in the stamped timestamps above.
+
+To replace it with a real run, record on the Pi while 2-3 sports are live, in the dk_results
+checkout, the way the cron job runs the feed (`docs/OPERATIONS.md`):
+
+```bash
+.venv/bin/python snapshot_feed.py --record-dk /tmp/dk_recording
+```
+
+The cron job runs the feed every 5 minutes, at minute `1-59/5` (:01, :06, ...). Start this right
+after a cron tick, once that run has finished (`pgrep -f snapshot_feed.py` prints nothing), so it
+does not overlap the cron's run on either side. `--record-dk DIR` is the
+normal feed run (it uploads and writes sheets and Discord messages as usual) plus the recording.
+Then in a dev checkout:
+
+```bash
+rm -rf tests/feed/recorded_run && cp -r /tmp/dk_recording tests/feed/recorded_run
+uv run pytest tests/feed
+```
+
+and commit `tests/feed/recorded_run/`. Live golf is not recorded (DataGolf is not a DraftKings
+call), so record while golf is idle or not requested (`-s` the other sports), or the replay lacks
+its `live_golf` fields. The contest DB's live selection compares `start_date` with the
+machine's clock at query time, so a recorded contest must have started in the past (always true).
+
 ## dfs-common is a git dependency
 
 `dfs-common` is sourced from the private `relomy/dfs-common` GitHub repo, pinned

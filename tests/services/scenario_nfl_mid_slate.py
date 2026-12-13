@@ -34,8 +34,8 @@ class _NflDraftKings:
     def get_draftables(self, _draft_group: int, timeout: int | None = None) -> dict[str, Any]:
         return {"draftables": [], "competitions": []}
 
-    def download_salary_csv(self, _sport: str, _draft_group: int, path: str) -> None:
-        with open(path, "w", newline="", encoding="utf-8") as handle:
+    def download_salary_csv(self, sport: str, draft_group: int, filename: str) -> None:
+        with open(filename, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             writer.writerow(["Position", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev"])
             for name, (pos, salary, team, status, _own, _fpts) in _NFL_POOL.items():
@@ -46,7 +46,6 @@ class _NflDraftKings:
     def download_contest_rows(
         self,
         contest_id: int,
-        /,
         *,
         timeout: int = 30,
         cookies_dump_file: str | None = None,
@@ -281,6 +280,22 @@ def _nfl_leaderboard() -> dict[str, Any]:
     }
 
 
+# The scenario's public face, for tests outside the goldens (the feed's synthetic recording).
+NFL_MID_SLATE_NOW = _NFL_NOW
+NFL_MID_SLATE_VIPS = _NFL_VIPS
+NFL_MID_SLATE_STANDINGS_LIMIT = _NFL_STANDINGS_LIMIT
+
+
+def nfl_mid_slate_dk() -> _NflDraftKings:
+    """The scenario's DraftKings stub: salary CSV, standings rows, leaderboard and VIP scorecards."""
+    vip_lineups = {entry: lineup for _rank, entry, user, _pmr, _pts, lineup in _NFL_ENTRIES if user in _NFL_VIPS}
+    return _NflDraftKings(
+        _nfl_standings_rows(),
+        _nfl_leaderboard(),
+        {entry: _nfl_scorecards(lineup) for entry, lineup in vip_lineups.items()},
+    )
+
+
 def _nfl_mid_slate_bundle() -> SourceBundle:
     """NFL Double Up mid-slate through the real collector, with DraftKings and the contest DB stubbed.
 
@@ -300,12 +315,7 @@ def _nfl_mid_slate_bundle() -> SourceBundle:
         prize_pool=1000,
         max_entries_per_user=1,
     )
-    vip_lineups = {entry: lineup for _rank, entry, user, _pmr, _pts, lineup in _NFL_ENTRIES if user in _NFL_VIPS}
-    dk = _NflDraftKings(
-        _nfl_standings_rows(),
-        _nfl_leaderboard(),
-        {entry: _nfl_scorecards(lineup) for entry, lineup in vip_lineups.items()},
-    )
+    dk = nfl_mid_slate_dk()
     with tempfile.TemporaryDirectory() as salary_dir:
         sources = SnapshotSources(
             dk=dk,

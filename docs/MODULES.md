@@ -235,6 +235,15 @@ to a deep module, as the sheet pipeline did with `SportProcessor`.
   `put_json(key, body, content_type)`; `R2ObjectStore` is its boto3 adapter
   (ADR-0007). The feed builds through `db_main.build_live_snapshot`, so
   per-sport `status`/`error` carries partial failure.
+- **Snapshot feed (`feed/`):** `pipeline.run_feed` publishes one built snapshot
+  and uploads it, `latest.json` last; `object_store.py` and `r2.py` are the
+  storage port and its adapter; `producer_commit.py` resolves the commit the
+  snapshot is stamped with. `dk_recording.py` wraps the DraftKings client in
+  `RecordingDraftKings`, which keeps each call and its scrubbed answer, and
+  writes and reads a recording directory. `record_run.record_feed_run` is
+  `snapshot_feed.py --record-dk`: `build_live_snapshot` with only its `dk`
+  replaced by the recorder, the rest production wiring. The replay test
+  (`tests/feed/test_replay.py`) pins the recorded payload.
 - **Bonus announcements:** `notifications/bonus_announcements.py` combines
   bonus deduplication (compare-and-set on a counter) with webhook delivery.
 - **Announcements:** `discord_announcements.py` owns shared message chrome for
