@@ -1,9 +1,10 @@
 """The produced ``SourceBundle`` and the collector's VIP name-to-player-key mapping."""
 
+from collections.abc import Sequence
+
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from dk_results.services.snapshot_v3.vip_normalize import _build_unique_name_to_player_key_from_vip_lineups
 from tests.services.conftest import STANDINGS_HEADER
 
 _POOL = [
@@ -13,27 +14,48 @@ _POOL = [
 _ALPHA_CARD = {"displayName": "Alpha", "rosterPosition": "PG", "score": "30", "draftableId": 101}
 
 
-def _collect(make_sources, make_dk, make_contest_db, *, entries, scorecards, vips, standings_limit=10) -> SourceBundle:
-    """NBA contest 123 (1 paid position) over a two-player pool; ``entries`` are standings rows without the header."""
+def _collect(
+    make_sources, make_dk, make_contest_db, *, entries, scorecards, vips, standings_limit=10, pool=_POOL
+) -> SourceBundle:
+    """NBA contest 123 (1 paid position) over ``pool``; ``entries`` are standings rows without the header."""
     row = ContestRow(
         dk_id=123, name="Contest", draft_group=8, positions_paid=1, start_date="2026-10-04", entry_fee=5, entries=2
     )
-    dk = make_dk(standings_rows=[STANDINGS_HEADER, *entries], salary_rows=_POOL, scorecards=scorecards)
+    dk = make_dk(standings_rows=[STANDINGS_HEADER, *entries], salary_rows=pool, scorecards=scorecards)
     sources = make_sources(dk, make_contest_db(by_id=row), vips=vips)
     return collect_snapshot(sport="NBA", contest_id=123, standings_limit=standings_limit, sources=sources)
 
 
-def test_build_unique_name_to_player_key_maps_single_source() -> None:
-    vip_lineups = [{"players_live": [{"player_name": "Player A", "player_key": "nba:1"}]}]
-    assert _build_unique_name_to_player_key_from_vip_lineups(vip_lineups) == {"player a": "nba:1"}
-
-
-def test_build_unique_name_to_player_key_drops_ambiguous_name() -> None:
-    vip_lineups = [
-        {"players_live": [{"player_name": "Player A", "player_key": "nba:1"}]},
-        {"players_live": [{"player_name": "Player A", "player_key": "nba:2"}]},
+def _top_remaining_with_vip_slots(make_sources, make_dk, make_contest_db, *, positions) -> Sequence[dict]:
+    """Top-remaining rows when each VIP holds "Dup" at one of ``positions`` and the pool has two such names."""
+    pool = [
+        ["PG", "Dup", "101", "PG", "9000", "In Progress", "BOS"],
+        ["SG", "dup", "102", "SG", "8000", "In Progress", "MIA"],
     ]
-    assert _build_unique_name_to_player_key_from_vip_lineups(vip_lineups) == {}
+    entries = [[str(rank), f"e{rank}", f"vip{rank}", "10", "50", ""] for rank in range(1, len(positions) + 1)]
+    entries.append(["9", "e9", "rival", "10", "40", "PG Dup"])
+    scorecards = {
+        f"e{rank}": [{"displayName": "Dup", "rosterPosition": position}]
+        for rank, position in enumerate(positions, start=1)
+    }
+    vips = [f"vip{rank}" for rank in range(1, len(positions) + 1)]
+    bundle = _collect(
+        make_sources, make_dk, make_contest_db, entries=entries, scorecards=scorecards, vips=vips, pool=pool
+    )
+    return bundle.top_remaining_players
+
+
+def test_a_name_with_one_key_across_the_vip_slots_gives_that_key(make_sources, make_dk, make_contest_db) -> None:
+    rows = _top_remaining_with_vip_slots(make_sources, make_dk, make_contest_db, positions=["PG"])
+
+    assert rows == [{"player_name": "Dup", "player_key": "nba:dup:na:9000:pg", "ownership_remaining_pct": 100.0}]
+
+
+def test_a_name_with_two_keys_across_the_vip_slots_gives_no_key(make_sources, make_dk, make_contest_db) -> None:
+    # The slot's key carries its roster position, so the two VIPs disagree.
+    rows = _top_remaining_with_vip_slots(make_sources, make_dk, make_contest_db, positions=["PG", "UTIL"])
+
+    assert rows == [{"player_name": "Dup", "ownership_remaining_pct": 50.0}]
 
 
 _TRAIN = {
