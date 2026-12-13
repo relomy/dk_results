@@ -59,5 +59,5 @@ class SnapshotSources:
     contest_db: SnapshotContestDbPort | None
     now: Callable[[], datetime.datetime]
     salary_dir: Path
-    vips: list[str]
+    vips: tuple[str, ...]
     live_golf: LiveGolfSource | None = None

@@ -61,9 +61,9 @@ def test_the_vip_list_value_picks_whose_lineups_are_fetched(
         dk, make_contest_db(by_id=_ROW), vips=vips, now=datetime.datetime.fromisoformat("2026-10-04T17:00:00+00:00")
     )
 
-    bundle = collect_snapshot(sport="NBA", contest_id=321, sources=sources).bundle
+    bundle = collect_snapshot(sport="NBA", contest_id=321, sources=sources)
 
     assert [
         (lineup["display_name"], lineup["entry_key"], [player["player_name"] for player in lineup["players_live"]])
-        for lineup in bundle["vip_lineups"]
+        for lineup in bundle.vip_lineups
     ] == expected

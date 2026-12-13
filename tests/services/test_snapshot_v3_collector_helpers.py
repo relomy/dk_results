@@ -1,13 +1,11 @@
-"""Extracted collector helpers: leaderboard payouts, VIP points, ownership total, truncation."""
+"""Leaderboard payouts, and the standings limit and VIP points on the collected bundle."""
 
-from types import SimpleNamespace
+import pytest
 
-from dk_results.services.snapshot_v3.collector import _fetch_leaderboard_payouts
-from dk_results.services.snapshot_v3.source_bundle import (
-    _apply_truncation,
-    _build_vip_points_by_entry,
-    _compute_ownership_remaining_total,
-)
+from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.services.snapshot_v3.bundle import SourceBundle
+from dk_results.services.snapshot_v3.collector import _fetch_leaderboard_payouts, collect_snapshot
+from tests.services.conftest import STANDINGS_HEADER
 
 
 def test_fetch_leaderboard_payouts_maps_entries(make_dk) -> None:
@@ -45,46 +43,56 @@ def test_fetch_leaderboard_payouts_returns_empty_when_payload_not_dict(make_dk) 
     assert _fetch_leaderboard_payouts(make_dk(leaderboard=None), 5) == {}
 
 
-def test_build_vip_points_prefers_rows_then_falls_back_to_vip_list() -> None:
-    rows = [{"vip_entry_key": "e1", "pts": "12.5"}, {"entry_key": "e2", "pts": None}]
-    vips = [SimpleNamespace(player_id="e1", pts="99"), SimpleNamespace(player_id="e3", pts="4.0")]
+def _collect(make_sources, make_dk, make_contest_db, *, entries, standings_limit=10, **dk_options) -> SourceBundle:
+    """NBA contest 123, one paid position; ``entries`` are standings rows without the header."""
+    row = ContestRow(
+        dk_id=123, name="Contest", draft_group=8, positions_paid=1, start_date="2026-10-04", entry_fee=5, entries=5
+    )
+    dk = make_dk(
+        standings_rows=[STANDINGS_HEADER, *entries],
+        salary_rows=[["PG", "Alpha", "101", "PG", "9000", "In Progress", "BOS"]],
+        **dk_options,
+    )
+    sources = make_sources(dk, make_contest_db(by_id=row), vips=["a", "b", "c"])
+    return collect_snapshot(sport="NBA", contest_id=123, standings_limit=standings_limit, sources=sources)
 
-    # e1 comes from the lineup row (list value ignored), e2 is dropped (no points), e3 backfills.
-    assert _build_vip_points_by_entry(rows, vips) == {"e1": 12.5, "e3": 4.0}
 
-
-def test_compute_ownership_remaining_total_averages_non_null() -> None:
-    rows = [
-        {"ownership_remaining_total_pct": 10.0},
-        {"ownership_remaining_total_pct": None},
-        {"ownership_remaining_total_pct": 30.0},
+def test_vip_points_prefer_the_lineup_then_fall_back_to_the_standings(make_sources, make_dk, make_contest_db) -> None:
+    card = {"displayName": "Alpha", "rosterPosition": "PG"}
+    entries = [
+        ["1", "e0", "lead", "0", "50", ""],  # the cash line: 50 points
+        # Two rows for one VIP entry: the fetched lineup takes the later row's 40 points.
+        ["2", "e1", "a", "0", "60", ""],
+        ["3", "e1", "a", "0", "40", ""],
+        ["4", "e2", "b", "0", "", ""],  # no points anywhere
+        ["5", "e3", "c", "0", "50", ""],  # no lineup: its Scorecard roster is empty
     ]
-    assert _compute_ownership_remaining_total(rows) == 20.0
+    paid = [("e1", "1.00"), ("e2", "1.00"), ("e3", "0")]
+
+    bundle = _collect(
+        make_sources,
+        make_dk,
+        make_contest_db,
+        entries=entries,
+        scorecards={"e1": [card], "e2": [card], "e3": []},
+        leaderboard={"leaderBoard": [{"entryKey": key, "winningValue": value} for key, value in paid]},
+    )
+
+    assert [(row["entry_key"], row["is_cashing"]) for row in bundle.standings] == [
+        ("e0", True),
+        ("e1", False),  # the lineup's 40 is below the line, whatever the other row and the payout say
+        ("e1", False),
+        ("e2", True),  # no VIP points, so the payout decides
+        ("e3", True),  # the standings' 50 reaches the line despite the zero payout
+    ]
 
 
-def test_compute_ownership_remaining_total_none_when_all_null() -> None:
-    assert _compute_ownership_remaining_total([{"ownership_remaining_total_pct": None}]) is None
+@pytest.mark.parametrize(("standings_limit", "kept"), [(3, 3), (0, 5)])
+def test_standings_are_capped_at_the_limit_and_zero_keeps_them_all(
+    make_sources, make_dk, make_contest_db, standings_limit, kept
+) -> None:
+    entries = [[str(rank), f"e{rank}", f"u{rank}", "0", "10", ""] for rank in range(1, 6)]
 
+    bundle = _collect(make_sources, make_dk, make_contest_db, entries=entries, standings_limit=standings_limit)
 
-def test_apply_truncation_caps_and_reports() -> None:
-    rows = [{"i": i} for i in range(5)]
-    standings, truncation = _apply_truncation(rows, 3)
-    assert standings == rows[:3]
-    assert truncation == {
-        "applied": True,
-        "limit": 3,
-        "total_rows_before_truncation": 5,
-        "total_rows_after_truncation": 3,
-    }
-
-
-def test_apply_truncation_noop_when_limit_zero() -> None:
-    rows = [{"i": 0}]
-    standings, truncation = _apply_truncation(rows, 0)
-    assert standings == rows
-    assert truncation == {
-        "applied": False,
-        "limit": None,
-        "total_rows_before_truncation": 1,
-        "total_rows_after_truncation": 1,
-    }
+    assert [row["entry_key"] for row in bundle.standings] == ["e1", "e2", "e3", "e4", "e5"][:kept]

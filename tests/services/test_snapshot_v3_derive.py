@@ -1,155 +1,110 @@
+"""Derived metrics through ``build_sport_payload``: what one ``SourceBundle`` publishes under ``metrics``."""
+
+from dataclasses import replace
+from typing import Any
+
 import pytest
 
-from dk_results.services.snapshot_v3.derive import (
-    derive_distance_to_cash,
-    derive_threat,
-)
+from dk_results.services.snapshot_v3.builder import build_sport_payload
+from dk_results.services.snapshot_v3.bundle import SourceBundle
+from tests.services.conftest import live_bundle
+
+GENERATED_AT = "2026-10-04T12:00:00Z"
+
+_VIP_1 = {"vip_entry_key": "v1", "entry_key": "e1", "display_name": "Vip 1", "rank": 55, "points": 251.5}
+_VIP_2 = {"vip_entry_key": "v2", "entry_key": "e2", "display_name": "Vip 2", "rank": 45, "points": None}
+
+
+def _cash_bundle() -> SourceBundle:
+    return live_bundle(cash_rank=60, cash_points=250.0, vip_lineups=[_VIP_1])
+
+
+def _threat_bundle(*rows: dict[str, Any], **overrides: Any) -> SourceBundle:
+    return live_bundle(top_remaining_players=list(rows), **overrides)
+
+
+def _top_row(key: str, name: str, ownership_pct: float) -> dict[str, Any]:
+    return {"player_key": key, "player_name": name, "ownership_remaining_pct": ownership_pct}
+
+
+def _contest(bundle: SourceBundle) -> dict[str, Any]:
+    return build_sport_payload(bundle, GENERATED_AT)["contests"][0]
+
+
+def _top_swing_players(bundle: SourceBundle) -> list[dict[str, Any]]:
+    metrics = _contest(bundle)["metrics"]
+    assert set(metrics) == {"threat", "updated_at"}
+    assert set(metrics["threat"]) == {"top_swing_players"}
+    return metrics["threat"]["top_swing_players"]
 
 
 def test_distance_to_cash_emits_rows_only_when_points_delta_available() -> None:
-    raw = {
-        "cash_line": {"points": 250.0, "rank": 60},
-        "vip_lineups": [
-            {
-                "vip_entry_key": "v1",
-                "entry_key": "e1",
-                "display_name": "Vip 1",
-                "rank": 55,
-                "points": 251.5,
-            },
-            {
-                "vip_entry_key": "v2",
-                "entry_key": "e2",
-                "display_name": "Vip 2",
-                "rank": 45,
-                "points": None,
-            },
-        ],
-    }
+    contest = _contest(replace(_cash_bundle(), vip_lineups=[_VIP_1, _VIP_2]))
 
-    metric = derive_distance_to_cash(raw)
-
-    assert metric == {
-        "cutoff_points": 250.0,
-        "per_vip": [
-            {
-                "vip_entry_key": "v1",
-                "entry_key": "e1",
-                "display_name": "Vip 1",
-                "points_delta": 1.5,
-                "rank_delta": 5,
-            }
-        ],
+    assert contest["metrics"] == {
+        "distance_to_cash": {
+            "cutoff_points": 250.0,
+            "per_vip": [
+                {
+                    "vip_entry_key": "v1",
+                    "entry_key": "e1",
+                    "display_name": "Vip 1",
+                    "points_delta": 1.5,
+                    "rank_delta": 5,
+                }
+            ],
+        },
+        "updated_at": GENERATED_AT,
     }
 
 
-def test_distance_to_cash_missing_cash_line_returns_none() -> None:
-    raw = {
-        "vip_lineups": [
-            {"vip_entry_key": "v1", "entry_key": "e1", "display_name": "Vip 1", "rank": 55, "points": 251.5},
-        ],
-    }
-
-    assert derive_distance_to_cash(raw) is None
+def test_distance_to_cash_is_omitted_without_a_cash_line() -> None:
+    assert "metrics" not in _contest(replace(_cash_bundle(), cash_rank=None, cash_points=None))
 
 
-def test_distance_to_cash_empty_vip_lineups_returns_none() -> None:
-    raw = {"cash_line": {"points": 250.0, "rank": 60}, "vip_lineups": []}
-
-    assert derive_distance_to_cash(raw) is None
+def test_distance_to_cash_is_omitted_without_vip_lineups() -> None:
+    assert "metrics" not in _contest(replace(_cash_bundle(), vip_lineups=()))
 
 
 def test_distance_to_cash_omits_rank_delta_when_rank_cutoff_missing() -> None:
-    raw = {
-        "cash_line": {"points": 250.0},
-        "vip_lineups": [
-            {"vip_entry_key": "v1", "entry_key": "e1", "display_name": "Vip 1", "rank": 55, "points": 251.5},
+    contest = _contest(replace(_cash_bundle(), cash_rank=None))
+
+    # A cash line with points and no rank is not published.
+    assert "live_metrics" not in contest
+    assert contest["metrics"]["distance_to_cash"] == {
+        "cutoff_points": 250.0,
+        "per_vip": [
+            {"vip_entry_key": "v1", "entry_key": "e1", "display_name": "Vip 1", "points_delta": 1.5},
         ],
     }
 
-    metric = derive_distance_to_cash(raw)
 
-    assert metric is not None
-    assert "rank_delta" not in metric["per_vip"][0]
+def test_threat_reads_the_top_remaining_players_and_not_the_watchlist() -> None:
+    watched = {"entry_key": "e1", "display_name": "user-a", "ownership_remaining_pct": 120.0}
+    bundle = _threat_bundle(_top_row("nba:1", "Player A", 80.0), watchlist_entries=[watched])
 
-
-def test_threat_falls_back_to_top_remaining_players_when_non_cashing_missing() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "top_remaining_players": [
-                {"player_key": "nba:1", "player_name": "Player A", "ownership_remaining_pct": 80.0},
-            ]
-        },
-        "vip_lineups": [],
-    }
-
-    threat = derive_threat(raw)
-
-    assert threat is not None
-    assert [row["player_name"] for row in threat["top_swing_players"]] == ["Player A"]
-
-
-def test_threat_returns_none_when_no_top_source_list_present() -> None:
-    raw = {"ownership": {}, "vip_lineups": []}
-
-    assert derive_threat(raw) is None
-
-
-def test_threat_uses_player_level_source_only() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "watchlist_entries": [
-                {"display_name": "user-a", "ownership_remaining_pct": 120.0},
-                {"display_name": "user-b", "ownership_remaining_pct": 110.0},
-            ],
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:1", "player_name": "Player A", "ownership_remaining_pct": 80.0},
-                {"player_key": "nba:2", "player_name": "Player B", "ownership_remaining_pct": 70.0},
-            ],
-        },
-        "vip_lineups": [],
-    }
-
-    threat = derive_threat(raw)
-
-    assert threat is not None
-    assert [row["player_name"] for row in threat["top_swing_players"]] == ["Player A", "Player B"]
+    assert _top_swing_players(bundle) == [
+        {"player_key": "nba:1", "player_name": "Player A", "vip_count": 0, "ownership_remaining_pct": 80.0}
+    ]
 
 
 def test_threat_accepts_rows_without_ownership_remaining_pct() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:1", "player_name": "Player A"},
-            ]
-        },
-        "vip_lineups": [],
-    }
+    bundle = _threat_bundle({"player_key": "nba:1", "player_name": "Player A"})
 
-    threat = derive_threat(raw)
-
-    assert threat == {"top_swing_players": [{"player_key": "nba:1", "player_name": "Player A", "vip_count": 0}]}
+    assert _top_swing_players(bundle) == [{"player_key": "nba:1", "player_name": "Player A", "vip_count": 0}]
 
 
 def test_threat_vip_count_joins_on_player_key_only() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:1", "player_name": "Player A", "ownership_remaining_pct": 80.0},
-            ]
-        },
-        "vip_lineups": [
+    bundle = _threat_bundle(
+        _top_row("nba:1", "Player A", 80.0),
+        vip_lineups=[
             {
-                "lineup": [
+                "players_live": [
                     {"player_key": "nba:1", "player_name": "Other Name"},
                 ]
             },
             {
-                "lineup": [
+                "players_live": [
                     {"player_key": "nba:2", "player_name": "Player A"},
                 ]
             },
@@ -159,62 +114,32 @@ def test_threat_vip_count_joins_on_player_key_only() -> None:
                 ]
             },
         ],
-    }
+    )
 
-    threat = derive_threat(raw)
-
-    assert threat is not None
-    assert threat["top_swing_players"][0]["vip_count"] == 1
+    assert _top_swing_players(bundle) == [
+        {"player_key": "nba:1", "player_name": "Player A", "vip_count": 1, "ownership_remaining_pct": 80.0}
+    ]
 
 
 def test_threat_drops_rows_without_player_key() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "non_cashing_top_remaining_players": [
-                {"player_name": "Player A", "ownership_remaining_pct": 80.0},
-            ]
-        },
-        "vip_lineups": [
+    bundle = _threat_bundle(
+        {"player_name": "Player A", "ownership_remaining_pct": 80.0},
+        vip_lineups=[
             {"players_live": [{"player_name": "Player A"}]},
-            {"players": [{"name": "Player A"}]},
         ],
-    }
+    )
 
-    threat = derive_threat(raw)
-
-    assert threat is None
+    assert "metrics" not in _contest(bundle)
 
 
 def test_threat_rejects_duplicate_player_key_rows() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:1", "player_name": "Player A", "ownership_remaining_pct": 80.0},
-                {"player_key": "nba:1", "player_name": "Player A Dup", "ownership_remaining_pct": 70.0},
-            ]
-        },
-        "vip_lineups": [],
-    }
+    bundle = _threat_bundle(_top_row("nba:1", "Player A", 80.0), _top_row("nba:1", "Player A Dup", 70.0))
 
     with pytest.raises(ValueError, match="duplicate player_key"):
-        derive_threat(raw)
+        build_sport_payload(bundle, GENERATED_AT)
 
 
 def test_threat_sort_is_deterministic_for_ties() -> None:
-    raw = {
-        "players": [{"game_status": "In Progress"}],
-        "ownership": {
-            "non_cashing_top_remaining_players": [
-                {"player_key": "nba:2", "player_name": "B", "ownership_remaining_pct": 80.0},
-                {"player_key": "nba:1", "player_name": "A", "ownership_remaining_pct": 80.0},
-            ]
-        },
-        "vip_lineups": [],
-    }
+    bundle = _threat_bundle(_top_row("nba:2", "B", 80.0), _top_row("nba:1", "A", 80.0))
 
-    threat = derive_threat(raw)
-
-    assert threat is not None
-    assert [row["player_key"] for row in threat["top_swing_players"]] == ["nba:1", "nba:2"]
+    assert [row["player_key"] for row in _top_swing_players(bundle)] == ["nba:1", "nba:2"]

@@ -1,6 +1,6 @@
 """Contest selection for the snapshot collector: the pure half.
 
-The selection reason and candidate summary, the ``ContestRow`` built from a
+The selection reason, the ``ContestRow`` built from a
 DraftKings contest detail when the DB misses, the normalized contest state and
 its ``completed_at`` guard. The collector does the DB and DraftKings reads.
 """
@@ -11,12 +11,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from dk_results.persistence.contestdatabase import ContestRow, LiveContestCandidate
-from dk_results.services.snapshot_v3.normalize import to_utc_iso
 
 CANDIDATE_LIMIT = 5
 
 
-def _build_selection_reason(
+def build_selection_reason(
     *,
     mode: str,
     sport: str,
@@ -46,21 +45,6 @@ def _build_selection_reason(
         ],
         "selected_from_candidate_count": selected_from_candidate_count,
     }
-
-
-def _summarize_candidates(candidates: list[LiveContestCandidate], top_n: int = CANDIDATE_LIMIT) -> list[dict[str, Any]]:
-    """The first ``top_n`` candidates in selection order, so the first shown is the contest live selection chose."""
-    return [
-        {
-            "contest_id": str(candidate.dk_id),
-            "name": candidate.name,
-            "entry_fee": candidate.entry_fee,
-            "entries": candidate.entries,
-            "start_time_utc": to_utc_iso(candidate.start_date),
-            "selection_priority": int(candidate.selection_priority),
-        }
-        for candidate in candidates[:top_n]
-    ]
 
 
 def _first_not_blank(*values: Any) -> Any:
@@ -106,7 +90,7 @@ def _contest_row_from_detail(dk_id: int, detail: dict[str, Any]) -> ContestRow:
     )
 
 
-def _normalize_contest_state(raw_state: Any, completed: Any) -> str | None:
+def normalize_contest_state(raw_state: Any, completed: Any) -> str | None:
     if completed in (1, True, "1", "true", "True"):
         return "completed"
     text = str(raw_state or "").strip().lower()
@@ -123,7 +107,7 @@ def _normalize_contest_state(raw_state: Any, completed: Any) -> str | None:
     return None
 
 
-def _completed_at_for(contest: ContestRow, state: str | None) -> str | None:
+def completed_at_for(contest: ContestRow, state: str | None) -> str | None:
     """The stored ``completed_at``, only for a genuinely completed (never cancelled) contest.
 
     ``update_contest`` never stamps ``CANCELLED``; this guard is defence in depth against a
@@ -135,7 +119,7 @@ def _completed_at_for(contest: ContestRow, state: str | None) -> str | None:
 
 
 @dataclass(frozen=True)
-class _ResolvedContest:
+class ResolvedContest:
     """The selected contest's full row (from the DB, else its DK detail) and the live candidates."""
 
     mode: str
