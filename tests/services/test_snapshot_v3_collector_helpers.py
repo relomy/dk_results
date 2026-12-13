@@ -71,25 +71,11 @@ def test_compute_ownership_remaining_total_none_when_all_null() -> None:
     assert _compute_ownership_remaining_total([{"ownership_remaining_total_pct": None}]) is None
 
 
-def test_apply_truncation_caps_and_reports() -> None:
+def test_apply_truncation_caps() -> None:
     rows = [{"i": i} for i in range(5)]
-    standings, truncation = _apply_truncation(rows, 3)
-    assert standings == rows[:3]
-    assert truncation == {
-        "applied": True,
-        "limit": 3,
-        "total_rows_before_truncation": 5,
-        "total_rows_after_truncation": 3,
-    }
+    assert _apply_truncation(rows, 3) == rows[:3]
 
 
 def test_apply_truncation_noop_when_limit_zero() -> None:
     rows = [{"i": 0}]
-    standings, truncation = _apply_truncation(rows, 0)
-    assert standings == rows
-    assert truncation == {
-        "applied": False,
-        "limit": None,
-        "total_rows_before_truncation": 1,
-        "total_rows_after_truncation": 1,
-    }
+    assert _apply_truncation(rows, 0) == rows

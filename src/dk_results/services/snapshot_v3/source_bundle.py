@@ -94,22 +94,9 @@ def _compute_vip_remaining_by_entry_key(full_standings: list[dict[str, Any]]) ->
     }
 
 
-def _apply_truncation(
-    full_standings: list[dict[str, Any]],
-    standings_limit: int,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Cap standings to the limit and describe what was truncated."""
-    total_before = len(full_standings)
-    limit = standings_limit if standings_limit and standings_limit > 0 else None
-    applied = bool(limit and total_before > limit)
-    standings = full_standings[:limit] if applied and limit is not None else full_standings
-    truncation = {
-        "applied": applied,
-        "limit": limit,
-        "total_rows_before_truncation": total_before,
-        "total_rows_after_truncation": len(standings),
-    }
-    return standings, truncation
+def _apply_truncation(full_standings: list[dict[str, Any]], standings_limit: int) -> list[dict[str, Any]]:
+    """Cap standings to the limit; a limit of zero or less keeps every row."""
+    return full_standings[:standings_limit] if standings_limit > 0 else full_standings
 
 
 def _add_live_golf(
@@ -207,7 +194,7 @@ def _build_source_metrics(
         vip_lookup=vip_lookup,
         vip_points_by_entry=vip_points_by_entry,
     )
-    standings, _ = _apply_truncation(full_standings, standings_limit)
+    standings = _apply_truncation(full_standings, standings_limit)
     vip_remaining_by_entry_key = _compute_vip_remaining_by_entry_key(full_standings)
     return {
         "players": sections.build_players(results, matchups=matchups, scorecard_facts=scorecard_facts),
@@ -222,6 +209,6 @@ def _build_source_metrics(
         "top_remaining_players": sections.build_top_remaining_players(results),
         "watchlist_entries": sections.build_watchlist(full_standings),
         "standings": standings,
-        "cash_line": sections.build_cash_line(results, full_standings),
+        "cash_line": sections.build_cash_line(results),
         "train_clusters": sections.build_train_clusters(results),
     }

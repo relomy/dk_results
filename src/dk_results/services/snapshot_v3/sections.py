@@ -245,27 +245,11 @@ def build_watchlist(full_standings: list[dict[str, Any]]) -> list[dict[str, Any]
     return watchlist_entries[:10]
 
 
-def build_cash_line(results: ContestStandings, full_standings: list[dict[str, Any]]) -> dict[str, Any]:
-    """Build the cash-line summary (cutoff rank/points and delta to first-below)."""
+def build_cash_line(results: ContestStandings) -> dict[str, Any]:
+    """Build the cash-line summary: the cutoff rank and points."""
     cash_rank = results.min_rank if results.min_rank > 0 else None
     cash_points = results.min_cash_pts if cash_rank is not None else None
-    cash_delta = None
-    if cash_rank is not None:
-        below_cash = [
-            row
-            for row in full_standings
-            if (rank_num := _rank_numeric(row["rank"])) is not None and rank_num > int(cash_rank)
-        ]
-        if below_cash and cash_points is not None:
-            first_below = below_cash[0]
-            if first_below["points"] is not None:
-                cash_delta = float(first_below["points"]) - float(cash_points)
-    return {
-        "cutoff_type": "positions_paid",
-        "rank": cash_rank,
-        "points": cash_points,
-        "delta_to_cash": cash_delta,
-    }
+    return {"rank": cash_rank, "points": cash_points}
 
 
 def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:

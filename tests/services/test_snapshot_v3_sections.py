@@ -226,26 +226,17 @@ def test_build_watchlist_orders_by_remaining_ownership_and_skips_non_numeric() -
     assert watchlist[0]["display_name"] == "high"
 
 
-def test_build_cash_line_computes_delta_to_first_below_cutoff() -> None:
-    results = _results(min_rank=1, min_cash_pts=100.0)
-    full_standings = [
-        {"rank": 1, "points": 120.0},
-        {"rank": 2, "points": 95.0},  # first below the cash rank
-    ]
-
-    cash_line = sections.build_cash_line(results, full_standings)
+def test_build_cash_line_reports_the_cutoff_rank_and_points() -> None:
+    cash_line = sections.build_cash_line(_results(min_rank=1, min_cash_pts=100.0))
 
     assert cash_line["rank"] == 1
     assert cash_line["points"] == 100.0
-    assert cash_line["delta_to_cash"] == -5.0  # 95 - 100
-    assert cash_line["cutoff_type"] == "positions_paid"
 
 
 def test_build_cash_line_none_when_min_rank_zero() -> None:
-    cash_line = sections.build_cash_line(_results(min_rank=0), [{"rank": 1, "points": 5.0}])
+    cash_line = sections.build_cash_line(_results(min_rank=0))
     assert cash_line["rank"] is None
     assert cash_line["points"] is None
-    assert cash_line["delta_to_cash"] is None
 
 
 def test_build_train_clusters_groups_shared_lineups_and_drops_singletons() -> None:
