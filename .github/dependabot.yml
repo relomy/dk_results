@@ -22,6 +22,11 @@ updates:
         update-types:
           - minor
           - patch
+    # ruff, ty and xenon are pinned by the py-standard tag; upgrade them only by bumping that tag.
+    ignore:
+      - dependency-name: "ruff"
+      - dependency-name: "ty"
+      - dependency-name: "xenon"
     commit-message:
       prefix: build
       include: scope
