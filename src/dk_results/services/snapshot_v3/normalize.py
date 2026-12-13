@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import math
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -88,19 +89,8 @@ def to_int(value: Any) -> int | None:
 
 def money_to_cents(value: Any) -> int | None:
     """Dollars (a number, or text such as ``"$1,000"``) as whole cents; None when unparseable."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return round(float(value) * 100)
-    if isinstance(value, str):
-        text = value.strip().replace("$", "").replace(",", "")
-        if not text:
-            return None
-        try:
-            return round(float(text) * 100)
-        except ValueError:
-            return None
-    return None
+    number = None if isinstance(value, bool) else to_float(value)
+    return None if number is None or not math.isfinite(number) else round(number * 100)
 
 
 def to_positions_paid(value: Any) -> int | None:

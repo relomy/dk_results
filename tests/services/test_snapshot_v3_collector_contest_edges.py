@@ -72,6 +72,18 @@ def test_positions_paid_stored_as_text_is_a_count(make_sources, make_contest_db,
 
 
 @pytest.mark.parametrize(
+    ("stored", "cents"),
+    [(19.99, 1999), ("$1,000", 100000), (" 2.5 ", 250), ("", None), ("free", None), ("nan", None), (True, None)],
+)
+def test_contest_money_is_published_in_whole_cents(make_sources, make_contest_db, make_dk, stored, cents) -> None:
+    row = replace(_ROW, entry_fee=stored, prize_pool=stored)
+
+    bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
+
+    assert (bundle.entry_fee_cents, bundle.prize_pool_cents) == (cents, cents)
+
+
+@pytest.mark.parametrize(
     ("status", "completed", "expected"),
     [
         ("In Progress", 0, "live"),
