@@ -33,7 +33,8 @@ The one Showdown roster slot whose player scores 1.5× points and costs 1.5× sa
 _Avoid_: CPT as a standalone term (it is the slot code, not the concept).
 
 **Slot listings**:
-The salary file's rows kept per roster slot, so a slot resolves to its own salary and draftable ID. DraftKings lists every Showdown player twice, once priced for the Captain slot and once for UTIL/FLEX; the pool keeps one row per person at the UTIL/FLEX price, and the slot listings answer "this player in this slot" (`entry`) and "whose listing is this draftable ID" (`owner`). A classic sport has one listing per player, whatever the slot.
+The salary file's rows kept per roster slot, so a slot resolves to its own salary and draftable ID. DraftKings lists every Showdown player twice, once priced for the Captain slot and once for UTIL/FLEX; the pool keeps one row per person at the UTIL/FLEX price, and the slot listings answer "which listing is this player in this slot" (`listing`) and "which listing is this draftable ID" (`owner`). A classic sport has one listing per player, whatever the slot. A Captain slot whose player has no Captain listing takes the UTIL/FLEX listing.
+_Avoid_: entry for a listing (an entry is a user's contest entry).
 
 **Scorecard**:
 DraftKings' per-entry roster readout (`/scores/v2/entries/{draft group}/{entry key}`): one row per roster slot, each carrying the player's live points, stats summary, real-time projection, value icon and time remaining, plus the player's `draftableId`. Fetched per tracked VIP. Only the slot's identity (which entry holds it) is the entry's; every other field is a player fact, the same in every entry. A locked slot carries no player facts.

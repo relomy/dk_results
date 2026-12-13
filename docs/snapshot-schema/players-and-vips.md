@@ -41,8 +41,8 @@ Captain slot and once for UTIL/FLEX, each with its own draftable id. A pool row
 stands for the person and is priced UTIL/FLEX, so Scorecard fields match by the
 UTIL/FLEX draftable id. A Scorecard that holds the player as Captain also
 contributes `stats_text` and `time_remaining_minutes` (the UTIL/FLEX Scorecard's
-values win). Its `rt_projection` and `value_icon` are not copied: a Captain's points and projection are 1.5x, and normalizing them
-is not done yet.
+values win). Its `rt_projection` and `value_icon` are not copied: a Captain's
+points and projection are 1.5×, and normalizing them is not done yet.
 
 ## VIP lineup rows
 

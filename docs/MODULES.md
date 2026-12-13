@@ -138,6 +138,7 @@ by the Sheets adapter; `data`, `header`, and `lineup_range_for_sport` define its
 layout boundaries.
 `domain/bonus_rules.py` parses per-sport bonus counts from stats descriptions
 for Golf, NBA, MLB, and soccer.
+`domain/slot_listings.py` indexes salary-file rows by player and roster slot, so a Showdown Captain resolves to its own salary and draftable ID.
 See [`GLOSSARY.md`](../GLOSSARY.md) for domain ownership and vocabulary.
 
 ## 3. DraftKings access tier
