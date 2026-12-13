@@ -143,3 +143,36 @@ def test_optimal_lineup_failure_is_logged_once_with_traceback(
     assert len(errors) == 1
     assert "NFL" in errors[0].getMessage()
     _assert_traceback_is(errors[0], RuntimeError)
+
+
+def test_unexpected_sport_error_is_isolated_logged_and_not_idle(caplog, make_scripted_processor):
+    def _run(sport_name: str, sport_cls: type[Sport]) -> int:
+        if sport_name == "NBAShowdown":
+            raise RuntimeError("Unable to parse range")
+        if sport_name == "NHL":
+            raise NoLiveContestError(sport_name)
+        return 7
+
+    names = ["NBAShowdown", "NFL", "NHL"]
+    with caplog.at_level(logging.DEBUG):
+        selected = db_main.select_live_contests(make_scripted_processor(_run), names, dict.fromkeys(names, NFLSport))
+
+    assert selected == {"NFL": 7}
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert "NBAShowdown" in errors[0].getMessage()
+    _assert_traceback_is(errors[0], RuntimeError)
+    messages = _selection_messages(caplog)
+    assert "contest_selection selected=NFL no_live=1 requested=3" in messages
+    assert "contest_selection failed=NBAShowdown" in messages
+    assert "contest_selection idle=NHL" in messages
+
+
+def test_base_exceptions_still_propagate(make_scripted_processor):
+    import pytest
+
+    def _run(sport_name: str, sport_cls: type[Sport]) -> int:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        db_main.select_live_contests(make_scripted_processor(_run), ["NFL"], {"NFL": NFLSport})
