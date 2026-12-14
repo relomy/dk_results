@@ -9,7 +9,7 @@ Not flagged: calls from library code, ``time.monotonic``, and any call made whil
 Fix a failure by injecting ``now`` into the code under test, or by wrapping the test in
 ``time_machine.travel(<fixed time>)``.
 
-Exemptions: ``tests/clock_exemptions.txt`` lists the node IDs of tests that still read the real
+Exemptions: ``tests/clock_exemptions.list`` lists the node IDs of tests that still read the real
 clock (one per line, sorted, ``#`` comments). It may only shrink:
 
 - an exempt test that no longer reads the real clock fails, so delete its line;
@@ -34,7 +34,7 @@ import pytest
 import time_machine
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-EXEMPTIONS_FILE = Path(__file__).with_name("clock_exemptions.txt")
+EXEMPTIONS_FILE = Path(__file__).with_name("clock_exemptions.list")
 
 CLOCKS: dict[Any, str] = {
     datetime.datetime.now: "datetime.datetime.now()",
@@ -65,7 +65,7 @@ def teardown_problem(nodeid: str, reads: list[str], exempt: frozenset[str] = EXE
     """Return why the test fails at teardown, or ``None``."""
     if nodeid in exempt and not reads:
         return (
-            f"{nodeid} no longer reads the real clock: delete its line from tests/clock_exemptions.txt "
+            f"{nodeid} no longer reads the real clock: delete its line from tests/clock_exemptions.list "
             "(the list only shrinks)."
         )
     if nodeid not in exempt and reads:
@@ -131,7 +131,7 @@ def pytest_collection_finish(session: pytest.Session) -> None:
     missing = sorted(e for e in EXEMPT if e.split("::")[0] in modules and e not in _collected)
     if missing:
         raise pytest.UsageError(
-            "tests/clock_exemptions.txt names tests that no longer exist; delete:\n" + "\n".join(missing)
+            "tests/clock_exemptions.list names tests that no longer exist; delete:\n" + "\n".join(missing)
         )
 
 

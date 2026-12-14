@@ -1,7 +1,7 @@
 """Shared fixtures.
 
 ``tests/clock_guard.py`` is registered here: it fails any test that reads the real wall clock
-(see its docstring; exemptions live in ``tests/clock_exemptions.txt`` and only shrink).
+(see its docstring; exemptions live in ``tests/clock_exemptions.list`` and only shrink).
 """
 
 import datetime

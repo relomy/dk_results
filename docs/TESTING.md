@@ -83,7 +83,7 @@ uv run python check_snapshot_schema_compat.py --base /tmp/base.schema.json
 message names the fix: inject `now`, or wrap the test in `time_machine.travel(<fixed time>)`. Time
 frozen with `time-machine` and `time.monotonic` pass; reads inside library code are not ours.
 
-`tests/clock_exemptions.txt` lists the node IDs of tests that still read the real clock. It only
+`tests/clock_exemptions.list` lists the node IDs of tests that still read the real clock. It only
 shrinks: an exempt test that stops reading the clock fails (delete its line), and so does an entry
 for a test that no longer exists. Never add a line for a new test; inject the clock.
 

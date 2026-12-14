@@ -73,7 +73,7 @@ def test_an_exempt_test_that_no_longer_reads_the_clock_is_stale():
     exempt = frozenset({"tests/x.py::t"})
 
     assert teardown_problem("tests/x.py::t", [], exempt=exempt) == (
-        "tests/x.py::t no longer reads the real clock: delete its line from tests/clock_exemptions.txt "
+        "tests/x.py::t no longer reads the real clock: delete its line from tests/clock_exemptions.list "
         "(the list only shrinks)."
     )
 
