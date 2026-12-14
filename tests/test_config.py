@@ -7,7 +7,7 @@ import yaml
 
 from dk_results import config
 
-# Nesting depth: PyYAML raises RecursionError from about 470 under pytest (measured, CPython 3.13); 1000 leaves a 2x margin.
+# PyYAML raises RecursionError from about 470 brackets under pytest (CPython 3.13); 1000 leaves a 2x margin.
 _DEEP = 1000
 
 
