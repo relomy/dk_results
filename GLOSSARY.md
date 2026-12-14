@@ -75,6 +75,9 @@ A group of lobby contests sharing a calendar date and the same displayed local s
 
 ### Standings and cashing
 
+**Completed-contest fill**:
+The completed contest that stands in for a sport with no live contest in the snapshot feed: the sport's primary `COMPLETED` contest whose `completed_at` is inside the completion window (18 hours). A live contest in the same sport always wins. Its DraftKings responses are cached, since they no longer change (ADR-0015). Module: `feed/live_selection.py`.
+
 **ContestStandings**:
 The data structure produced by parsing a DraftKings contest's salary and standings CSVs. Owns players, users, VIP list, cash line, and non-cashing stats. Contest metadata (`contest_id`, `name`) stays with callers. Module: `domain/contest_standings.py`.
 

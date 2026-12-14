@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,28 +10,12 @@ from typing import Any
 
 import pytest
 
-from dk_results.feed.dk_recording import Recording, read_recording
+from dk_results.feed.completed_cache import CompletedContestCache
+from dk_results.feed.dk_recording import read_recording
 from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
-from tests.feed.replay_dk import ReplayDraftKings
-
-
-class _CountingDraftKings(ReplayDraftKings):
-    """The replay port, counting each standings and salary download."""
-
-    def __init__(self, recording: Recording) -> None:
-        super().__init__(recording.calls)
-        self.standings_downloads: Counter[int] = Counter()
-        self.salary_downloads: Counter[tuple[str, int]] = Counter()
-
-    def download_contest_rows(self, contest_id: int, **kwargs: Any) -> list[list[str]] | None:
-        self.standings_downloads[contest_id] += 1
-        return super().download_contest_rows(contest_id, **kwargs)
-
-    def download_salary_csv(self, sport: str, draft_group: int, filename: str) -> None:
-        self.salary_downloads[(sport, draft_group)] += 1
-        super().download_salary_csv(sport, draft_group, filename)
+from tests.feed.conftest import CountingDraftKings
 
 
 class _BrokenSheet:
@@ -46,13 +29,18 @@ class _BrokenSheet:
 
 
 @pytest.fixture
-def run_feed(tmp_path: Path, seed_contest_db: Callable, fake_sender: Any, recorded_run_dir: Path) -> Callable[..., Any]:
+def run_feed(
+    tmp_path: Path,
+    seed_contest_db: Callable,
+    fake_sender: Any,
+    recorded_run_dir: Path,
+) -> Callable[..., Any]:
     """``run_feed(sheet_factory)``: ``build_live_snapshot`` over the recording, as (payload, dk, db)."""
 
-    def run(sheet_factory: Callable[[str], Any]) -> tuple[dict[str, Any] | None, _CountingDraftKings, Any]:
+    def run(sheet_factory: Callable[[str], Any]) -> tuple[dict[str, Any] | None, CountingDraftKings, Any]:
         recording = read_recording(recorded_run_dir)
         db = seed_contest_db(tmp_path / "contests.db", recording.contests)
-        dk = _CountingDraftKings(recording)
+        dk = CountingDraftKings(recording.calls)
 
         @contextmanager
         def open_sources() -> Generator[SnapshotSources]:
@@ -75,6 +63,7 @@ def run_feed(tmp_path: Path, seed_contest_db: Callable, fake_sender: Any, record
             contest_db=db,
             now=recording.clock,
             open_sources=open_sources,
+            completed_cache=CompletedContestCache(tmp_path / "completed_contests"),
         )
         return payload, dk, db
 
@@ -86,10 +75,8 @@ def test_each_sport_is_downloaded_once_in_one_feed_run(run_feed: Callable[..., A
 
     assert payload is not None
     assert sorted(payload["sports"]) == ["nba", "nfl"]
-    assert len(dk.standings_downloads) == 2
-    assert set(dk.standings_downloads.values()) == {1}
-    assert len(dk.salary_downloads) == 2
-    assert set(dk.salary_downloads.values()) == {1}
+    assert sorted(dk.downloads_of("download_contest_rows").values()) == [1, 1]
+    assert sorted(dk.downloads_of("download_salary_csv").values()) == [1, 1]
 
 
 def test_a_completed_fill_is_not_written_to_the_sheet(run_feed: Callable[..., Any], fake_sheet: Any) -> None:

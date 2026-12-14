@@ -19,6 +19,7 @@ from dfs_common import state
 
 from dk_results.contest_fetch import Fetch, FetchedContest, StandingsUnavailableError, StandsParseError, fetch_with
 from dk_results.domain.sport import Sport, get_sport_choices
+from dk_results.feed.completed_cache import CachedDraftKings, CompletedContestCache
 from dk_results.feed.default_writer import build_default_processor
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
@@ -139,6 +140,61 @@ def _recently_completed_contests(
     return filled
 
 
+class _CompletedFills:
+    """The DraftKings port of each completed-contest fill, behind ``cache`` (None: no cache, plain fetches)."""
+
+    def __init__(self, cache: CompletedContestCache | None, sources: SnapshotSources) -> None:
+        self._cache = cache
+        self._sources = sources
+        self._wrapped: dict[int, CachedDraftKings] = {}
+
+    @classmethod
+    def start(
+        cls, cache: CompletedContestCache | None, sources: SnapshotSources, now: datetime.datetime
+    ) -> _CompletedFills:
+        """Fills over ``cache`` (default: under ``DFS_STATE_DIR``), after dropping its entries past the window."""
+        cache = cache or CompletedContestCache.from_state_dir()
+        if cache is not None:
+            cache.purge(now)
+        return cls(cache, sources)
+
+    def fetch(self, sport: SportType, row: ContestRow) -> FetchedContest:
+        if self._cache is not None:
+            self._wrapped[int(row.dk_id)] = self._cache.wrap(self._sources.dk, row)
+        return fetch_with(self._sources_for(int(row.dk_id), self._sources))(sport, row)
+
+    def _sources_for(self, dk_id: int, sources: SnapshotSources) -> SnapshotSources:
+        wrapped = self._wrapped.get(dk_id)
+        return sources if wrapped is None else dataclasses.replace(sources, dk=wrapped)
+
+    def collect(
+        self,
+        sources: SnapshotSources,
+        contest: FetchedContest,
+        *,
+        filled: bool,
+        sport: str,
+        contest_id: int | None,
+        standings_limit: int,
+    ) -> SourceBundle:
+        """The collector's bundle for ``contest``; a filled one's responses are saved once its section is built."""
+        if not filled:
+            return collect_snapshot(
+                sources=sources, fetched=contest, sport=sport, contest_id=contest_id, standings_limit=standings_limit
+            )
+        dk_id = int(contest.contest.dk_id)
+        bundle = collect_snapshot(
+            sources=self._sources_for(dk_id, sources),
+            fetched=contest,
+            sport=sport,
+            contest_id=contest_id,
+            standings_limit=standings_limit,
+        )
+        if (wrapped := self._wrapped.get(dk_id)) is not None:
+            wrapped.commit()
+        return bundle
+
+
 def build_live_snapshot(
     sport_names: list[str],
     *,
@@ -149,6 +205,7 @@ def build_live_snapshot(
     now: datetime.datetime | None = None,
     open_sources: SourcesOpener | None = None,
     dk: SnapshotDkPort | None = None,
+    completed_cache: CompletedContestCache | None = None,
 ) -> dict[str, Any] | None:
     """Fetch each sport's contest once and build a multi-sport snapshot envelope from it.
 
@@ -159,9 +216,10 @@ def build_live_snapshot(
     ``open_sources`` replaces the production sources the build reads through (the replay test).
 
     The writer (``processor``) writes each live sport once, after the envelope is built or its build
-    failed (the error then propagates), so neither blocks the other. A completed fill is neither
-    written nor announced. ``dk`` replaces only the DraftKings client, in the default sources
-    (``--record-dk`` passes its recorder).
+    failed (the error then propagates), so neither blocks the other. A completed-contest fill is neither
+    written nor announced. Its DraftKings responses are saved by ``completed_cache`` (default: under
+    ``DFS_STATE_DIR``) and served on later runs; a live contest never is. ``dk`` replaces only the
+    DraftKings client, in the default sources (``--record-dk`` passes its recorder).
     """
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
@@ -169,20 +227,22 @@ def build_live_snapshot(
     open_sources = open_sources or partial(production_sources_with_live_golf, dk)
     with open_sources() as sources:
         run_now = now or sources.now()
-        fetch = fetch_with(dataclasses.replace(sources, now=lambda: run_now))
-        live, idle, failed = _select_live(contest_db, sport_names, choices, fetch)
-        completed = _recently_completed_contests(contest_db, idle, choices, run_now, fetch, failed)
+        run_sources = dataclasses.replace(sources, now=lambda: run_now)
+        fills = _CompletedFills.start(completed_cache, run_sources, run_now)
+        live, idle, failed = _select_live(contest_db, sport_names, choices, fetch_with(run_sources))
+        completed = _recently_completed_contests(contest_db, idle, choices, run_now, fills.fetch, failed)
         fetched = {**live, **completed}
         if not fetched:
             return None
 
         def collect(*, sport: str, contest_id: int | None, standings_limit: int) -> SourceBundle:
-            return collect_snapshot(
+            return fills.collect(
+                sources,
+                fetched[sport],
+                filled=sport in completed,
                 sport=sport,
                 contest_id=contest_id,
                 standings_limit=standings_limit,
-                sources=sources,
-                fetched=fetched[sport],
             )
 
         try:

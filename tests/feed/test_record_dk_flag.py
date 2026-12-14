@@ -97,3 +97,20 @@ def test_record_dk_records_the_production_feed_run_it_uploads(
     assert (recorded.sports, recorded.vips, recorded.contests) == (committed.sports, committed.vips, committed.contests)
     # The clock recorded is the one the run used.
     assert (recorded.producer_commit, recorded.clock) == (SHA, committed.clock)
+
+
+def test_record_dk_records_the_completed_fill_calls_even_when_the_cache_is_warm(
+    tmp_path: Path, committed: Recording, store: _MemoryStore
+) -> None:
+    # A normal feed run warms the real cache (under DFS_STATE_DIR) with the NBA completed-contest fill.
+    record_run.build_live_snapshot(
+        committed.sports, standings_limit=committed.standings_limit, dk=ReplayDraftKings(committed.calls)
+    )
+    assert [path.name for path in (tmp_path / "state" / "completed_contests").iterdir()] == ["198714701.json"]
+    out = tmp_path / "recording"
+    argv = ["-s", *committed.sports, "--standings-limit", str(committed.standings_limit), "--record-dk", str(out)]
+
+    status = snapshot_feed.main(argv, dk=ReplayDraftKings(committed.calls), now=committed.clock)
+
+    assert status == 0
+    assert {call.key for call in read_recording(out).calls} == {call.key for call in committed.calls}
