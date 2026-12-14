@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -66,6 +67,8 @@ def store(
     monkeypatch.setattr(default_writer, "build_bonus_sender", lambda: fake_sender)
     for module in (collector,):
         monkeypatch.setattr(module, "SALARY_DIR", str(tmp_path / "salary"))
+    # The completion window is wall-clock relative (COMPLETION_WINDOW): run at the recording's own clock.
+    monkeypatch.setattr(record_run, "build_live_snapshot", partial(record_run.build_live_snapshot, now=committed.clock))
     for module in (default_writer, collector, record_run):
         monkeypatch.setattr(module, "load_vips", lambda: list(committed.vips))
     return memory
