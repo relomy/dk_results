@@ -7,6 +7,9 @@ import yaml
 
 from dk_results import config
 
+# Nesting depth: PyYAML raises RecursionError from about 470 under pytest (measured, CPython 3.13); 1000 leaves a 2x margin.
+_DEEP = 1000
+
 
 def test_load_and_apply_settings_uses_process_env_then_dotenv_then_config(monkeypatch, tmp_path):
     dotenv_file = tmp_path / ".env"
@@ -137,7 +140,7 @@ def test_sheet_gid_map_resolves_relative_path_against_repo(monkeypatch, tmp_path
 
 @pytest.mark.parametrize(
     "content",
-    [None, "- 1\n", "bad: yaml: :", "!!bool foo", "!!timestamp abc", "[" * 5000],
+    [None, "- 1\n", "bad: yaml: :", "!!bool foo", "!!timestamp abc", "[" * _DEEP],
     ids=["missing", "non-dict", "bad-yaml", "bool-tag", "timestamp-tag", "deep-nesting"],
 )
 def test_sheet_gid_map_missing_non_dict_or_invalid_yaml_is_empty(monkeypatch, tmp_path, content):
@@ -150,7 +153,7 @@ def test_sheet_gid_map_missing_non_dict_or_invalid_yaml_is_empty(monkeypatch, tm
 
 
 @pytest.mark.parametrize(
-    "content", ["!!bool foo", "!!timestamp abc", "[" * 5000], ids=["bool-tag", "timestamp-tag", "deep-nesting"]
+    "content", ["!!bool foo", "!!timestamp abc", "[" * _DEEP], ids=["bool-tag", "timestamp-tag", "deep-nesting"]
 )
 def test_yaml_loader_internal_errors_log_failed_to_load(monkeypatch, tmp_path, caplog, content):
     # Explicit-tag and deep-nesting YAML raise KeyError, AttributeError and RecursionError.
@@ -193,7 +196,7 @@ def test_warning_schedules_invalid_keys_and_missing_default(monkeypatch, tmp_pat
 
 @pytest.mark.parametrize(
     "content",
-    [None, "- 1\n", "bad: yaml: :", "!!bool foo", "!!timestamp abc", "[" * 5000],
+    [None, "- 1\n", "bad: yaml: :", "!!bool foo", "!!timestamp abc", "[" * _DEEP],
     ids=["missing", "non-dict", "bad-yaml", "bool-tag", "timestamp-tag", "deep-nesting"],
 )
 def test_warning_schedules_missing_non_dict_or_invalid_yaml_use_default(monkeypatch, tmp_path, content):

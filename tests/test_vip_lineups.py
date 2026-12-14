@@ -19,6 +19,9 @@ from dk_results.vip_lineups import (
     load_vips,
 )
 
+# Nesting depth: PyYAML raises RecursionError from about 470 under pytest (measured, CPython 3.13); 1000 leaves a 2x margin.
+_DEEP = 1000
+
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
 
@@ -179,7 +182,7 @@ def test_load_vips_non_list_yaml_warns_once(tmp_path, monkeypatch, caplog):
         (b"\xff\xfe\x00bad", "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"),
         (b"!!bool foo", "'foo'"),
         (b"!!timestamp abc", "'NoneType' object has no attribute 'groupdict'"),
-        (b"[" * 5000, "maximum recursion depth exceeded"),
+        (b"[" * _DEEP, "maximum recursion depth exceeded"),
     ],
     ids=["bad-yaml", "undecodable", "bool-tag", "timestamp-tag", "deep-nesting"],
 )
