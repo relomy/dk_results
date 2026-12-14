@@ -7,6 +7,7 @@ assembly, and ``main()``.
 """
 
 import dataclasses
+import datetime
 import logging
 import runpy
 import sqlite3
@@ -16,6 +17,16 @@ import pytest
 
 from dk_results.cli import update_contests
 from dk_results.config import RuntimeSettings
+from tests.clock_lock import fixed_clock
+
+NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock():
+    """`main()` reads the clock once, as the run's time."""
+    with fixed_clock(NOW):
+        yield
 
 
 def _assert_traceback_is(record: logging.LogRecord, exc_type: type[BaseException]) -> None:
@@ -106,7 +117,7 @@ def test_build_completion_processor_wires_collaborators(monkeypatch, memory_conn
     monkeypatch.setattr(update_contests, "load_vips", lambda: ["FooBar"])
     monkeypatch.setattr(update_contests, "DraftKings", lambda: fake_client)
 
-    processor = update_contests._build_completion_processor(conn, _settings())
+    processor = update_contests._build_completion_processor(conn, _settings(), NOW)
 
     assert processor._results is fake_client
     assert processor._sender is sender
@@ -124,7 +135,7 @@ def test_build_completion_processor_wires_dashboard_origin(monkeypatch, memory_c
     monkeypatch.setattr(update_contests, "DraftKings", lambda: object())
 
     processor = update_contests._build_completion_processor(
-        memory_conn, _settings(dashboard_base_url="https://dashboard.example")
+        memory_conn, _settings(dashboard_base_url="https://dashboard.example"), NOW
     )
 
     assert processor._config.dashboard_base_url == "https://dashboard.example"
@@ -133,7 +144,7 @@ def test_build_completion_processor_wires_dashboard_origin(monkeypatch, memory_c
 def test_build_completion_processor_threads_sheet_and_warning_settings(monkeypatch, memory_conn):
     monkeypatch.setattr(update_contests, "DraftKings", lambda: object())
 
-    processor = update_contests._build_completion_processor(memory_conn, _settings())
+    processor = update_contests._build_completion_processor(memory_conn, _settings(), NOW)
 
     assert processor._config.spreadsheet_id == "sheet"
     assert processor._config.sheet_gid_map == {"NBA": 10}
@@ -155,7 +166,7 @@ def test_build_completion_processor_uses_stub_results_when_client_init_fails(mon
     monkeypatch.setattr(update_contests, "load_vips", lambda: ["FooBar"])
     monkeypatch.setattr(update_contests, "DraftKings", boom)
 
-    processor = update_contests._build_completion_processor(conn, _settings())
+    processor = update_contests._build_completion_processor(conn, _settings(), NOW)
 
     assert isinstance(processor._results, update_contests._UnavailableContestResults)
     assert processor._presence is None
@@ -171,7 +182,7 @@ def test_build_completion_processor_injects_enabled_flag(monkeypatch, memory_con
     monkeypatch.setattr(update_contests, "_build_discord_sender", lambda _settings: FakeSender())
     monkeypatch.setattr(update_contests, "DraftKings", lambda: object())
 
-    processor = update_contests._build_completion_processor(conn, _settings())
+    processor = update_contests._build_completion_processor(conn, _settings(), NOW)
 
     assert processor._config.notifications_enabled is True
     assert processor._presence is not None
@@ -191,7 +202,7 @@ def test_build_completion_processor_disabled_wires_idle_sender(monkeypatch, memo
     monkeypatch.setattr(update_contests, "load_vips", lambda: ["FooBar"])
     monkeypatch.setattr(update_contests, "DraftKings", lambda: object())
 
-    processor = update_contests._build_completion_processor(conn, _settings(discord_notifications_enabled=False))
+    processor = update_contests._build_completion_processor(conn, _settings(discord_notifications_enabled=False), NOW)
 
     assert processor._config.notifications_enabled is False
     assert processor._sender is sender
@@ -207,9 +218,9 @@ def test_check_contests_for_completion_delegates_to_processor(monkeypatch, memor
         def run(self, passed_conn):
             ran["conn"] = passed_conn
 
-    monkeypatch.setattr(update_contests, "_build_completion_processor", lambda _c, _s: FakeProcessor())
+    monkeypatch.setattr(update_contests, "_build_completion_processor", lambda _c, _s, _n: FakeProcessor())
 
-    update_contests.check_contests_for_completion(conn, _settings())
+    update_contests.check_contests_for_completion(conn, _settings(), NOW)
 
     assert ran["conn"] is conn
 
@@ -256,7 +267,7 @@ def test_main_uses_dfs_common_schema_init(monkeypatch):
     monkeypatch.setattr(update_contests.contests, "init_schema", fake_init_schema)
     monkeypatch.setattr(update_contests, "ContestDatabase", _StubSchemaDb)
     monkeypatch.setattr(update_contests.sqlite3, "connect", lambda _p: FakeConn())
-    monkeypatch.setattr(update_contests, "check_contests_for_completion", lambda _c, _s: None)
+    monkeypatch.setattr(update_contests, "check_contests_for_completion", lambda _c, _s, _n: None)
 
     update_contests.main()
 
@@ -270,8 +281,8 @@ def test_main_happy_path(monkeypatch):
     class FakeConn:
         pass
 
-    def fake_check(_c, s):
-        called.update(ok=True, settings=s)
+    def fake_check(_c, s, now):
+        called.update(ok=True, settings=s, now=now)
 
     monkeypatch.setattr(update_contests, "load_runtime_settings", lambda: sentinel)
     monkeypatch.setattr(update_contests.sqlite3, "connect", lambda _p: FakeConn())
@@ -285,6 +296,7 @@ def test_main_happy_path(monkeypatch):
 
     assert called["ok"] is True
     assert called["settings"] is sentinel
+    assert called["now"] == NOW
 
 
 def test_main_handles_sqlite_error(monkeypatch):
@@ -371,7 +383,7 @@ def test_main_migrates_a_legacy_contests_table_to_have_completed_at(monkeypatch,
     monkeypatch.setattr(update_contests.state, "contests_db_path", lambda: db_path)
     monkeypatch.setattr(update_contests.contests, "init_schema", lambda _p: None)
     monkeypatch.setattr(update_contests, "load_runtime_settings", lambda: _settings())
-    monkeypatch.setattr(update_contests, "check_contests_for_completion", lambda _c, _s: None)
+    monkeypatch.setattr(update_contests, "check_contests_for_completion", lambda _c, _s, _n: None)
 
     update_contests.main()
 

@@ -4,29 +4,35 @@ import datetime
 
 import pytest
 
+from dk_results import clock
 from dk_results.bot import discord_bot
+
+NOW = datetime.datetime(2026, 12, 14, 12, 0, 0, tzinfo=datetime.UTC)
+
+
+def _local(moment: datetime.datetime) -> str:
+    """``moment`` as the naive local-time string the contest DB stores."""
+    return clock.wall(moment).isoformat(sep=" ")
 
 
 def test_format_time_until_future():
-    now = datetime.datetime.now().replace(microsecond=0)
-    future = now + datetime.timedelta(minutes=13, seconds=30)
-    past = now - datetime.timedelta(minutes=1)
+    future = NOW + datetime.timedelta(minutes=13, seconds=30)
+    past = NOW - datetime.timedelta(minutes=1)
 
-    assert discord_bot._format_time_until(future.isoformat(sep=" ")) == "⏳ 13m"
-    assert discord_bot._format_time_until(past.isoformat(sep=" ")) is None
+    assert discord_bot._format_time_until(_local(future), NOW) == "⏳ 13m"
+    assert discord_bot._format_time_until(_local(past), NOW) is None
 
 
 def test_format_time_since_past():
-    now = datetime.datetime.now().replace(microsecond=0)
-    past = now - datetime.timedelta(hours=2, minutes=13)
-    future = now + datetime.timedelta(minutes=1)
+    past = NOW - datetime.timedelta(hours=2, minutes=13)
+    future = NOW + datetime.timedelta(minutes=1)
 
-    assert discord_bot._format_time_since(past.isoformat(sep=" ")) == "started 2h13m ago"
-    assert discord_bot._format_time_since(future.isoformat(sep=" ")) is None
+    assert discord_bot._format_time_since(_local(past), NOW) == "started 2h13m ago"
+    assert discord_bot._format_time_since(_local(future), NOW) is None
 
 
 def test_format_time_since_invalid():
-    assert discord_bot._format_time_since("not-a-date") is None
+    assert discord_bot._format_time_since("not-a-date", NOW) is None
 
 
 def test_format_uptime_long():
@@ -52,30 +58,17 @@ def test_system_uptime_seconds_parses(monkeypatch):
     assert discord_bot._system_uptime_seconds() == pytest.approx(123.45)
 
 
-def test_format_time_until_seconds_only(monkeypatch):
-    class FixedDateTime(datetime.datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return cls(2024, 1, 1, 0, 0, 0, tzinfo=tz)
-
-    monkeypatch.setattr(discord_bot.datetime, "datetime", FixedDateTime)
-
-    assert discord_bot._format_time_until("2024-01-01 00:00:05") == "⏳ 5s"
+def test_format_time_until_seconds_only():
+    assert discord_bot._format_time_until(_local(NOW + datetime.timedelta(seconds=5)), NOW) == "⏳ 5s"
 
 
-def test_format_time_until_days_hours(monkeypatch):
-    class FixedDateTime(datetime.datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return cls(2024, 1, 1, 0, 0, 0, tzinfo=tz)
-
-    monkeypatch.setattr(discord_bot.datetime, "datetime", FixedDateTime)
-
-    assert discord_bot._format_time_until("2024-01-02 02:03:00") == "⏳ 1d2h3m"
+def test_format_time_until_days_hours():
+    start = _local(NOW + datetime.timedelta(days=1, hours=2, minutes=3))
+    assert discord_bot._format_time_until(start, NOW) == "⏳ 1d2h3m"
 
 
 def test_format_time_until_invalid():
-    assert discord_bot._format_time_until("not a date") is None
+    assert discord_bot._format_time_until("not a date", NOW) is None
 
 
 @pytest.mark.parametrize("content", ["", "   \n", "not-a-number 0.00"])

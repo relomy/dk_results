@@ -71,14 +71,14 @@ def test_soft_finish_logs_a_failed_evaluation(soft_finish_pair, caplog):
 
 
 @pytest.fixture
-def warning_pair(conn, sender, sports, scenario, clock_at, insert_contest, detail, make_results, make_processor):
+def warning_pair(conn, sender, sports, scenario, insert_contest, detail, make_results, make_processor):
     def run(*, nba_start=None):
         """NBA's next contest is ``nba_start`` (or absent); MLB's opens its window now."""
         if nba_start:
             insert_contest(dk_id=1, sport="NBA", name="First", start_date=nba_start)
         insert_contest(dk_id=2, sport="MLB", name="Second", start_date=scenario.far_start)
         results = make_results(detail=detail(status="UPCOMING"))
-        now = clock_at(scenario.far_now)
+        now = scenario.far_now
         make_processor(results=results, sender=sender, sport_choices=sports, warning_schedule=[25], now=now).run(conn)
         return sender.messages
 
@@ -107,7 +107,7 @@ class FailsFirstPost:
 
 
 def test_a_failed_warning_is_logged_unrecorded_and_the_next_sport_is_still_announced(
-    conn, sports, scenario, clock_at, insert_contest, detail, make_results, make_processor, stored_events, caplog
+    conn, sports, scenario, insert_contest, detail, make_results, make_processor, stored_events, caplog
 ):
     insert_contest(dk_id=1, sport="NBA", name="First", start_date=scenario.far_start)
     insert_contest(dk_id=2, sport="MLB", name="Second", start_date=scenario.far_start)
@@ -117,7 +117,7 @@ def test_a_failed_warning_is_logged_unrecorded_and_the_next_sport_is_still_annou
         sender=sender,
         sport_choices=sports,
         warning_schedule=[25],
-        now=clock_at(scenario.far_now),
+        now=scenario.far_now,
     )
     with caplog.at_level(logging.ERROR):
         processor.run(conn)

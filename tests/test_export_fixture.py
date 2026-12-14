@@ -1,10 +1,19 @@
+import datetime
 import json
 from argparse import Namespace
 
+import pytest
 from export_fixture.conftest import _canonical_contest_seed, _fixture_export_v3_envelope
 
 import dk_results.commands.export_fixture as export_command
 from dk_results.services.json_stable import to_stable_json
+from tests.clock_lock import fixed_clock
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock():
+    with fixed_clock(datetime.datetime(2026, 2, 14, 10, 0, tzinfo=datetime.UTC)):
+        yield
 
 
 def test_run_export_fixture_emits_envelope_and_contract_sections(monkeypatch, tmp_path):

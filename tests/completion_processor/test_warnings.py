@@ -5,9 +5,7 @@ import logging
 
 import pytest
 
-from dk_results.completion_processor import CompletionProcessor, CompletionProcessorConfig
 from dk_results.notifications.vip_presence import VIP_PRESENT
-from dk_results.persistence.contestdatabase import ContestDatabase
 
 START = datetime.datetime(2099, 6, 1, 20, 0, 0)
 
@@ -32,7 +30,7 @@ def test_warning_is_sent_only_while_the_start_is_inside_the_window(run_warning, 
     assert bool(run_warning(at=now).messages) is sent
 
 
-def test_warning_with_a_timezone_aware_start_is_measured_in_that_zone(run_warning):
+def test_warning_with_a_timezone_aware_start_is_measured_in_that_zone(run_warning, utc_local_time):
     start = "2099-06-01T20:00:00+00:00"
     now = datetime.datetime(2099, 6, 1, 19, 35, tzinfo=datetime.UTC)
     sender = run_warning(at=now, start=start)
@@ -58,13 +56,11 @@ def test_warning_schedule_is_looked_up_by_lowercase_sport_name(
 
 
 def test_warning_already_announced_is_not_repeated(
-    conn, sender, scenario, clock_at, insert_contest, record, make_results, make_processor, caplog
+    conn, sender, scenario, insert_contest, record, make_results, make_processor, caplog
 ):
     insert_contest(dk_id=scenario.dk_id, name="Main", start_date=scenario.far_start)
     record(scenario.dk_id, "warning:25")
-    processor = make_processor(
-        results=make_results(), sender=sender, warning_schedule=[25], now=clock_at(_at(minutes=20))
-    )
+    processor = make_processor(results=make_results(), sender=sender, warning_schedule=[25], now=_at(minutes=20))
     with caplog.at_level(logging.DEBUG):
         processor.run(conn)
     assert sender.messages == []
@@ -94,10 +90,10 @@ def seed_contests(insert_contest):
 
 
 @pytest.fixture
-def warn_with_sport(conn, sender, clock_at, detail, make_results, make_processor, seed_contests):
+def warn_with_sport(conn, sender, detail, make_results, make_processor, seed_contests):
     def run(sport):
         results = make_results(detail=detail(status="UPCOMING"))
-        now = clock_at(datetime.datetime(2099, 6, 1, 19, 30))
+        now = datetime.datetime(2099, 6, 1, 19, 30)
         make_processor(
             results=results, sender=sender, sport_choices={"NBA": sport}, warning_schedule=[60], now=now
         ).run(conn)
@@ -120,7 +116,7 @@ def test_warning_falls_back_to_the_next_contest_when_none_matches(warn_with_spor
 
 
 def test_warning_waits_until_the_contest_is_inside_its_window(
-    conn, sender, scenario, clock_at, insert_contest, detail, make_results, make_presence, make_processor
+    conn, sender, scenario, insert_contest, detail, make_results, make_presence, make_processor
 ):
     insert_contest(start_date=scenario.far_start)
     processor = make_processor(
@@ -128,7 +124,7 @@ def test_warning_waits_until_the_contest_is_inside_its_window(
         sender=sender,
         presence=make_presence(VIP_PRESENT),
         warning_schedule=[25],
-        now=clock_at(_at(minutes=120)),
+        now=_at(minutes=120),
     )
     processor.run(conn)
     assert sender.messages == []
@@ -152,7 +148,6 @@ def test_warning_schedule_is_resolved_once_per_sport_name(
     conn,
     sender,
     scenario,
-    clock_at,
     insert_contest,
     detail,
     make_results,
@@ -171,36 +166,9 @@ def test_warning_schedule_is_resolved_once_per_sport_name(
         presence=make_presence(VIP_PRESENT),
         sport_choices={"NBA": sport, "NBA2": sport},
         warning_schedule=[25],
-        now=clock_at(_at(minutes=10)),
+        now=_at(minutes=10),
     )
     with caplog.at_level(logging.DEBUG):
         processor.run(conn)
     assert caplog.messages.count("warning schedule for NBA: [25] (source=default)") == 1
     assert sender.messages == [bare_text("Contest starting soon (25m)", when=f"{scenario.far_start} (⏳ 10m)")]
-
-
-def test_the_system_clock_is_used_when_no_clock_is_injected(
-    conn, sender, insert_contest, detail, make_results, make_sport
-):
-    start = datetime.datetime.now() + datetime.timedelta(minutes=10)
-    insert_contest(start_date=start.strftime("%Y-%m-%d %H:%M:%S"))
-    config = CompletionProcessorConfig(
-        sport_choices={"NBA": make_sport("NBA")},
-        warning_schedules={"default": [25]},
-        default_warning_schedule=[25],
-        sport_emoji={"NBA": "🏀"},
-        spreadsheet_id=None,
-        sheet_gid_map={},
-        vips=[],
-    )
-    processor = CompletionProcessor(
-        contest_db=ContestDatabase.from_connection(conn),
-        results=make_results(detail=detail(status="UPCOMING")),
-        presence=None,
-        bonus_sender=sender,
-        config=config,
-    )
-
-    processor.run(conn)
-
-    assert [m.splitlines()[0] for m in sender.messages] == ["Contest starting soon (25m): 🏀 NBA — Contest1"]

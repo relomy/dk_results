@@ -119,7 +119,9 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
     monkeypatch, make_settings, ctx, make_ctx, as_context, dummy_sport
 ):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
-    monkeypatch.setattr(discord_bot, "_fetch_live_contest", lambda sport_cls: (1, "Contest", None, None, "2000-01-01"))
+    monkeypatch.setattr(
+        discord_bot, "_fetch_live_contest", lambda sport_cls, now: (1, "Contest", None, None, "2000-01-01")
+    )
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
     settings = make_settings(
         spreadsheet_id="sheet",
@@ -148,7 +150,7 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
     monkeypatch.setattr(
         discord_bot,
         "_fetch_live_contests_with_cash_status",
-        lambda _db, _sports: (
+        lambda _db, _sports, _now: (
             [(1, "Live NBA Contest", None, 3, "2000-01-01", "NBA")],
             {1: StandingsCashSnapshot((None, None), [])},
         ),

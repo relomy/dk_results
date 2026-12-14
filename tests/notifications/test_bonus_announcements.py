@@ -1,3 +1,4 @@
+import datetime
 import logging
 import sqlite3
 from dataclasses import dataclass
@@ -6,6 +7,8 @@ import pytest
 
 from dk_results.notifications import bonus_announcements
 from dk_results.notifications.bonus_announcements import announce_vip_bonuses
+
+NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
 
 
 class _Sender:
@@ -48,10 +51,12 @@ class _StateStore:
     def load_count(self, key: bonus_announcements._BonusKey) -> int:
         return self.old_count
 
-    def ensure_row(self, key: bonus_announcements._BonusKey) -> None:
+    def ensure_row(self, key: bonus_announcements._BonusKey, now: datetime.datetime) -> None:
         self.ensured = True
 
-    def compare_and_set(self, key: bonus_announcements._BonusKey, old_count: int, new_count: int) -> bool:
+    def compare_and_set(
+        self, key: bonus_announcements._BonusKey, old_count: int, new_count: int, now: datetime.datetime
+    ) -> bool:
         self.compare_and_set_args = (old_count, new_count)
         return self.updated
 
@@ -62,6 +67,7 @@ class _StateStore:
 def test_announce_vip_bonuses_skips_empty_lineups(conn):
     sender = _Sender()
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=123,
@@ -85,6 +91,7 @@ def test_announce_candidate_uses_internal_state_store_seam():
     state_store = _StateStore(old_count=1)
 
     result = bonus_announcements._announce_candidate(
+        now=NOW,
         state_store=state_store,
         sender=sender,
         sport="GOLF",
@@ -112,6 +119,7 @@ def test_announce_vip_bonuses_first_run_insert_and_update(conn):
     ]
 
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=777,
@@ -152,6 +160,7 @@ def test_announce_vip_bonuses_increments_one_message_per_count(conn):
     ]
 
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=777,
@@ -187,6 +196,7 @@ def test_announce_vip_bonuses_sorts_and_caps_vip_names(conn):
         )
 
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=555,
@@ -212,6 +222,7 @@ def test_announce_vip_bonuses_uses_deterministic_canonical_display_name(conn):
     ]
 
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=556,
@@ -239,6 +250,7 @@ def test_announce_vip_bonuses_nba_binary_points_message(conn):
         }
     ]
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="NBA",
         contest_id=1001,
@@ -261,6 +273,7 @@ def test_announce_vip_bonuses_webhook_failure_does_not_update_db(conn):
     ]
 
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=888,
@@ -285,7 +298,7 @@ def test_announce_vip_bonuses_webhook_failure_logs_constant_message_with_traceba
     vip_lineups = [{"user": "amy", "players": [{"name": "Rory McIlroy", "stats": "1 EAG"}]}]
 
     with caplog.at_level(logging.ERROR):
-        announce_vip_bonuses(conn=conn, sport="GOLF", contest_id=888, vip_lineups=vip_lineups, sender=sender)
+        announce_vip_bonuses(now=NOW, conn=conn, sport="GOLF", contest_id=888, vip_lineups=vip_lineups, sender=sender)
 
     assert caplog.messages == ["Failed to send bonus announcement for Rory McIlroy EAG in contest 888"]
     exc_info = caplog.records[0].exc_info
@@ -295,7 +308,9 @@ def test_announce_vip_bonuses_webhook_failure_logs_constant_message_with_traceba
 
 def test_announce_candidate_persist_failure_logs_constant_message_with_traceback(caplog):
     class _FailingStore(_StateStore):
-        def compare_and_set(self, key: bonus_announcements._BonusKey, old_count: int, new_count: int) -> bool:
+        def compare_and_set(
+            self, key: bonus_announcements._BonusKey, old_count: int, new_count: int, now: datetime.datetime
+        ) -> bool:
             raise sqlite3.OperationalError("database is locked")
 
     candidate = bonus_announcements.BonusCandidate(
@@ -309,6 +324,7 @@ def test_announce_candidate_persist_failure_logs_constant_message_with_traceback
 
     with caplog.at_level(logging.ERROR):
         result = bonus_announcements._announce_candidate(
+            now=NOW,
             state_store=_FailingStore(),
             sender=_Sender(),
             sport="GOLF",
@@ -345,6 +361,7 @@ def test_announce_vip_bonuses_cas_rowcount_zero_skips_update(monkeypatch, conn):
         }
     ]
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="GOLF",
         contest_id=999,
@@ -381,6 +398,7 @@ def test_announce_vip_bonuses_soc_goal_message(conn):
         }
     ]
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="SOC",
         contest_id=2001,
@@ -407,6 +425,7 @@ def test_announce_vip_bonuses_soc_two_goals_sends_two_messages(conn):
         }
     ]
     sent = announce_vip_bonuses(
+        now=NOW,
         conn=conn,
         sport="SOC",
         contest_id=2002,
@@ -435,6 +454,7 @@ def test_announce_logs_structured_events(caplog, conn):
     ]
     with caplog.at_level(logging.DEBUG):
         announce_vip_bonuses(
+            now=NOW,
             conn=conn,
             sport="GOLF",
             contest_id=777,

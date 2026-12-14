@@ -20,6 +20,7 @@ from dk_results.cli.db_main import build_live_snapshot
 from dk_results.feed.dk_recording import RecordedCall, Recording, read_contest_rows, read_recording
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
+from tests.clock_lock import fixed_clock
 from tests.feed.replay_dk import ReplayDraftKings, UnrecordedCall
 
 
@@ -49,20 +50,21 @@ def replay(
             yield SnapshotSources(
                 dk=dk,
                 contest_db=db,
-                now=lambda: clock,
+                now=clock,
                 salary_dir=tmp_path / "collector",
                 vips=tuple(recording.vips),
             )
 
-        return build_live_snapshot(
-            recording.sports,
-            standings_limit=recording.standings_limit,
-            producer_commit=recording.producer_commit,
-            processor=processor,
-            contest_db=db,
-            now=clock,
-            open_sources=open_sources,
-        )
+        with fixed_clock(clock):  # the envelope's `generated_at` reads the clock
+            return build_live_snapshot(
+                recording.sports,
+                standings_limit=recording.standings_limit,
+                producer_commit=recording.producer_commit,
+                processor=processor,
+                contest_db=db,
+                now=clock,
+                open_sources=open_sources,
+            )
 
     return run
 

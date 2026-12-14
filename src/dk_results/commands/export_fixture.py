@@ -1,14 +1,17 @@
 import logging
 import pathlib
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 
+from dk_results import clock
 from dk_results.config import load_and_apply_settings
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.pipeline import (
     DEFAULT_STANDINGS_LIMIT,
     build_snapshot_v3_envelope,
     normalize_sport_name,
+    production_sources_with_live_golf,
 )
 from dk_results.services.snapshot_v3.serialize import serialize_payload
 
@@ -34,6 +37,7 @@ def run_export_fixture(args: Any) -> int:
     envelope = build_snapshot_v3_envelope(
         {sport: contest_id},
         standings_limit=standings_limit,
+        open_sources=partial(production_sources_with_live_golf, clock.now(UTC)),
         generated_at=getattr(args, "generated_at", None),
     )
     json_text = serialize_payload(envelope)
@@ -88,6 +92,7 @@ def run_export_bundle(args: Any) -> int:
     payload = build_snapshot_v3_envelope(
         selected_contests,
         standings_limit=standings_limit,
+        open_sources=partial(production_sources_with_live_golf, clock.now(UTC)),
         generated_at=getattr(args, "generated_at", None),
     )
     out_path = pathlib.Path(args.out)

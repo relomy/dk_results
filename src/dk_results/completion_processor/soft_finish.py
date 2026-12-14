@@ -19,6 +19,8 @@ from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.notifications.vip_presence import vip_key
 
 if TYPE_CHECKING:
+    import datetime
+
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
     from dk_results.completion_processor.ports import CompletionProcessorConfig
     from dk_results.notifications.vip_presence import ContestResultsPort
@@ -143,11 +145,13 @@ class SoftFinishAnnouncer:
         results: ContestResultsPort,
         config: CompletionProcessorConfig,
         announcer: MilestoneAnnouncer,
+        now: datetime.datetime,
     ) -> None:
         self._db = contest_db
         self._results = results
         self._config = config
         self._announcer = announcer
+        self._now = now
 
     def run(self, store: NotificationStore) -> None:
         for sport_cls in self._config.sport_choices.values():
@@ -155,6 +159,7 @@ class SoftFinishAnnouncer:
                 sport_cls.name,
                 sport_cls.sheet_min_entry_fee,
                 sport_cls.keyword,
+                now=self._now,
             )
             if not live_row:
                 continue

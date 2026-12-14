@@ -1,4 +1,5 @@
 import argparse
+import datetime
 import logging
 import sqlite3
 from collections.abc import Mapping
@@ -7,6 +8,7 @@ from typing import Any
 import requests
 from dfs_common import contests, state
 
+from dk_results import clock
 from dk_results.bot.discord_rest import DiscordRest
 from dk_results.completion_processor import CompletionProcessor, CompletionProcessorConfig
 from dk_results.config import RuntimeSettings, load_runtime_settings
@@ -72,7 +74,7 @@ class _UnavailableContestResults:
         raise RuntimeError("DraftKings client unavailable")
 
 
-def _build_completion_processor(conn, settings: RuntimeSettings) -> CompletionProcessor:
+def _build_completion_processor(conn, settings: RuntimeSettings, now: datetime.datetime) -> CompletionProcessor:
     """Wire the completion workflow's collaborators for one run."""
     notifications_enabled = settings.discord_notifications_enabled
     sender = _build_discord_sender(settings)
@@ -92,7 +94,7 @@ def _build_completion_processor(conn, settings: RuntimeSettings) -> CompletionPr
 
     results = dk_client if dk_client is not None else _UnavailableContestResults()
     presence = (
-        VipPresence(dk_client, NotificationStore(conn), ContestDatabase.from_connection(conn))
+        VipPresence(dk_client, NotificationStore(conn), ContestDatabase.from_connection(conn), now=now)
         if (notifications_enabled and dk_client is not None)
         else None
     )
@@ -110,6 +112,7 @@ def _build_completion_processor(conn, settings: RuntimeSettings) -> CompletionPr
     )
 
     return CompletionProcessor(
+        now=now,
         contest_db=ContestDatabase.from_connection(conn),
         results=results,
         presence=presence,
@@ -118,9 +121,9 @@ def _build_completion_processor(conn, settings: RuntimeSettings) -> CompletionPr
     )
 
 
-def check_contests_for_completion(conn, settings: RuntimeSettings) -> None:
+def check_contests_for_completion(conn, settings: RuntimeSettings, now: datetime.datetime) -> None:
     """Advance each contest's completion state and announce its milestones."""
-    _build_completion_processor(conn, settings).run(conn)
+    _build_completion_processor(conn, settings, now).run(conn)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -143,7 +146,7 @@ def main(argv: list[str] | None = None):
         finally:
             schema_db.close()
         conn = sqlite3.connect(db_path)
-        check_contests_for_completion(conn, settings)
+        check_contests_for_completion(conn, settings, clock.now(datetime.UTC))
     except sqlite3.Error:
         logger.exception("SQLite error")
     except Exception:

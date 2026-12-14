@@ -168,7 +168,7 @@ def _nba_showdown_bundle() -> SourceBundle:
         sources = SnapshotSources(
             dk=_ShowdownDraftKings(),
             contest_db=_FakeContestDB(by_id=row),
-            now=lambda: _NOW,
+            now=_NOW,
             salary_dir=Path(salary_dir),
             vips=_VIPS,
         )

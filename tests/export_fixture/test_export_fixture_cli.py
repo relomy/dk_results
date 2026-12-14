@@ -7,7 +7,7 @@ from dk_results.cli import export_fixture
 def test_cli_export_fixture_calls_snapshot_v3_envelope_builder(monkeypatch, tmp_path):
     called = {}
 
-    def fake_build_snapshot_v3_envelope(selected_contests, *, standings_limit, generated_at=None):
+    def fake_build_snapshot_v3_envelope(selected_contests, *, standings_limit, generated_at=None, open_sources=None):
         called["selected_contests"] = selected_contests
         called["standings_limit"] = standings_limit
         called["generated_at"] = generated_at

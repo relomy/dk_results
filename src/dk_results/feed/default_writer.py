@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from dfs_common import state
 from dfs_common.discord import WebhookSender
 
+from dk_results import clock
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.sheets.sheets_service import sheet_for_sport
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
@@ -30,7 +31,11 @@ def build_bonus_sender() -> WebhookSender | None:
 
 
 def build_default_processor(
-    *, write_optimal_lineup: bool = True, contest_db: ContestDatabase | None = None, vips: list[str] | None = None
+    *,
+    now: datetime.datetime,
+    write_optimal_lineup: bool = True,
+    contest_db: ContestDatabase | None = None,
+    vips: list[str] | None = None,
 ) -> SportProcessor:
     """Construct the production writer with its real sheets, bonus sender, VIP list and contest DB."""
     return SportProcessor(
@@ -38,6 +43,6 @@ def build_default_processor(
         sheet_factory=sheet_for_sport,
         bonus_sender=build_bonus_sender(),
         config=SportProcessorConfig(write_optimal_lineup=write_optimal_lineup),
-        now=datetime.datetime.now(ZoneInfo("America/New_York")),
+        now=clock.wall(now, ZoneInfo("America/New_York")),
         vips=load_vips() if vips is None else vips,
     )

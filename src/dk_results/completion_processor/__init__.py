@@ -15,7 +15,7 @@ builds from its own dependencies:
 
 - `processor`: `CompletionProcessor`, which runs warnings, contest-state sync
   and soft-finish in order.
-- `ports`: `PresenceOracle`, `CompletionProcessorConfig` and the `Now` clock.
+- `ports`: `PresenceOracle` and `CompletionProcessorConfig`.
 - `announcer`: `MilestoneAnnouncer`, the suppression policy plus send + record.
 - `messages`: the message text (pure functions).
 - `warnings`: `WarningScheduler`, starting-soon warnings.
@@ -33,7 +33,6 @@ policy: only ``absent`` suppresses, and any ``unknown`` allows the send.
 """
 
 from dk_results.completion_processor.ports import CompletionProcessorConfig as CompletionProcessorConfig
-from dk_results.completion_processor.ports import Now as Now
 from dk_results.completion_processor.ports import PresenceOracle as PresenceOracle
 from dk_results.completion_processor.processor import CompletionProcessor as CompletionProcessor
 from dk_results.completion_processor.sync import COMPLETED_STATUSES as COMPLETED_STATUSES

@@ -76,6 +76,12 @@ git show origin/main:contract/snapshot.schema.json > /tmp/base.schema.json
 uv run python check_snapshot_schema_compat.py --base /tmp/base.schema.json
 ```
 
+## Supplying time in tests
+
+`dk_results.clock.now` raises in tests unless time is synthetic: pass `now=` to the code under test, or run under
+`with fixed_clock(<aware datetime>):` (from `tests.clock_lock`; it also decorates a sync test). Contest-DB queries take `now`
+too, so they follow the same moment.
+
 ## Golden envelopes
 
 `contract/goldens/<scenario>.json` are complete snapshot envelopes built by the

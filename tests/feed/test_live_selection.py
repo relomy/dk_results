@@ -13,6 +13,7 @@ from dk_results.domain.sport import NFLSport, Sport, get_sport_choices
 from dk_results.feed import live_selection
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
 from dk_results.services.snapshot_v3.ports import SnapshotSources
+from tests.clock_lock import fixed_clock
 
 _NOW = datetime.datetime(2026, 10, 10, 12, 0, tzinfo=datetime.UTC)
 _CHOICES = get_sport_choices()
@@ -65,7 +66,7 @@ def test_select_live_contests_fetches_each_live_contest_and_logs_one_summary_for
     names = ["NBA", "NFL", "NHL"]
 
     with caplog.at_level(logging.DEBUG):
-        fetched = live_selection.select_live_contests(db, names, _CHOICES, fetch)
+        fetched = live_selection.select_live_contests(db, names, _CHOICES, fetch, _NOW)
 
     assert {name: int(contest.contest.dk_id) for name, contest in fetched.items()} == {"NFL": 123}
     assert fetch.calls == [("NFL", 123)]
@@ -79,7 +80,7 @@ def test_select_live_contests_fetches_each_live_contest_and_logs_one_summary_for
 
 def test_select_live_contests_summary_when_nothing_is_live(caplog, fetch):
     with caplog.at_level(logging.INFO):
-        assert live_selection.select_live_contests(_db(), ["NBA", "NFL"], _CHOICES, fetch) == {}
+        assert live_selection.select_live_contests(_db(), ["NBA", "NFL"], _CHOICES, fetch, _NOW) == {}
 
     assert _selection_messages(caplog) == ["contest_selection selected=none no_live=2 requested=2"]
     assert fetch.calls == []
@@ -90,7 +91,7 @@ def test_a_sport_with_unavailable_or_unparseable_standings_is_skipped_quietly(ca
     fetch.raises = {"NFL": StandingsUnavailableError("x"), "NBA": StandsParseError("y")}
 
     with caplog.at_level(logging.INFO):
-        fetched = live_selection.select_live_contests(db, ["NFL", "NBA", "NHL"], _CHOICES, fetch)
+        fetched = live_selection.select_live_contests(db, ["NFL", "NBA", "NHL"], _CHOICES, fetch, _NOW)
 
     assert list(fetched) == ["NHL"]
     assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
@@ -101,7 +102,7 @@ def test_an_unexpected_sport_error_is_isolated_logged_and_not_idle(caplog, fetch
     fetch.raises = {"NBA": RuntimeError("Unable to parse range")}
 
     with caplog.at_level(logging.DEBUG):
-        fetched = live_selection.select_live_contests(db, ["NBA", "NFL", "NHL"], _CHOICES, fetch)
+        fetched = live_selection.select_live_contests(db, ["NBA", "NFL", "NHL"], _CHOICES, fetch, _NOW)
 
     assert list(fetched) == ["NFL"]
     (error,) = [r for r in caplog.records if r.levelno >= logging.ERROR]
@@ -120,7 +121,7 @@ def test_base_exceptions_still_propagate(fetch):
     fetch.raises = {"NFL": KeyboardInterrupt()}
 
     with pytest.raises(KeyboardInterrupt):
-        live_selection.select_live_contests(_db(("NFL", 1, "LIVE")), ["NFL"], {"NFL": NFLSport}, fetch)
+        live_selection.select_live_contests(_db(("NFL", 1, "LIVE")), ["NFL"], {"NFL": NFLSport}, fetch, _NOW)
 
 
 def test_a_completed_contest_in_the_window_fills_an_idle_sport(fetch):
@@ -159,7 +160,7 @@ def test_a_live_pick_without_a_contest_row_is_logged_and_left_idle(monkeypatch, 
     monkeypatch.setattr(db, "get_contest_by_id", lambda _dk_id: None)  # the row vanished after the pick
 
     with caplog.at_level(logging.INFO):
-        fetched = live_selection.select_live_contests(db, ["NFL"], _CHOICES, fetch)
+        fetched = live_selection.select_live_contests(db, ["NFL"], _CHOICES, fetch, _NOW)
 
     assert fetched == {}
     assert fetch.calls == []
@@ -198,15 +199,16 @@ def _build(tmp_path, sports, *, dk, contest_db, sources_db, vips, writer):
 
     @contextmanager
     def open_sources():
-        yield SnapshotSources(dk=dk, contest_db=sources_db, now=lambda: _NOW, salary_dir=tmp_path, vips=vips)
+        yield SnapshotSources(dk=dk, contest_db=sources_db, now=_NOW, salary_dir=tmp_path, vips=vips)
 
-    return live_selection.build_live_snapshot(
-        sports,
-        processor=writer,
-        contest_db=contest_db,
-        now=_NOW,
-        open_sources=open_sources,
-    )
+    with fixed_clock(_NOW):  # the envelope's `generated_at` reads the clock
+        return live_selection.build_live_snapshot(
+            sports,
+            processor=writer,
+            contest_db=contest_db,
+            now=_NOW,
+            open_sources=open_sources,
+        )
 
 
 def test_a_failing_collection_still_writes_every_live_sport_and_propagates(tmp_path, fake_dk):

@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager, ExitStack
 from functools import partial
 from typing import Any
 
+from dk_results import clock
 from dk_results.domain.sport import get_sport_choices
 from dk_results.services.snapshot_v3.builder import build_sport_payload
 from dk_results.services.snapshot_v3.bundle import SourceBundle
@@ -31,20 +32,28 @@ def normalize_sport_name(raw: str) -> str:
 
 
 def _resolved_generated_at(generated_at: str | None) -> str:
+    # Known exception to the clock.py rule: without ``generated_at`` the envelope is stamped when it is built,
+    # a few seconds after the run started. Changing that changes feed output, so it is left as it was.
     if generated_at:
         return normalize_rfc3339_utc_seconds(generated_at)
-    fallback = to_utc_iso(datetime.datetime.now(datetime.UTC))
+    fallback = to_utc_iso(clock.now(datetime.UTC))
     if fallback is None:
-        return datetime.datetime.now(datetime.UTC).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return clock.now(datetime.UTC).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
     return fallback
 
 
-def production_sources_with_live_golf(dk: SnapshotDkPort | None = None) -> AbstractContextManager[SnapshotSources]:
+def production_sources_with_live_golf(
+    now: datetime.datetime, dk: SnapshotDkPort | None = None
+) -> AbstractContextManager[SnapshotSources]:
     """Today's production sources, with one Live golf source over the real DataGolf.
 
     ``dk`` replaces the real DraftKings client (a feed run recording its calls); everything else is unchanged.
     """
-    return production_sources(dk=dk, live_golf=production_live_golf())
+    return production_sources(now=now, dk=dk, live_golf=production_live_golf())
+
+
+def _no_sources() -> AbstractContextManager[SnapshotSources]:
+    raise ValueError("open_sources is required without a collector")
 
 
 def build_snapshot_v3_envelope(
@@ -54,12 +63,12 @@ def build_snapshot_v3_envelope(
     generated_at: str | None = None,
     producer_commit: str | None = None,
     collector: Callable[..., SourceBundle] | None = None,
-    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = production_sources_with_live_golf,
+    open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = _no_sources,
 ) -> dict[str, Any]:
     """Build and validate the envelope for ``selected_contests``.
 
-    Without a ``collector``, the build opens its sources once through ``open_sources``, so every golf
-    payload shares one DataGolf fetch. A ``collector`` replaces collection, and ``open_sources`` is unused.
+    Without a ``collector``, the build opens its sources once through ``open_sources`` (required then), so every
+    golf payload shares one DataGolf fetch. A ``collector`` replaces collection, and ``open_sources`` is unused.
     """
     resolved_generated_at = _resolved_generated_at(generated_at)
     sports: dict[str, Any] = {}

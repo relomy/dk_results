@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dk_results.completion_processor.announcer import MilestoneAnnouncer
-from dk_results.completion_processor.ports import system_now
 from dk_results.completion_processor.soft_finish import SoftFinishAnnouncer
 from dk_results.completion_processor.sync import ContestSync
 from dk_results.completion_processor.warnings import WarningScheduler
 from dk_results.persistence.notification_store import NotificationStore
 
 if TYPE_CHECKING:
-    from dk_results.completion_processor.ports import CompletionProcessorConfig, Now, PresenceOracle
+    from dk_results.completion_processor.ports import CompletionProcessorConfig, PresenceOracle
     from dk_results.notifications.vip_presence import ContestResultsPort
     from dk_results.persistence.contestdatabase import ContestDatabase
     from dk_results.sport_processor import BonusSenderPort
@@ -35,8 +33,8 @@ class CompletionProcessor:
     Idempotent: every announcement is recorded in `NotificationStore` and never
     sent twice. Contest-state sync runs even without a sender.
 
-    ``now(tz)`` is the current time for warning windows and "time left" text;
-    ``clock()`` stamps a stored contest update (default: ``now`` in UTC).
+    ``now`` (tz-aware) is the run's time: warning windows, "time left" text and the stamp on a stored
+    contest update.
     Suppression policy: see `MilestoneAnnouncer`.
     """
 
@@ -48,10 +46,8 @@ class CompletionProcessor:
         presence: PresenceOracle | None,
         bonus_sender: BonusSenderPort | None,
         config: CompletionProcessorConfig,
-        clock: Callable[[], datetime.datetime] | None = None,
-        now: Now = system_now,
+        now: datetime.datetime,
     ) -> None:
-        self._clock = clock or (lambda: now(datetime.UTC))
         self._results = results
         self._presence = presence
         self._sender = bonus_sender
@@ -59,10 +55,10 @@ class CompletionProcessor:
         self._announcer = MilestoneAnnouncer(sender=bonus_sender, presence=presence, config=config, now=now)
         self._warnings = WarningScheduler(contest_db=contest_db, config=config, announcer=self._announcer, now=now)
         self._contest_sync = ContestSync(
-            contest_db=contest_db, results=results, config=config, announcer=self._announcer, clock=self._clock
+            contest_db=contest_db, results=results, config=config, announcer=self._announcer, now=now
         )
         self._soft_finish = SoftFinishAnnouncer(
-            contest_db=contest_db, results=results, config=config, announcer=self._announcer
+            contest_db=contest_db, results=results, config=config, announcer=self._announcer, now=now
         )
 
     def run(self, conn) -> None:

@@ -29,6 +29,7 @@ from typing import Any, Protocol
 
 import requests
 
+from dk_results import clock
 from dk_results.persistence.contestdatabase import StandingsCashSnapshot
 from dk_results.persistence.notification_store import NotificationStore
 
@@ -108,11 +109,11 @@ def _parse_dt(value: Any) -> datetime.datetime | None:
         return None
 
 
-def _should_refresh_absent(checked_at: str, start_date: str) -> bool:
+def _should_refresh_absent(checked_at: str, start_date: str, now: datetime.datetime) -> bool:
     """Whether a cached ``absent`` verdict is stale enough to re-check."""
 
     def _normalize_local(dt: datetime.datetime) -> datetime.datetime:
-        local_tz = datetime.datetime.now().astimezone().tzinfo
+        local_tz = now.astimezone().tzinfo
         if dt.tzinfo is None:
             return dt.replace(tzinfo=local_tz)
         return dt.astimezone(local_tz)
@@ -124,20 +125,20 @@ def _should_refresh_absent(checked_at: str, start_date: str) -> bool:
 
     checked_local = _normalize_local(checked_dt)
     start_local = _normalize_local(start_dt)
-    now_local = datetime.datetime.now(start_local.tzinfo)
+    now_local = clock.wall(now, start_local.tzinfo)
     if now_local < start_local:
         return (now_local - checked_local) >= datetime.timedelta(minutes=VIP_ABSENT_REFRESH_MINUTES)
     return False
 
 
-def _resolve_cached_verdict(cached: tuple[str, str] | None, start_date: str) -> str | None:
+def _resolve_cached_verdict(cached: tuple[str, str] | None, start_date: str, now: datetime.datetime) -> str | None:
     """Return a cache-derived verdict, or ``None`` when a live check is still needed."""
     if not cached:
         return None
     cached_status, checked_at = cached
     if cached_status == VIP_PRESENT:
         return VIP_PRESENT
-    if cached_status == VIP_ABSENT and not _should_refresh_absent(checked_at, start_date):
+    if cached_status == VIP_ABSENT and not _should_refresh_absent(checked_at, start_date, now):
         return VIP_ABSENT
     return None
 
@@ -150,10 +151,13 @@ class VipPresence:
         results: ContestResultsPort,
         store: NotificationStore,
         standings: StandingsPresencePort | None = None,
+        *,
+        now: datetime.datetime,
     ) -> None:
         self._results = results
         self._store = store
         self._standings = standings
+        self._now = now
 
     def verdict(self, dk_id: int, start_date: str, vip_names: list[str]) -> str:
         """Return ``present`` / ``absent`` / ``unknown`` for ``dk_id``.
@@ -173,7 +177,7 @@ class VipPresence:
         return known if known is not None else self._scan_entrant_pages(dk_id, vip_keys)
 
     def _cached_or_standings_verdict(self, dk_id: int, start_date: str, vip_keys: set[str]) -> str | None:
-        cached_verdict = _resolve_cached_verdict(self._store.get_presence(dk_id), start_date)
+        cached_verdict = _resolve_cached_verdict(self._store.get_presence(dk_id), start_date, self._now)
         if cached_verdict is not None:
             return cached_verdict
         return self._standings_verdict(dk_id, vip_keys)
@@ -205,7 +209,7 @@ class VipPresence:
         if polled is None:
             return None
         if polled & vip_keys:
-            self._store.upsert_presence(dk_id, VIP_PRESENT)
+            self._store.upsert_presence(dk_id, VIP_PRESENT, self._now)
             return VIP_PRESENT
         return VIP_ABSENT
 
@@ -218,10 +222,10 @@ class VipPresence:
                     logger.warning("entrant payload parse ambiguity for dk_id=%s page=%s", dk_id, page_no)
                     return VIP_UNKNOWN
                 if not entrants:
-                    self._store.upsert_presence(dk_id, VIP_ABSENT)
+                    self._store.upsert_presence(dk_id, VIP_ABSENT, self._now)
                     return VIP_ABSENT
                 if any(name in vip_keys for name in entrants):
-                    self._store.upsert_presence(dk_id, VIP_PRESENT)
+                    self._store.upsert_presence(dk_id, VIP_PRESENT, self._now)
                     return VIP_PRESENT
         except Exception:
             logger.warning("VIP presence check failed for dk_id=%s", dk_id, exc_info=True)

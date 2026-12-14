@@ -1,6 +1,9 @@
+import datetime
 import pathlib
 
 import pytest
+
+from tests.clock_lock import fixed_clock
 
 
 def _canonical_contest_seed(*, contest_id: int | str, name: str = "Contest", sport: str = "nba") -> dict:
@@ -68,3 +71,10 @@ def fixture_export_v3_envelope_fixture():
 @pytest.fixture(name="write_snapshot_file")
 def write_snapshot_file_fixture():
     return _write_snapshot_file
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock():
+    """The export commands read the clock once, for the production sources they open."""
+    with fixed_clock(datetime.datetime(2026, 2, 14, 10, 0, tzinfo=datetime.UTC)):
+        yield

@@ -47,7 +47,6 @@ def test_warning_announced_once_within_window_then_silent(
     conn,
     sender,
     scenario,
-    clock_at,
     insert_contest,
     detail,
     make_results,
@@ -62,7 +61,7 @@ def test_warning_announced_once_within_window_then_silent(
         sender=sender,
         presence=make_presence(VIP_PRESENT),
         warning_schedule=[25],
-        now=clock_at(start - datetime.timedelta(minutes=10)),
+        now=start - datetime.timedelta(minutes=10),
     )
 
     processor.run(conn)

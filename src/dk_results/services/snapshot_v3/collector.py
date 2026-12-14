@@ -6,7 +6,7 @@ import datetime
 import logging
 import sqlite3
 from collections.abc import Generator
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -88,6 +88,7 @@ def _select_contest(
     contest_id: int | None,
     dk: SnapshotDkPort,
     fetched: FetchedContest | None,
+    now: datetime.datetime,
 ) -> ResolvedContest:
     """Resolve which contest to snapshot: the fetched one, else a full ContestRow from the DB, else its DK detail."""
     candidates: list[LiveContestCandidate] = []
@@ -97,6 +98,7 @@ def _select_contest(
             entry_fee=sport_cls.sheet_min_entry_fee,
             keyword=sport_cls.keyword,
             limit=CANDIDATE_LIMIT,
+            now=now,
         )
 
     if fetched is not None:
@@ -144,18 +146,14 @@ def _open_contest_db() -> ContestDatabase | None:
         return None
 
 
-def _system_now() -> datetime.datetime:
-    return datetime.datetime.now(datetime.UTC)
-
-
 @contextmanager
 def production_sources(
-    *, dk: SnapshotDkPort | None = None, live_golf: LiveGolfSource | None = None
+    *, now: datetime.datetime, dk: SnapshotDkPort | None = None, live_golf: LiveGolfSource | None = None
 ) -> Generator[SnapshotSources]:
     """Today's production sources: the only code that opens the contest DB, which it closes on exit.
 
     The contest DB is None when no state path is configured or it fails to open. ``dk`` defaults to the
-    real DraftKings client; the clock is the system clock, the salary dir and VIP list the configured ones.
+    real DraftKings client; ``now`` is the run's time, the salary dir and VIP list the configured ones.
     ``live_golf`` is carried as given: without one there is no Live golf and no DataGolf request.
     """
     contest_db = _open_contest_db()
@@ -163,7 +161,7 @@ def production_sources(
         yield SnapshotSources(
             dk=Draftkings() if dk is None else dk,
             contest_db=contest_db,
-            now=_system_now,
+            now=now,
             salary_dir=Path(SALARY_DIR),
             vips=tuple(load_vips()),
             live_golf=live_golf,
@@ -184,7 +182,12 @@ def _collect_from_sources(
     sport_cls = fetched.sport if fetched is not None else _sport_choices()[sport.upper()]
     dk = sources.dk
     resolved = _select_contest(
-        sport_cls=sport_cls, contest_db=sources.contest_db, contest_id=contest_id, dk=dk, fetched=fetched
+        sport_cls=sport_cls,
+        contest_db=sources.contest_db,
+        contest_id=contest_id,
+        dk=dk,
+        fetched=fetched,
+        now=sources.now,
     )
     if fetched is None:
         fetched = fetch_with(sources)(sport_cls, resolved.contest)
@@ -207,18 +210,15 @@ def collect_snapshot(
     sport: str,
     contest_id: int | None = None,
     standings_limit: int = DEFAULT_STANDINGS_LIMIT,
-    sources: SnapshotSources | None = None,
+    sources: SnapshotSources,
     fetched: FetchedContest | None = None,
 ) -> SourceBundle:
     """Collect one contest's ``SourceBundle`` from ``sources``.
 
-    None builds today's production sources, which have no Live golf. ``fetched`` is the contest's
-    already fetched standings, salary file and VIP lineups: the collector then downloads none of them
+    ``fetched`` is the contest's already fetched standings, salary file and VIP lineups: the collector then
+    downloads none of them
     and builds on that contest. Without it the collector fetches the contest itself.
     """
-    with ExitStack() as stack:
-        if sources is None:
-            sources = stack.enter_context(production_sources())
-        return _collect_from_sources(
-            sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources, fetched=fetched
-        )
+    return _collect_from_sources(
+        sport=sport, contest_id=contest_id, standings_limit=standings_limit, sources=sources, fetched=fetched
+    )

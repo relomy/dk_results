@@ -75,10 +75,9 @@ def test_announcement_without_sheet_or_dashboard_says_sheet_is_unavailable(run_l
     ],
     ids=["hours-and-minutes", "one-second-left", "starts-now", "already-started", "timezone-aware"],
 )
-def test_live_announcement_shows_time_left_only_while_the_start_is_ahead(run_live, start, now, shown):
-    sender = run_live(start=start, at=now)
-    suffix = f" (⏳ {shown})" if shown else ""
-    assert sender.messages[0].splitlines()[1] == f"• 🕒 {start}{suffix}"
+def test_time_left_is_shown_only_while_the_start_is_ahead(start, now, shown):
+    # Not through `run_live`: the contest DB compares the same `now`, so a start still ahead is not live.
+    assert relative_time(start, now) == shown
 
 
 def test_live_announcement_with_an_unparseable_start_date_omits_the_relative_time(
@@ -126,8 +125,8 @@ def test_start_date_is_read_from_a_datetime_or_an_iso_string_and_absent_for_anyt
     assert _parse_start_date(None) is None
 
 
-def test_time_left_is_read_from_a_datetime_or_an_iso_string_and_absent_for_anything_else(clock_at):
-    now = clock_at(datetime.datetime(2026, 1, 1, 12, 0, 0) - datetime.timedelta(minutes=90))
+def test_time_left_is_read_from_a_datetime_or_an_iso_string_and_absent_for_anything_else():
+    now = datetime.datetime(2026, 1, 1, 12, 0, 0) - datetime.timedelta(minutes=90)
     assert relative_time("2026-01-01 12:00:00", now) == "1h30m"
     assert relative_time("bad-date", now) is None
     assert relative_time("", now) is None

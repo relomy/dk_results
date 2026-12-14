@@ -1,5 +1,7 @@
 """Tests for the !health, !help, !sports, !upcoming and !sankayadead commands."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from dk_results.bot import discord_bot
@@ -8,7 +10,7 @@ from dk_results.bot import discord_bot
 @pytest.mark.asyncio
 async def test_health_reports_bot_and_host_uptime(monkeypatch, ctx, as_context):
     monkeypatch.setattr(discord_bot, "START_TIME", 0)
-    monkeypatch.setattr(discord_bot.time, "time", lambda: 1000)
+    monkeypatch.setattr(discord_bot, "time", SimpleNamespace(monotonic=lambda: 1000))
     monkeypatch.setattr(discord_bot, "_system_uptime_seconds", lambda: 200)
 
     await discord_bot.health(as_context(ctx))
@@ -47,14 +49,14 @@ async def test_upcoming_lists_next_per_sport(monkeypatch, ctx, as_context, dummy
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_next_upcoming_contest_any(self, sport: str):
+        def get_next_upcoming_contest_any(self, sport: str, *, now):
             if sport == "NBA":
                 return (11, "AnyNBA", None, None, "2000-01-03")
             if sport == "NFL":
                 return (21, "AnyNFL", None, None, "2000-01-04")
             return None
 
-        def get_next_upcoming_contest(self, sport: str, entry_fee=25, keyword="%"):
+        def get_next_upcoming_contest(self, sport: str, entry_fee=25, keyword="%", *, now):
             if sport == "NBA":
                 return (10, "MatchNBA", None, None, "2000-01-02")
             return None
@@ -87,10 +89,10 @@ async def test_upcoming_returns_without_lines(monkeypatch, ctx, as_context, dumm
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_next_upcoming_contest_any(self, _sport):
+        def get_next_upcoming_contest_any(self, _sport, *, now):
             return None
 
-        def get_next_upcoming_contest(self, _sport, entry_fee=25, keyword="%"):
+        def get_next_upcoming_contest(self, _sport, entry_fee=25, keyword="%", *, now):
             return None
 
         def close(self):

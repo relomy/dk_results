@@ -7,6 +7,7 @@ from typing import Any
 
 from dfs_common import state
 
+from dk_results import clock
 from dk_results.config import load_and_apply_settings
 from dk_results.contest_fetch import SALARY_DIR, fetch_with
 from dk_results.domain.sport import Sport, get_sport_choices
@@ -44,9 +45,9 @@ def _write_live_sports(
 ) -> None:
     """Fetch each live sport once and write it to its sheet."""
     sources = SnapshotSources(
-        dk=DraftKings(), contest_db=contest_db, now=lambda: now, salary_dir=pathlib.Path(SALARY_DIR), vips=tuple(vips)
+        dk=DraftKings(), contest_db=contest_db, now=now, salary_dir=pathlib.Path(SALARY_DIR), vips=tuple(vips)
     )
-    for contest in select_live_contests(contest_db, sport_names, choices, fetch_with(sources)).values():
+    for contest in select_live_contests(contest_db, sport_names, choices, fetch_with(sources), now).values():
         processor.write(contest)
 
 
@@ -108,8 +109,8 @@ def main() -> None:
 
     contest_db = ContestDatabase(str(state.contests_db_path()))
     vips = load_vips()
-    processor = build_default_processor(write_optimal_lineup=args.nolineups, contest_db=contest_db, vips=vips)
-    now = datetime.datetime.now(datetime.UTC)
+    now = clock.now(datetime.UTC)
+    processor = build_default_processor(now=now, write_optimal_lineup=args.nolineups, contest_db=contest_db, vips=vips)
     if args.snapshot_out:
         _write_snapshot(args, processor=processor, contest_db=contest_db, now=now)
     else:

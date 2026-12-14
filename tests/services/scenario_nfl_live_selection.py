@@ -68,7 +68,7 @@ def _nfl_live_selection_bundle() -> SourceBundle:
         sources = SnapshotSources(
             dk=dk,
             contest_db=_live_contest_db(),
-            now=lambda: _NFL_NOW,
+            now=_NFL_NOW,
             salary_dir=Path(salary_dir),
             vips=tuple(_NFL_VIPS),
         )

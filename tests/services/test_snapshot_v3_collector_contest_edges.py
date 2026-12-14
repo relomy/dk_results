@@ -12,6 +12,8 @@ from dk_results.services.snapshot_v3 import collector
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 
+_NOW = datetime.datetime(2026, 1, 5, 12, 0, tzinfo=datetime.UTC)
+
 _ROW = ContestRow(
     dk_id=321, name="C", draft_group=8, positions_paid=10, start_date="2026-01-04", entry_fee=5, entries=100
 )
@@ -111,9 +113,7 @@ def test_contest_state_is_normalized_from_the_db_row(
 
 def test_sources_without_a_db_never_open_the_configured_one(monkeypatch, tmp_path, make_dk) -> None:
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    sources = SnapshotSources(
-        dk=make_dk(), contest_db=None, now=lambda: datetime.datetime.now(datetime.UTC), salary_dir=tmp_path, vips=()
-    )
+    sources = SnapshotSources(dk=make_dk(), contest_db=None, now=_NOW, salary_dir=tmp_path, vips=())
 
     with pytest.raises(RuntimeError, match="Contest DB unavailable for primary live selection"):
         collector.collect_snapshot(sport="NBA", sources=sources)
@@ -195,12 +195,16 @@ def test_production_sources_open_the_contest_db_under_the_state_dir_and_close_it
 ) -> None:
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
 
-    with collector.production_sources(dk=make_dk()) as sources:
+    with collector.production_sources(dk=make_dk(), now=_NOW) as sources:
         db = sources.contest_db
         assert isinstance(db, ContestDatabase)
         assert db.sqlite_path == str(tmp_path / "contests.db")
         assert db.conn.execute("select 1").fetchone() == (1,)
-        assert (sources.salary_dir, sources.now().utcoffset()) == (repo_file("salary"), datetime.timedelta(0))
+        assert (sources.salary_dir, sources.now, sources.now.utcoffset()) == (
+            repo_file("salary"),
+            _NOW,
+            datetime.timedelta(0),
+        )
 
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         db.conn.execute("select 1")
@@ -216,14 +220,14 @@ def test_production_sources_have_no_db_when_it_fails_to_open(monkeypatch, tmp_pa
         state_dir = tmp_path
     monkeypatch.setenv("DFS_STATE_DIR", str(state_dir))
 
-    with collector.production_sources(dk=make_dk()) as sources:
+    with collector.production_sources(dk=make_dk(), now=_NOW) as sources:
         assert sources.contest_db is None
 
 
 def test_production_sources_have_no_db_when_no_state_dir_is_configured(monkeypatch, make_dk) -> None:
     monkeypatch.delenv("DFS_STATE_DIR", raising=False)  # contests_db_path raises RuntimeError
 
-    with collector.production_sources(dk=make_dk()) as sources:
+    with collector.production_sources(dk=make_dk(), now=_NOW) as sources:
         assert sources.contest_db is None
 
 
@@ -232,8 +236,8 @@ def test_production_sources_have_no_live_golf_unless_given_a_source(monkeypatch,
     live_golf = LiveGolfSource(lambda: pytest.fail("nothing here reads the live field"))
 
     with (
-        collector.production_sources(dk=make_dk()) as bare,
-        collector.production_sources(dk=make_dk(), live_golf=live_golf) as given,
+        collector.production_sources(dk=make_dk(), now=_NOW) as bare,
+        collector.production_sources(dk=make_dk(), live_golf=live_golf, now=_NOW) as given,
     ):
         assert (bare.live_golf, given.live_golf) == (None, live_golf)
 
@@ -246,5 +250,5 @@ def test_production_sources_keep_a_falsy_dk_client(monkeypatch, make_dk) -> None
     dk = _EmptyDK()
     monkeypatch.delenv("DFS_STATE_DIR", raising=False)
 
-    with collector.production_sources(dk=dk) as sources:
+    with collector.production_sources(dk=dk, now=_NOW) as sources:
         assert sources.dk is dk

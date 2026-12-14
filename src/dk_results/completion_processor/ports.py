@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import datetime
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
@@ -11,19 +10,6 @@ from dk_results import discord_announcements
 
 if TYPE_CHECKING:
     from dk_results.domain.sport import Sport
-
-# ``now(tz)``: the current time in ``tz`` (naive wall time for ``None``), like
-# ``datetime.datetime.now``. Warning windows and "time left" text read it.
-Now = Callable[[datetime.tzinfo | None], datetime.datetime]
-
-
-def system_now(tz: datetime.tzinfo | None) -> datetime.datetime:
-    """The real clock as a ``Now``.
-
-    ``datetime.datetime.now`` is overloaded on ``tz`` (``None`` or ``tzinfo``), so
-    the type checker cannot accept it directly as a ``(tzinfo | None) -> datetime``.
-    """
-    return datetime.datetime.now(tz)
 
 
 class PresenceOracle(Protocol):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import json
 from collections import Counter
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
+from tests.clock_lock import fixed_clock, local_tz
 from tests.feed.replay_dk import ReplayDraftKings
 from tests.services.scenario_nfl_mid_slate import (
     NFL_MID_SLATE_NOW,
@@ -107,6 +108,13 @@ class CountingDraftKings(ReplayDraftKings):
         if contest_id in self.no_standings:
             return None
         return super().download_contest_rows(contest_id, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def eastern_local_time() -> Iterator[None]:
+    """Run at the Pi's local time, Eastern: the recorded contests' ``start_date`` is naive local time there."""
+    with local_tz("America/New_York"):
+        yield
 
 
 class _Missing:
@@ -256,7 +264,7 @@ def record_synthetic_scenario(
             @contextmanager
             def open_sources() -> Generator[SnapshotSources]:
                 yield SnapshotSources(
-                    dk=dk, contest_db=db, now=lambda: NFL_MID_SLATE_NOW, salary_dir=scratch, vips=NFL_MID_SLATE_VIPS
+                    dk=dk, contest_db=db, now=NFL_MID_SLATE_NOW, salary_dir=scratch, vips=NFL_MID_SLATE_VIPS
                 )
 
             return build_live_snapshot(
@@ -264,6 +272,7 @@ def record_synthetic_scenario(
                 standings_limit=NFL_MID_SLATE_STANDINGS_LIMIT,
                 processor=processor,
                 contest_db=db,
+                now=NFL_MID_SLATE_NOW,
                 open_sources=open_sources,
             )
 
@@ -275,6 +284,7 @@ def record_synthetic_scenario(
             vips=list(NFL_MID_SLATE_VIPS),
             contests=contest_rows_for(db, ["NFL"]),
         )
-        return record_live_snapshot(nfl_mid_slate_dk(), build, inputs=inputs, out_dir=out_dir)
+        with fixed_clock(NFL_MID_SLATE_NOW):  # the envelope's `generated_at` reads the clock
+            return record_live_snapshot(nfl_mid_slate_dk(), build, inputs=inputs, out_dir=out_dir)
 
     return record

@@ -149,6 +149,7 @@ class SportProcessor:
             contest_id=int(fetched.contest.dk_id),
             vip_lineups=[lineup.to_dict() for lineup in fetched.vip_lineups],
             sender=self._bonus_sender,
+            now=self._now,
             logger=logger,
         )
 

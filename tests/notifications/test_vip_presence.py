@@ -4,6 +4,7 @@ import sqlite3
 import pytest
 from persistence.builders import insert_contest
 
+from dk_results import clock
 from dk_results.domain.contest_standings import parse_contest_standings
 from dk_results.domain.sport import NFLSport
 from dk_results.draftkings import DraftKings
@@ -22,6 +23,9 @@ from dk_results.notifications.vip_presence import (
 )
 from dk_results.persistence.contestdatabase import ContestDatabase, StandingsCashSnapshot, VipCashStatus
 from dk_results.persistence.notification_store import NotificationStore
+
+_NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+_LOCAL_NOW = clock.wall(_NOW)  # the naive local time the contest DB stores
 
 
 def _page(*usernames: str) -> str:
@@ -76,33 +80,33 @@ def test_draftkings_satisfies_contest_results_port():
 
 def test_no_vip_names_is_unknown(store):
     port = FakeResultsPort()
-    assert VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", []) == VIP_UNKNOWN
+    assert VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", []) == VIP_UNKNOWN
     assert port.entrant_calls == []
 
 
 def test_blank_vip_names_is_unknown(store):
     port = FakeResultsPort()
-    assert VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["", "   "]) == VIP_UNKNOWN
+    assert VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["", "   "]) == VIP_UNKNOWN
     assert port.entrant_calls == []
 
 
 def test_vip_on_first_page_is_present_and_cached(store):
     port = FakeResultsPort({1: _page("someoneelse", "VipGuy")})
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_PRESENT
     assert store.get_presence(1)[0] == VIP_PRESENT
 
 
 def test_vip_found_on_later_page(store):
     port = FakeResultsPort({1: _page("nope"), 2: _page("vipguy")})
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_PRESENT
     assert port.entrant_calls == [1, 2]
 
 
 def test_empty_page_is_absent_and_cached(store):
     port = FakeResultsPort({1: ""})
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_ABSENT
     assert store.get_presence(1)[0] == VIP_ABSENT
 
@@ -110,50 +114,50 @@ def test_empty_page_is_absent_and_cached(store):
 def test_ambiguous_payload_is_unknown_and_not_cached(store):
     # Mentions data-un but nothing parses — an unreliable read.
     port = FakeResultsPort({1: "<div data-un=></div>"})
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_UNKNOWN
     assert store.get_presence(1) is None
 
 
 def test_page_cap_is_unknown_capped(store):
     port = FakeResultsPort(default=_page("rando"))
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_UNKNOWN_CAPPED
     assert port.entrant_calls == list(range(1, VIP_ENTRANT_PAGE_LIMIT + 1))
 
 
 def test_read_failure_is_unknown(store):
     port = FakeResultsPort(raises=True)
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_UNKNOWN
 
 
 def test_cached_present_short_circuits(store):
     _seed_presence(store, 1, VIP_PRESENT, "2026-01-01T00:00:00")
     port = FakeResultsPort(raises=True)  # would blow up if consulted
-    verdict = VipPresence(port, store).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_PRESENT
     assert port.entrant_calls == []
 
 
 def test_cached_absent_served_within_refresh_window(store):
     # Contest starts in the future; absent was checked just now → do not re-check.
-    now = datetime.datetime.now().isoformat()
-    future = (datetime.datetime.now() + datetime.timedelta(hours=2)).isoformat()
+    now = _LOCAL_NOW.isoformat()
+    future = (_LOCAL_NOW + datetime.timedelta(hours=2)).isoformat()
     _seed_presence(store, 1, VIP_ABSENT, now)
     port = FakeResultsPort(raises=True)
-    verdict = VipPresence(port, store).verdict(1, future, ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, future, ["VipGuy"])
     assert verdict == VIP_ABSENT
     assert port.entrant_calls == []
 
 
 def test_cached_absent_refreshes_when_stale(store):
     # Absent checked long ago and contest still upcoming → re-check the port.
-    stale = (datetime.datetime.now() - datetime.timedelta(minutes=30)).isoformat()
-    future = (datetime.datetime.now() + datetime.timedelta(hours=2)).isoformat()
+    stale = (_LOCAL_NOW - datetime.timedelta(minutes=30)).isoformat()
+    future = (_LOCAL_NOW + datetime.timedelta(hours=2)).isoformat()
     _seed_presence(store, 1, VIP_ABSENT, stale)
     port = FakeResultsPort({1: _page("vipguy")})
-    verdict = VipPresence(port, store).verdict(1, future, ["VipGuy"])
+    verdict = VipPresence(port, store, now=_NOW).verdict(1, future, ["VipGuy"])
     assert verdict == VIP_PRESENT
     assert port.entrant_calls == [1]
 
@@ -187,17 +191,15 @@ def test_entrant_payload_ambiguity():
 
 
 def test_should_refresh_absent_normalizes_timezone_before_subtraction():
-    now_local = datetime.datetime.now().astimezone().replace(microsecond=0)
-    checked_at = (now_local - datetime.timedelta(minutes=11)).replace(tzinfo=None).isoformat(sep=" ")
-    start_date = (now_local + datetime.timedelta(minutes=30)).astimezone(datetime.UTC).isoformat()
-    assert _should_refresh_absent(checked_at, start_date) is True
+    checked_at = (_LOCAL_NOW - datetime.timedelta(minutes=11)).isoformat(sep=" ")
+    start_date = (_NOW + datetime.timedelta(minutes=30)).isoformat()
+    assert _should_refresh_absent(checked_at, start_date, _NOW) is True
 
 
 def test_should_refresh_absent_is_sticky_after_start():
-    now_local = datetime.datetime.now().replace(microsecond=0)
-    checked_at = (now_local - datetime.timedelta(minutes=30)).isoformat(sep=" ")
-    start_date = (now_local - datetime.timedelta(minutes=1)).isoformat(sep=" ")
-    assert _should_refresh_absent(checked_at, start_date) is False
+    checked_at = (_LOCAL_NOW - datetime.timedelta(minutes=30)).isoformat(sep=" ")
+    start_date = (_LOCAL_NOW - datetime.timedelta(minutes=1)).isoformat(sep=" ")
+    assert _should_refresh_absent(checked_at, start_date, _NOW) is False
 
 
 class FakeStandingsPort:
@@ -224,7 +226,7 @@ def _polled(*names: str) -> FakeStandingsPort:
 def test_standings_with_matching_vip_is_present_without_entrant_scan(store):
     port = FakeResultsPort()
     standings = _polled("VipGuy")
-    verdict = VipPresence(port, store, standings).verdict(1, "2026-01-01T00:00:00", ["vipguy"])
+    verdict = VipPresence(port, store, standings, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["vipguy"])
     assert verdict == VIP_PRESENT
     assert port.entrant_calls == []
     assert store.get_presence(1)[0] == VIP_PRESENT
@@ -233,7 +235,7 @@ def test_standings_with_matching_vip_is_present_without_entrant_scan(store):
 
 def test_standings_polled_without_matching_vip_is_absent_and_not_cached(store):
     port = FakeResultsPort()
-    verdict = VipPresence(port, store, _polled("OtherGuy")).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, _polled("OtherGuy"), now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_ABSENT
     assert port.entrant_calls == []
     assert store.get_presence(1) is None
@@ -242,7 +244,7 @@ def test_standings_polled_without_matching_vip_is_absent_and_not_cached(store):
 def test_ranked_standings_snapshot_with_no_vip_rows_is_absent_and_not_cached(store):
     port = FakeResultsPort()
     standings = FakeStandingsPort(StandingsCashSnapshot((10, 100.0), []))
-    verdict = VipPresence(port, store, standings).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, standings, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_ABSENT
     assert port.entrant_calls == []
     assert store.get_presence(1) is None
@@ -253,45 +255,50 @@ def test_standings_without_cash_line_falls_through_to_entrant_scan(store):
     # Until a cash line exists SportProcessor clears VIP rows, so empty is not "absent".
     port = FakeResultsPort({1: _page("vipguy")})
     snapshot = StandingsCashSnapshot((None, None), [])
-    verdict = VipPresence(port, store, FakeStandingsPort(snapshot)).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, FakeStandingsPort(snapshot), now=_NOW).verdict(
+        1, "2026-01-01T00:00:00", ["VipGuy"]
+    )
     assert verdict == VIP_PRESENT
     assert port.entrant_calls == [1]
 
 
 def test_missing_standings_snapshot_falls_through_to_entrant_scan(store):
     port = FakeResultsPort({1: ""})
-    verdict = VipPresence(port, store, FakeStandingsPort(None)).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, FakeStandingsPort(None), now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_ABSENT
     assert port.entrant_calls == [1]
 
 
 def test_cached_present_is_served_before_standings(store):
-    store.upsert_presence(1, VIP_PRESENT)
+    store.upsert_presence(1, VIP_PRESENT, _NOW)
     standings = FakeStandingsPort(None)
-    assert VipPresence(FakeResultsPort(), store, standings).verdict(1, "2026-01-01T00:00:00", ["VipGuy"]) == VIP_PRESENT
+    assert (
+        VipPresence(FakeResultsPort(), store, standings, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"])
+        == VIP_PRESENT
+    )
 
 
 def test_standings_checked_even_when_cached_absent_is_stale(store):
     _seed_presence(store, 1, VIP_ABSENT, "2000-01-01T00:00:00")
     port = FakeResultsPort()
-    verdict = VipPresence(port, store, _polled("VipGuy")).verdict(1, "2999-01-01T00:00:00", ["VipGuy"])
+    verdict = VipPresence(port, store, _polled("VipGuy"), now=_NOW).verdict(1, "2999-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_PRESENT
     assert port.entrant_calls == []
 
 
 def test_present_vips_returns_matched_names(store):
-    presence = VipPresence(FakeResultsPort(), store, _polled("VipGuy", "Other", "Third"))
+    presence = VipPresence(FakeResultsPort(), store, _polled("VipGuy", "Other", "Third"), now=_NOW)
     assert presence.present_vips(1, ["vipguy", "THIRD", "missing"]) == ["vipguy", "THIRD"]
 
 
 def test_present_vips_empty_when_unpolled(store):
-    presence = VipPresence(FakeResultsPort(), store, FakeStandingsPort(None))
+    presence = VipPresence(FakeResultsPort(), store, FakeStandingsPort(None), now=_NOW)
     assert presence.present_vips(1, ["VipGuy"]) == []
 
 
 def test_present_vips_requires_a_ranked_snapshot(store):
     snapshot = StandingsCashSnapshot((None, None), [VipCashStatus("VipGuy", 1, 100.0)])
-    presence = VipPresence(FakeResultsPort(), store, FakeStandingsPort(snapshot))
+    presence = VipPresence(FakeResultsPort(), store, FakeStandingsPort(snapshot), now=_NOW)
     assert presence.present_vips(1, ["VipGuy"]) == []
 
 
@@ -343,7 +350,7 @@ def test_real_contest_database_and_presence_use_case_insensitive_standings_vips(
             parsed.min_cash_pts,
             [VipCashStatus(user.name, user.rank, user.pts) for user in parsed.vip_list],
         )
-        presence = VipPresence(results, store, db)
+        presence = VipPresence(results, store, db, now=_NOW)
         _assert_mixed_case_standings_match_presence(parsed, presence, results, store)
         _assert_cached_present_survives_later_standings_poll(db, presence, store)
     finally:
@@ -355,7 +362,7 @@ def test_real_contest_database_absence_is_uncached_and_unranked_matching_vip_sca
     db.ensure_schema()
     insert_contest(db, dk_id=1)
     results = FakeResultsPort({1: ""})
-    presence = VipPresence(results, store, db)
+    presence = VipPresence(results, store, db, now=_NOW)
     try:
         db.persist_standings_cash_snapshot(1, 10, 100.0, [VipCashStatus("OtherGuy", 20, 80.0)])
         assert presence.verdict(1, "2026-01-01T00:00:00", ["VipGuy"]) == VIP_ABSENT

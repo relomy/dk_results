@@ -15,7 +15,9 @@ from dk_results.completion_processor import messages
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT, VIP_UNKNOWN_CAPPED
 
 if TYPE_CHECKING:
-    from dk_results.completion_processor.ports import CompletionProcessorConfig, Now, PresenceOracle
+    import datetime
+
+    from dk_results.completion_processor.ports import CompletionProcessorConfig, PresenceOracle
     from dk_results.persistence.notification_store import NotificationStore
     from dk_results.sport_processor import BonusSenderPort
 
@@ -37,7 +39,7 @@ class MilestoneAnnouncer:
         sender: BonusSenderPort | None,
         presence: PresenceOracle | None,
         config: CompletionProcessorConfig,
-        now: Now,
+        now: datetime.datetime,
     ) -> None:
         self._sender = sender
         self._presence = presence
@@ -105,7 +107,7 @@ class MilestoneAnnouncer:
         message = self.format_milestone(prefix, sport_name, contest_name, start_date, dk_id)
         logger.info("sending %s notification for %s dk_id=%s%s", log_label, sport_name, dk_id, log_suffix)
         self._sender.send_message(message)
-        store.record_notification(dk_id, kind)
+        store.record_notification(dk_id, kind, self._now)
         logger.info("%s notification stored for %s dk_id=%s%s", log_label, sport_name, dk_id, log_suffix)
 
     def announce_soft_finish(
@@ -136,7 +138,7 @@ class MilestoneAnnouncer:
             is_update=store.has_any_soft_finish_notification(dk_id),
         )
         self._sender.send_message(message)
-        store.record_notification(dk_id, event_key)
+        store.record_notification(dk_id, event_key, self._now)
 
     def format_milestone(self, prefix: str, sport_name: str, contest_name: str, start_date: str, dk_id: int) -> str:
         return messages.format_milestone(

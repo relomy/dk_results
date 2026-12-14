@@ -14,11 +14,12 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from dk_results import clock
 from dk_results.completion_processor.messages import _parse_start_date
 
 if TYPE_CHECKING:
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
-    from dk_results.completion_processor.ports import CompletionProcessorConfig, Now
+    from dk_results.completion_processor.ports import CompletionProcessorConfig
     from dk_results.domain.sport import Sport
     from dk_results.persistence.contestdatabase import ContestDatabase
     from dk_results.persistence.notification_store import NotificationStore
@@ -48,7 +49,7 @@ class WarningScheduler:
         contest_db: ContestDatabase,
         config: CompletionProcessorConfig,
         announcer: MilestoneAnnouncer,
-        now: Now,
+        now: datetime.datetime,
     ) -> None:
         self._db = contest_db
         self._config = config
@@ -62,8 +63,9 @@ class WarningScheduler:
                 sport_cls.name,
                 sport_cls.sheet_min_entry_fee,
                 sport_cls.keyword,
+                now=self._now,
             )
-            upcoming_any = self._db.get_next_upcoming_contest_any(sport_cls.name)
+            upcoming_any = self._db.get_next_upcoming_contest_any(sport_cls.name, now=self._now)
             row = upcoming_match or upcoming_any
             if not row:
                 continue
@@ -71,7 +73,7 @@ class WarningScheduler:
             start_dt = _parse_start_date(start_date)
             if not start_dt:
                 continue
-            now = self._now(start_dt.tzinfo)
+            now = clock.wall(self._now, start_dt.tzinfo)
             # This script runs every 10 minutes via cron, so warnings use windows
             # rather than requiring an exact timestamp match.
             contest = _UpcomingContest(

@@ -37,7 +37,7 @@ def test_build_snapshot_v3_envelope_raises_on_validation_errors() -> None:
     bundle = live_bundle(sport="nfl")
 
     with pytest.raises(ValueError, match="Snapshot v3 validation failed: ") as excinfo:
-        build_snapshot_v3_envelope({"NBA": 900}, collector=lambda **_: bundle)
+        build_snapshot_v3_envelope({"NBA": 900}, generated_at="2026-10-04T12:00:00Z", collector=lambda **_: bundle)
 
     assert str(excinfo.value) == (
         "Snapshot v3 validation failed: sports.nba.contests[0].sport must match sport key,"

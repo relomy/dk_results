@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from requests.cookies import RequestsCookieJar
 
+from dk_results import clock
 from dk_results.paths import repo_file
 
 logger = logging.getLogger(__name__)
@@ -180,7 +181,7 @@ def _resolve_pickle_path(filename: str) -> Path:
 
 
 def _eastern_now() -> datetime.datetime:
-    return datetime.datetime.now(EASTERN)
+    return clock.now(EASTERN)
 
 
 def format_eastern(timestamp: float) -> str:
@@ -216,6 +217,7 @@ class CookieStore:
     """
 
     filename: str = PICKLE_FILE
+    # A callable, not a value: a store lives across many loads, each checking the pickle's age against the time then.
     now: Callable[[], datetime.datetime] = _eastern_now
     export: Callable[[], list[dict[str, Any]]] = get_browser_cookies
     dump: Callable[[Any, IO[bytes]], None] = pickle.dump

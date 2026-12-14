@@ -1,6 +1,6 @@
 """Milestone message text: ADR-0010's shared builder bound to this run's config.
 
-Pure functions of the config, the milestone facts and a `Now` clock (for the
+Pure functions of the config, the milestone facts and a ``now`` datetime (for the
 "time left" text).
 """
 
@@ -9,11 +9,11 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING, Any
 
-from dk_results import discord_announcements
+from dk_results import clock, discord_announcements
 from dk_results.domain.sport import get_sheet_name
 
 if TYPE_CHECKING:
-    from dk_results.completion_processor.ports import CompletionProcessorConfig, Now
+    from dk_results.completion_processor.ports import CompletionProcessorConfig
 
 
 def _parse_start_date(start_date: Any) -> datetime.datetime | None:
@@ -27,12 +27,12 @@ def _parse_start_date(start_date: Any) -> datetime.datetime | None:
         return None
 
 
-def relative_time(start_date: str, now: Now) -> str | None:
+def relative_time(start_date: str, now: datetime.datetime) -> str | None:
     """Time left until ``start_date`` ("13m"), or ``None`` once it has passed."""
     start_dt = _parse_start_date(start_date)
     if not start_dt:
         return None
-    delta = start_dt - now(start_dt.tzinfo)
+    delta = start_dt - clock.wall(now, start_dt.tzinfo)
     if delta.total_seconds() <= 0:
         return None
     return discord_announcements.relative_time_from_seconds(int(delta.total_seconds()))
@@ -48,7 +48,7 @@ def sheet_link(config: CompletionProcessorConfig, sport_name: str) -> str | None
 
 def format_milestone(
     config: CompletionProcessorConfig,
-    now: Now,
+    now: datetime.datetime,
     *,
     prefix: str,
     sport_name: str,
@@ -72,7 +72,7 @@ def format_milestone(
 
 def format_soft_finish(
     config: CompletionProcessorConfig,
-    now: Now,
+    now: datetime.datetime,
     *,
     sport_name: str,
     contest_name: str,

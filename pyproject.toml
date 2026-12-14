@@ -80,7 +80,15 @@ extend-select = [
 # Style preferences.
 ignore = ["SIM105", "SIM108"]
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Production: an entry point reads dk_results.clock.now once and passes `now` down as a value (see clock.py). Tests: pass `now=`, or run under `with fixed_clock(<aware datetime>):` from tests.clock_lock. (time.monotonic is fine for durations.)"
+"datetime.datetime.utcnow".msg = "Production: an entry point reads dk_results.clock.now once and passes `now` down as a value (see clock.py). Tests: pass `now=`, or run under `with fixed_clock(<aware datetime>):` from tests.clock_lock. (time.monotonic is fine for durations.)"
+"datetime.date.today".msg = "Production: an entry point reads dk_results.clock.now once and passes `now` down as a value (see clock.py). Tests: pass `now=`, or run under `with fixed_clock(<aware datetime>):` from tests.clock_lock. (time.monotonic is fine for durations.)"
+"time.time".msg = "Production: an entry point reads dk_results.clock.now once and passes `now` down as a value (see clock.py). Tests: pass `now=`, or run under `with fixed_clock(<aware datetime>):` from tests.clock_lock. (time.monotonic is fine for durations.)"
+
 [tool.ruff.lint.per-file-ignores]
+# The clock seam is the only module that reads the system clock.
+"src/dk_results/clock.py" = ["TID251"]
 # Deliberate fallback: a corrupt or unreadable pickle cache can raise nearly any exception type, and
 # the loader returns None so the caller re-extracts cookies.
 "src/dk_results/draftkings/cookies.py" = ["BLE001"]

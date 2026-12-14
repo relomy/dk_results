@@ -1,5 +1,6 @@
 """dkcontests contest insert: SQL preview, confirmation and contests.db writes."""
 
+import datetime
 import sys
 from dataclasses import dataclass
 
@@ -7,7 +8,15 @@ import pytest
 
 from dk_results.cli import dkcontests
 from dk_results.domain.contest import Contest
+from tests.clock_lock import fixed_clock
 from tests.dkcontests_payloads import _contest_payload
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock():
+    """`main()` reads the clock for its default start date."""
+    with fixed_clock(datetime.datetime(2026, 11, 8, 2, 30, tzinfo=datetime.UTC)):
+        yield
 
 
 @dataclass

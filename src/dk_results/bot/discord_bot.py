@@ -8,6 +8,7 @@ import discord
 from dfs_common import state
 from discord.ext import commands
 
+from dk_results import clock
 from dk_results.config import RuntimeSettings, load_runtime_settings
 from dk_results.discord_announcements import NO_LINKS_PART as _NO_LINKS_PART
 from dk_results.discord_announcements import build_milestone_announcement as _shared_build_milestone_announcement
@@ -25,7 +26,7 @@ from dk_results.persistence.notification_store import NotificationStore
 logger = logging.getLogger(__name__)
 
 COMMAND_PREFIX = "!"
-START_TIME = time.time()
+START_TIME = time.monotonic()
 
 
 SportType = type[Sport]
@@ -98,11 +99,11 @@ def _vip_presence_for_contest(dk_id: int) -> str | None:
     return status if status in (VIP_PRESENT, VIP_ABSENT) else None
 
 
-def _fetch_live_contest(sport_cls: SportType) -> tuple | None:
+def _fetch_live_contest(sport_cls: SportType, now: datetime.datetime) -> tuple | None:
     """Fetch a live contest matching a sport's criteria from the database."""
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
-        return contest_db.get_live_contest(sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword)
+        return contest_db.get_live_contest(sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=now)
     finally:
         contest_db.close()
 
@@ -123,27 +124,25 @@ def _format_uptime(seconds: float) -> str:
     return " ".join(parts)
 
 
-def _format_time_until(start_date: str) -> str | None:
+def _format_time_until(start_date: str, now: datetime.datetime) -> str | None:
     """Return a short human string for time remaining until start_date."""
     try:
         start_dt = datetime.datetime.fromisoformat(start_date)
     except (TypeError, ValueError):
         return None
-    now: datetime.datetime = datetime.datetime.now(start_dt.tzinfo)
-    delta = start_dt - now
+    delta = start_dt - clock.wall(now, start_dt.tzinfo)
     if delta.total_seconds() <= 0:
         return None
     return f"⏳ {_shared_relative_time(int(delta.total_seconds()))}"
 
 
-def _format_time_since(start_date: str) -> str | None:
+def _format_time_since(start_date: str, now: datetime.datetime) -> str | None:
     """Return a short human string for time elapsed since start_date, or None if not yet started."""
     try:
         start_dt = datetime.datetime.fromisoformat(start_date)
     except (TypeError, ValueError):
         return None
-    now: datetime.datetime = datetime.datetime.now(start_dt.tzinfo)
-    delta = now - start_dt
+    delta = clock.wall(now, start_dt.tzinfo) - start_dt
     if delta.total_seconds() <= 0:
         return None
     return f"started {_shared_relative_time(int(delta.total_seconds()))} ago"
@@ -213,7 +212,7 @@ async def contests(settings: RuntimeSettings, ctx: commands.Context, sport: str 
         await ctx.send("Invalid sport configuration.")
         return
 
-    contest = _fetch_live_contest(sport_choice)
+    contest = _fetch_live_contest(sport_choice, clock.now(datetime.UTC))
     if not contest:
         await ctx.send(f"No live contest found for {sport_choice.name}.")
         return
@@ -262,10 +261,10 @@ def _format_vip_cash_bullets(
 
 
 def _fetch_live_contests_with_cash_status(
-    contest_db: ContestDatabase, allowed_sports: list[str]
+    contest_db: ContestDatabase, allowed_sports: list[str], now: datetime.datetime
 ) -> tuple[list[tuple], dict[int, StandingsCashSnapshot]]:
     """Fetch live contest rows plus each one's cash line and VIP rows as one snapshot."""
-    rows = contest_db.get_live_contests(sports=allowed_sports)
+    rows = contest_db.get_live_contests(sports=allowed_sports, now=now)
     snapshots = {}
     for dk_id, *_rest in rows:
         snapshot = contest_db.get_standings_cash_snapshot(dk_id)
@@ -281,6 +280,7 @@ def _format_live_contest_block(
     sport: str,
     snapshot: StandingsCashSnapshot,
     positions_paid: int | None,
+    now: datetime.datetime,
 ) -> str:
     """Format one contest's `!live` block.
 
@@ -297,7 +297,7 @@ def _format_live_contest_block(
     sheet_link = _sheet_link(settings, get_sheet_name(sport))
     dk_part, links_part = _shared_dk_and_links_parts(dk_id, sport, sheet_link, settings.dashboard_base_url)
     header = f"Live: {_shared_sport_emoji(sport)} {sport} — {name}"
-    elapsed = _format_time_since(str(start_date))
+    elapsed = _format_time_since(str(start_date), now)
     time_line = f"🕒 {start_date} ({elapsed})" if elapsed else f"🕒 {start_date}"
     lines = [header, f"• {time_line}", f"• {dk_part}"]
     if links_part == _NO_LINKS_PART:
@@ -316,9 +316,10 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
     choices = _sport_choices()
     allowed_sports: list[str] = [sport_cls.name for sport_cls in choices.values()]
 
+    now = clock.now(datetime.UTC)
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
-        rows, snapshots = _fetch_live_contests_with_cash_status(contest_db, allowed_sports)
+        rows, snapshots = _fetch_live_contests_with_cash_status(contest_db, allowed_sports, now)
     finally:
         contest_db.close()
 
@@ -335,6 +336,7 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
             sport,
             snapshots[dk_id],
             positions_paid,
+            now,
         )
         for dk_id, name, _, positions_paid, start_date, sport in rows
     ]
@@ -344,20 +346,21 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
 async def upcoming(ctx: commands.Context) -> None:
     """Show the next upcoming contest per sport."""
     choices = _sport_choices()
+    now = clock.now(datetime.UTC)
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
         lines = []
         for sport_cls in choices.values():
-            upcoming_any = contest_db.get_next_upcoming_contest_any(sport_cls.name)
+            upcoming_any = contest_db.get_next_upcoming_contest_any(sport_cls.name, now=now)
             if not upcoming_any:
                 continue
 
             upcoming_match = contest_db.get_next_upcoming_contest(
-                sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword
+                sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=now
             )
             dk_id, name, _, _, start_date = upcoming_match or upcoming_any
             suffix = "" if upcoming_match else " (failed criteria)"
-            relative = _format_time_until(str(start_date))
+            relative = _format_time_until(str(start_date), now)
             relative_part = f" ({relative})" if relative else ""
             lines.append(
                 f"{sport_cls.name}: name={name}, "
@@ -375,7 +378,7 @@ async def upcoming(ctx: commands.Context) -> None:
 
 async def health(ctx: commands.Context) -> None:
     """Report bot uptime and host uptime if available."""
-    uptime = _format_uptime(time.time() - START_TIME)
+    uptime = _format_uptime(time.monotonic() - START_TIME)
     sys_uptime_sec = _system_uptime_seconds()
     sys_uptime = _format_uptime(sys_uptime_sec) if sys_uptime_sec is not None else "n/a"
     await ctx.send(f"alive. bot uptime: {uptime}. host uptime: {sys_uptime}")
