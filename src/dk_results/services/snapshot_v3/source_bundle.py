@@ -7,6 +7,7 @@ Nothing here reads a source, apart from the Live golf one it is handed.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, NamedTuple
@@ -32,6 +33,8 @@ from dk_results.services.snapshot_v3.vip_normalize import (
     normalize_vip_lineup_rows,
 )
 from dk_results.vip_lineups import VipLineup, scorecard_facts_by_draftable_id
+
+logger = logging.getLogger(__name__)
 
 
 def _build_vip_points_by_entry(vip_lineups: list[VipLineup], vip_list: list[Any]) -> dict[str, float | None]:
@@ -141,6 +144,15 @@ def assemble_source_bundle(
     sport = sport_cls.name.lower()
     contest = resolved.contest
     state = normalize_contest_state(contest.contest_state, contest.contest_completed)
+    if state is None:
+        # Selection only picks started, not-completed contests, so an unmapped or blank state is live.
+        logger.warning(
+            "Unmapped contest state %r for %s contest %s; treating as live",
+            contest.contest_state,
+            sport,
+            contest.dk_id,
+        )
+        state = "live"
     completed_at = completed_at_for(contest, state)
     metrics = _build_source_metrics(
         results,

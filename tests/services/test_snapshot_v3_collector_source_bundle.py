@@ -127,7 +127,7 @@ def test_collect_snapshot_returns_the_expected_source_bundle(make_sources, make_
         draftkings_sport="NBA",
         contest_id="123",
         name="Contest",
-        state=None,
+        state="live",
         start_time="2026-10-04T04:00:00Z",  # a date with no offset is midnight in New York
         entry_fee_cents=500,
         prize_pool_cents=None,
