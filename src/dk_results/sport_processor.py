@@ -46,11 +46,8 @@ class BonusSenderPort(Protocol):
 
 @dataclass(frozen=True)
 class SportProcessorConfig:
-    """Writer limits. ``fetch_contest`` owns the files; the paths stay for the replay test, which passes them."""
+    """Writer limits. ``fetch_contest`` owns the salary, standings and cookie files."""
 
-    salary_dir: str = ""
-    contest_dir: str = ""
-    cookies_file: str = ""
     salary_limit: int = 40_000
     write_optimal_lineup: bool = True
 
@@ -91,7 +88,6 @@ class SportProcessor:
         config: SportProcessorConfig,
         now: datetime.datetime,
         vips: list[str],
-        dk: object = None,  # unused; the replay test passes it
     ) -> None:
         self._db = contest_db
         self._sheet_factory = sheet_factory
