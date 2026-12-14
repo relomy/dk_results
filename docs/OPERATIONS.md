@@ -77,6 +77,21 @@ input of the replay test; how to record on the Pi without overlapping the cron
 run, and how to commit the result, is in
 [TESTING.md](TESTING.md#recording-a-feed-run).
 
+### Completed-contest cache
+
+A completed-contest fill's DraftKings responses are saved once in
+`<DFS_STATE_DIR>/completed_contests/<dk_id>.json` and served on later runs until
+the completion window closes (ADR-0015). Each run logs one line per fill:
+
+```text
+completed_cache dk_id=<id> served=<n> fetched=<n> saved=<True|False>
+```
+
+`served` calls came from the cache and `fetched` calls went to DraftKings. The
+first run shows `served=0` and `saved=True`; later runs show `fetched=0` and
+`saved=False`. The `salary_download` line from `contest_fetch` is logged either
+way, so it does not mean DraftKings was called.
+
 ## Where logs go
 
 Every entry point logs through `dk_results.logging.configure_logging`, which

@@ -155,6 +155,29 @@ def _cache_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
+def _cache_info(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The INFO lines the cache logged."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "dk_results.feed.completed_cache" and record.levelno == logging.INFO
+    ]
+
+
+def test_each_run_logs_what_the_cache_served_and_what_it_fetched(
+    feed: Any, state_dir: Path, recorded_run_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO):
+        feed(["NBA"])
+        first = _cache_info(caplog)
+        caplog.clear()
+        feed(["NBA"])
+        second = _cache_info(caplog)
+
+    assert first == [f"completed_cache dk_id={NBA_ID} served=0 fetched=6 saved=True"]
+    assert second == [f"completed_cache dk_id={NBA_ID} served=6 fetched=0 saved=False"]
+
+
 def _saved_calls(entry: Path) -> dict[str, Any]:
     return json.loads(entry.read_text())["calls"]
 

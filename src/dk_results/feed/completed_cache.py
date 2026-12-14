@@ -129,14 +129,28 @@ class CachedDraftKings:
         self._contest = contest
         self._calls = dict(saved)
         self._fresh = False
+        self._served = 0
+        self._fetched = 0
         self._lock = threading.Lock()
 
     def commit(self) -> None:
-        """Save the responses, when this run fetched any that were not saved."""
+        """Save the responses, when this run fetched any that were not saved, and log what was served."""
         with self._lock:
+            logger.info(
+                "completed_cache dk_id=%s served=%d fetched=%d saved=%s",
+                self._contest.dk_id,
+                self._served,
+                self._fetched,
+                self._fresh,
+            )
             if self._fresh:
                 self._cache.save(self._contest, dict(self._calls))
                 self._fresh = False
+
+    def _count(self, *, served: int = 0, fetched: int = 0) -> None:
+        with self._lock:
+            self._served += served
+            self._fetched += fetched
 
     def _remember(self, key: str, stored: dict[str, Any]) -> None:
         with self._lock:
@@ -159,7 +173,7 @@ class CachedDraftKings:
         stored = self._calls.get(key)
         if stored is not None:
             try:
-                return read(stored)
+                served = read(stored)
             except Exception:
                 logger.warning(
                     "completed_cache saved call unreadable, fetching afresh: dk_id=%s %s",
@@ -167,6 +181,10 @@ class CachedDraftKings:
                     key,
                     exc_info=True,
                 )
+            else:
+                self._count(served=1)
+                return served
+        self._count(fetched=1)
         fetched = fetch()
         if (encoded := write(fetched)) is not None:
             self._remember(key, encoded)
