@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import pickle
 from collections import Counter
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
@@ -14,6 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import requests
 
+from dk_results import contest_fetch
 from dk_results.domain.contest import Contest
 from dk_results.feed.dk_recording import RecordedCall
 from dk_results.feed.live_selection import build_live_snapshot
@@ -108,6 +110,25 @@ class CountingDraftKings(ReplayDraftKings):
         if contest_id in self.no_standings:
             return None
         return super().download_contest_rows(contest_id, **kwargs)
+
+
+_PARSED: dict[Any, Any] = {}
+
+
+@pytest.fixture(autouse=True)
+def parse_each_recorded_standings_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Parse each distinct input once per session; every caller gets its own unpickled copy."""
+    parse = contest_fetch.parse_contest_standings
+
+    def cached(sport: Any, salary_rows: Any, standings_rows: Any, positions_paid: Any = None, vips: Any = None) -> Any:
+        salary, standings = list(salary_rows), list(standings_rows)
+        key = (sport, tuple(map(tuple, salary)), tuple(map(tuple, standings)), positions_paid, tuple(vips or ()))
+        if key not in _PARSED:
+            parsed = parse(sport, salary, standings, positions_paid=positions_paid, vips=vips)
+            _PARSED[key] = pickle.dumps(parsed, pickle.HIGHEST_PROTOCOL)
+        return pickle.loads(_PARSED[key])
+
+    monkeypatch.setattr(contest_fetch, "parse_contest_standings", cached)
 
 
 @pytest.fixture(autouse=True)

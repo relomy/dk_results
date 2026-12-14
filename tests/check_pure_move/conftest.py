@@ -21,9 +21,17 @@ import pytest
 from tests.check_pure_move.trees import PARITY_TESTS, SCRIPT, TESTS, Repo, Tree
 
 
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The base repo, built once; each test works on its own copy."""
+    root = tmp_path_factory.mktemp("repo_template")
+    Repo(root)
+    return root
+
+
 @pytest.fixture
-def repo(tmp_path: Path) -> Repo:
-    return Repo(tmp_path)
+def repo(tmp_path: Path, repo_template: Path) -> Repo:
+    return Repo(tmp_path, template=repo_template)
 
 
 @pytest.fixture

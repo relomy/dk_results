@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -76,7 +77,12 @@ class Tree:
 class Repo(Tree):
     """A git repo whose `main` branch is the base; edit the working tree, then check it."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, template: Path | None = None) -> None:
+        """Build the repo at `root`, or copy a repo already built at `template` (its working tree and history)."""
+        if template is not None:
+            shutil.copytree(template, root, dirs_exist_ok=True)
+            self.root = root
+            return
         super().__init__(root)
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "Test")
