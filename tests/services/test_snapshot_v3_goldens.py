@@ -201,6 +201,18 @@ def test_nba_showdown_golden_gives_a_captain_only_pool_row_unmultiplied_scorecar
     assert (wembanyama["stats_text"], wembanyama["rt_projection"]) == ("UTIL 54.5 fantasy points", 54.5)
 
 
+def test_nba_showdown_golden_does_not_warn_about_an_in_play_player_no_vip_holds() -> None:
+    envelope = json.loads(_golden_path("nba_showdown").read_text())
+    (payload,) = envelope["sports"].values()
+    players = {player["name"]: player for player in payload["players"]}
+
+    assert {player["game_status"] for player in players.values()} == {"In Progress"}
+    assert not {"stats_text", "rt_projection"} & players["Unheld Bench"].keys()
+    # De'Aaron Fox is held only as a Captain, so his row has stats and no projection, and is not warned about.
+    assert "stats_text" in players["De'Aaron Fox"]
+    assert envelope["presence_warnings"] == []
+
+
 def test_mlb_golden_has_no_non_cashing_tally_and_no_swing_players() -> None:
     contest = _committed_contest("mlb")
 

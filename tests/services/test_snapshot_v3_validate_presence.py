@@ -69,29 +69,74 @@ def test_locked_vip_slot_without_a_player_key_is_not_warned() -> None:
     assert collect_presence_warnings(payload) == []
 
 
-def test_in_progress_player_with_stats_and_projection_meets_the_stats_rule() -> None:
-    player = {"name": "A", "game_status": "In Progress", "stats_text": "1 HR", "rt_projection": 12.5}
-    assert collect_presence_warnings(_presence_envelope(players=[player])) == []
+def _held(player: dict, *slots: str) -> dict:
+    """An envelope in which one tracked VIP holds ``player``'s key in each of ``slots``."""
+    held = [{"slot": slot, "player_name": player["name"], "player_key": player["player_key"]} for slot in slots]
+    return _presence_envelope(players=[player], vip_lineups=[_vip(*held)])
 
 
-def test_in_progress_player_missing_stats_and_projection_gets_one_warning_per_field() -> None:
-    payload = _presence_envelope(players=[{"name": "A", "game_status": "In Progress"}])
-    assert collect_presence_warnings(payload) == [
+def _in_play(**fields) -> dict:
+    return {"name": "A", "player_key": "nba:a", "game_status": "In Progress", **fields}
+
+
+def test_vip_held_in_progress_player_with_stats_and_projection_meets_the_stats_rule() -> None:
+    payload = _held(_in_play(stats_text="1 HR", rt_projection=12.5), "PG")
+    assert collect_presence_warnings(payload) == []
+
+
+def test_vip_held_in_progress_player_missing_stats_and_projection_gets_one_warning_per_field() -> None:
+    assert collect_presence_warnings(_held(_in_play(), "PG")) == [
         _warning("sports.nba.players[0].stats_text", "in_progress_player_has_stats"),
         _warning("sports.nba.players[0].rt_projection", "in_progress_player_has_stats"),
     ]
 
 
-def test_in_progress_player_missing_only_the_projection_is_warned_for_the_projection() -> None:
-    player = {"name": "A", "game_status": "In Progress", "stats_text": "1 HR"}
-    assert collect_presence_warnings(_presence_envelope(players=[player])) == [
+def test_vip_held_in_progress_player_missing_only_the_projection_is_warned_for_the_projection() -> None:
+    assert collect_presence_warnings(_held(_in_play(stats_text="1 HR"), "PG")) == [
+        _warning("sports.nba.players[0].rt_projection", "in_progress_player_has_stats")
+    ]
+
+
+def test_in_progress_player_no_tracked_vip_holds_is_not_warned() -> None:
+    payload = _presence_envelope(players=[_in_play()], vip_lineups=[_vip({"slot": "PG", "player_key": "nba:b"})])
+    assert collect_presence_warnings(payload) == []
+
+
+def test_in_progress_player_in_a_contest_without_vip_lineups_is_not_warned() -> None:
+    assert collect_presence_warnings(_presence_envelope(players=[_in_play()])) == []
+
+
+def test_locked_vip_slot_does_not_make_a_player_held() -> None:
+    slot = {"slot": "PG", "player_name": "LOCKED", "is_locked": True, "player_key": "nba:a"}
+    payload = _presence_envelope(players=[_in_play()], vip_lineups=[_vip(slot)])
+    assert collect_presence_warnings(payload) == []
+
+
+def test_player_held_in_another_contest_of_the_sport_is_warned() -> None:
+    payload = _held(_in_play(), "PG")
+    payload["sports"]["nba"]["contests"].append({"vip_lineups": []})
+    assert len(collect_presence_warnings(payload)) == 2
+
+
+def test_vip_held_captain_only_player_is_expected_to_have_stats_but_not_a_projection() -> None:
+    with_stats = _held(_in_play(stats_text="30 pts"), "CPT")
+    without_stats = _held(_in_play(), "CPT")
+
+    assert collect_presence_warnings(with_stats) == []
+    assert collect_presence_warnings(without_stats) == [
+        _warning("sports.nba.players[0].stats_text", "in_progress_player_has_stats")
+    ]
+
+
+def test_player_held_as_captain_and_as_util_is_expected_to_have_a_projection() -> None:
+    assert collect_presence_warnings(_held(_in_play(stats_text="30 pts"), "CPT", "UTIL")) == [
         _warning("sports.nba.players[0].rt_projection", "in_progress_player_has_stats")
     ]
 
 
 @pytest.mark.parametrize("status", ["Final", "NYY@BOS 07:10PM ET", "Masters Tournament", None])
 def test_player_whose_game_is_not_in_progress_is_not_warned(status) -> None:
-    assert collect_presence_warnings(_presence_envelope(players=[{"name": "A", "game_status": status}])) == []
+    assert collect_presence_warnings(_held(_in_play(game_status=status), "PG")) == []
 
 
 def test_presence_rules_do_not_make_the_hand_written_validator_fail() -> None:

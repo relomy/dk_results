@@ -45,6 +45,7 @@ def test_build_snapshot_v3_envelope_raises_on_validation_errors() -> None:
     )
 
 
+_PLAYER_A = {"name": "Player A", "player_key": "nba:player-a", "game_status": "In Progress"}
 _PLAYER_C = {"name": "Player C", "player_key": "nba:player-c", "game_status": "In Progress"}
 
 
@@ -144,8 +145,9 @@ def _build_with(bundle: SourceBundle) -> dict:
 
 
 def test_a_broken_presence_rule_publishes_with_the_warning_recorded() -> None:
-    # Player C is in progress and carries neither stats text nor a projection.
-    envelope = _build_with(_bundle_with_vip_lineup())
+    # Player A is in progress and held by the VIP, but carries neither stats text nor a projection.
+    # Player C is in progress too, and no VIP holds it, so it is not warned.
+    envelope = _build_with(_bundle_with_vip_lineup(players=[_PLAYER_A, _PLAYER_C]))
 
     assert envelope["presence_warnings"] == [
         {"path": "sports.nba.players[0].stats_text", "rule": "in_progress_player_has_stats"},
@@ -154,7 +156,7 @@ def test_a_broken_presence_rule_publishes_with_the_warning_recorded() -> None:
 
 
 def test_presence_warnings_are_an_empty_list_when_no_rule_is_broken() -> None:
-    bundle = _bundle_with_vip_lineup(players=[{**_PLAYER_C, "stats_text": "12 pts", "rt_projection": 30.5}])
+    bundle = _bundle_with_vip_lineup(players=[{**_PLAYER_A, "stats_text": "12 pts", "rt_projection": 30.5}, _PLAYER_C])
 
     assert _build_with(bundle)["presence_warnings"] == []
 

@@ -14,6 +14,7 @@
           "currency":"USD",
           "entry_fee_cents":1000,
           "live_metrics":{
+            "avg_salary_per_player_remaining":8094.44,
             "cash_line":{
               "cutoff_type":"rank",
               "points_cutoff":220.0,
@@ -53,7 +54,7 @@
                   "display_name":"captain_wemby",
                   "entry_key":"s1",
                   "is_partial":false,
-                  "ownership_in_play_pct":0.0,
+                  "ownership_in_play_pct":268.0,
                   "total_ownership_pct":268.0,
                   "vip_entry_key":"s1"
                 },
@@ -61,7 +62,7 @@
                   "display_name":"captain_fox",
                   "entry_key":"s3",
                   "is_partial":false,
-                  "ownership_in_play_pct":0.0,
+                  "ownership_in_play_pct":255.0,
                   "total_ownership_pct":255.0,
                   "vip_entry_key":"s3"
                 }
@@ -344,7 +345,7 @@
       "players":[
         {
           "fantasy_points":12.5,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"Harrison Barnes",
           "ownership_pct":22.0,
           "player_key":"nbashowdown:harrison-barnes:sas:3000:f",
@@ -361,7 +362,7 @@
         },
         {
           "fantasy_points":47.25,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"Jayson Tatum",
           "ownership_pct":55.00000000000001,
           "player_key":"nbashowdown:jayson-tatum:bos:10400:f",
@@ -378,7 +379,7 @@
         },
         {
           "fantasy_points":18.0,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"Keldon Johnson",
           "ownership_pct":37.0,
           "player_key":"nbashowdown:keldon-johnson:sas:4000:f",
@@ -394,8 +395,22 @@
           "value":4.5
         },
         {
+          "fantasy_points":4.0,
+          "game_status":"In Progress",
+          "name":"Unheld Bench",
+          "ownership_pct":3.0,
+          "player_key":"nbashowdown:unheld-bench:bos:2000:f",
+          "position":"F",
+          "roster_positions":[
+            "UTIL"
+          ],
+          "salary":2000,
+          "team":"BOS",
+          "value":2.0
+        },
+        {
           "fantasy_points":54.5,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"Victor Wembanyama",
           "ownership_pct":62.0,
           "player_key":"nbashowdown:victor-wembanyama:sas:11000:f",
@@ -412,7 +427,7 @@
         },
         {
           "fantasy_points":38.0,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"De'Aaron Fox",
           "ownership_pct":31.0,
           "player_key":"nbashowdown:de-aaron-fox:sas:9200:g",
@@ -428,7 +443,7 @@
         },
         {
           "fantasy_points":29.75,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"Derrick White",
           "ownership_pct":48.0,
           "player_key":"nbashowdown:derrick-white:bos:6000:g",
@@ -445,7 +460,7 @@
         },
         {
           "fantasy_points":35.5,
-          "game_status":"Final",
+          "game_status":"In Progress",
           "name":"Jaylen Brown",
           "ownership_pct":44.0,
           "player_key":"nbashowdown:jaylen-brown:bos:8800:g",
