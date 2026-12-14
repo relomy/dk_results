@@ -46,8 +46,15 @@ class _BrokenSheet:
 
 
 @pytest.fixture
-def run_feed(tmp_path: Path, seed_contest_db: Callable, fake_sender: Any, recorded_run_dir: Path) -> Callable[..., Any]:
+def run_feed(
+    tmp_path: Path,
+    seed_contest_db: Callable,
+    fake_sender: Any,
+    recorded_run_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., Any]:
     """``run_feed(sheet_factory)``: ``build_live_snapshot`` over the recording, as (payload, dk, db)."""
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
 
     def run(sheet_factory: Callable[[str], Any]) -> tuple[dict[str, Any] | None, _CountingDraftKings, Any]:
         recording = read_recording(recorded_run_dir)
