@@ -1,0 +1,205 @@
+"""Keep a completed contest's DraftKings responses, so the feed downloads them once.
+
+A completed-contest fill (ADR-0015) republishes the same contest every run until the completion
+window closes, though DraftKings no longer changes its data. ``CompletedContestCache.wrap`` puts a
+per-contest DraftKings port in front of the real one: the first run's calls go through and are saved
+(one JSON file per ``dk_id`` under ``<DFS_STATE_DIR>/completed_contests/``); later runs serve them and
+call DraftKings only for what is missing. The snapshot is still built from the responses every run.
+
+Only a successful call is saved, and ``commit`` is called only after the sport's section was built, so a
+failed fetch leaves nothing behind and the next run tries again. The cache never fails a run: a missing
+or unreadable entry is a miss with a warning, and a failed write is logged.
+"""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import datetime
+import json
+import logging
+import os
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+import requests
+from dfs_common import state
+
+from dk_results.feed.dk_recording import match_key
+from dk_results.persistence.contestdatabase import COMPLETION_WINDOW, ContestRow, _format_utc
+from dk_results.services.snapshot_v3.ports import SnapshotDkPort
+
+logger = logging.getLogger(__name__)
+
+CACHE_DIRNAME = "completed_contests"
+
+
+class CompletedContestCache:
+    """The saved DraftKings responses of the contests a completed fill selected."""
+
+    def __init__(self, directory: Path) -> None:
+        self._dir = directory
+
+    @classmethod
+    def from_state_dir(cls) -> CompletedContestCache | None:
+        """The cache under ``DFS_STATE_DIR``; None (uncached runs) when no state dir is available."""
+        try:
+            return cls(state.require_state_dir() / CACHE_DIRNAME)
+        except (RuntimeError, OSError):
+            logger.warning("completed_cache disabled: no usable state dir", exc_info=True)
+            return None
+
+    def _path(self, dk_id: int) -> Path:
+        return self._dir / f"{dk_id}.json"
+
+    def purge(self, now: datetime.datetime) -> None:
+        """Delete the entries whose contest is past the completion window, and any unreadable one."""
+        try:
+            files = sorted(self._dir.glob("*.json")) if self._dir.is_dir() else []
+            cutoff = _format_utc(now - COMPLETION_WINDOW)
+            for path in files:
+                completed_at = _read_entry(path, warn=True)
+                if completed_at is None or str(completed_at.get("completed_at") or "") <= cutoff:
+                    path.unlink(missing_ok=True)
+                    logger.info("completed_cache purged %s", path.name)
+        except Exception:
+            logger.warning("completed_cache purge failed", exc_info=True)
+
+    def wrap(self, dk: SnapshotDkPort, contest: ContestRow) -> CachedDraftKings:
+        """``dk`` for ``contest`` alone, serving its saved responses."""
+        entry = _read_entry(self._path(int(contest.dk_id)), warn=True)
+        saved = entry["calls"] if entry is not None else {}
+        return CachedDraftKings(self, dk, contest, saved)
+
+    def save(self, contest: ContestRow, calls: dict[str, Any]) -> None:
+        """Write ``contest``'s entry atomically (temp file, then rename); a failure is logged, never raised."""
+        tmp_name: str | None = None
+        try:
+            self._dir.mkdir(parents=True, exist_ok=True)
+            entry = {"dk_id": int(contest.dk_id), "completed_at": contest.completed_at, "calls": calls}
+            with tempfile.NamedTemporaryFile("w", dir=self._dir, suffix=".tmp", delete=False, encoding="utf-8") as fp:
+                tmp_name = fp.name
+                json.dump(entry, fp)
+            os.replace(tmp_name, self._path(int(contest.dk_id)))
+        except Exception:
+            logger.warning("completed_cache save failed dk_id=%s", contest.dk_id, exc_info=True)
+            if tmp_name:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp_name)
+
+
+def _read_entry(path: Path, *, warn: bool) -> dict[str, Any] | None:
+    """The entry at ``path``; None when it is missing or unreadable (the latter logs a warning if ``warn``)."""
+    try:
+        entry = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        entry = None
+    if not isinstance(entry, dict) or not isinstance(entry.get("calls"), dict):
+        if warn:
+            logger.warning("completed_cache entry unreadable, fetching afresh: %s", path)
+        return None
+    return entry
+
+
+class CachedDraftKings:
+    """``SnapshotDkPort`` for one completed contest: saved responses first, DraftKings for the rest.
+
+    ``commit`` saves what this run fetched on top of what was already saved.
+    """
+
+    def __init__(
+        self, cache: CompletedContestCache, inner: SnapshotDkPort, contest: ContestRow, saved: dict[str, Any]
+    ) -> None:
+        self._cache = cache
+        self._inner = inner
+        self._contest = contest
+        self._calls = dict(saved)
+        self._fresh = False
+        self._lock = threading.Lock()
+
+    def commit(self) -> None:
+        """Save the responses, when this run fetched any that were not saved."""
+        with self._lock:
+            if self._fresh:
+                self._cache.save(self._contest, dict(self._calls))
+                self._fresh = False
+
+    def _remember(self, key: str, stored: dict[str, Any]) -> None:
+        with self._lock:
+            self._calls[key] = stored
+            self._fresh = True
+
+    def _json_call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any], fetch: Any) -> Any:
+        key = match_key(method, args, kwargs)
+        stored = self._calls.get(key)
+        if stored is not None:
+            return stored["value"]
+        value = fetch()
+        self._remember(key, {"value": value})
+        return value
+
+    def get_contest_detail(self, dk_id: int, /) -> dict[str, Any]:
+        return self._inner.get_contest_detail(dk_id)
+
+    def get_draftables(self, draft_group: int, /) -> dict[str, Any]:
+        return self._json_call("get_draftables", (draft_group,), {}, lambda: self._inner.get_draftables(draft_group))
+
+    def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]:
+        return self._json_call(
+            "get_leaderboard",
+            (contest_id,),
+            {"timeout": timeout},
+            lambda: self._inner.get_leaderboard(contest_id, timeout=timeout),
+        )
+
+    def get_entry(
+        self,
+        draft_group: int,
+        entry_key: str,
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        def fetch() -> dict[str, Any]:
+            if session is not None:
+                self._inner.clone_auth_to(session)
+            return self._inner.get_entry(draft_group, entry_key, timeout=timeout, session=session)
+
+        return self._json_call("get_entry", (draft_group, entry_key), {"timeout": timeout, "session": session}, fetch)
+
+    def clone_auth_to(self, target_session: requests.Session) -> None:
+        """Deferred to ``get_entry``'s first real call, so a fully saved run authenticates nothing."""
+
+    def download_salary_csv(self, sport: str, draft_group: int, filename: str, /) -> None:
+        key = match_key("download_salary_csv", (sport, draft_group, filename), {})
+        stored = self._calls.get(key)
+        if stored is not None:
+            Path(filename).write_bytes(base64.b64decode(stored["salary_b64"]))
+            return
+        self._inner.download_salary_csv(sport, draft_group, filename)
+        encoded = base64.b64encode(Path(filename).read_bytes()).decode("ascii")
+        self._remember(key, {"salary_b64": encoded})
+
+    def download_contest_rows(
+        self,
+        contest_id: int,
+        /,
+        *,
+        timeout: int = 30,
+        cookies_dump_file: str | None = None,
+        contest_dir: str | None = None,
+    ) -> list[list[str]] | None:
+        key = match_key("download_contest_rows", (contest_id,), {})
+        stored = self._calls.get(key)
+        if stored is not None:
+            return stored["rows"]
+        rows = self._inner.download_contest_rows(
+            contest_id, timeout=timeout, cookies_dump_file=cookies_dump_file, contest_dir=contest_dir
+        )
+        if rows:
+            self._remember(key, {"rows": [list(row) for row in rows]})
+        return rows

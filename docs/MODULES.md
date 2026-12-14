@@ -48,6 +48,16 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
   both the completion window and the salary file names. `snapshot_feed` and
   `db_main` share the fetch module and the writer; `db_main --snapshot-out` goes
   through `build_live_snapshot`, so it too fetches each sport once.
+- **Completed-contest cache:** `feed/completed_cache.py`. A completed-contest fill
+  (ADR-0015) republishes the same contest every run, so `CompletedContestCache.wrap(dk, row)`
+  puts a per-contest `SnapshotDkPort` in front of DraftKings: the standings rows, salary
+  file, VIP `get_entry`, `get_leaderboard` and `get_draftables` are saved to
+  `<DFS_STATE_DIR>/completed_contests/<dk_id>.json` (atomic temp file + rename, keyed by
+  `dk_recording.match_key`) and served on later runs, which build the snapshot from
+  them and make no DraftKings call. It is used only for the fill, never for a live
+  contest or `--contest-id`. An entry is saved only after the sport's section is built,
+  so a failed fetch is retried; `purge` drops entries past the completion window and
+  unreadable ones; any cache failure is a logged miss, never a failed run.
 - **Write:** `SportProcessor.write(fetched)` writes the sheet, persists the cash
   status through `persist_standings_cash_snapshot` (ADR-0011) and announces the
   bonuses through the injected contest DB's connection, each isolated
