@@ -14,6 +14,7 @@ bucket name from ``R2_BUCKET``.
 from __future__ import annotations
 
 import argparse
+import datetime
 import logging
 import os
 import sqlite3
@@ -84,7 +85,11 @@ def _run_git(args: list[str]) -> str:
 
 
 def _build_snapshot(
-    args: argparse.Namespace, sport_names: list[str], producer_commit: str | None, dk: SnapshotDkPort | None
+    args: argparse.Namespace,
+    sport_names: list[str],
+    producer_commit: str | None,
+    dk: SnapshotDkPort | None,
+    now: datetime.datetime | None,
 ) -> dict[str, Any] | None:
     """The feed's build; with ``--record-dk``, the same build with its DraftKings calls recorded."""
     if args.record_dk:
@@ -94,9 +99,10 @@ def _build_snapshot(
             standings_limit=args.standings_limit,
             producer_commit=producer_commit,
             inner=dk,
+            now=now,
         )
     return build_live_snapshot(
-        sport_names, standings_limit=args.standings_limit, producer_commit=producer_commit, dk=dk
+        sport_names, standings_limit=args.standings_limit, producer_commit=producer_commit, dk=dk, now=now
     )
 
 
@@ -124,8 +130,10 @@ def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
         logger.exception("stale-cookie alert failed")
 
 
-def main(argv: Sequence[str] | None = None, *, dk: SnapshotDkPort | None = None) -> int:
-    """Build, publish and load one snapshot; ``dk`` replaces the real DraftKings client (tests)."""
+def main(
+    argv: Sequence[str] | None = None, *, dk: SnapshotDkPort | None = None, now: datetime.datetime | None = None
+) -> int:
+    """Build, publish and load one snapshot; ``dk`` replaces the DraftKings client and ``now`` the clock (tests)."""
     settings = load_and_apply_settings()
 
     parser = build_parser()
@@ -137,7 +145,7 @@ def main(argv: Sequence[str] | None = None, *, dk: SnapshotDkPort | None = None)
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 
     producer_commit = resolve_producer_commit(os.environ, _run_git)
-    snapshot = _build_snapshot(args, sport_names, producer_commit, dk)
+    snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now)
     if snapshot is None:
         logger.info("feed skipped: no live contests selected; latest pointer left intact")
         return 0
