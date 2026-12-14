@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from collections import Counter
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,14 +12,17 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+import requests
 
 from dk_results.domain.contest import Contest
+from dk_results.feed.dk_recording import RecordedCall
 from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.feed.record_run import RunInputs, contest_rows_for, record_live_snapshot
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
+from tests.feed.replay_dk import ReplayDraftKings
 from tests.services.scenario_nfl_mid_slate import (
     NFL_MID_SLATE_NOW,
     NFL_MID_SLATE_STANDINGS_LIMIT,
@@ -48,6 +52,61 @@ _NFL_MID_SLATE_CONTEST = {
 }
 # ``update_contest`` stamps ``completed_at`` from ``now`` only on a COMPLETED status; a row without a stamp gets none.
 _UNSTAMPED = datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC)
+
+
+class CountingDraftKings(ReplayDraftKings):
+    """The replay port, keeping each call as (method, positional args); ``no_standings`` ids download no standings."""
+
+    def __init__(self, calls: list[RecordedCall]) -> None:
+        super().__init__(calls)
+        self.made: list[tuple[str, tuple[Any, ...]]] = []
+        self.no_standings: set[int] = set()
+
+    @property
+    def counts(self) -> Counter[str]:
+        """How often each method was called."""
+        return Counter(method for method, _args in self.made)
+
+    def downloads_of(self, method: str) -> Counter[tuple[Any, ...]]:
+        """How often each positional-argument tuple was passed to ``method``."""
+        return Counter(args for name, args in self.made if name == method)
+
+    def get_contest_detail(self, dk_id: int) -> dict[str, Any]:
+        self.made.append(("get_contest_detail", (dk_id,)))
+        return super().get_contest_detail(dk_id)
+
+    def get_draftables(self, draft_group: int, timeout: int | None = None) -> dict[str, Any]:
+        self.made.append(("get_draftables", (draft_group,)))
+        return super().get_draftables(draft_group, timeout)
+
+    def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]:
+        self.made.append(("get_leaderboard", (contest_id,)))
+        return super().get_leaderboard(contest_id, timeout=timeout)
+
+    def get_entry(
+        self,
+        draft_group: int,
+        entry_key: str,
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        self.made.append(("get_entry", (draft_group, entry_key)))
+        return super().get_entry(draft_group, entry_key, timeout=timeout, session=session)
+
+    def clone_auth_to(self, target_session: requests.Session) -> None:
+        self.made.append(("clone_auth_to", ()))
+        super().clone_auth_to(target_session)
+
+    def download_salary_csv(self, sport: str, draft_group: int, filename: str) -> None:
+        self.made.append(("download_salary_csv", (sport, draft_group)))
+        super().download_salary_csv(sport, draft_group, filename)
+
+    def download_contest_rows(self, contest_id: int, **kwargs: Any) -> list[list[str]] | None:
+        self.made.append(("download_contest_rows", (contest_id,)))
+        if contest_id in self.no_standings:
+            return None
+        return super().download_contest_rows(contest_id, **kwargs)
 
 
 class _Missing:

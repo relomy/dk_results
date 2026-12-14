@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,7 @@ from dfs_common import state
 
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings import DraftKings
+from dk_results.feed.completed_cache import CompletedContestCache
 from dk_results.feed.dk_recording import Recording, RecordingDraftKings, read_contest_rows, write_recording
 from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.persistence.contestdatabase import ContestDatabase
@@ -105,11 +107,19 @@ def record_feed_run(
         vips=load_vips(),
         contests=contests,
     )
-    return record_live_snapshot(
-        inner if inner is not None else DraftKings(),
-        lambda dk: build_live_snapshot(
-            sport_names, standings_limit=standings_limit, producer_commit=producer_commit, dk=dk, now=clock
-        ),
-        inputs=inputs,
-        out_dir=out_dir,
-    )
+    # A fresh, empty completed-contest cache: a warm one would serve the fill's calls unrecorded.
+    with tempfile.TemporaryDirectory() as cache_dir:
+        cache = CompletedContestCache(Path(cache_dir))
+        return record_live_snapshot(
+            inner if inner is not None else DraftKings(),
+            lambda dk: build_live_snapshot(
+                sport_names,
+                standings_limit=standings_limit,
+                producer_commit=producer_commit,
+                dk=dk,
+                now=clock,
+                completed_cache=cache,
+            ),
+            inputs=inputs,
+            out_dir=out_dir,
+        )

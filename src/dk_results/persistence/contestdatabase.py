@@ -27,6 +27,11 @@ def _format_utc(moment: datetime.datetime) -> str:
     return moment.astimezone(datetime.UTC).strftime(_UTC_FORMAT)
 
 
+def completion_cutoff(now: datetime.datetime) -> str:
+    """The ``completed_at`` text at ``now``'s window edge: a contest stamped after it is inside the window."""
+    return _format_utc(now - COMPLETION_WINDOW)
+
+
 @dataclass(frozen=True)
 class ContestRow:
     """A single contest read by ID, complete whatever its source (ADR-0006).
@@ -408,7 +413,7 @@ class ContestDatabase:
         """
         cur = self.conn.cursor()
         try:
-            cutoff = _format_utc(now - COMPLETION_WINDOW)
+            cutoff = completion_cutoff(now)
             base_sql = (
                 "SELECT dk_id, name, draft_group, positions_paid, start_date "
                 "FROM contests "

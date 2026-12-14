@@ -141,7 +141,7 @@ def _recently_completed_contests(
 
 
 class _CompletedFills:
-    """The DraftKings port of each completed fill, behind ``cache`` (None: no cache, plain fetches)."""
+    """The DraftKings port of each completed-contest fill, behind ``cache`` (None: no cache, plain fetches)."""
 
     def __init__(self, cache: CompletedContestCache | None, sources: SnapshotSources) -> None:
         self._cache = cache
@@ -168,13 +168,28 @@ class _CompletedFills:
         return sources if wrapped is None else dataclasses.replace(sources, dk=wrapped)
 
     def collect(
-        self, sources: SnapshotSources, contest: FetchedContest, *, filled: bool, **kwargs: Any
+        self,
+        sources: SnapshotSources,
+        contest: FetchedContest,
+        *,
+        filled: bool,
+        sport: str,
+        contest_id: int | None,
+        standings_limit: int,
     ) -> SourceBundle:
         """The collector's bundle for ``contest``; a filled one's responses are saved once its section is built."""
         if not filled:
-            return collect_snapshot(sources=sources, fetched=contest, **kwargs)
+            return collect_snapshot(
+                sources=sources, fetched=contest, sport=sport, contest_id=contest_id, standings_limit=standings_limit
+            )
         dk_id = int(contest.contest.dk_id)
-        bundle = collect_snapshot(sources=self._sources_for(dk_id, sources), fetched=contest, **kwargs)
+        bundle = collect_snapshot(
+            sources=self._sources_for(dk_id, sources),
+            fetched=contest,
+            sport=sport,
+            contest_id=contest_id,
+            standings_limit=standings_limit,
+        )
         if (wrapped := self._wrapped.get(dk_id)) is not None:
             wrapped.commit()
         return bundle
@@ -201,7 +216,7 @@ def build_live_snapshot(
     ``open_sources`` replaces the production sources the build reads through (the replay test).
 
     The writer (``processor``) writes each live sport once, after the envelope is built or its build
-    failed (the error then propagates), so neither blocks the other. A completed fill is neither
+    failed (the error then propagates), so neither blocks the other. A completed-contest fill is neither
     written nor announced. Its DraftKings responses are saved by ``completed_cache`` (default: under
     ``DFS_STATE_DIR``) and served on later runs; a live contest never is. ``dk`` replaces only the
     DraftKings client, in the default sources (``--record-dk`` passes its recorder).
@@ -221,8 +236,14 @@ def build_live_snapshot(
             return None
 
         def collect(*, sport: str, contest_id: int | None, standings_limit: int) -> SourceBundle:
-            kwargs = {"sport": sport, "contest_id": contest_id, "standings_limit": standings_limit}
-            return fills.collect(sources, fetched[sport], filled=sport in completed, **kwargs)
+            return fills.collect(
+                sources,
+                fetched[sport],
+                filled=sport in completed,
+                sport=sport,
+                contest_id=contest_id,
+                standings_limit=standings_limit,
+            )
 
         try:
             return build_snapshot_v3_envelope(

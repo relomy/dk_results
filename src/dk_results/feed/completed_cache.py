@@ -21,6 +21,7 @@ import logging
 import os
 import tempfile
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -28,16 +29,17 @@ import requests
 from dfs_common import state
 
 from dk_results.feed.dk_recording import match_key
-from dk_results.persistence.contestdatabase import COMPLETION_WINDOW, ContestRow, _format_utc
+from dk_results.persistence.contestdatabase import ContestRow, completion_cutoff
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort
 
 logger = logging.getLogger(__name__)
 
 CACHE_DIRNAME = "completed_contests"
+ENTRY_VERSION = 1
 
 
 class CompletedContestCache:
-    """The saved DraftKings responses of the contests a completed fill selected."""
+    """The saved DraftKings responses of the contests a completed-contest fill selected."""
 
     def __init__(self, directory: Path) -> None:
         self._dir = directory
@@ -55,21 +57,25 @@ class CompletedContestCache:
         return self._dir / f"{dk_id}.json"
 
     def purge(self, now: datetime.datetime) -> None:
-        """Delete the entries whose contest is past the completion window, and any unreadable one."""
+        """Delete the entries whose contest is past the completion window, any unreadable one, and stray temp files."""
         try:
-            files = sorted(self._dir.glob("*.json")) if self._dir.is_dir() else []
-            cutoff = _format_utc(now - COMPLETION_WINDOW)
-            for path in files:
-                completed_at = _read_entry(path, warn=True)
-                if completed_at is None or str(completed_at.get("completed_at") or "") <= cutoff:
+            if not self._dir.is_dir():
+                return
+            cutoff = completion_cutoff(now)
+            for path in sorted(self._dir.glob("*.json")):
+                entry = _read_entry(path)
+                if entry is None or str(entry.get("completed_at") or "") <= cutoff:
                     path.unlink(missing_ok=True)
                     logger.info("completed_cache purged %s", path.name)
+            for path in sorted(self._dir.glob("*.tmp")):
+                path.unlink(missing_ok=True)
+                logger.info("completed_cache purged %s", path.name)
         except Exception:
             logger.warning("completed_cache purge failed", exc_info=True)
 
     def wrap(self, dk: SnapshotDkPort, contest: ContestRow) -> CachedDraftKings:
         """``dk`` for ``contest`` alone, serving its saved responses."""
-        entry = _read_entry(self._path(int(contest.dk_id)), warn=True)
+        entry = _read_entry(self._path(int(contest.dk_id)))
         saved = entry["calls"] if entry is not None else {}
         return CachedDraftKings(self, dk, contest, saved)
 
@@ -78,7 +84,12 @@ class CompletedContestCache:
         tmp_name: str | None = None
         try:
             self._dir.mkdir(parents=True, exist_ok=True)
-            entry = {"dk_id": int(contest.dk_id), "completed_at": contest.completed_at, "calls": calls}
+            entry = {
+                "version": ENTRY_VERSION,
+                "dk_id": int(contest.dk_id),
+                "completed_at": contest.completed_at,
+                "calls": calls,
+            }
             with tempfile.NamedTemporaryFile("w", dir=self._dir, suffix=".tmp", delete=False, encoding="utf-8") as fp:
                 tmp_name = fp.name
                 json.dump(entry, fp)
@@ -90,17 +101,16 @@ class CompletedContestCache:
                     os.unlink(tmp_name)
 
 
-def _read_entry(path: Path, *, warn: bool) -> dict[str, Any] | None:
-    """The entry at ``path``; None when it is missing or unreadable (the latter logs a warning if ``warn``)."""
+def _read_entry(path: Path) -> dict[str, Any] | None:
+    """The entry at ``path``; None when it is missing, or unreadable (malformed, or another version) with a warning."""
     try:
         entry = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
         entry = None
-    if not isinstance(entry, dict) or not isinstance(entry.get("calls"), dict):
-        if warn:
-            logger.warning("completed_cache entry unreadable, fetching afresh: %s", path)
+    if not isinstance(entry, dict) or entry.get("version") != ENTRY_VERSION or not isinstance(entry.get("calls"), dict):
+        logger.warning("completed_cache entry unreadable, fetching afresh: %s", path)
         return None
     return entry
 
@@ -133,16 +143,42 @@ class CachedDraftKings:
             self._calls[key] = stored
             self._fresh = True
 
-    def _json_call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any], fetch: Any) -> Any:
-        key = match_key(method, args, kwargs)
+    def _saved_or_fetched(
+        self,
+        key: str,
+        fetch: Callable[[], Any],
+        *,
+        read: Callable[[dict[str, Any]], Any],
+        write: Callable[[Any], dict[str, Any] | None],
+    ) -> Any:
+        """The saved response for key via read; else fetch(), remembered via write.
+
+        A saved response that read cannot decode is a miss: it logs a warning and fetches afresh,
+        and the fresh response replaces it on commit. write returning None remembers nothing.
+        """
         stored = self._calls.get(key)
         if stored is not None:
-            return stored["value"]
-        value = fetch()
-        self._remember(key, {"value": value})
-        return value
+            try:
+                return read(stored)
+            except Exception:
+                logger.warning(
+                    "completed_cache saved call unreadable, fetching afresh: dk_id=%s %s",
+                    self._contest.dk_id,
+                    key,
+                    exc_info=True,
+                )
+        fetched = fetch()
+        if (encoded := write(fetched)) is not None:
+            self._remember(key, encoded)
+        return fetched
+
+    def _json_call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any], fetch: Callable[[], Any]) -> Any:
+        return self._saved_or_fetched(
+            match_key(method, args, kwargs), fetch, read=lambda stored: stored["value"], write=lambda v: {"value": v}
+        )
 
     def get_contest_detail(self, dk_id: int, /) -> dict[str, Any]:
+        """Not cached: only the completed-contest fill's downloads are."""
         return self._inner.get_contest_detail(dk_id)
 
     def get_draftables(self, draft_group: int, /) -> dict[str, Any]:
@@ -175,14 +211,20 @@ class CachedDraftKings:
         """Deferred to ``get_entry``'s first real call, so a fully saved run authenticates nothing."""
 
     def download_salary_csv(self, sport: str, draft_group: int, filename: str, /) -> None:
-        key = match_key("download_salary_csv", (sport, draft_group, filename), {})
-        stored = self._calls.get(key)
-        if stored is not None:
-            Path(filename).write_bytes(base64.b64decode(stored["salary_b64"]))
-            return
-        self._inner.download_salary_csv(sport, draft_group, filename)
-        encoded = base64.b64encode(Path(filename).read_bytes()).decode("ascii")
-        self._remember(key, {"salary_b64": encoded})
+        def read(stored: dict[str, Any]) -> None:
+            content = base64.b64decode(stored["salary_b64"], validate=True)
+            Path(filename).parent.mkdir(parents=True, exist_ok=True)
+            Path(filename).write_bytes(content)
+
+        def write(_fetched: None) -> dict[str, Any]:
+            return {"salary_b64": base64.b64encode(Path(filename).read_bytes()).decode("ascii")}
+
+        self._saved_or_fetched(
+            match_key("download_salary_csv", (sport, draft_group, filename), {}),
+            lambda: self._inner.download_salary_csv(sport, draft_group, filename),
+            read=read,
+            write=write,
+        )
 
     def download_contest_rows(
         self,
@@ -193,13 +235,17 @@ class CachedDraftKings:
         cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
-        key = match_key("download_contest_rows", (contest_id,), {})
-        stored = self._calls.get(key)
-        if stored is not None:
-            return stored["rows"]
-        rows = self._inner.download_contest_rows(
-            contest_id, timeout=timeout, cookies_dump_file=cookies_dump_file, contest_dir=contest_dir
+        def read(stored: dict[str, Any]) -> list[list[str]]:
+            rows = stored["rows"]
+            if not isinstance(rows, list):
+                raise TypeError("rows is not a list")
+            return rows
+
+        return self._saved_or_fetched(
+            match_key("download_contest_rows", (contest_id,), {}),
+            lambda: self._inner.download_contest_rows(
+                contest_id, timeout=timeout, cookies_dump_file=cookies_dump_file, contest_dir=contest_dir
+            ),
+            read=read,
+            write=lambda rows: {"rows": [list(row) for row in rows]} if rows else None,
         )
-        if rows:
-            self._remember(key, {"rows": [list(row) for row in rows]})
-        return rows
