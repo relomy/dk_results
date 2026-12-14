@@ -19,6 +19,7 @@ def _collect_players(make_sources, make_contest_db, *, sport, salary_rows, dk) -
         start_date="2026-10-03",
         entry_fee=5,
         entries=100,
+        contest_state="live",
     )
     bundle = collect_snapshot(sport=sport, contest_id=321, sources=make_sources(dk, make_contest_db(by_id=row)))
     return bundle.players

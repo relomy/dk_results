@@ -94,9 +94,9 @@ def test_contest_money_is_published_in_whole_cents(make_sources, make_contest_db
         ("Canceled", 0, "cancelled"),
         ("open", 0, "upcoming"),
         ("Scheduled", 0, "upcoming"),
-        ("mystery", 0, None),
-        (None, 0, None),
-        ("  ", None, None),
+        ("mystery", 0, "live"),
+        (None, 0, "live"),
+        ("  ", None, "live"),
     ],
 )
 def test_contest_state_is_normalized_from_the_db_row(
@@ -107,6 +107,19 @@ def test_contest_state_is_normalized_from_the_db_row(
     bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
 
     assert bundle.state == expected
+
+
+def test_unmapped_contest_state_is_logged_with_sport_and_contest_id(
+    make_sources, make_contest_db, make_dk, caplog
+) -> None:
+    row = replace(_ROW, contest_state="LOCKED", contest_completed=0)
+
+    with caplog.at_level("WARNING"):
+        bundle = _collect(make_sources, make_dk, contest_db=make_contest_db(by_id=row))
+
+    assert bundle.state == "live"
+    assert "'LOCKED'" in caplog.text
+    assert "nba contest 321" in caplog.text
 
 
 def test_sources_without_a_db_never_open_the_configured_one(monkeypatch, tmp_path, make_dk) -> None:
@@ -164,7 +177,7 @@ def test_contest_detail_with_no_prize_or_per_user_keys_leaves_them_none(make_sou
     assert bundle.name == "Bare"
     assert bundle.prize_pool_cents is None
     assert bundle.max_entries_per_user is None
-    assert bundle.state is None
+    assert bundle.state == "live"
 
 
 def test_leaderboard_payouts_skip_rows_without_a_dict_entry_key_or_cash(make_dk) -> None:
