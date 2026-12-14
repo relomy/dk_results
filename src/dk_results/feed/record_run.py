@@ -81,13 +81,17 @@ def record_feed_run(
     standings_limit: int,
     producer_commit: str | None,
     inner: SnapshotDkPort | None = None,
+    now: datetime.datetime | None = None,
 ) -> dict[str, Any] | None:
     """The feed's ``build_live_snapshot``, production wiring and all, with its DraftKings client recorded.
 
     Only the client changes: ``inner`` (the real ``DraftKings`` by default) wrapped in a recorder is
-    passed as ``build_live_snapshot``'s ``dk``. Sheets, Discord, the contest DB, the clock and the VIP
-    list are the production ones. The clock recorded is the run's start.
+    passed as ``build_live_snapshot``'s ``dk``. Sheets, Discord, the contest DB and the VIP list are the
+    production ones. The clock (``now``, tz-aware, else the wall clock at the run's start) is read once:
+    it is both the one recorded and the run's ``now``, so a replay at the recorded clock picks the same
+    completed-contest fills and salary files. Live contests are still picked by the DB's wall clock.
     """
+    clock = now if now is not None else datetime.datetime.now(datetime.UTC)
     contest_db = ContestDatabase(str(state.contests_db_path()))
     try:
         contests = contest_rows_for(contest_db, sport_names)
@@ -97,14 +101,14 @@ def record_feed_run(
         sports=list(sport_names),
         standings_limit=standings_limit,
         producer_commit=producer_commit,
-        clock=datetime.datetime.now(datetime.UTC),
+        clock=clock,
         vips=load_vips(),
         contests=contests,
     )
     return record_live_snapshot(
         inner if inner is not None else DraftKings(),
         lambda dk: build_live_snapshot(
-            sport_names, standings_limit=standings_limit, producer_commit=producer_commit, dk=dk
+            sport_names, standings_limit=standings_limit, producer_commit=producer_commit, dk=dk, now=clock
         ),
         inputs=inputs,
         out_dir=out_dir,

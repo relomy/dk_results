@@ -80,7 +80,9 @@ def test_record_dk_records_the_production_feed_run_it_uploads(
     out = tmp_path / "recording"
     argv = ["-s", *committed.sports, "--standings-limit", str(committed.standings_limit), "--record-dk", str(out)]
 
-    status = snapshot_feed.main(argv, dk=ReplayDraftKings(committed.calls))
+    # The recording's clock, not the wall clock: the completed-contest fill is chosen by an 18-hour
+    # window ending at the clock, and would drop the recording's NBA fill once that window closes.
+    status = snapshot_feed.main(argv, dk=ReplayDraftKings(committed.calls), now=committed.clock)
 
     recorded = read_recording(out)
     (uploaded,) = (body for key, body in store.objects.items() if key.startswith("snapshots/"))
@@ -93,4 +95,5 @@ def test_record_dk_records_the_production_feed_run_it_uploads(
     # The same calls, by match key. How often each repeats is the feed's business: #398 fetches each sport once.
     assert {call.key for call in recorded.calls} == {call.key for call in committed.calls}
     assert (recorded.sports, recorded.vips, recorded.contests) == (committed.sports, committed.vips, committed.contests)
-    assert recorded.producer_commit == SHA
+    # The clock recorded is the one the run used.
+    assert (recorded.producer_commit, recorded.clock) == (SHA, committed.clock)
