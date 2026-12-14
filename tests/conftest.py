@@ -1,3 +1,9 @@
+"""Shared fixtures.
+
+``tests/clock_guard.py`` is registered here: it fails any test that reads the real wall clock
+(see its docstring; exemptions live in ``tests/clock_exemptions.txt`` and only shrink).
+"""
+
 import datetime
 import os
 import pickle
@@ -24,6 +30,8 @@ from dk_results.sport_processor import (
     SportProcessor,
     SportProcessorConfig,
 )
+
+pytest_plugins = ["tests.clock_guard"]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"

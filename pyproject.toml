@@ -28,6 +28,7 @@ test = [
     "pytest-asyncio",
     "pytest-cov",
     "coverage>=7.13.4",
+    "time-machine>=3.6.0",
 ]
 quality = [
     "complexity-ratchet",
