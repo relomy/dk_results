@@ -4,7 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from dk_results.domain.contest_standings import parse_contest_standings
 from dk_results.domain.slot_listings import SlotListings
+from dk_results.domain.sport import NBAShowdownSport
 from dk_results.services.snapshot_v3 import sections
 
 
@@ -301,3 +303,22 @@ def test_build_players_util_facts_win_over_captain_facts(showdown_slot_listings)
     assert row["stats_text"] == "util text"
     assert row["time_remaining_minutes"] == 12.0
     assert row["rt_projection"] == 30.0
+
+
+def _showdown_salary_captain_first() -> list[list[str]]:
+    """A synthetic Showdown salary file listing each player's Captain row before its FLEX row, as DraftKings does."""
+    header = ["Position", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev"]
+    return [
+        header,
+        ["F", "Alpha Example", "100", "CPT", "12000", "In Progress", "AAA"],
+        ["F", "Alpha Example", "200", "FLEX", "8000", "In Progress", "AAA"],
+    ]
+
+
+def test_build_players_joins_a_flex_held_showdown_players_facts_onto_its_pool_row() -> None:
+    standings = parse_contest_standings(NBAShowdownSport, _showdown_salary_captain_first(), [["Rank", "EntryId"]])
+    facts = {"200": {"stats_text": "30 pts", "rt_projection": 30.0}}
+
+    (row,) = sections.build_players(standings, scorecard_facts=facts)
+
+    assert (row["salary"], row["stats_text"], row["rt_projection"]) == (8000, "30 pts", 30.0)

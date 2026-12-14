@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import Any, TypedDict
 
 from dk_results.analytics.game_status import classify_game_status
+from dk_results.domain.slot_listings import CAPTAIN_SLOT
 
 
 class PresenceRule(StrEnum):
@@ -54,18 +55,42 @@ def _unlocked_slot_warnings(contest_path: str, contest: dict[str, Any]) -> list[
     return warnings
 
 
-def _in_progress_player_warnings(sport: str, players: Any) -> list[PresenceWarningRow]:
+def _held_player_slots(sport_payload: dict[str, Any]) -> dict[str, set[str]]:
+    """Player key to the roster slots the sport's tracked VIPs hold it in, locked slots left out."""
+    held: dict[str, set[str]] = {}
+    for _, contest in _indexed_dict_rows(sport_payload.get("contests")):
+        for _, vip in _indexed_dict_rows(contest.get("vip_lineups")):
+            for _, slot in _indexed_dict_rows(vip.get("players_live")):
+                if slot.get("is_locked") is not True and slot.get("player_key") is not None:
+                    held.setdefault(str(slot["player_key"]), set()).add(str(slot.get("slot")))
+    return held
+
+
+def _expected_player_fields(slots: set[str]) -> tuple[str, ...]:
+    """A Captain-only holder gives the row no ``rt_projection``: it is not copied from a Captain Scorecard."""
+    return ("stats_text",) if slots == {CAPTAIN_SLOT} else _IN_PROGRESS_PLAYER_FIELDS
+
+
+def _held_in_play_fields(player: dict[str, Any], held: dict[str, set[str]]) -> tuple[str, ...]:
+    """The fields a row is expected to fill: none unless it is in play and a tracked VIP holds it."""
+    slots = held.get(str(player.get("player_key")))
+    if slots is None or classify_game_status(player.get("game_status")).in_play is not True:
+        return ()
+    return _expected_player_fields(slots)
+
+
+def _in_progress_player_warnings(sport: str, sport_payload: dict[str, Any]) -> list[PresenceWarningRow]:
+    held = _held_player_slots(sport_payload)
     return [
         _presence_warning(f"sports.{sport}.players[{index}].{field}", PresenceRule.IN_PROGRESS_PLAYER_HAS_STATS)
-        for index, player in _indexed_dict_rows(players)
-        if classify_game_status(player.get("game_status")).in_play is True
-        for field in _IN_PROGRESS_PLAYER_FIELDS
+        for index, player in _indexed_dict_rows(sport_payload.get("players"))
+        for field in _held_in_play_fields(player, held)
         if player.get(field) is None
     ]
 
 
 def _sport_presence_warnings(sport: str, sport_payload: dict[str, Any]) -> list[PresenceWarningRow]:
-    warnings = _in_progress_player_warnings(sport, sport_payload.get("players"))
+    warnings = _in_progress_player_warnings(sport, sport_payload)
     for index, contest in _indexed_dict_rows(sport_payload.get("contests")):
         contest_path = f"sports.{sport}.contests[{index}]"
         warnings.extend(_cashing_row_warnings(contest_path, contest))

@@ -17,7 +17,7 @@ from dk_results.services.snapshot_v3.ports import SnapshotSources
 from tests.services.conftest import _FakeContestDB
 
 _CAPTAIN = "CPT"
-_STATUS = "Final"
+_STATUS = "In Progress"
 # name -> (position, UTIL salary, team, field ownership %, UTIL fantasy points). The Captain listing costs 1.5 times.
 _POOL: dict[str, tuple[str, int, str, float, float]] = {
     "Victor Wembanyama": ("F", 11000, "SAS", 62.0, 54.5),
@@ -27,6 +27,8 @@ _POOL: dict[str, tuple[str, int, str, float, float]] = {
     "Derrick White": ("G", 6000, "BOS", 48.0, 29.75),
     "Keldon Johnson": ("F", 4000, "SAS", 37.0, 18.0),
     "Harrison Barnes": ("F", 3000, "SAS", 22.0, 12.5),
+    # In play like the rest, but in no lineup, so no Scorecard carries its stats.
+    "Unheld Bench": ("F", 2000, "BOS", 3.0, 4.0),
 }
 _UTIL_SLOTS = ("UTIL",) * 5
 # Lineups as (Captain, five UTIL). Fox is held only as Captain by a VIP, so his pool row's Scorecard
@@ -146,11 +148,12 @@ def _scorecard(slot: str, name: str) -> dict[str, Any]:
 
 
 def _nba_showdown_bundle() -> SourceBundle:
-    """NBA Showdown just after its game ended, through the real collector with DraftKings and the contest DB stubbed.
+    """NBA Showdown with its game in progress, through the real collector with DraftKings and the contest DB stubbed.
 
     Each VIP's Captain slot carries the Captain listing's salary. De'Aaron Fox is held only as a Captain,
     so his pool row gains that Scorecard's stats and time remaining but not its points, projection or
-    value icon (#388).
+    value icon (#388). Every player is in play: all but Unheld Bench are held by a tracked VIP and carry
+    stats, and Unheld Bench carries none and is not warned about (#421).
     """
     row = ContestRow(
         dk_id=300600,
