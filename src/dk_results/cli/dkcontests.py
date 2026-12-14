@@ -46,6 +46,7 @@ from zoneinfo import ZoneInfo
 
 from dfs_common import state
 
+from dk_results import clock
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.contest import Contest
 from dk_results.domain.sport import Sport, get_sport_choices
@@ -501,7 +502,7 @@ def main():
         "-d",
         "--date",
         help="The Start Date - format YYYY-MM-DD",
-        default=datetime.datetime.now(ZoneInfo("America/New_York")).replace(tzinfo=None),
+        default=clock.now(ZoneInfo("America/New_York")).replace(tzinfo=None),
         type=valid_date,
     )
     parser.add_argument("--time", help="Optional start time - format HH:MM", type=valid_time)

@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from dk_results.persistence.notification_store import NotificationStore
+
 LINKED = {
     "sport_emoji": {"NBA": "🔥"},
     "spreadsheet_id": "sheet1",
@@ -85,8 +87,31 @@ def test_soft_finish_scores_are_shown_to_the_cent_rounding_half_up(
     assert sender.messages == [_summary(top_shown, cashing_shown, "none")]
 
 
-def test_soft_finish_announcement_shows_time_left_until_the_start(run_soft_finish):
-    sender = run_soft_finish(at=datetime.datetime(2023, 12, 31, 23, 35), **LINKED)
+def test_soft_finish_of_a_started_contest_shows_no_time_left(run_soft_finish):
+    """Through the DB path: the contest is live at the run's ``now``, so its start is behind it."""
+    sender = run_soft_finish(**LINKED)
+
+    assert sender.messages == [_summary("229.00", "185.50", "none")]
+
+
+def test_the_announcers_now_is_the_time_left_in_a_soft_finish(conn, make_results, make_processor, sender):
+    """Through the announcer: one ``now`` feeds ``format_soft_finish`` and so ``relative_time``."""
+    start = datetime.datetime(2024, 1, 1, 0, 0, 0)
+    announcer = make_processor(
+        results=make_results(), sender=sender, now=start - datetime.timedelta(minutes=25), **LINKED
+    )
+    announcer._announcer.announce_soft_finish(
+        NotificationStore(conn),
+        event_key="soft_finish:test",
+        sport_name="NBA",
+        contest_name="Main Slate",
+        start_date="2024-01-01 00:00:00",
+        dk_id=42,
+        top_score="229.00",
+        cashing_score="185.50",
+        vips_cashed=[],
+    )
+
     assert sender.messages == [_summary("229.00", "185.50", "none", when="2024-01-01 00:00:00 (⏳ 25m)")]
 
 

@@ -185,7 +185,7 @@ def fetch_with(sources: SnapshotSources) -> Fetch:
 
     def fetch(sport: type[Sport], contest: ContestRow) -> FetchedContest:
         return fetch_contest(
-            sport, contest, dk=sources.dk, salary_dir=sources.salary_dir, now=sources.now(), vips=sources.vips
+            sport, contest, dk=sources.dk, salary_dir=sources.salary_dir, now=sources.now, vips=sources.vips
         )
 
     return fetch

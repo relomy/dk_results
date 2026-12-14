@@ -8,7 +8,18 @@ from argparse import Namespace
 from collections import OrderedDict
 from types import SimpleNamespace
 
+import pytest
+
 from dk_results.cli import db_main
+from tests.clock_lock import fixed_clock
+
+_NOW = datetime.datetime(2026, 2, 14, 12, 0, tzinfo=datetime.UTC)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock():
+    with fixed_clock(_NOW):
+        yield
 
 
 def _fetched(sport: str, dk_id: int) -> SimpleNamespace:
@@ -41,13 +52,13 @@ def _wire(monkeypatch, tmp_path, *, args: Namespace, live: dict[str, int] | None
         wiring.vips = vips
         return _FakeProcessor()
 
-    def _select(db, sport_names, _choices, _fetch):
+    def _select(db, sport_names, _choices, _fetch, _now):
         assert db is contest_db
         wiring.selected_sports = list(sport_names)
         return {name: _fetched(name, live_contests[name]) for name in sport_names if name in live_contests}
 
     def _fetch_with(sources):
-        wiring.fetch_now = sources.now()
+        wiring.fetch_now = sources.now
         return object()
 
     def _build_live_snapshot(sport_names, *, standings_limit, processor, contest_db, now):
@@ -115,7 +126,7 @@ def test_main_snapshot_out_fetches_once_through_the_live_snapshot_and_writes_the
     assert wiring.selected_sports == []  # the sheet-only selection did not run: no second fetch
     (call,) = wiring.snapshot_calls
     assert (call["sports"], call["standings_limit"]) == (["NFL", "GOLF"], 123)
-    assert call["now"].tzinfo is datetime.UTC
+    assert (call["now"], call["now"].tzinfo) == (_NOW, datetime.UTC)
 
 
 def test_main_snapshot_out_skips_and_preserves_existing_output_when_no_contests(monkeypatch, tmp_path):
@@ -180,7 +191,7 @@ def test_main_loads_vips_once_per_invocation_and_writes_each_live_sport(monkeypa
     assert wiring.written == [("NFL", 1), ("GOLF", 2)]
     assert wiring.snapshot_calls == []
     assert wiring.fetch_now is not None
-    assert wiring.fetch_now.tzinfo is datetime.UTC
+    assert (wiring.fetch_now, wiring.fetch_now.tzinfo) == (_NOW, datetime.UTC)
 
 
 def test_write_snapshot_payload_is_byte_stable(tmp_path):

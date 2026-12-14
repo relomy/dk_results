@@ -26,6 +26,7 @@ from typing import Any
 from dfs_common import contests, state
 from dfs_common.discord import WebhookSender
 
+from dk_results import clock
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings.cookies import CookieStore
@@ -89,7 +90,7 @@ def _build_snapshot(
     sport_names: list[str],
     producer_commit: str | None,
     dk: SnapshotDkPort | None,
-    now: datetime.datetime | None,
+    now: datetime.datetime,
 ) -> dict[str, Any] | None:
     """The feed's build; with ``--record-dk``, the same build with its DraftKings calls recorded."""
     if args.record_dk:
@@ -106,7 +107,7 @@ def _build_snapshot(
     )
 
 
-def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
+def _alert_if_cookies_stale(notifications_enabled: bool, now: datetime.datetime) -> None:
     """Best-effort missing/stale-cookie alert; never fails the feed.
 
     With notifications off it does nothing at all, not even open the contests DB (whose schema init writes).
@@ -123,11 +124,17 @@ def _alert_if_cookies_stale(notifications_enabled: bool) -> None:
                 WebhookSender(webhook) if webhook else None,
                 notifications_enabled=notifications_enabled,
                 cookies=CookieStore(),
+                now=now,
             )
         finally:
             conn.close()
     except Exception:
         logger.exception("stale-cookie alert failed")
+
+
+def _run_time(now: datetime.datetime | None) -> datetime.datetime:
+    """The run's time: the one a test injects, else the clock, read once at the start of the run."""
+    return now or clock.now(datetime.UTC)
 
 
 def main(
@@ -140,7 +147,8 @@ def main(
     args = parser.parse_args(list(argv) if argv is not None else None)
     configure_logging(level_override="DEBUG" if args.verbose else None)
 
-    _alert_if_cookies_stale(settings.discord_notifications_enabled)
+    now = _run_time(now)
+    _alert_if_cookies_stale(settings.discord_notifications_enabled, now)
 
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 

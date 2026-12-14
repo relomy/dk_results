@@ -3,17 +3,20 @@ import logging
 import sqlite3
 
 import pytest
-from persistence.builders import insert_contest
+from persistence.builders import NOW, insert_contest
 
 from dk_results.domain.contest import Contest
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, LiveContestCandidate
+
+# Not started yet at NOW.
+_FAR_FUTURE = "2099-01-01 00:00:00"
 
 
 def test_get_live_contest_prefers_entry_fee_at_or_above_min(contest_db):
     insert_contest(contest_db, dk_id=1, entry_fee=30, entries=150)
     insert_contest(contest_db, dk_id=2, entry_fee=10, entries=500)
 
-    row = contest_db.get_live_contest("NBA", entry_fee=25)
+    row = contest_db.get_live_contest("NBA", entry_fee=25, now=NOW)
 
     assert row[0] == 1  # dk_id
 
@@ -22,13 +25,13 @@ def test_get_live_contest_falls_back_to_highest_below_min(contest_db):
     insert_contest(contest_db, dk_id=3, entry_fee=10, entries=200)
     insert_contest(contest_db, dk_id=4, entry_fee=5, entries=400)
 
-    row = contest_db.get_live_contest("NBA", entry_fee=25)
+    row = contest_db.get_live_contest("NBA", entry_fee=25, now=NOW)
 
     assert row[0] == 3
 
 
 def test_get_live_contest_returns_none_when_no_rows(contest_db):
-    assert contest_db.get_live_contest("NBA", entry_fee=25) is None
+    assert contest_db.get_live_contest("NBA", entry_fee=25, now=NOW) is None
 
 
 def test_get_live_contest_is_deterministic_on_ties(contest_db):
@@ -48,7 +51,7 @@ def test_get_live_contest_is_deterministic_on_ties(contest_db):
         start_date=base_time.strftime("%Y-%m-%d %H:%M:%S"),
     )
 
-    row = contest_db.get_live_contest("NBA", entry_fee=25)
+    row = contest_db.get_live_contest("NBA", entry_fee=25, now=NOW)
 
     assert row[0] == 6
 
@@ -57,7 +60,7 @@ def test_get_live_contests_uses_fallback_per_sport(contest_db):
     insert_contest(contest_db, dk_id=10, sport="NBA", entry_fee=10, entries=200)
     insert_contest(contest_db, dk_id=11, sport="NFL", entry_fee=30, entries=100)
 
-    rows = contest_db.get_live_contests(sports=["NBA", "NFL"], entry_fee=25)
+    rows = contest_db.get_live_contests(sports=["NBA", "NFL"], entry_fee=25, now=NOW)
 
     assert rows == [
         (10, "Contest", 1, None, "2024-01-01 00:00:00", "NBA"),
@@ -68,7 +71,7 @@ def test_get_live_contests_uses_fallback_per_sport(contest_db):
 def test_get_live_contests_discovers_sports_when_not_provided(contest_db):
     insert_contest(contest_db, dk_id=12, sport="NBA", entry_fee=20, entries=50)
 
-    rows = contest_db.get_live_contests(entry_fee=25)
+    rows = contest_db.get_live_contests(entry_fee=25, now=NOW)
 
     assert rows == [
         (12, "Contest", 1, None, "2024-01-01 00:00:00", "NBA"),
@@ -142,7 +145,7 @@ def test_sync_draft_group_start_dates_empty_input(contest_db):
 
 
 def test_sync_draft_group_start_dates_no_rows(contest_db):
-    updates = contest_db.sync_draft_group_start_dates({10: datetime.datetime.now()})
+    updates = contest_db.sync_draft_group_start_dates({10: datetime.datetime(2026, 12, 14, 12, 0)})
     assert updates == 0
 
 
@@ -181,7 +184,7 @@ def test_get_live_contest_sqlite_error(monkeypatch, boom_conn):
 
     try:
         db.conn = boom_conn
-        assert db.get_live_contest("NBA") is None
+        assert db.get_live_contest("NBA", now=NOW) is None
     finally:
         original_conn.close()
 
@@ -192,7 +195,7 @@ def test_get_live_contests_sqlite_error(monkeypatch, boom_conn):
 
     try:
         db.conn = boom_conn
-        assert db.get_live_contests() == []
+        assert db.get_live_contests(now=NOW) == []
     finally:
         original_conn.close()
 
@@ -211,7 +214,7 @@ def test_get_live_contest_logs_key_value(contest_db, caplog):
     )
 
     with caplog.at_level(logging.DEBUG, logger="dk_results.persistence.contestdatabase"):
-        contest_db.get_live_contest("GOLF", 25, "%")
+        contest_db.get_live_contest("GOLF", 25, "%", now=NOW)
 
     assert any("contest_lookup" in r.getMessage() and "contest_id=" in r.getMessage() for r in caplog.records)
     assert not any(r.getMessage().startswith("returning (") for r in caplog.records)
@@ -225,7 +228,7 @@ def test_get_live_contest_candidates_returns_typed_candidates_in_selection_order
     insert_contest(contest_db, dk_id=104, entry_fee=30, entries=100, start_date="2024-01-01 00:00:00")
     insert_contest(contest_db, dk_id=105, entry_fee=30, entries=100, start_date="2024-01-01 01:00:00")
 
-    candidates = contest_db.get_live_contest_candidates("NBA", entry_fee=25, limit=5)
+    candidates = contest_db.get_live_contest_candidates("NBA", entry_fee=25, limit=5, now=NOW)
 
     def candidate(dk_id, entry_fee, start_date, entries, priority):
         return LiveContestCandidate(dk_id, "Contest", entry_fee, start_date, entries, priority)
@@ -244,9 +247,9 @@ def test_first_live_contest_candidate_is_the_live_contest(contest_db):
     insert_contest(contest_db, dk_id=2, entry_fee=30, entries=100, start_date="2023-12-31 00:00:00")
     insert_contest(contest_db, dk_id=3, entry_fee=30, entries=100)
 
-    first = contest_db.get_live_contest_candidates("NBA", entry_fee=25)[0]
+    first = contest_db.get_live_contest_candidates("NBA", entry_fee=25, now=NOW)[0]
 
-    assert (first.dk_id, contest_db.get_live_contest("NBA", entry_fee=25)[0]) == (3, 3)
+    assert (first.dk_id, contest_db.get_live_contest("NBA", entry_fee=25, now=NOW)[0]) == (3, 3)
 
 
 def test_from_connection_shares_the_connection():
@@ -264,7 +267,7 @@ def test_from_connection_shares_the_connection():
 
 def test_get_incomplete_contests_returns_started_and_pending(contest_db):
     past = "2024-01-01 00:00:00"
-    future = (datetime.datetime.now() + datetime.timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+    future = _FAR_FUTURE
     # started + not completed → included
     insert_contest(contest_db, dk_id=1, start_date=past, completed=0, positions_paid=None, status="UPCOMING")
     # started + completed but positions_paid NULL → included
@@ -274,7 +277,7 @@ def test_get_incomplete_contests_returns_started_and_pending(contest_db):
     # not started yet → excluded
     insert_contest(contest_db, dk_id=4, start_date=future, completed=0, positions_paid=None, status="UPCOMING")
 
-    rows = contest_db.get_incomplete_contests()
+    rows = contest_db.get_incomplete_contests(now=NOW)
     ids = sorted(r[0] for r in rows)
     assert ids == [1, 2]
     # tuple shape: (dk_id, draft_group, entries, positions_paid, status, completed, name, start_date, sport)
@@ -284,7 +287,7 @@ def test_get_incomplete_contests_returns_started_and_pending(contest_db):
 
 def test_get_incomplete_contests_error_returns_none(boom_conn):
     db = ContestDatabase.from_connection(boom_conn)
-    assert db.get_incomplete_contests() is None
+    assert db.get_incomplete_contests(now=NOW) is None
 
 
 def test_update_contest_writes_fields(contest_db):
@@ -373,14 +376,14 @@ def test_connecting_is_logged_at_debug_not_info(caplog):
 
 
 _SQLITE_ERROR_CALLS = {
-    "get_live_contest": lambda db: db.get_live_contest("NBA"),
-    "get_live_contests": lambda db: db.get_live_contests(["NBA"]),
-    "get_next_upcoming_contest": lambda db: db.get_next_upcoming_contest("NBA"),
-    "get_next_upcoming_contest_any": lambda db: db.get_next_upcoming_contest_any("NBA"),
-    "get_incomplete_contests": lambda db: db.get_incomplete_contests(),
+    "get_live_contest": lambda db: db.get_live_contest("NBA", now=NOW),
+    "get_live_contests": lambda db: db.get_live_contests(["NBA"], now=NOW),
+    "get_next_upcoming_contest": lambda db: db.get_next_upcoming_contest("NBA", now=NOW),
+    "get_next_upcoming_contest_any": lambda db: db.get_next_upcoming_contest_any("NBA", now=NOW),
+    "get_incomplete_contests": lambda db: db.get_incomplete_contests(now=NOW),
     "update_contest": lambda db: db.update_contest(1, positions_paid=1, status="LIVE", completed=0, now=_T0),
     "get_contest_by_id": lambda db: db.get_contest_by_id(1),
-    "get_live_contest_candidates": lambda db: db.get_live_contest_candidates("NBA"),
+    "get_live_contest_candidates": lambda db: db.get_live_contest_candidates("NBA", now=NOW),
     "get_standings_cash_snapshot": lambda db: db.get_standings_cash_snapshot(1),
 }
 

@@ -5,6 +5,7 @@ DiscordRest: a scripted HTTP post and a recording sleep.
 """
 
 import dataclasses
+import datetime
 import os
 import types
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from discord.ext import commands
 
 from dk_results.config import RuntimeSettings
 from dk_results.domain.sport import Sport
+from tests.clock_lock import fixed_clock
 
 os.environ.setdefault("DFS_STATE_DIR", "/tmp")
 
@@ -142,3 +144,13 @@ def dummy_sport() -> type[Sport]:
 @pytest.fixture
 def dummy_sport_two() -> type[Sport]:
     return DummySportTwo
+
+
+BOT_NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock():
+    """Every command handler reads the clock once; a test that cares about the time nests its own ``fixed_clock``."""
+    with fixed_clock(BOT_NOW):
+        yield

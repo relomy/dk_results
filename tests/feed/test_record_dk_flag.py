@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from functools import partial
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -15,6 +14,7 @@ from dk_results.cli import snapshot_feed
 from dk_results.feed import default_writer, record_run
 from dk_results.feed.dk_recording import Recording, read_recording
 from dk_results.services.snapshot_v3 import collector
+from tests.clock_lock import fixed_clock
 from tests.feed.replay_dk import ReplayDraftKings
 
 SHA = "fedcba9876543210fedcba9876543210fedcba98"
@@ -46,7 +46,7 @@ def store(
     seed_contest_db: Callable,
     fake_sheet: Any,
     fake_sender: Any,
-) -> _MemoryStore:
+) -> Iterator[_MemoryStore]:
     """The R2 bucket the run uploads to, with every other edge past DraftKings faked as well.
 
     The CLI builds these edges itself: settings, logging, R2, sheets, Discord, the contest DB at
@@ -67,11 +67,11 @@ def store(
     monkeypatch.setattr(default_writer, "build_bonus_sender", lambda: fake_sender)
     for module in (collector,):
         monkeypatch.setattr(module, "SALARY_DIR", str(tmp_path / "salary"))
-    # The completion window is wall-clock relative (COMPLETION_WINDOW): run at the recording's own clock.
-    monkeypatch.setattr(record_run, "build_live_snapshot", partial(record_run.build_live_snapshot, now=committed.clock))
     for module in (default_writer, collector, record_run):
         monkeypatch.setattr(module, "load_vips", lambda: list(committed.vips))
-    return memory
+    # Code that reads the clock without an injected `now` (the writer's sheet time) sees the recording's too.
+    with fixed_clock(committed.clock):
+        yield memory
 
 
 def test_record_dk_records_the_production_feed_run_it_uploads(
@@ -82,7 +82,7 @@ def test_record_dk_records_the_production_feed_run_it_uploads(
 
     # The recording's clock, not the wall clock: the completed-contest fill is chosen by an 18-hour
     # window ending at the clock, and would drop the recording's NBA fill once that window closes.
-    status = snapshot_feed.main(argv, dk=ReplayDraftKings(committed.calls), now=committed.clock)
+    status = snapshot_feed.main(argv, dk=ReplayDraftKings(committed.calls))
 
     recorded = read_recording(out)
     (uploaded,) = (body for key, body in store.objects.items() if key.startswith("snapshots/"))
@@ -103,9 +103,13 @@ def test_record_dk_records_the_completed_fill_calls_even_when_the_cache_is_warm(
     tmp_path: Path, committed: Recording, store: _MemoryStore
 ) -> None:
     # A normal feed run warms the real cache (under DFS_STATE_DIR) with the NBA completed-contest fill.
-    record_run.build_live_snapshot(
-        committed.sports, standings_limit=committed.standings_limit, dk=ReplayDraftKings(committed.calls)
-    )
+    with fixed_clock(committed.clock):
+        record_run.build_live_snapshot(
+            committed.sports,
+            standings_limit=committed.standings_limit,
+            dk=ReplayDraftKings(committed.calls),
+            now=committed.clock,
+        )
     assert [path.name for path in (tmp_path / "state" / "completed_contests").iterdir()] == ["198714701.json"]
     out = tmp_path / "recording"
     argv = ["-s", *committed.sports, "--standings-limit", str(committed.standings_limit), "--record-dk", str(out)]

@@ -24,6 +24,13 @@ from dk_results.sport_processor import (
     SportProcessor,
     SportProcessorConfig,
 )
+from tests import clock_lock
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Lock the clock seam for the whole session (see ``tests/clock_lock.py``)."""
+    clock_lock.install()
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"

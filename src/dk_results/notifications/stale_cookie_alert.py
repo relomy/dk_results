@@ -43,11 +43,11 @@ def alert_if_cookies_stale(
     *,
     notifications_enabled: bool,
     cookies: CookieStore,
+    now: datetime.datetime,
 ) -> bool:
     """Alert at most once per Eastern day when the pickle is missing or stale; True when sent."""
     if not notifications_enabled or sender is None:
         return False
-    now = cookies.now()
     alert = _alert(cookies, now)
     if alert is None:
         return False
@@ -56,5 +56,5 @@ def alert_if_cookies_stale(
     if store.has_notification(ALERT_DK_ID, event):
         return False
     sender.send_message(message)
-    store.record_notification(ALERT_DK_ID, event)
+    store.record_notification(ALERT_DK_ID, event, now)
     return True

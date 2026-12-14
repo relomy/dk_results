@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
 import sqlite3
 import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from dk_results import clock
 from dk_results.discord_announcements import build_bonus_achievement_announcement
 from dk_results.domain.bonus_rules import parse_bonus_counts
 from dk_results.domain.lineup import normalize_name
@@ -127,9 +129,9 @@ class _BonusStateStore(Protocol):
 
     def load_count(self, key: _BonusKey) -> int: ...
 
-    def ensure_row(self, key: _BonusKey) -> None: ...
+    def ensure_row(self, key: _BonusKey, now: datetime.datetime) -> None: ...
 
-    def compare_and_set(self, key: _BonusKey, old_count: int, new_count: int) -> bool: ...
+    def compare_and_set(self, key: _BonusKey, old_count: int, new_count: int, now: datetime.datetime) -> bool: ...
 
     def commit(self) -> None: ...
 
@@ -169,28 +171,29 @@ class _SqliteBonusStateStore:
         ).fetchone()
         return int(row[0]) if row else 0
 
-    def ensure_row(self, key: _BonusKey) -> None:
+    def ensure_row(self, key: _BonusKey, now: datetime.datetime) -> None:
         self._conn.execute(
             """
             INSERT INTO bonus_announcements (
-                contest_id, sport, normalized_player_name, bonus_code, last_announced_count
+                contest_id, sport, normalized_player_name, bonus_code, last_announced_count, updated_at
             )
-            VALUES (?, ?, ?, ?, 0)
+            VALUES (?, ?, ?, ?, 0, ?)
             ON CONFLICT (contest_id, sport, normalized_player_name, bonus_code) DO NOTHING
             """,
-            (key.contest_id, key.sport, key.normalized_player_name, key.bonus_code),
+            (key.contest_id, key.sport, key.normalized_player_name, key.bonus_code, clock.local_stamp(now)),
         )
 
-    def compare_and_set(self, key: _BonusKey, old_count: int, new_count: int) -> bool:
+    def compare_and_set(self, key: _BonusKey, old_count: int, new_count: int, now: datetime.datetime) -> bool:
         cur = self._conn.execute(
             """
             UPDATE bonus_announcements
-            SET last_announced_count=?, updated_at=datetime('now', 'localtime')
+            SET last_announced_count=?, updated_at=?
             WHERE contest_id=? AND sport=? AND normalized_player_name=? AND bonus_code=?
               AND last_announced_count=?
             """,
             (
                 new_count,
+                clock.local_stamp(now),
                 key.contest_id,
                 key.sport,
                 key.normalized_player_name,
@@ -331,6 +334,7 @@ def _announce_candidate(
     sport: str,
     contest_id: int,
     candidate: BonusCandidate,
+    now: datetime.datetime,
     logger: logging.Logger | None = None,
 ) -> _CandidateOutcome:
     log = logger or logging.getLogger(__name__)
@@ -375,8 +379,8 @@ def _announce_candidate(
 
     webhook_messages = len(counts_to_announce)
     try:
-        state_store.ensure_row(key)
-        updated = state_store.compare_and_set(key, old_count, new_count)
+        state_store.ensure_row(key, now)
+        updated = state_store.compare_and_set(key, old_count, new_count, now)
         state_store.commit()
         if not updated:
             log.debug(
@@ -408,6 +412,7 @@ def announce_vip_bonuses(
     contest_id: int,
     vip_lineups: list[dict[str, Any]],
     sender: _BonusSender | None,
+    now: datetime.datetime,
     logger: logging.Logger | None = None,
 ) -> int:
     """Announce newly observed bonus opportunities for VIP lineups."""
@@ -462,6 +467,7 @@ def announce_vip_bonuses(
             sport=sport,
             contest_id=contest_id,
             candidate=candidate,
+            now=now,
             logger=log,
         )
         persisted_announcements += outcome.persisted_announcements

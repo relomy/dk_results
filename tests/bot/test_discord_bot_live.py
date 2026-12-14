@@ -5,11 +5,12 @@ from persistence.builders import insert_contest
 
 from dk_results.bot import discord_bot
 from dk_results.persistence.contestdatabase import ContestDatabase, StandingsCashSnapshot, VipCashStatus
+from tests.bot.conftest import BOT_NOW
 
 
 def test_live_contest_block_keeps_draftkings_link_separate_from_dashboard_and_sheet(monkeypatch, make_settings):
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: "<https://sheet.example/nba>")
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
 
     msg = discord_bot._format_live_contest_block(
@@ -20,6 +21,7 @@ def test_live_contest_block_keeps_draftkings_link_separate_from_dashboard_and_sh
         "NBA",
         StandingsCashSnapshot((None, None), []),
         None,
+        BOT_NOW,
     )
 
     assert msg.endswith(
@@ -33,7 +35,7 @@ async def test_live_lists_all_live_contests(monkeypatch, ctx, as_context, make_s
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport, "nfl": dummy_sport_two})
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: None)
 
     captured = {}
 
@@ -42,7 +44,7 @@ async def test_live_lists_all_live_contests(monkeypatch, ctx, as_context, make_s
             captured["init_args"] = args
             captured["init_kwargs"] = kwargs
 
-        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%", *, now):
             captured["sports"] = sports
             return [
                 (1, "ContestA", None, None, "2000-01-01", "NBA"),
@@ -79,14 +81,14 @@ async def test_live_puts_the_dashboard_on_its_own_bullet_without_a_sheet(
 ):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport, "nfl": dummy_sport_two})
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
 
     class FakeContestDatabase:
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%", *, now):
             return [
                 (1, "ContestA", None, None, "2000-01-01", "NBA"),
                 (2, "ContestB", None, None, "2000-01-02", "NFL"),
@@ -122,7 +124,7 @@ async def test_live_shows_vip_presence_per_contest(
 ):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport, "nfl": dummy_sport_two})
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: None)
 
     def fake_presence(dk_id):
         return {1: "present", 2: "absent"}.get(dk_id)
@@ -133,7 +135,7 @@ async def test_live_shows_vip_presence_per_contest(
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%", *, now):
             return [
                 (1, "ContestA", None, None, "2000-01-01", "NBA"),
                 (2, "ContestB", None, None, "2000-01-02", "NFL"),
@@ -167,7 +169,7 @@ async def test_live_shows_vip_presence_per_contest(
 async def test_live_shows_vip_cash_bullets(monkeypatch, ctx, as_context, make_settings, dummy_sport):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: None)
     # Presence stubbed to a real verdict to prove it's suppressed once cash bullets render.
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: "present")
 
@@ -175,7 +177,7 @@ async def test_live_shows_vip_cash_bullets(monkeypatch, ctx, as_context, make_se
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%", *, now):
             return [(1, "ContestA", None, 20, "2000-01-01", "NBA")]
 
         def get_standings_cash_snapshot(self, dk_id):
@@ -225,7 +227,7 @@ async def test_live_projects_cashing_from_real_database_poll_snapshots(
     monkeypatch.setattr(discord_bot, "_db_path", lambda: db_path)
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: None)
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
 
     await discord_bot.live(make_settings(), as_context(ctx))
@@ -255,13 +257,13 @@ async def test_live_shows_elapsed_time_since_start(monkeypatch, ctx, as_context,
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
-    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date: "started 2h13m ago")
+    monkeypatch.setattr(discord_bot, "_format_time_since", lambda _start_date, _now: "started 2h13m ago")
 
     class FakeContestDatabase:
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%", *, now):
             return [(1, "ContestA", None, None, "2000-01-01", "NBA")]
 
         def get_standings_cash_snapshot(self, dk_id):
@@ -318,7 +320,7 @@ async def test_live_no_contests(monkeypatch, ctx, as_context, make_settings, dum
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_live_contests(self, sports=None, entry_fee=25, keyword="%"):
+        def get_live_contests(self, sports=None, entry_fee=25, keyword="%", *, now):
             return []
 
         def get_standings_cash_snapshot(self, dk_id):
@@ -338,7 +340,7 @@ def test_vip_presence_for_contest_present(monkeypatch, tmp_path):
     db_path = tmp_path / "contests.db"
     monkeypatch.setattr(discord_bot, "_db_path", lambda: str(db_path))
     conn = discord_bot.sqlite3.connect(str(db_path))
-    discord_bot.NotificationStore(conn).upsert_presence(1, "present")
+    discord_bot.NotificationStore(conn).upsert_presence(1, "present", BOT_NOW)
     conn.close()
 
     assert discord_bot._vip_presence_for_contest(1) == "present"
@@ -348,7 +350,7 @@ def test_vip_presence_for_contest_absent(monkeypatch, tmp_path):
     db_path = tmp_path / "contests.db"
     monkeypatch.setattr(discord_bot, "_db_path", lambda: str(db_path))
     conn = discord_bot.sqlite3.connect(str(db_path))
-    discord_bot.NotificationStore(conn).upsert_presence(2, "absent")
+    discord_bot.NotificationStore(conn).upsert_presence(2, "absent", BOT_NOW)
     conn.close()
 
     assert discord_bot._vip_presence_for_contest(2) == "absent"
@@ -358,7 +360,7 @@ def test_vip_presence_for_contest_unknown_suppressed(monkeypatch, tmp_path):
     db_path = tmp_path / "contests.db"
     monkeypatch.setattr(discord_bot, "_db_path", lambda: str(db_path))
     conn = discord_bot.sqlite3.connect(str(db_path))
-    discord_bot.NotificationStore(conn).upsert_presence(3, "unknown_capped")
+    discord_bot.NotificationStore(conn).upsert_presence(3, "unknown_capped", BOT_NOW)
     conn.close()
 
     assert discord_bot._vip_presence_for_contest(3) is None

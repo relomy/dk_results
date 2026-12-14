@@ -320,7 +320,7 @@ def _nfl_mid_slate_bundle() -> SourceBundle:
         sources = SnapshotSources(
             dk=dk,
             contest_db=_FakeContestDB(by_id=row),
-            now=lambda: _NFL_NOW,
+            now=_NFL_NOW,
             salary_dir=Path(salary_dir),
             vips=tuple(_NFL_VIPS),
         )

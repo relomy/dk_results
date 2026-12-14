@@ -26,6 +26,7 @@ _EVERY_FIELD = {
     "top10_pct": 50.0,
     "top20_pct": 66.67,
 }
+_GENERATED_AT = "2026-10-04T12:00:00Z"  # just after the golf `as_of`
 _PCT_FIELDS = ("make_cut_pct", "win_pct", "top5_pct", "top10_pct", "top20_pct")
 _LIVE_CUT = {
     "distribution": [{"score_to_par": -1.0, "pct": 0}, {"score_to_par": 0, "pct": 100}],
@@ -36,7 +37,7 @@ _LIVE_CUT = {
 def _build(live_golf: Any, **sections: Any) -> dict[str, Any]:
     players = [{"name": "Scottie Scheffler", "live_golf": live_golf}]
     bundle = live_bundle(sport="golf", players=players, **sections)
-    return build_snapshot_v3_envelope({"GOLF": 900}, collector=lambda **_: bundle)
+    return build_snapshot_v3_envelope({"GOLF": 900}, generated_at=_GENERATED_AT, collector=lambda **_: bundle)
 
 
 @pytest.mark.parametrize("live_golf", [_LIVE_GOLF, _EVERY_FIELD], ids=["required_only", "every_field"])

@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import datetime
+from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from dk_results.cli import snapshot_feed
+from tests.clock_lock import fixed_clock
 
 ENV_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
 
 
 @pytest.fixture
-def feed_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+def feed_calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict[str, Any]]]:
     """Stub every collaborator of ``main`` and record the keyword arguments of each snapshot build."""
     calls: list[dict[str, Any]] = []
 
@@ -22,12 +26,13 @@ def feed_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     monkeypatch.setattr(
         snapshot_feed, "load_and_apply_settings", lambda: SimpleNamespace(discord_notifications_enabled=False)
     )
-    monkeypatch.setattr(snapshot_feed, "_alert_if_cookies_stale", lambda notifications_enabled: None)
+    monkeypatch.setattr(snapshot_feed, "_alert_if_cookies_stale", lambda notifications_enabled, now: None)
     monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)
     monkeypatch.setattr(snapshot_feed, "build_live_snapshot", _build_live_snapshot)
     monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: object()))
     monkeypatch.setattr(snapshot_feed, "run_feed", lambda snapshot, store: SimpleNamespace(uploaded_keys=[]))
-    return calls
+    with fixed_clock(NOW):
+        yield calls
 
 
 def test_feed_stamps_the_snapshot_with_the_resolved_producer_commit(
@@ -37,7 +42,7 @@ def test_feed_stamps_the_snapshot_with_the_resolved_producer_commit(
 
     assert snapshot_feed.main(["-s", "NBA"]) == 0
 
-    assert [call["producer_commit"] for call in feed_calls] == [ENV_SHA]
+    assert [(call["producer_commit"], call["now"]) for call in feed_calls] == [(ENV_SHA, NOW)]
 
 
 def test_feed_resolves_the_producer_commit_once_per_run_from_the_checkout(

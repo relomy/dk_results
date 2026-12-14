@@ -144,7 +144,7 @@ class _FakeContestDB:
         self._candidates = list(candidates or [])
         self.closed = False
 
-    def get_live_contest_candidates(self, _name, entry_fee=None, keyword=None, limit=None):
+    def get_live_contest_candidates(self, _name, entry_fee=None, keyword=None, limit=None, now=None):
         return self._candidates
 
     def get_contest_by_id(self, _contest_id):
@@ -177,7 +177,7 @@ def make_sources(tmp_path: Path) -> Callable[..., SnapshotSources]:
         vips: Iterable[str] = (),
         now: datetime.datetime = SNAPSHOT_NOW,
     ) -> SnapshotSources:
-        return SnapshotSources(dk=dk, contest_db=contest_db, now=lambda: now, salary_dir=tmp_path, vips=tuple(vips))
+        return SnapshotSources(dk=dk, contest_db=contest_db, now=now, salary_dir=tmp_path, vips=tuple(vips))
 
     return build
 

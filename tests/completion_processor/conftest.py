@@ -19,6 +19,7 @@ from dk_results.completion_processor import CompletionProcessor, CompletionProce
 from dk_results.domain.sport import Sport
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.persistence.notification_store import NotificationStore
+from tests.clock_lock import local_tz
 
 CONTESTS_TABLE_SQL = """
 CREATE TABLE contests (
@@ -140,6 +141,13 @@ class Scenario:
     far_now: datetime.datetime = datetime.datetime(2099, 6, 1, 19, 35)  # 25 minutes before far_start
 
 
+@pytest.fixture
+def utc_local_time():
+    """Run with the system's local time at UTC: the DB compares naive local stamps with an aware start's text."""
+    with local_tz("UTC"):
+        yield
+
+
 # ── Edges, clock and store ───────────────────────────────────────────────────
 
 
@@ -150,23 +158,6 @@ def conn():
     connection.commit()
     yield connection
     connection.close()
-
-
-@pytest.fixture
-def clock_at():
-    """``clock_at(moment)``: a ``now(tz)`` callable fixed at ``moment``.
-
-    Like ``datetime.datetime.now``: a naive call returns ``moment`` as a naive wall time,
-    an aware call converts it (``moment`` must then be aware).
-    """
-
-    def build(moment: datetime.datetime):
-        def now(tz=None):
-            return moment.replace(tzinfo=None) if tz is None else moment.astimezone(tz)
-
-        return now
-
-    return build
 
 
 @pytest.fixture
@@ -298,7 +289,7 @@ def contest_row(conn):
 @pytest.fixture
 def record(conn):
     def store(dk_id: int, kind: str) -> None:
-        NotificationStore(conn).record_notification(dk_id, kind)
+        NotificationStore(conn).record_notification(dk_id, kind, now=DEFAULT_MOMENT)
 
     return store
 
@@ -317,7 +308,7 @@ def stored_events(conn):
 
 
 @pytest.fixture
-def make_processor(conn, clock_at):
+def make_processor(conn):
     def build(
         *,
         results,
@@ -334,7 +325,6 @@ def make_processor(conn, clock_at):
         dashboard_base_url=None,
         notifications_enabled=True,
         now=None,
-        clock=None,
     ):
         config = CompletionProcessorConfig(
             sport_choices=sport_choices if sport_choices is not None else {"NBA": DummySport},
@@ -355,8 +345,7 @@ def make_processor(conn, clock_at):
             presence=presence,
             bonus_sender=sender,
             config=config,
-            clock=clock,
-            now=now or clock_at(DEFAULT_MOMENT),
+            now=now or DEFAULT_MOMENT,
         )
 
     return build
@@ -378,26 +367,26 @@ def run_sync(conn, sender, detail, leaderboard, make_results, make_processor):
 
 
 @pytest.fixture
-def run_warning(conn, scenario, clock_at, insert_contest, detail, make_results, make_processor):
+def run_warning(conn, scenario, insert_contest, detail, make_results, make_processor):
     def run(*, at=None, start=None, schedule=(25,), **kwargs):
         """An upcoming contest whose warning window is open at ``at`` (default: 25 minutes before)."""
         insert_contest(dk_id=scenario.dk_id, name=scenario.name, start_date=start or scenario.far_start)
         kwargs.setdefault("warning_schedule", list(schedule))
         sender, results = RecordingSender(), make_results(detail=detail(status="UPCOMING"))
-        make_processor(results=results, sender=sender, now=clock_at(at or scenario.far_now), **kwargs).run(conn)
+        make_processor(results=results, sender=sender, now=at or scenario.far_now, **kwargs).run(conn)
         return sender
 
     return run
 
 
 @pytest.fixture
-def run_live(conn, scenario, clock_at, insert_contest, detail, leaderboard, make_results, make_processor):
+def run_live(conn, scenario, insert_contest, detail, leaderboard, make_results, make_processor):
     def run(*, start=None, at=None, **kwargs):
         """A started contest that DraftKings now reports LIVE."""
         insert_contest(dk_id=scenario.dk_id, name=scenario.name, start_date=start or scenario.started)
         unfinished = leaderboard(leader={"timeRemaining": 5, "fantasyPoints": 1})
         sender, results = RecordingSender(), make_results(detail=detail(status="LIVE"), leaderboard=unfinished)
-        make_processor(results=results, sender=sender, now=at and clock_at(at), **kwargs).run(conn)
+        make_processor(results=results, sender=sender, now=at, **kwargs).run(conn)
         return sender
 
     return run
@@ -417,7 +406,7 @@ def run_completed(conn, scenario, insert_contest, record, detail, make_results, 
 
 
 @pytest.fixture
-def run_soft_finish(conn, scenario, clock_at, insert_contest, detail, leaderboard, make_results, make_processor):
+def run_soft_finish(conn, scenario, insert_contest, detail, leaderboard, make_results, make_processor):
     def run(*, payload=None, start=None, seed=True, sport="NBA", at=None, **kwargs):
         """An unchanged LIVE contest whose leaderboard is ``payload`` (default: a clean final one).
 
@@ -433,7 +422,7 @@ def run_soft_finish(conn, scenario, clock_at, insert_contest, detail, leaderboar
             )
         sender = RecordingSender()
         results = make_results(detail=detail(status="LIVE"), leaderboard=leaderboard() if payload is None else payload)
-        make_processor(results=results, sender=sender, now=at and clock_at(at), **kwargs).run(conn)
+        make_processor(results=results, sender=sender, now=at, **kwargs).run(conn)
         return sender
 
     return run

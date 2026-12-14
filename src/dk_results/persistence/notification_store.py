@@ -8,8 +8,11 @@ and caches VIP-presence verdicts. It shares one sqlite file with
 
 from __future__ import annotations
 
+import datetime
 import logging
 import sqlite3
+
+from dk_results import clock
 
 logger = logging.getLogger(__name__)
 
@@ -61,12 +64,12 @@ class NotificationStore:
         )
         return cur.fetchone() is not None
 
-    def record_notification(self, dk_id: int, event: str) -> None:
+    def record_notification(self, dk_id: int, event: str, now: datetime.datetime) -> None:
         """Record that ``event`` was announced for ``dk_id`` (idempotent)."""
         try:
             self._conn.execute(
-                "INSERT OR IGNORE INTO contest_notifications (dk_id, event) VALUES (?, ?)",
-                (dk_id, event),
+                "INSERT OR IGNORE INTO contest_notifications (dk_id, event, announced_at) VALUES (?, ?, ?)",
+                (dk_id, event, clock.local_stamp(now)),
             )
             self._conn.commit()
         except (sqlite3.Error, AttributeError):
@@ -82,16 +85,16 @@ class NotificationStore:
         )
         return cur.fetchone()
 
-    def upsert_presence(self, dk_id: int, status: str) -> None:
+    def upsert_presence(self, dk_id: int, status: str, now: datetime.datetime) -> None:
         """Insert or replace the cached presence ``status`` for ``dk_id``."""
         self._conn.execute(
             """
-            INSERT INTO contest_vip_presence (dk_id, status)
-            VALUES (?, ?)
+            INSERT INTO contest_vip_presence (dk_id, status, checked_at)
+            VALUES (?, ?, ?)
             ON CONFLICT(dk_id) DO UPDATE SET
                 status=excluded.status,
-                checked_at=datetime('now', 'localtime')
+                checked_at=excluded.checked_at
             """,
-            (dk_id, status),
+            (dk_id, status, clock.local_stamp(now)),
         )
         self._conn.commit()

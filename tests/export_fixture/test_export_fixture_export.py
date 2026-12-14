@@ -7,7 +7,7 @@ import dk_results.commands.export_fixture as export_command
 def test_run_export_bundle_writes_two_sports(monkeypatch, tmp_path):
     monkeypatch.setattr(export_command, "load_and_apply_settings", lambda: None)
 
-    def _fake_build_snapshot_v3_envelope(selected_contests, *, standings_limit, generated_at=None):
+    def _fake_build_snapshot_v3_envelope(selected_contests, *, standings_limit, generated_at=None, open_sources=None):
         assert selected_contests == {"NBA": 123, "GOLF": 456}
         assert standings_limit == 42
         return {
@@ -43,7 +43,7 @@ def test_run_export_bundle_applies_generated_at_override(monkeypatch, tmp_path):
     monkeypatch.setattr(export_command, "load_and_apply_settings", lambda: None)
     called = {}
 
-    def _fake_build_snapshot_v3_envelope(selected_contests, *, standings_limit, generated_at=None):
+    def _fake_build_snapshot_v3_envelope(selected_contests, *, standings_limit, generated_at=None, open_sources=None):
         called["generated_at"] = generated_at
         return {
             "schema_version": 3,
@@ -106,7 +106,7 @@ def test_run_export_fixture_applies_generated_at_override(monkeypatch, tmp_path)
 def test_run_export_bundle_emits_contests_primary_contest_and_players(monkeypatch, tmp_path, canonical_contest_seed):
     monkeypatch.setattr(export_command, "load_and_apply_settings", lambda: None)
 
-    def _fake_build_snapshot_v3_envelope(_selected_contests, *, standings_limit, generated_at=None):
+    def _fake_build_snapshot_v3_envelope(_selected_contests, *, standings_limit, generated_at=None, open_sources=None):
         return {
             "schema_version": 3,
             "snapshot_at": "2026-02-14T10:00:00Z",

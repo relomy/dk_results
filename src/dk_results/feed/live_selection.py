@@ -63,7 +63,11 @@ def _fetch_or_skip(
 
 
 def _partition_live_contests(
-    contest_db: ContestDatabase, sport_names: list[str], choices: Mapping[str, SportType], fetch: Fetch
+    contest_db: ContestDatabase,
+    sport_names: list[str],
+    choices: Mapping[str, SportType],
+    fetch: Fetch,
+    now: datetime.datetime,
 ) -> tuple[dict[str, FetchedContest], list[str], list[str]]:
     """Fetch each sport's live contest; return (fetched, idle, failed) sports.
 
@@ -76,7 +80,7 @@ def _partition_live_contests(
     failed: list[str] = []
     for sport_name in sport_names:
         sport = choices[sport_name]
-        picked = contest_db.get_live_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword)
+        picked = contest_db.get_live_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword, now=now)
         row = _contest_row(sport, picked[0] if picked else None, contest_db)
         if row is None:
             idle.append(sport_name)
@@ -96,16 +100,24 @@ def _contest_row(sport: SportType, dk_id: int | None, contest_db: ContestDatabas
 
 
 def _select_live(
-    contest_db: ContestDatabase, sport_names: list[str], choices: Mapping[str, SportType], fetch: Fetch
+    contest_db: ContestDatabase,
+    sport_names: list[str],
+    choices: Mapping[str, SportType],
+    fetch: Fetch,
+    now: datetime.datetime,
 ) -> tuple[dict[str, FetchedContest], list[str], list[str]]:
     """Fetch each sport's live contest and log the selection; return (live, idle, failed) sports."""
-    live, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch)
+    live, idle, failed = _partition_live_contests(contest_db, sport_names, choices, fetch, now)
     _log_contest_selection(live, idle, failed, requested=len(sport_names))
     return live, idle, failed
 
 
 def select_live_contests(
-    contest_db: ContestDatabase, sport_names: list[str], choices: Mapping[str, SportType], fetch: Fetch
+    contest_db: ContestDatabase,
+    sport_names: list[str],
+    choices: Mapping[str, SportType],
+    fetch: Fetch,
+    now: datetime.datetime,
 ) -> dict[str, FetchedContest]:
     """Fetch each sport's live contest; the database decides which are live.
 
@@ -114,7 +126,7 @@ def select_live_contests(
     normal case, so they are reported in one summary line (and one DEBUG line naming them) rather
     than logged individually.
     """
-    return _select_live(contest_db, sport_names, choices, fetch)[0]
+    return _select_live(contest_db, sport_names, choices, fetch, now)[0]
 
 
 def _recently_completed_contests(
@@ -202,7 +214,7 @@ def build_live_snapshot(
     producer_commit: str | None = None,
     processor: SportProcessor | None = None,
     contest_db: ContestDatabase | None = None,
-    now: datetime.datetime | None = None,
+    now: datetime.datetime,
     open_sources: SourcesOpener | None = None,
     dk: SnapshotDkPort | None = None,
     completed_cache: CompletedContestCache | None = None,
@@ -211,8 +223,8 @@ def build_live_snapshot(
 
     Returns ``None`` when no contest was selected. A sport with no live contest is filled from its
     primary ``COMPLETED`` contest still inside the completion window (ADR-0015); a live contest in
-    the same sport always wins. ``now`` (tz-aware) exists for testing; without it the sources' clock
-    is read once, and that one time picks the completion window and names the salary files.
+    the same sport always wins. ``now`` (tz-aware, read once by the entry point) picks the completion window
+    and names the salary files.
     ``open_sources`` replaces the production sources the build reads through (the replay test).
 
     The writer (``processor``) writes each live sport once, after the envelope is built or its build
@@ -223,14 +235,13 @@ def build_live_snapshot(
     """
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
-    processor = processor if processor is not None else build_default_processor(contest_db=contest_db)
-    open_sources = open_sources or partial(production_sources_with_live_golf, dk)
+    processor = processor if processor is not None else build_default_processor(now=now, contest_db=contest_db)
+    open_sources = open_sources or partial(production_sources_with_live_golf, now, dk)
     with open_sources() as sources:
-        run_now = now or sources.now()
-        run_sources = dataclasses.replace(sources, now=lambda: run_now)
-        fills = _CompletedFills.start(completed_cache, run_sources, run_now)
-        live, idle, failed = _select_live(contest_db, sport_names, choices, fetch_with(run_sources))
-        completed = _recently_completed_contests(contest_db, idle, choices, run_now, fills.fetch, failed)
+        run_sources = dataclasses.replace(sources, now=now)
+        fills = _CompletedFills.start(completed_cache, run_sources, now)
+        live, idle, failed = _select_live(contest_db, sport_names, choices, fetch_with(run_sources), now)
+        completed = _recently_completed_contests(contest_db, idle, choices, now, fills.fetch, failed)
         fetched = {**live, **completed}
         if not fetched:
             return None

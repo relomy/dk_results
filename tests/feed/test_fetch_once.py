@@ -15,6 +15,7 @@ from dk_results.feed.dk_recording import read_recording
 from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
+from tests.clock_lock import fixed_clock
 from tests.feed.conftest import CountingDraftKings
 
 
@@ -45,7 +46,7 @@ def run_feed(
         @contextmanager
         def open_sources() -> Generator[SnapshotSources]:
             yield SnapshotSources(
-                dk=dk, contest_db=db, now=lambda: recording.clock, salary_dir=tmp_path, vips=tuple(recording.vips)
+                dk=dk, contest_db=db, now=recording.clock, salary_dir=tmp_path, vips=tuple(recording.vips)
             )
 
         writer = SportProcessor(
@@ -56,15 +57,16 @@ def run_feed(
             now=recording.clock,
             vips=list(recording.vips),
         )
-        payload = build_live_snapshot(
-            recording.sports,
-            standings_limit=recording.standings_limit,
-            processor=writer,
-            contest_db=db,
-            now=recording.clock,
-            open_sources=open_sources,
-            completed_cache=CompletedContestCache(tmp_path / "completed_contests"),
-        )
+        with fixed_clock(recording.clock):  # the envelope's `generated_at` reads the clock
+            payload = build_live_snapshot(
+                recording.sports,
+                standings_limit=recording.standings_limit,
+                processor=writer,
+                contest_db=db,
+                now=recording.clock,
+                open_sources=open_sources,
+                completed_cache=CompletedContestCache(tmp_path / "completed_contests"),
+            )
         return payload, dk, db
 
     return run

@@ -18,6 +18,7 @@ def _run(db_path, sender, cookies, *, notifications_enabled=True):
             sender,
             notifications_enabled=notifications_enabled,
             cookies=cookies,
+            now=cookies.now(),
         )
     finally:
         conn.close()

@@ -1,6 +1,11 @@
 """Shared builders for ContestDatabase persistence tests."""
 
+import datetime
+
 from dk_results.persistence.contestdatabase import ContestDatabase
+
+NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+"""The time the persistence tests run at: after every 2024 start date here, before every 2099 one."""
 
 
 def insert_contest(

@@ -130,25 +130,23 @@ def test_completed_contest_is_stamped_with_the_processor_clock_and_never_moved(
     insert_contest(status="LIVE")
     fixed = datetime.datetime(2026, 10, 10, 12, 0, tzinfo=datetime.UTC)
     results = make_results(detail=detail(status="COMPLETED", positions_paid=42))
-    make_processor(results=results, sender=None, clock=lambda: fixed).run(conn)
+    make_processor(results=results, sender=None, now=fixed).run(conn)
 
     # A later run observes the same COMPLETED status; the stamp must not move.
     later = fixed + datetime.timedelta(hours=10)
     results = make_results(detail=detail(status="COMPLETED", positions_paid=43))
-    make_processor(results=results, sender=None, clock=lambda: later).run(conn)
+    make_processor(results=results, sender=None, now=later).run(conn)
 
     db = ContestDatabase.from_connection(conn)
     assert db.get_recently_completed_contest("NBA", now=fixed + datetime.timedelta(hours=1)) is not None
     assert db.get_recently_completed_contest("NBA", now=fixed + datetime.timedelta(hours=19)) is None
 
 
-def test_cancelled_contest_is_not_stamped_by_the_processor(
-    conn, insert_contest, detail, make_results, make_processor, clock_at
-):
+def test_cancelled_contest_is_not_stamped_by_the_processor(conn, insert_contest, detail, make_results, make_processor):
     insert_contest(status="LIVE")
     moment = datetime.datetime(2026, 10, 10, 12, 0, tzinfo=datetime.UTC)
     results = make_results(detail=detail(status="CANCELLED"))
-    make_processor(results=results, sender=None, now=clock_at(moment)).run(conn)
+    make_processor(results=results, sender=None, now=moment).run(conn)
 
     db = ContestDatabase.from_connection(conn)
     row = db.get_contest_by_id(1)

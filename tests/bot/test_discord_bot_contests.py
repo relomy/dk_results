@@ -3,6 +3,7 @@
 import pytest
 
 from dk_results.bot import discord_bot
+from tests.bot.conftest import BOT_NOW
 
 
 @pytest.mark.asyncio
@@ -29,7 +30,7 @@ async def test_contests_returns_live_contest(monkeypatch, ctx, as_context, make_
     monkeypatch.setattr(
         discord_bot,
         "_fetch_live_contest",
-        lambda sport_cls: (1, "Contest", None, None, "2000-01-01"),
+        lambda sport_cls, now: (1, "Contest", None, None, "2000-01-01"),
     )
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
@@ -52,7 +53,7 @@ async def test_contests_returns_live_contest_with_vip_present(monkeypatch, ctx, 
     monkeypatch.setattr(
         discord_bot,
         "_fetch_live_contest",
-        lambda sport_cls: (1, "Contest", None, None, "2000-01-01"),
+        lambda sport_cls, now: (1, "Contest", None, None, "2000-01-01"),
     )
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: "present")
@@ -76,7 +77,7 @@ async def test_contests_links_dashboard_before_sheet(monkeypatch, ctx, as_contex
     monkeypatch.setattr(
         discord_bot,
         "_fetch_live_contest",
-        lambda sport_cls: (1, "Contest", None, None, "2000-01-01"),
+        lambda sport_cls, now: (1, "Contest", None, None, "2000-01-01"),
     )
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: "<https://sheet.example/nba>")
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
@@ -91,7 +92,7 @@ async def test_contests_links_dashboard_before_sheet(monkeypatch, ctx, as_contex
 @pytest.mark.asyncio
 async def test_contests_no_contest_found(monkeypatch, ctx, as_context, make_settings, dummy_sport):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
-    monkeypatch.setattr(discord_bot, "_fetch_live_contest", lambda sport_cls: None)
+    monkeypatch.setattr(discord_bot, "_fetch_live_contest", lambda sport_cls, now: None)
 
     await discord_bot.contests(make_settings(), as_context(ctx), "nba")
 
@@ -105,7 +106,7 @@ def test_fetch_live_contest_closes_db(monkeypatch, dummy_sport):
         def __init__(self, *args, **kwargs):
             pass
 
-        def get_live_contest(self, _name, _fee, _keyword):
+        def get_live_contest(self, _name, _fee, _keyword, *, now):
             return (1, "Contest", None, None, "2000-01-01")
 
         def close(self):
@@ -113,7 +114,7 @@ def test_fetch_live_contest_closes_db(monkeypatch, dummy_sport):
 
     monkeypatch.setattr(discord_bot, "ContestDatabase", FakeDB)
 
-    assert discord_bot._fetch_live_contest(dummy_sport) == (
+    assert discord_bot._fetch_live_contest(dummy_sport, BOT_NOW) == (
         1,
         "Contest",
         None,
@@ -141,7 +142,7 @@ async def test_contests_puts_the_dashboard_on_its_own_bullet_without_a_sheet(
     monkeypatch.setattr(
         discord_bot,
         "_fetch_live_contest",
-        lambda sport_cls: (1, "Contest", None, None, "2000-01-01"),
+        lambda sport_cls, now: (1, "Contest", None, None, "2000-01-01"),
     )
     monkeypatch.setattr(discord_bot, "_sheet_link", lambda _settings, _sport: None)
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)

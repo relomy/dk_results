@@ -9,7 +9,6 @@ and the config values, into ``collect_snapshot``.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -31,7 +30,7 @@ class SnapshotContestDbPort(Protocol):
 
     def get_contest_by_id(self, dk_id: int, /) -> ContestRow | None: ...
     def get_live_contest_candidates(
-        self, sport: str, /, *, entry_fee: int, keyword: str, limit: int
+        self, sport: str, /, *, entry_fee: int, keyword: str, limit: int, now: datetime.datetime
     ) -> list[LiveContestCandidate]: ...
     def close(self) -> None: ...
 
@@ -41,13 +40,14 @@ class SnapshotSources:
     """Everything the collector reads from outside: the ports, the clock, and two config values.
 
     ``contest_db`` is None to run without a contest DB; the collector never opens one itself. ``now``
-    returns a tz-aware datetime. ``salary_dir`` is where the salary CSV is saved and read back, and
+    is the run's tz-aware time, read once by the entry point. ``salary_dir`` is where the salary CSV is saved and
+    read back, and
     ``vips`` is the loaded VIP list. ``live_golf`` is None to run without Live golf.
     """
 
     dk: SnapshotDkPort
     contest_db: SnapshotContestDbPort | None
-    now: Callable[[], datetime.datetime]
+    now: datetime.datetime
     salary_dir: Path
     vips: tuple[str, ...]
     live_golf: LiveGolfSource | None = None

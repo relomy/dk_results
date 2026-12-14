@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import datetime
 import logging
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -81,20 +80,20 @@ class ContestSync:
         results: ContestResultsPort,
         config: CompletionProcessorConfig,
         announcer: MilestoneAnnouncer,
-        clock: Callable[[], datetime.datetime],
+        now: datetime.datetime,
     ) -> None:
         self._db = contest_db
         self._results = results
         self._config = config
         self._announcer = announcer
-        self._clock = clock
+        self._now = now
 
     def run(self, store: NotificationStore, *, announce: bool) -> None:
         """Sync every incomplete contest, announcing transitions when ``announce`` (needs a sender).
 
         A contest whose sync or announcement fails is logged and does not stop the rest.
         """
-        incomplete_contests = self._db.get_incomplete_contests()
+        incomplete_contests = self._db.get_incomplete_contests(now=self._now)
 
         if not incomplete_contests:
             return
@@ -188,7 +187,7 @@ class ContestSync:
                 positions_paid=contest_data["positions_paid"],
                 status=new_status,
                 completed=new_completed,
-                now=self._clock(),
+                now=self._now,
             )
         else:
             skip_draft_groups.append(draft_group)
@@ -220,7 +219,9 @@ class ContestSync:
             self._announce_completed(store, dk_id, name, start_date, sport_name)
 
     def _is_new_primary_live(self, sport_cls, dk_id, status, new_status) -> bool:
-        live_row = self._db.get_live_contest(sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword)
+        live_row = self._db.get_live_contest(
+            sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=self._now
+        )
         return status != "LIVE" and new_status == "LIVE" and bool(live_row and live_row[0] == dk_id)
 
     @staticmethod
