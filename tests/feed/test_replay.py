@@ -35,15 +35,11 @@ def replay(
         assert read_contest_rows(db.conn, sorted({row["sport"] for row in recording.contests})) == recording.contests
         dk = ReplayDraftKings(recording.calls)
         clock = recording.clock
-        config = SportProcessorConfig(
-            salary_dir=str(tmp_path / "processor"), contest_dir=str(tmp_path), cookies_file=str(tmp_path / "cookies")
-        )
         processor = SportProcessor(
             contest_db=db,
-            dk=dk,
             sheet_factory=lambda _sport: fake_sheet,
             bonus_sender=fake_sender,
-            config=config,
+            config=SportProcessorConfig(),
             now=clock.astimezone(ZoneInfo("America/New_York")),
             vips=list(recording.vips),
         )
