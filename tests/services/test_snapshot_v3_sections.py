@@ -1,5 +1,6 @@
 """Focused unit tests for the pure snapshot-v3 section builders."""
 
+import hashlib
 from types import SimpleNamespace
 
 import pytest
@@ -338,7 +339,11 @@ def test_build_train_clusters_gives_same_lineup_clusters_distinct_stable_ids() -
     ]
     ids = clusters_for(low + high)
     assert ids["e0"] != ids["e1"]
-    assert ids["e0"] == sections._cluster_id_from_signature("")  # smallest entry key keeps the bare id
+    clusters = {min(c["entry_keys"]): c for c in sections.build_train_clusters(_results(users=low + high))}
+    signature = clusters["e0"]["lineup_signature"]
+    # The smallest entry key keeps the bare id; the other cluster hashes its signature with its smallest entry key.
+    assert ids["e0"] == hashlib.sha1(signature.encode()).hexdigest()[:12]
+    assert ids["e1"] == hashlib.sha1(f"{clusters['e1']['lineup_signature']}|e1".encode()).hexdigest()[:12]
     # Reordering the standings or changing ranks does not move the ids.
     assert clusters_for(high + low) == ids
     swapped = [_user(rank=9, pts=100, pmr=5, player_id="e1", name="a", salary=30000), low[1]]
