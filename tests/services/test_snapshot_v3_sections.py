@@ -273,11 +273,14 @@ def test_build_train_clusters_ignores_users_above_salary_limit() -> None:
 
 
 def test_build_train_clusters_excludes_over_limit_user_sharing_points_and_pmr() -> None:
+    def lineup(name: str):
+        return SimpleNamespace(lineup=[SimpleNamespace(name=name)])
+
     results = _results(
         users=[
-            _user(rank=1, pts=100, pmr=5, player_id="over", name="o", salary=45000),
-            _user(rank=2, pts=100, pmr=5, player_id="e1", name="a", salary=30000),
-            _user(rank=3, pts=100, pmr=5, player_id="e2", name="b", salary=25000),
+            _user(rank=1, pts=100, pmr=5, player_id="over", name="o", salary=45000, lineupobj=lineup("OverPlayer")),
+            _user(rank=2, pts=100, pmr=5, player_id="e1", name="a", salary=30000, lineupobj=lineup("InPlayer")),
+            _user(rank=3, pts=100, pmr=5, player_id="e2", name="b", salary=25000, lineupobj=lineup("InPlayer")),
         ]
     )
 
@@ -286,7 +289,7 @@ def test_build_train_clusters_excludes_over_limit_user_sharing_points_and_pmr() 
     assert len(clusters) == 1
     assert clusters[0]["entry_keys"] == ["e1", "e2"]
     assert len(clusters[0]["entry_keys"]) == clusters[0]["user_count"]
-    assert "over" not in clusters[0]["entry_keys"]
+    assert clusters[0]["lineup_signature"] == "InPlayer"
 
 
 def _showdown_results(slot_listings: SlotListings):
