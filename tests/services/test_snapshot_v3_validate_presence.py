@@ -76,7 +76,7 @@ def _held(player: dict, *slots: str) -> dict:
 
 
 def _in_play(**fields) -> dict:
-    return {"name": "A", "player_key": "nba:a", "game_status": "In Progress", **fields}
+    return {"name": "A", "player_key": "nba:a", "game_status": "In Progress", "fantasy_points": 5.0, **fields}
 
 
 def test_vip_held_in_progress_player_with_stats_and_projection_meets_the_stats_rule() -> None:
@@ -151,3 +151,14 @@ def test_presence_warnings_tolerate_malformed_sections() -> None:
         "mlb": {"players": "x", "contests": ["x", {"standings": "x", "vip_lineups": ["x"]}]},
     }
     assert collect_presence_warnings(payload) == []
+
+
+@pytest.mark.parametrize("fantasy_points", [None, 0, 0.0])
+def test_in_progress_player_without_fantasy_points_yet_is_not_warned(fantasy_points) -> None:
+    assert collect_presence_warnings(_held(_in_play(fantasy_points=fantasy_points), "PG")) == []
+
+
+def test_in_progress_player_with_nonzero_fantasy_points_and_no_stats_text_is_warned() -> None:
+    assert collect_presence_warnings(_held(_in_play(fantasy_points=-1.5, rt_projection=3.0), "PG")) == [
+        _warning("sports.nba.players[0].stats_text", "in_progress_player_has_stats")
+    ]
