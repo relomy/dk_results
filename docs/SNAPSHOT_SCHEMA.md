@@ -181,6 +181,15 @@ variant that declares no DraftKings sport carries its own name (`"MLB"`).
 Consumers group variants by it instead of keeping their own list of names.
 Adding it is non-breaking for the compatibility gate.
 
+## Train clusters
+
+`contest.train_clusters[]` rows are trains: entries sharing points and pmr. Entries differing only in pregame-hidden
+(`LOCKED`) players stay in one train. `cluster_id` is unique within a contest and stable across snapshots while the
+train's entries are. When two trains would share an id (same lineup signature, different points or pmr), the one holding
+the smallest `entry_keys` value keeps `sha1(lineup_signature)[:12]`; each other takes
+`sha1(lineup_signature + "|" + its smallest entry key)[:12]`. Rank and array order never decide it. `lineup_signature`
+is unchanged. Adding the uniqueness guarantee is non-breaking.
+
 ## Per-metric reference
 
 The remaining sections live in `docs/snapshot-schema/`:

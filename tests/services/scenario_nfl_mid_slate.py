@@ -113,6 +113,19 @@ _NFL_LINEUPS: dict[str, tuple[str, ...]] = {
         "Bijan Robinson",
         "Jets",
     ),
+    # T with one flex swapped: a different lineup scores differently, so the two tied-top entries never
+    # share a lineup with the 420-pmr train.
+    "U": (
+        "Josh Allen",
+        "Derrick Henry",
+        "James Cook",
+        "Justin Jefferson",
+        "Ladd McConkey",
+        "Amon-Ra St. Brown",
+        "Sam LaPorta",
+        "Puka Nacua",
+        "Jets",
+    ),
     "B": (
         "Patrick Mahomes",
         "Derrick Henry",
@@ -187,10 +200,10 @@ _NFL_PADDED_DST = {"Rams": "Rams ", "Jets": "Jets "}
 # order, 10 paid positions of 20 entries: 11 rows cash, 9 do not. Ranks 8, 10, 13 and 17 are the tracked VIPs.
 _NFL_VIPS = ("EmpireMaker2", "vip_at_line", "vip_below_a", "vip_below_b")
 _NFL_ENTRIES = (
-    ("2", "e03", "tied_top_b", "300", "170.04", "T"),
+    ("2", "e03", "tied_top_b", "300", "170.04", "U"),
     ("1", "e01", "leader", "240", "188.52", "A"),
     ("5", "e07", "triple_c", "420", "152.26", "T"),
-    ("2", "e02", "tied_top_a", "300", "170.04", "T"),
+    ("2", "e02", "tied_top_a", "300", "170.04", "U"),
     ("4", "e04", "chaser", "360", "165.5", "B"),
     ("10", "e11", "line_b", "510", "128.02", "A"),
     ("5", "e05", "triple_a", "420", "152.26", "T"),

@@ -322,3 +322,24 @@ def test_build_players_joins_a_flex_held_showdown_players_facts_onto_its_pool_ro
     (row,) = sections.build_players(standings, scorecard_facts=facts)
 
     assert (row["salary"], row["stats_text"], row["rt_projection"]) == (8000, "30 pts", 30.0)
+
+
+def test_build_train_clusters_gives_same_lineup_clusters_distinct_stable_ids() -> None:
+    def clusters_for(users):
+        return {min(c["entry_keys"]): c["cluster_id"] for c in sections.build_train_clusters(_results(users=users))}
+
+    low = [
+        _user(rank=1, pts=100, pmr=5, player_id="e1", name="a", salary=30000),
+        _user(rank=2, pts=100, pmr=5, player_id="e2", name="b", salary=30000),
+    ]
+    high = [
+        _user(rank=3, pts=90, pmr=6, player_id="e0", name="c", salary=30000),
+        _user(rank=4, pts=90, pmr=6, player_id="e9", name="d", salary=30000),
+    ]
+    ids = clusters_for(low + high)
+    assert ids["e0"] != ids["e1"]
+    assert ids["e0"] == sections._cluster_id_from_signature("")  # smallest entry key keeps the bare id
+    # Reordering the standings or changing ranks does not move the ids.
+    assert clusters_for(high + low) == ids
+    swapped = [_user(rank=9, pts=100, pmr=5, player_id="e1", name="a", salary=30000), low[1]]
+    assert clusters_for(swapped + high) == ids
