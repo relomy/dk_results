@@ -14,7 +14,7 @@ from typing import Any
 
 from dk_results.analytics.contest_metrics import remaining_ownership
 from dk_results.analytics.game_status import classify_slot_game_status
-from dk_results.analytics.trainfinder import TrainFinder
+from dk_results.analytics.trainfinder import TrainCluster, TrainFinder
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
@@ -300,9 +300,10 @@ def _make_cluster_ids_unique(train_clusters: list[dict[str, Any]]) -> None:
             cluster["cluster_id"] = _cluster_id_from_signature(f"{cluster['lineup_signature']}|{smallest}")
 
 
-def _train_members(results: ContestStandings, key: str) -> list[Any]:
-    """Return rank-ordered users in a train, applying the same salary filter as the cluster count."""
-    members = [user for user in results.users if user.salary <= SALARY_LIMIT and f"{user.pts}-{user.pmr}" == key]
+def _train_members(results: ContestStandings, cluster: TrainCluster) -> list[Any]:
+    """Return rank-ordered users in a train, selected by the cluster's own entry keys."""
+    keys = set(cluster.entry_keys)
+    members = [user for user in results.users if str(user.player_id) in keys]
     members.sort(
         key=lambda user: (
             user.rank is None,
@@ -318,10 +319,10 @@ def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
     """Build the sorted train clusters (users sharing points/pmr above salary spent)."""
     trains = TrainFinder(results.users).get_users_above_salary_spent(SALARY_LIMIT)
     train_clusters: list[dict[str, Any]] = []
-    for key, cluster in trains.items():
+    for cluster in trains.values():
         if cluster.user_count <= 1:
             continue
-        members = _train_members(results, key)
+        members = _train_members(results, cluster)
         signature = _lineup_signature(members[0]) if members else ""
         train_clusters.append(
             {

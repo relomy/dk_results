@@ -183,7 +183,7 @@ Adding it is non-breaking for the compatibility gate.
 
 ## Train clusters
 
-`contest.train_clusters[]` rows are trains: entries sharing points and pmr. Entries differing only in pregame-hidden
+`contest.train_clusters[]` rows are trains: entries with remaining salary at or under 40000 (`salary <= SALARY_LIMIT`) sharing points and pmr. Entries differing only in pregame-hidden
 (`LOCKED`) players stay in one train. `cluster_id` is unique within a contest and stable across snapshots while the
 train's entries are. When two trains would share an id (same lineup signature, different points or pmr), the one holding
 the smallest `entry_keys` value keeps `sha1(lineup_signature)[:12]`; each other takes
