@@ -72,9 +72,11 @@ def _expected_player_fields(slots: set[str]) -> tuple[str, ...]:
 
 
 def _held_in_play_fields(player: dict[str, Any], held: dict[str, set[str]]) -> tuple[str, ...]:
-    """The fields a row is expected to fill: none unless it is in play and a tracked VIP holds it."""
+    """The fields a row is expected to fill: none unless it is in play, a tracked VIP holds it and it has scored."""
     slots = held.get(str(player.get("player_key")))
     if slots is None or classify_game_status(player.get("game_status")).in_play is not True:
+        return ()
+    if player.get("fantasy_points") in (None, 0):
         return ()
     return _expected_player_fields(slots)
 

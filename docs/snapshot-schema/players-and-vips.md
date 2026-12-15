@@ -25,7 +25,8 @@ missing, unparseable or unrecognised value is omitted (so a new DraftKings icon 
 validation). A pool player no tracked VIP holds, a locked slot, a Scorecard row
 without an id, and a row whose id matches no pool player get none of the fields.
 The `in_progress_player_has_stats` presence rule therefore checks only in-play
-rows a tracked VIP holds (ADR-0016).
+rows a tracked VIP holds and that have recorded fantasy points: a player who has not yet
+scored has no stats to show (ADR-0016).
 
 When several VIPs hold the same player, Scorecards are read in ascending VIP
 entry key order and the first non-empty value per field wins, independent of

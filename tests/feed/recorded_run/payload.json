@@ -1,15 +1,6 @@
 {
   "generated_at":"2026-12-13T20:16:44Z",
-  "presence_warnings":[
-    {
-      "path":"sports.nfl.players[12].stats_text",
-      "rule":"in_progress_player_has_stats"
-    },
-    {
-      "path":"sports.nfl.players[456].stats_text",
-      "rule":"in_progress_player_has_stats"
-    }
-  ],
+  "presence_warnings":[],
   "producer_commit":"33cd87dfa42ae80a8521e9f92655367885deeadf",
   "schema_version":3,
   "snapshot_at":"2026-12-13T20:16:44Z",

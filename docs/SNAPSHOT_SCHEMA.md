@@ -214,7 +214,7 @@ hand-written validator, then the presence rules.
 |---|---|---|
 | `cashing_row_has_payout` | a `contest.standings[]` row has `is_cashing: true` | that row's `payout_cents` is a number, not null |
 | `unlocked_vip_slot_has_player_key` | a `contest.vip_lineups[].players_live[]` slot is not locked (`is_locked` is not `true`) | the slot's `player_key` |
-| `in_progress_player_has_stats` | a `players[]` row's Game status is in play (`In Progress`, `Delayed` or `Suspended`) and a tracked VIP holds it: its `player_key` is on an unlocked `vip_lineups[].players_live[]` slot of any of the sport's contests | the row's `stats_text` and `rt_projection`, one warning each. A row held only in the Showdown Captain slot (`CPT`) is expected to have `stats_text` alone: a Captain's `rt_projection` is not copied to the pool row |
+| `in_progress_player_has_stats` | a `players[]` row's Game status is in play (`In Progress`, `Delayed` or `Suspended`), it has recorded fantasy points (`fantasy_points` is neither absent nor `0`), and a tracked VIP holds it: its `player_key` is on an unlocked `vip_lineups[].players_live[]` slot of any of the sport's contests | the row's `stats_text` and `rt_projection`, one warning each. A row held only in the Showdown Captain slot (`CPT`) is expected to have `stats_text` alone: a Captain's `rt_projection` is not copied to the pool row |
 
 An in-play row no tracked VIP holds is not checked: Scorecard fields exist only
 for VIP-held players (see [Players and VIPs](snapshot-schema/players-and-vips.md)).

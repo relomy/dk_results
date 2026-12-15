@@ -45,7 +45,7 @@ def test_build_snapshot_v3_envelope_raises_on_validation_errors() -> None:
     )
 
 
-_PLAYER_A = {"name": "Player A", "player_key": "nba:player-a", "game_status": "In Progress"}
+_PLAYER_A = {"name": "Player A", "player_key": "nba:player-a", "game_status": "In Progress", "fantasy_points": 12.0}
 _PLAYER_C = {"name": "Player C", "player_key": "nba:player-c", "game_status": "In Progress"}
 
 
