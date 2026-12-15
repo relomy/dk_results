@@ -300,6 +300,20 @@ def _make_cluster_ids_unique(train_clusters: list[dict[str, Any]]) -> None:
             cluster["cluster_id"] = _cluster_id_from_signature(f"{cluster['lineup_signature']}|{smallest}")
 
 
+def _train_members(results: ContestStandings, key: str) -> list[Any]:
+    """Return rank-ordered users in a train, applying the same salary filter as the cluster count."""
+    members = [user for user in results.users if user.salary <= SALARY_LIMIT and f"{user.pts}-{user.pmr}" == key]
+    members.sort(
+        key=lambda user: (
+            user.rank is None,
+            _rank_numeric(user.rank) if _rank_numeric(user.rank) is not None else 10**9,
+            str(user.rank if user.rank is not None else ""),
+            str(user.player_id),
+        )
+    )
+    return members
+
+
 def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
     """Build the sorted train clusters (users sharing points/pmr above salary spent)."""
     trains = TrainFinder(results.users).get_users_above_salary_spent(SALARY_LIMIT)
@@ -307,15 +321,7 @@ def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
     for key, cluster in trains.items():
         if cluster.user_count <= 1:
             continue
-        members = [user for user in results.users if f"{user.pts}-{user.pmr}" == key]
-        members.sort(
-            key=lambda user: (
-                user.rank is None,
-                _rank_numeric(user.rank) if _rank_numeric(user.rank) is not None else 10**9,
-                str(user.rank if user.rank is not None else ""),
-                str(user.player_id),
-            )
-        )
+        members = _train_members(results, key)
         signature = _lineup_signature(members[0]) if members else ""
         train_clusters.append(
             {
