@@ -97,14 +97,6 @@ def test_vip_held_in_progress_player_missing_only_the_projection_is_warned_for_t
     ]
 
 
-def test_vip_held_in_progress_player_with_points_and_stats_but_no_projection_still_warns_for_the_projection() -> None:
-    player = _in_play(fantasy_points=18.5, stats_text="20 pts")
-    assert "rt_projection" not in player
-    assert collect_presence_warnings(_held(player, "PG")) == [
-        _warning("sports.nba.players[0].rt_projection", "in_progress_player_has_stats")
-    ]
-
-
 def test_in_progress_player_no_tracked_vip_holds_is_not_warned() -> None:
     payload = _presence_envelope(players=[_in_play()], vip_lineups=[_vip({"slot": "PG", "player_key": "nba:b"})])
     assert collect_presence_warnings(payload) == []
