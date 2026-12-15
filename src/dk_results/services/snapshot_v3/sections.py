@@ -282,6 +282,24 @@ def build_cash_line(results: ContestStandings) -> dict[str, Any]:
     return {"rank": cash_rank, "points": cash_points}
 
 
+def _make_cluster_ids_unique(train_clusters: list[dict[str, Any]]) -> None:
+    """Give clusters that share a `cluster_id` distinct ids, independent of rank or list order.
+
+    The cluster holding the smallest entry key keeps the bare id; each other one hashes its signature with its own
+    smallest entry key, so the id stays stable while the cluster's entries do.
+    """
+    by_id: dict[str, list[dict[str, Any]]] = {}
+    for cluster in train_clusters:
+        by_id.setdefault(cluster["cluster_id"], []).append(cluster)
+    for group in by_id.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=lambda cluster: min(str(key) for key in cluster["entry_keys"]))
+        for cluster in group[1:]:
+            smallest = min(str(key) for key in cluster["entry_keys"])
+            cluster["cluster_id"] = _cluster_id_from_signature(f"{cluster['lineup_signature']}|{smallest}")
+
+
 def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
     """Build the sorted train clusters (users sharing points/pmr above salary spent)."""
     trains = TrainFinder(results.users).get_users_above_salary_spent(SALARY_LIMIT)
@@ -311,6 +329,7 @@ def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
                 "entry_keys": [member.player_id for member in members],
             }
         )
+    _make_cluster_ids_unique(train_clusters)
     train_clusters.sort(
         key=lambda item: (
             -item["user_count"],

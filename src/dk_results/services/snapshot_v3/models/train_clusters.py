@@ -6,4 +6,9 @@ from dk_results.services.snapshot_v3.models.base import LooseSection
 
 
 class TrainCluster(LooseSection):
-    """One cluster of identical lineups in `contest.train_clusters`."""
+    """One train in `contest.train_clusters`: entries sharing points and pmr (same lineup, bar hidden pregame players).
+
+    `cluster_id` is unique within a contest and stable across snapshots while the train's entries are. Clusters that
+    would share an id keep it only for the one holding the smallest entry key; the others take
+    `sha1(lineup_signature + "|" + smallest entry key)[:12]`.
+    """

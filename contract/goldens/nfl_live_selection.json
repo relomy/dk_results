@@ -15,7 +15,7 @@
           "currency":"USD",
           "entry_fee_cents":5000,
           "live_metrics":{
-            "avg_salary_per_player_remaining":6477.33,
+            "avg_salary_per_player_remaining":6480.0,
             "cash_line":{
               "cutoff_type":"rank",
               "points_cutoff":128.02,
@@ -323,7 +323,7 @@
               "pmr":300.0,
               "points":170.04,
               "rank":2,
-              "remaining_salary":-6500,
+              "remaining_salary":-6600,
               "username":"tied_top_a"
             },
             {
@@ -335,7 +335,7 @@
               "pmr":300.0,
               "points":170.04,
               "rank":2,
-              "remaining_salary":-6500,
+              "remaining_salary":-6600,
               "username":"tied_top_b"
             },
             {
@@ -393,13 +393,13 @@
               "user_count":3
             },
             {
-              "cluster_id":"5ebb277dae7c",
+              "cluster_id":"5495503c4191",
               "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
               "entry_keys":[
                 "e02",
                 "e03"
               ],
-              "lineup_signature":"Josh Allen|Derrick Henry|James Cook|Amon-Ra St. Brown|Justin Jefferson|Ladd McConkey|Sam LaPorta|Bijan Robinson|Jets",
+              "lineup_signature":"Josh Allen|Derrick Henry|James Cook|Amon-Ra St. Brown|Justin Jefferson|Ladd McConkey|Sam LaPorta|Puka Nacua|Jets",
               "pmr":300.0,
               "points":170.04,
               "rank":2,
