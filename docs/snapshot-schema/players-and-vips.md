@@ -50,8 +50,11 @@ points and projection are 1.5×.
 Pool `fantasy_points` are base points (the person's points before the Captain
 multiplier) and `value` is base points per thousand of the UTIL/FLEX salary. The
 standings carry the FLEX/UTIL row's points when the player has one; for a player held
-only as Captain, the base is recovered from the Captain row's points. Normalizing the
-Scorecard's Captain points and projection is tracked in #431. VIP lineup slot
+only as Captain, the base is recovered from the Captain row's points. A Captain
+Scorecard's `score` is already 1.5× (finished NFL and NBA Showdown contests), and it
+equals the standings Captain row, so the pool needs no separate Scorecard points. A
+Captain-only row gets no `rt_projection`: whether a live Captain projection is
+multiplied is unverified, and the dashboard hides it. VIP lineup slot
 `points` come from the Scorecard and stay multiplied for a Captain slot.
 
 ## VIP lineup rows

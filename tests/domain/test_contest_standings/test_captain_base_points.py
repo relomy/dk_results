@@ -83,6 +83,13 @@ def test_captain_only_pool_player_gets_the_recovered_base_points(name, drafted, 
     assert pool[name].value == pytest.approx(base / 5)
 
 
+def test_nba_captain_only_pool_player_gets_base_points_from_a_real_captain_score():
+    # Real finished NBA Showdown 198689267: the Captain Scorecard score 76.5 is 1.5 x the stat line's 51.
+    pool = _pool(NBAShowdownSport, NBA_SLOTS, ("Captain Only", "CPT", "3.00%", "76.5"))
+    assert pool["Captain Only"].fpts == pytest.approx(51)
+    assert pool["Captain Only"].value == pytest.approx(51 / 5)
+
+
 def test_classic_sport_points_are_unchanged():
     # Trimmed from tests/feed/recorded_run/standings_0011.csv.
     pool = _pool(NFLSport, ("WR/FLEX",), ("Carnell Tate", "WR", "81.94%", "13.4"))
