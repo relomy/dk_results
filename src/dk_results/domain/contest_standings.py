@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any
 
 from dfs_common.sheets import NumberFormat
@@ -178,7 +179,41 @@ def _extract_player_stats(row: list[str]) -> tuple[str, str, float, float] | Non
     return normalize_name(raw_name), raw_pos, ownership_pct, fpts
 
 
+def base_points(sport: Sport | type[Sport], slot: str, points: float) -> float:
+    """Return the base (unmultiplied) points behind ``points`` scored in ``slot``.
+
+    DraftKings reports multiplied points rounded half-to-even to 2 decimals, and
+    exactly one 2-decimal base reproduces any such value, so the division is exact.
+    """
+    multiplier = sport.slot_multiplier(slot)
+    if multiplier == 1:
+        return points
+    factor = Decimal(str(multiplier))
+    target = Decimal(str(points)).quantize(Decimal("0.01"))
+    centre = int((target / factor * 100).to_integral_value())
+    for cents in (centre, centre - 1, centre + 1):
+        candidate = Decimal(cents) / 100
+        if (candidate * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN) == target:
+            return float(candidate)
+    return float(target / factor)
+
+
+def _record_fpts(sport: Sport | type[Sport], player_agg: dict[str, Any], position: str, fpts: float) -> None:
+    """Keep base points per player: a non-multiplied row as-is, else the Captain row divided down."""
+    key = "fpts" if sport.slot_multiplier(position) == 1 else "captain_fpts"
+    value = base_points(sport, position, fpts)
+    previous = player_agg.get(key)
+    player_agg[key] = value if previous is None else max(float(previous), value)
+
+
+def _pool_fpts(stats: dict[str, Any]) -> float:
+    """Pool points: the base row when the player has one, else the Captain row's base points."""
+    base = stats["fpts"] if stats["fpts"] is not None else stats.get("captain_fpts")
+    return float(base or 0.0)
+
+
 def _accumulate_player_stats(
+    sport: Sport | type[Sport],
     row: list[str],
     aggregated: dict[str, dict[str, Any]],
 ) -> None:
@@ -188,12 +223,12 @@ def _accumulate_player_stats(
     name, position, ownership_pct, fpts = stats
     player_agg = aggregated.setdefault(
         name,
-        {"ownership_pct_sum": 0.0, "positions": set(), "fpts": 0.0, "row_count": 0},
+        {"ownership_pct_sum": 0.0, "positions": set(), "fpts": None, "row_count": 0},
     )
     player_agg["ownership_pct_sum"] += ownership_pct
     if position:
         player_agg["positions"].add(position)
-    player_agg["fpts"] = max(float(player_agg["fpts"]), fpts)
+    _record_fpts(sport, player_agg, position, fpts)
     player_agg["row_count"] += 1
 
 
@@ -221,7 +256,7 @@ def _apply_aggregated_player_stats(
         merged_position = _merge_positions(sport, set(stats["positions"]), player.pos)
         player.standings_pos = merged_position
         player.ownership = ownership_pct_sum / 100
-        player.fpts = float(stats["fpts"])
+        player.fpts = _pool_fpts(stats)
         if player.fpts > 0:
             player.value = player.fpts / (player.salary / 1000)
         else:
@@ -339,7 +374,7 @@ class _StandingsAccumulator:
         if not row or len(row) < 6:
             return
         if all(str(col).strip() == "" for col in row[:6]):
-            _accumulate_player_stats(row, self.aggregated_player_stats)
+            _accumulate_player_stats(self.sport, row, self.aggregated_player_stats)
             return
 
         user, parsed_rank, parsed_points = _parse_standing_user(self.sport, self.players, self.slot_listings, row)
@@ -364,7 +399,7 @@ class _StandingsAccumulator:
         )
         self.non_cashing_users += added_non_cashing
 
-        _accumulate_player_stats(row, self.aggregated_player_stats)
+        _accumulate_player_stats(self.sport, row, self.aggregated_player_stats)
 
 
 def _log_top_showdown_captains(

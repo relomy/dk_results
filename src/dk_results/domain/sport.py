@@ -15,6 +15,9 @@ class StartWindow(NamedTuple):
         return value >= self.start and (self.end is None or value < self.end)
 
 
+CAPTAIN_MULTIPLIER = 1.5
+
+
 class Sport:
     """Base class-level configuration for a DraftKings DFS sport variant.
 
@@ -60,6 +63,11 @@ class Sport:
     # confirmed against a real DraftKings salary file (see ADR-0005). An
     # unconfirmed sport stays off rather than risk shipping a wrong lineup.
     allow_optimizer: bool = False
+
+    @classmethod
+    def slot_multiplier(cls, slot: str) -> float:
+        """Scoring multiplier of a roster slot: 1.5 for the Showdown Captain, 1 otherwise."""
+        return CAPTAIN_MULTIPLIER if slot == "CPT" else 1.0
 
     @classmethod
     def get_draftkings_sport(cls) -> str:
