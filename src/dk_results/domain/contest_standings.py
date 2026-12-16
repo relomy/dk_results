@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import Decimal
 from typing import Any
 
 from dfs_common.sheets import NumberFormat
@@ -11,6 +11,7 @@ from dfs_common.sheets import NumberFormat
 from .dfs_sheet_domain import CellFormat
 from .lineup import Lineup, LockedSlot, SlotPlayer, normalize_name, parse_lineup_string
 from .player import Player
+from .points import base_points
 from .slot_listings import SlotListings
 from .sport import Sport
 from .user import User
@@ -179,57 +180,54 @@ def _extract_player_stats(row: list[str]) -> tuple[str, str, float, float] | Non
     return normalize_name(raw_name), raw_pos, ownership_pct, fpts
 
 
-def base_points(sport: Sport | type[Sport], slot: str, points: float) -> float:
-    """Return the base (unmultiplied) points behind ``points`` scored in ``slot``.
+@dataclass
+class _PlayerAggregate:
+    """One player's standings rows folded together.
 
-    DraftKings reports multiplied points rounded half-to-even to 2 decimals, and
-    exactly one 2-decimal base reproduces any such value, so the division is exact.
+    ``flex_fpts`` is the best points of the player's non-multiplied rows (FLEX, UTIL or a classic slot);
+    ``captain_base_fpts`` is the base points recovered from the Captain row.
     """
-    multiplier = sport.slot_multiplier(slot)
-    if multiplier == 1:
-        return points
-    factor = Decimal(str(multiplier))
-    target = Decimal(str(points)).quantize(Decimal("0.01"))
-    centre = int((target / factor * 100).to_integral_value())
-    for cents in (centre, centre - 1, centre + 1):
-        candidate = Decimal(cents) / 100
-        if (candidate * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN) == target:
-            return float(candidate)
-    return float(target / factor)
+
+    ownership_pct_sum: float = 0.0
+    positions: set[str] = field(default_factory=set)
+    flex_fpts: float | None = None
+    captain_base_fpts: float | None = None
+    row_count: int = 0
+
+    @property
+    def pool_fpts(self) -> float:
+        """Base points: the FLEX/UTIL row when the player has one, else the Captain row's base points."""
+        if self.flex_fpts is not None:
+            return self.flex_fpts
+        return self.captain_base_fpts or 0.0
+
+    def add_row(self, name: str, position: str, ownership_pct: float, fpts: float, multiplier: Decimal) -> None:
+        self.ownership_pct_sum += ownership_pct
+        if position:
+            self.positions.add(position)
+        if multiplier == 1:
+            self.flex_fpts = _best(self.flex_fpts, fpts)
+        else:
+            self.captain_base_fpts = _best(self.captain_base_fpts, base_points(fpts, multiplier, player=name))
+        self.row_count += 1
 
 
-def _record_fpts(sport: Sport | type[Sport], player_agg: dict[str, Any], position: str, fpts: float) -> None:
-    """Keep base points per player: a non-multiplied row as-is, else the Captain row divided down."""
-    key = "fpts" if sport.slot_multiplier(position) == 1 else "captain_fpts"
-    value = base_points(sport, position, fpts)
-    previous = player_agg.get(key)
-    player_agg[key] = value if previous is None else max(float(previous), value)
-
-
-def _pool_fpts(stats: dict[str, Any]) -> float:
-    """Pool points: the base row when the player has one, else the Captain row's base points."""
-    base = stats["fpts"] if stats["fpts"] is not None else stats.get("captain_fpts")
-    return float(base or 0.0)
+def _best(previous: float | None, value: float) -> float:
+    return value if previous is None else max(previous, value)
 
 
 def _accumulate_player_stats(
     sport: Sport | type[Sport],
     row: list[str],
-    aggregated: dict[str, dict[str, Any]],
+    aggregated: dict[str, _PlayerAggregate],
 ) -> None:
     stats = _extract_player_stats(row)
     if not stats:
         return
     name, position, ownership_pct, fpts = stats
-    player_agg = aggregated.setdefault(
-        name,
-        {"ownership_pct_sum": 0.0, "positions": set(), "fpts": None, "row_count": 0},
+    aggregated.setdefault(name, _PlayerAggregate()).add_row(
+        name, position, ownership_pct, fpts, sport.slot_multiplier(position)
     )
-    player_agg["ownership_pct_sum"] += ownership_pct
-    if position:
-        player_agg["positions"].add(position)
-    _record_fpts(sport, player_agg, position, fpts)
-    player_agg["row_count"] += 1
 
 
 def _merge_positions(sport: Sport | type[Sport], positions: set[str], fallback: str) -> str:
@@ -244,7 +242,7 @@ def _merge_positions(sport: Sport | type[Sport], positions: set[str], fallback: 
 def _apply_aggregated_player_stats(
     sport: Sport | type[Sport],
     players: dict[str, Player],
-    aggregated: dict[str, dict[str, Any]],
+    aggregated: dict[str, _PlayerAggregate],
     logger: logging.Logger,
 ) -> None:
     for name, stats in aggregated.items():
@@ -252,11 +250,11 @@ def _apply_aggregated_player_stats(
         if player is None:
             logger.error("Player %s not found in players[] dict", name)
             continue
-        ownership_pct_sum = float(stats["ownership_pct_sum"])
-        merged_position = _merge_positions(sport, set(stats["positions"]), player.pos)
+        ownership_pct_sum = stats.ownership_pct_sum
+        merged_position = _merge_positions(sport, set(stats.positions), player.pos)
         player.standings_pos = merged_position
         player.ownership = ownership_pct_sum / 100
-        player.fpts = _pool_fpts(stats)
+        player.fpts = stats.pool_fpts
         if player.fpts > 0:
             player.value = player.fpts / (player.salary / 1000)
         else:
@@ -267,7 +265,7 @@ def _apply_aggregated_player_stats(
                 "Ownership exceeds 100%% for %s: %.2f%% across %d rows (positions: %s)",
                 name,
                 ownership_pct_sum,
-                int(stats["row_count"]),
+                stats.row_count,
                 merged_position,
             )
 
@@ -364,7 +362,7 @@ class _StandingsAccumulator:
     non_cashing_users: int = 0
     non_cashing_total_pmr: float = 0.0
     showdown_captains: dict[str, int] = field(default_factory=dict)
-    aggregated_player_stats: dict[str, dict[str, Any]] = field(default_factory=dict)
+    aggregated_player_stats: dict[str, _PlayerAggregate] = field(default_factory=dict)
     _vip_keys: set[str] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:

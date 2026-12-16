@@ -444,3 +444,9 @@ def test_vip_player_to_dict_none_salary_becomes_empty_string():
         stats="",
     )
     assert player.to_dict()["salary"] == ""
+
+
+def test_vip_captain_slot_keeps_the_multiplied_scorecard_points(showdown_slot_listings):
+    lineup = _fetch_single_lineup(_scorecard_entry(roster_position="CPT", score="38.62"), showdown_slot_listings)
+
+    assert lineup.players[0].pts == 38.62

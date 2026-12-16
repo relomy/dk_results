@@ -1,8 +1,11 @@
 import re
 from collections.abc import Iterator, Mapping
 from datetime import date, time
+from decimal import Decimal
 from types import MappingProxyType
 from typing import NamedTuple
+
+from .points import CAPTAIN_MULTIPLIER
 
 
 class StartWindow(NamedTuple):
@@ -13,9 +16,6 @@ class StartWindow(NamedTuple):
 
     def contains(self, value: time) -> bool:
         return value >= self.start and (self.end is None or value < self.end)
-
-
-CAPTAIN_MULTIPLIER = 1.5
 
 
 class Sport:
@@ -65,9 +65,9 @@ class Sport:
     allow_optimizer: bool = False
 
     @classmethod
-    def slot_multiplier(cls, slot: str) -> float:
+    def slot_multiplier(cls, slot: str) -> Decimal:
         """Scoring multiplier of a roster slot: 1.5 for the Showdown Captain, 1 otherwise."""
-        return CAPTAIN_MULTIPLIER if slot == "CPT" else 1.0
+        return CAPTAIN_MULTIPLIER if slot == "CPT" else Decimal(1)
 
     @classmethod
     def get_draftkings_sport(cls) -> str:

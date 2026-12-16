@@ -121,3 +121,21 @@ def test_nba_showdown_standings_report_ownership_remaining_summed_across_roles()
         standings, leaderboard_payout_by_entry={}, vip_lookup={"VIP"}, vip_points_by_entry={}
     )
     assert row["ownership_remaining_total_pct"] == pytest.approx(100.0)
+
+
+def test_captain_slot_fpts_is_base_points_while_the_pool_row_matches():
+    rows = _stats_rows(
+        "CPT Josh Allen FLEX Lions ",
+        ["", "Josh Allen", "CPT", "60.00%", "38.62"],
+        ["", "Lions", "FLEX", "40.00%", "12"],
+    )
+    standings = parse_contest_standings(
+        NFLShowdownSport,
+        _with_game_info(_showdown_salary_with_dst(), "BUF@DET 1:00PM ET"),
+        rows,
+        positions_paid=1,
+        vips=["VIP"],
+    )
+    captain, _ = _vip_slots(standings)
+    assert captain.fpts == pytest.approx(25.75)
+    assert captain.fpts == standings.players["Josh Allen"].fpts

@@ -39,9 +39,9 @@ class SlotPlayer:
     show up in the slot. None of the pool player's methods are exposed.
 
     Slots report person-level stats from the pool: ``ownership`` is summed across
-    the person's CPT and FLEX/UTIL rows, and ``fpts`` and ``value`` are the person's,
-    not scaled by the Captain multiplier or priced at the slot's salary. The Captain
-    multiplier is tracked separately (issues #388 and #64).
+    the person's CPT and FLEX/UTIL rows, and ``fpts`` and ``value`` are the person's
+    base points, not scaled by the Captain multiplier and not priced at the slot's salary.
+    A VIP's Captain slot published from a Scorecard keeps its multiplied points.
     """
 
     _player: Player

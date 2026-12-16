@@ -45,7 +45,14 @@ stands for the person and is priced UTIL/FLEX, so Scorecard fields match by the
 UTIL/FLEX draftable id. A Scorecard that holds the player as Captain also
 contributes `stats_text` and `time_remaining_minutes` (the UTIL/FLEX Scorecard's
 values win). Its `rt_projection` and `value_icon` are not copied: a Captain's
-points and projection are 1.5×, and normalizing them is not done yet.
+points and projection are 1.5×.
+
+Pool `fantasy_points` are base points (the person's points before the Captain
+multiplier) and `value` is base points per thousand of the UTIL/FLEX salary. The
+standings carry the FLEX/UTIL row's points when the player has one; for a player held
+only as Captain, the base is recovered from the Captain row's points. Normalizing the
+Scorecard's Captain points and projection is tracked in #431. VIP lineup slot
+`points` come from the Scorecard and stay multiplied for a Captain slot.
 
 ## VIP lineup rows
 

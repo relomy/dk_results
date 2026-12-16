@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 from dk_results.domain.sport import (
@@ -97,3 +99,14 @@ def test_get_suffix_patterns_compiles_and_refreshes_as_immutable_tuple():
     DummySuffixSport.suffixes = (r"\(Late\)",)
     patterns2 = DummySuffixSport.get_suffix_patterns()
     assert patterns2[0].pattern == r"\(Late\)"
+
+
+@pytest.mark.parametrize("sport", iter_sports(), ids=lambda sport: sport.name)
+def test_slot_multiplier_is_one_for_every_slot_except_captain(sport):
+    for slot in sport.positions:
+        assert sport.slot_multiplier(slot) == (Decimal("1.5") if slot == "CPT" else 1)
+
+
+def test_slot_multiplier_applies_to_the_captain_slot_of_showdown_sports():
+    assert NFLShowdownSport.slot_multiplier("CPT") == Decimal("1.5")
+    assert NFLShowdownSport.slot_multiplier("FLEX") == 1

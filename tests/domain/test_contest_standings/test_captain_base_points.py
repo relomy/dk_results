@@ -1,80 +1,87 @@
+"""Pool points are base points: standings rows from real DraftKings Showdown exports."""
+
 import pytest
 
-from dk_results.domain.contest_standings import _accumulate_player_stats, base_points
-from dk_results.domain.sport import NBAShowdownSport, NBASport, NFLShowdownSport
+from dk_results.domain.contest_standings import parse_contest_standings
+from dk_results.domain.sport import NBAShowdownSport, NFLShowdownSport, NFLSport
+
+_HEADER = ["Position", "Name + ID", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev", "AvgPoints"]
+_STATS_HEADER = ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup", "", "Player"]
+_STATS_HEADER += ["Roster Position", "%Drafted", "FPTS"]
 
 
-def _stat_row(name: str, position: str, ownership: str, fpts: str) -> list[str]:
-    return ["", "", "", "", "", "", "", name, position, ownership, fpts]
+def _salary(*names: str, slots: tuple[str, ...]) -> list[list[str]]:
+    rows = [_HEADER]
+    for index, name in enumerate(names):
+        for offset, slot in enumerate(slots):
+            salary = "5000" if slot in ("FLEX", "UTIL") else "7500"
+            ident = str(index * 10 + offset)
+            rows.append(["WR", f"{name} ({ident})", name, ident, slot, salary, "Final", "AAA", "10"])
+    return rows
 
 
-def _aggregate(sport, rows):
-    aggregated: dict = {}
-    for row in rows:
-        _accumulate_player_stats(sport, row, aggregated)
-    return aggregated
+def _standings(*stat_rows: tuple[str, str, str, str]) -> list[list[str]]:
+    rows = [_STATS_HEADER]
+    for index, (name, slot, drafted, fpts) in enumerate(stat_rows):
+        lead = ["1", "1", "VIP", "0", "100", ""] if index == 0 else [""] * 6
+        rows.append([*lead, "", name, slot, drafted, fpts])
+    return rows
 
 
-def test_slot_multiplier_is_one_and_a_half_for_captain_only():
-    assert NFLShowdownSport.slot_multiplier("CPT") == 1.5
-    assert NFLShowdownSport.slot_multiplier("FLEX") == 1
-    assert NBAShowdownSport.slot_multiplier("UTIL") == 1
-    assert NBASport.slot_multiplier("PG") == 1
+def _pool(sport, slots, *stat_rows):
+    names = tuple(dict.fromkeys(row[0] for row in stat_rows))
+    return parse_contest_standings(sport, _salary(*names, slots=slots), _standings(*stat_rows)).players
 
 
-@pytest.mark.parametrize(("captain", "base"), [(38.62, 25.75), (22.88, 15.25), (35.7, 23.8), (15.38, 10.25)])
-def test_base_points_recovers_the_two_decimal_base(captain, base):
-    assert base_points(NFLShowdownSport, "CPT", captain) == base
+NFL_SLOTS = ("CPT", "FLEX")
+NBA_SLOTS = ("CPT", "UTIL")
 
 
-def test_pool_points_use_the_flex_row_when_the_player_is_also_captain():
-    rows = [
-        _stat_row("Jakobi Meyers", "FLEX", "69.21%", "23.8"),
-        _stat_row("Jakobi Meyers", "CPT", "14.71%", "35.7"),
-    ]
-    agg = _aggregate(NFLShowdownSport, rows)["Jakobi Meyers"]
-    assert agg["fpts"] == 23.8
-    assert agg["ownership_pct_sum"] == pytest.approx(83.92)
-
-
-def test_pool_points_use_the_util_row_for_nba_showdown():
-    rows = [
-        _stat_row("Carter Bryant", "CPT", "1.10%", "22.88"),
-        _stat_row("Carter Bryant", "UTIL", "78.02%", "15.25"),
-    ]
-    assert _aggregate(NBAShowdownSport, rows)["Carter Bryant"]["fpts"] == 15.25
-
-
-def test_captain_only_player_is_divided_back_to_base_points():
-    agg = _aggregate(NFLShowdownSport, [_stat_row("Captain Only", "CPT", "2.00%", "38.62")])["Captain Only"]
-    assert agg["fpts"] is None
-    assert agg["captain_fpts"] == 25.75
-
-
-def test_classic_sport_keeps_the_max_of_its_rows():
-    rows = [_stat_row("Tom Brady", "QB", "40.00%", "20"), _stat_row("Tom Brady", "FLEX", "25.00%", "20.5")]
-    assert _aggregate(NBASport, rows)["Tom Brady"]["fpts"] == 20.5
-
-
-def test_pool_row_value_divides_base_points_by_salary():
-    import logging
-
-    from dk_results.domain.contest_standings import _apply_aggregated_player_stats
-    from dk_results.domain.player import Player
-
-    def make(name):
-        return Player(name, "WR", "FLEX", 5000, "A@B 01:00PM ET", "A")
-
-    players = {"Captain Only": make("Captain Only"), "Meyers": make("Meyers")}
-    aggregated = _aggregate(
+def test_nfl_showdown_pool_uses_the_flex_row_and_sums_ownership():
+    pool = _pool(
         NFLShowdownSport,
-        [
-            _stat_row("Captain Only", "CPT", "2.00%", "38.62"),
-            _stat_row("Meyers", "FLEX", "69.21%", "23.8"),
-            _stat_row("Meyers", "CPT", "14.71%", "35.7"),
-        ],
+        NFL_SLOTS,
+        ("Jakobi Meyers", "FLEX", "69.21%", "23.8"),
+        ("Jakobi Meyers", "CPT", "14.71%", "35.7"),
     )
-    _apply_aggregated_player_stats(NFLShowdownSport, players, aggregated, logging.getLogger("t"))
-    assert players["Captain Only"].fpts == 25.75
-    assert players["Captain Only"].value == pytest.approx(25.75 / 5)
-    assert players["Meyers"].fpts == 23.8
+    meyers = pool["Jakobi Meyers"]
+    assert meyers.fpts == pytest.approx(23.8)
+    assert meyers.ownership == pytest.approx(0.8392)
+    assert meyers.value == pytest.approx(23.8 / 5)
+
+
+def test_nba_showdown_pool_uses_the_util_row():
+    pool = _pool(
+        NBAShowdownSport,
+        NBA_SLOTS,
+        ("Carter Bryant", "UTIL", "78.02%", "15.25"),
+        ("Carter Bryant", "CPT", "1.10%", "22.88"),
+    )
+    assert pool["Carter Bryant"].fpts == pytest.approx(15.25)
+
+
+def test_row_order_does_not_change_the_pool_points():
+    pool = _pool(
+        NBAShowdownSport,
+        NBA_SLOTS,
+        ("Carter Bryant", "CPT", "1.10%", "22.88"),
+        ("Carter Bryant", "UTIL", "78.02%", "15.25"),
+    )
+    assert pool["Carter Bryant"].fpts == pytest.approx(15.25)
+
+
+@pytest.mark.parametrize(
+    ("name", "drafted", "captain", "base"),
+    [("Kenneth Walker III", "7.36%", "12.15", 8.1), ("Patrick Mahomes", "93.19%", "13.95", 9.3)],
+)
+def test_captain_only_pool_player_gets_the_recovered_base_points(name, drafted, captain, base):
+    pool = _pool(NFLShowdownSport, NFL_SLOTS, (name, "CPT", drafted, captain))
+    assert pool[name].fpts == pytest.approx(base)
+    assert pool[name].value == pytest.approx(base / 5)
+
+
+def test_classic_sport_points_are_unchanged():
+    # Trimmed from tests/feed/recorded_run/standings_0011.csv.
+    pool = _pool(NFLSport, ("WR/FLEX",), ("Carnell Tate", "WR", "81.94%", "13.4"))
+    assert pool["Carnell Tate"].fpts == 13.4
+    assert pool["Carnell Tate"].ownership == pytest.approx(0.8194)
