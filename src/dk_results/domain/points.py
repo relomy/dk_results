@@ -10,7 +10,7 @@ CAPTAIN_MULTIPLIER = Decimal("1.5")
 _CENT = Decimal("0.01")
 
 
-def base_points(points: float, multiplier: Decimal, player: str = "unknown") -> float:
+def base_points(points: float, multiplier: Decimal, *, player: str) -> float:
     """Return the base (unmultiplied) points behind ``points`` scored with ``multiplier``.
 
     DraftKings reports multiplied points rounded half-to-even to 2 decimals, and

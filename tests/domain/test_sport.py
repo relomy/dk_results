@@ -101,10 +101,16 @@ def test_get_suffix_patterns_compiles_and_refreshes_as_immutable_tuple():
     assert patterns2[0].pattern == r"\(Late\)"
 
 
+_CAPTAIN_SPORTS = {"LOL", "NFLShowdown", "NBAShowdown", "SOCShowdown"}
+
+
 @pytest.mark.parametrize("sport", iter_sports(), ids=lambda sport: sport.name)
-def test_slot_multiplier_is_one_for_every_slot_except_captain(sport):
-    for slot in sport.positions:
-        assert sport.slot_multiplier(slot) == (Decimal("1.5") if slot == "CPT" else 1)
+def test_slot_multiplier_is_one_and_a_half_for_captain_slots_and_one_for_every_other_slot(sport):
+    actual = {slot: sport.slot_multiplier(slot) for slot in set(sport.positions)}
+    expected = {slot: Decimal(1) for slot in set(sport.positions) - {"CPT"}}
+    if sport.name in _CAPTAIN_SPORTS:
+        expected["CPT"] = Decimal("1.5")
+    assert actual == expected
 
 
 def test_slot_multiplier_applies_to_the_captain_slot_of_showdown_sports():

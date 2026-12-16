@@ -1,9 +1,12 @@
 """Pool points are base points: standings rows from real DraftKings Showdown exports."""
 
+import json
+
 import pytest
 
 from dk_results.domain.contest_standings import parse_contest_standings
 from dk_results.domain.sport import NBAShowdownSport, NFLShowdownSport, NFLSport
+from dk_results.services.snapshot_v3 import sections
 
 _HEADER = ["Position", "Name + ID", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev", "AvgPoints"]
 _STATS_HEADER = ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup", "", "Player"]
@@ -85,3 +88,15 @@ def test_classic_sport_points_are_unchanged():
     pool = _pool(NFLSport, ("WR/FLEX",), ("Carnell Tate", "WR", "81.94%", "13.4"))
     assert pool["Carnell Tate"].fpts == 13.4
     assert pool["Carnell Tate"].ownership == pytest.approx(0.8194)
+
+
+def test_published_captain_only_fantasy_points_serialize_as_a_json_number():
+    standings = parse_contest_standings(
+        NFLShowdownSport,
+        _salary("Captain Only", slots=NFL_SLOTS),
+        _standings(("Captain Only", "CPT", "2.00%", "38.62")),
+    )
+    (row,) = sections.build_players(standings)
+    assert isinstance(row["fantasy_points"], float)
+    assert '"fantasy_points": 25.75' in json.dumps(row)
+    assert json.loads(json.dumps(row))["fantasy_points"] == 25.75
