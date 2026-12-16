@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -42,7 +42,7 @@ class LineupSolver(Protocol):
     def solve(
         self,
         candidates: Sequence[Candidate],
-        positions: tuple[str, ...],
+        slot_counts: Mapping[str, int],
         salary_cap: int,
     ) -> list[Candidate] | None: ...
 
@@ -62,14 +62,14 @@ class PulpHighsSolver:
     def solve(
         self,
         candidates: Sequence[Candidate],
-        positions: tuple[str, ...],
+        slot_counts: Mapping[str, int],
         salary_cap: int,
     ) -> list[Candidate] | None:
         prob = pl.LpProblem("DraftKings_Lineup_Optimization", pl.LpMaximize)
         pairs = self._create_decision_variables(prob, candidates)
         self._define_objective_and_budget(prob, pairs, salary_cap)
         self._define_person_constraints(prob, pairs)
-        self._define_position_constraints(prob, pairs, positions)
+        self._define_slot_constraints(prob, pairs, slot_counts)
 
         stats = prob.solve(pl.HiGHS(msg=False))
         return self._extract_lineup(stats.status, pairs)
@@ -104,14 +104,11 @@ class PulpHighsSolver:
         for person, person_vars in by_person.items():
             prob += (pl.lpSum(person_vars) <= 1, f"Only one slot for {person}")
 
-    def _define_position_constraints(
+    def _define_slot_constraints(
         self,
         prob: pl.LpProblem,
         pairs: list[tuple[Candidate, pl.LpVariable]],
-        positions: tuple[str, ...],
+        slot_counts: Mapping[str, int],
     ) -> None:
-        for slot in dict.fromkeys(positions):
-            prob += (
-                pl.lpSum(v for c, v in pairs if c.slot == slot) == positions.count(slot),
-                f"Position count {slot}",
-            )
+        for slot, count in slot_counts.items():
+            prob += (pl.lpSum(v for c, v in pairs if c.slot == slot) == count, f"Slot count {slot}")

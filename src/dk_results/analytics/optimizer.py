@@ -9,11 +9,13 @@ ride beside the player in a frozen ``SelectedPlayer``.
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from dataclasses import dataclass
 
 from dk_results.analytics.lineup_solver import LineupSolver, PulpHighsSolver
 from dk_results.analytics.slate import build_slate
 from dk_results.domain.player import Player
+from dk_results.domain.points import points_per_thousand
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 
@@ -30,7 +32,7 @@ class SelectedPlayer:
     @property
     def value(self) -> float:
         """Points per $1000 of this slot's salary."""
-        return self.points / (self.salary / 1000) if self.points > 0 and self.salary else 0.0
+        return points_per_thousand(self.points, self.salary)
 
 
 class Optimizer:
@@ -53,7 +55,8 @@ class Optimizer:
     def get_optimal_lineup(self) -> list[SelectedPlayer] | None:
         positions = tuple(self.sport_obj.positions)
         slate = build_slate(self.sport_obj, self.players, self.slot_listings)
-        assignments = self.solver.solve(slate, positions, self.sport_obj.salary_cap)
+        slot_counts = Counter(positions)
+        assignments = self.solver.solve(slate, slot_counts, self.sport_obj.salary_cap)
 
         if assignments is None:
             self.logger.warning(

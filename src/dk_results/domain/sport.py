@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from .points import CAPTAIN_MULTIPLIER
+from .slot_listings import CAPTAIN_SLOT
 
 
 class StartWindow(NamedTuple):
@@ -67,7 +68,7 @@ class Sport:
     @classmethod
     def slot_multiplier(cls, slot: str) -> Decimal:
         """Scoring multiplier of a roster slot: 1.5 for the Showdown Captain, 1 otherwise."""
-        return CAPTAIN_MULTIPLIER if slot == "CPT" else Decimal(1)
+        return CAPTAIN_MULTIPLIER if slot == CAPTAIN_SLOT else Decimal(1)
 
     @classmethod
     def get_draftkings_sport(cls) -> str:

@@ -28,3 +28,8 @@ def base_points(points: float, multiplier: Decimal, *, player: str) -> float:
             return float(candidate)
     logger.warning("No 2-decimal base points for %s: %s is not a multiple of %s", player, points, multiplier)
     return float((target / multiplier).quantize(_CENT, rounding=ROUND_HALF_EVEN))
+
+
+def points_per_thousand(points: float, salary: int) -> float:
+    """Points per $1000 of salary; 0 when nothing was scored or the salary is 0."""
+    return points / (salary / 1000) if points > 0 and salary else 0.0

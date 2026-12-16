@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 
 from dfs_common.sheets import NumberFormat
 
@@ -15,7 +16,7 @@ def _solve_persons(standings, positions, only=None):
     sport = type("SlotSport", (Sport,), {"positions": positions})
     players = {k: p for k, p in standings.players.items() if only is None or k == only}
     slate = build_slate(sport, players, standings.slot_listings)
-    lineup = PulpHighsSolver().solve(slate, positions, salary_cap=50000)
+    lineup = PulpHighsSolver().solve(slate, Counter(positions), salary_cap=50000)
     return None if lineup is None else [(c.person, c.slot) for c in lineup]
 
 

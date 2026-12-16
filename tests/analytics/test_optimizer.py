@@ -1,5 +1,7 @@
 """Tests for the ``Optimizer`` orchestrator over a ``LineupSolver``."""
 
+from collections.abc import Mapping
+
 from dk_results.analytics.lineup_solver import Candidate
 from dk_results.analytics.optimizer import Optimizer, SelectedPlayer
 from dk_results.domain.player import Player
@@ -37,10 +39,10 @@ def _slate() -> dict[str, Player]:
 class _RecordingSolver:
     def __init__(self, assignments: list[Candidate] | None) -> None:
         self.assignments = assignments
-        self.calls: list[tuple[list[Candidate], tuple[str, ...], int]] = []
+        self.calls: list[tuple[list[Candidate], Mapping[str, int], int]] = []
 
-    def solve(self, candidates, positions, salary_cap):
-        self.calls.append((list(candidates), positions, salary_cap))
+    def solve(self, candidates, slot_counts, salary_cap):
+        self.calls.append((list(candidates), slot_counts, salary_cap))
         return self.assignments
 
 
@@ -73,9 +75,9 @@ def test_salary_cap_read_from_sport() -> None:
     solver = _RecordingSolver([])
     Optimizer(_CappedSport, _slate(), solver=solver).get_optimal_lineup()
 
-    _, positions, salary_cap = solver.calls[0]
+    _, slot_counts, salary_cap = solver.calls[0]
     assert salary_cap == 12345
-    assert positions == ("QB", "RB", "FLEX", "DST")
+    assert dict(slot_counts) == {"QB": 1, "RB": 1, "FLEX": 1, "DST": 1}
 
 
 def test_get_optimal_lineup_does_not_mutate_players_dict() -> None:

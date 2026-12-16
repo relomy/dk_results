@@ -35,7 +35,7 @@ class SlotListings:
         self._captain: dict[str, SlotListing] = {}
         self._util_flex: dict[str, SlotListing] = {}
         self._owners: dict[str, SlotListing] = {}
-        self._slots: dict[str, set[str]] = {}
+        self._slots: dict[str, dict[str, None]] = {}
 
     @classmethod
     def from_players(cls, players: Iterable[Player]) -> "SlotListings":
@@ -52,7 +52,7 @@ class SlotListings:
             self._captain[listing.name] = listing
         else:
             self._util_flex[listing.name] = listing
-        self._slots.setdefault(listing.name, set()).update(filter(None, listing.slot.split("/")))
+        self._slots.setdefault(listing.name, {}).update(dict.fromkeys(filter(None, listing.slot.split("/"))))
         if listing.draftable_id:
             self._owners[listing.draftable_id] = listing
 
@@ -67,9 +67,13 @@ class SlotListings:
             return self._captain[name]
         return self._util_flex.get(name) or self._captain.get(name)
 
-    def slots(self, name: str) -> frozenset[str]:
-        """Every roster slot ``name`` is listed for: the tokens of each listing's "Roster Position"."""
-        return frozenset(self._slots.get(name, ()))
+    def slots(self, name: str) -> tuple[str, ...]:
+        """Every roster slot ``name`` is listed for, in salary-file order, without repeats.
+
+        The tokens of each listing's "Roster Position" (``RB/FLEX`` gives ``RB``, ``FLEX``);
+        empty for an unknown name.
+        """
+        return tuple(self._slots.get(name, ()))
 
     def owner(self, draftable_id: str) -> SlotListing | None:
         """The listing a draftable ID belongs to, or None."""

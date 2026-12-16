@@ -51,3 +51,17 @@ def test_captain_slot_without_a_captain_listing_falls_back_to_the_util_flex_list
     listings = SlotListings.from_players([_listed("Josh Allen", "FLEX", "2", 11400)])
 
     assert listings.listing("Josh Allen", "CPT") == SlotListing("Josh Allen", "FLEX", "2", 11400)
+
+
+def test_slots_are_the_roster_position_tokens_in_file_order():
+    listings = SlotListings.from_players([_listed("Rex", "RB/FLEX", "1", 6000)])
+
+    assert listings.slots("Rex") == ("RB", "FLEX")
+
+
+def test_showdown_slots_merge_both_listings_without_repeats(showdown_slot_listings):
+    assert showdown_slot_listings.slots("Player A") == ("CPT", "UTIL")
+
+
+def test_unknown_name_has_no_slots(showdown_slot_listings):
+    assert showdown_slot_listings.slots("Nobody") == ()

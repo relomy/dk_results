@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from dk_results.domain.sport import NFLSport
+from dk_results.domain.contest_standings import parse_contest_standings
+from dk_results.domain.sport import NFLShowdownSport, NFLSport
 from dk_results.domain.user import User
 from dk_results.persistence.contestdatabase import VipCashStatus
 
@@ -341,3 +342,69 @@ def test_optimal_lineup_failure_is_logged_once_with_traceback(
     assert error.getMessage() == "Error in optimal lineup: sport=NFL"
     assert error.exc_info is not None
     assert error.exc_info[0] is RuntimeError
+
+
+class _OptimalLineupSheet:
+    """A sheet that records the optimal-lineup block it is handed."""
+
+    def __init__(self):
+        self.optimal_lineup = None
+
+    def add_optimal_lineup(self, rows):
+        self.optimal_lineup = rows
+
+
+def _showdown_results():
+    """A real NFL Showdown pool: each person listed for CPT (1.5x price) and FLEX, base points on the FLEX row."""
+    header = [
+        "Position",
+        "Name + ID",
+        "Name",
+        "ID",
+        "Roster Position",
+        "Salary",
+        "Game Info",
+        "TeamAbbrev",
+        "AvgPoints",
+    ]
+    stats_header = ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup", "", "Player"]
+    stats_header += ["Roster Position", "%Drafted", "FPTS"]
+    people = [
+        ("Ace", 8400, "25.5", "50.00%"),
+        ("Bee", 7200, "20.43", "40.00%"),
+        ("Cal", 6000, "18", "30.00%"),
+        ("Dee", 5000, "15.1", "20.00%"),
+        ("Eli", 4000, "11", "10.00%"),
+        ("Fay", 3000, "9.5", "5.00%"),
+        ("Gus", 9000, "2", "1.00%"),
+    ]
+    salary_rows, standings_rows = [header], [stats_header]
+    for index, (name, flex_salary, fpts, drafted) in enumerate(people):
+        for slot, salary in (("CPT", flex_salary * 3 // 2), ("FLEX", flex_salary)):
+            salary_rows.append(
+                ["WR", f"{name} ({index}{slot})", name, f"{index}{slot}", slot, str(salary), "Final", "AAA", "10"]
+            )
+        lead = ["1", "1", "VIP", "0", "100", ""] if index == 0 else [""] * 6
+        standings_rows.append([*lead, "", name, "FLEX", drafted, fpts])
+    return parse_contest_standings(NFLShowdownSport, salary_rows, standings_rows)
+
+
+def test_showdown_optimal_lineup_row_shows_the_captain_price_and_multiplied_points(
+    live_contest_db, make_sport_processor
+):
+    sheet = _OptimalLineupSheet()
+    processor = make_sport_processor(live_contest_db, vips=[], nolineups=True)
+
+    processor._maybe_write_optimal_lineup(
+        sheet=sheet, results=_showdown_results(), sport_cls=NFLShowdownSport, sport_name="NFLShowdown"
+    )
+
+    assert sheet.optimal_lineup == [
+        ["Pos", "Name", "Salary", "Pts", "Value", "Own%"],
+        ["CPT", "Ace", 12600, 38.25, 38.25 / 12.6, 0.5],
+        ["FLEX", "Bee", 7200, 20.43, 20.43 / 7.2, 0.4],
+        ["FLEX", "Cal", 6000, 18.0, 3.0, 0.3],
+        ["FLEX", "Dee", 5000, 15.1, 15.1 / 5, 0.2],
+        ["FLEX", "Eli", 4000, 11.0, 2.75, 0.1],
+        ["FLEX", "Fay", 3000, 9.5, 9.5 / 3, 0.05],
+    ]
