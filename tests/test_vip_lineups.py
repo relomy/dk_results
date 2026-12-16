@@ -8,8 +8,10 @@ from typing import Any
 import pytest
 
 import dk_results.vip_lineups as vip_mod
+from dk_results.domain.contest_standings import parse_contest_standings
 from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
+from dk_results.domain.sport import NBAShowdownSport
 from dk_results.vip_lineups import (
     VipLineup,
     VipPlayer,
@@ -444,3 +446,25 @@ def test_vip_player_to_dict_none_salary_becomes_empty_string():
         stats="",
     )
     assert player.to_dict()["salary"] == ""
+
+
+def test_vip_captain_slot_publishes_multiplied_points_while_the_slot_player_holds_base_points():
+    salary = [
+        ["Position", "Name + ID", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev", "AvgPoints"],
+        ["F", "Player A (100)", "Player A", "100", "CPT", "9000", "Final", "SAS", "10"],
+        ["F", "Player A (200)", "Player A", "200", "UTIL", "6000", "Final", "SAS", "10"],
+    ]
+    standings_rows = [
+        ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup", "", "Player", "Pos", "%Drafted", "FPTS"],
+        ["1", "1", "Alice", "0", "100", "CPT Player A", "", "Player A", "CPT", "2.00%", "38.62"],
+    ]
+    standings = parse_contest_standings(NBAShowdownSport, salary, standings_rows, positions_paid=1, vips=["Alice"])
+    lineupobj = standings.vip_list[0].lineupobj
+    assert lineupobj is not None
+    (slot,) = lineupobj.lineup
+    published = _fetch_single_lineup(
+        _scorecard_entry(display_name="Player A", roster_position="CPT", score="38.62"), standings.slot_listings
+    )
+
+    assert slot.fpts == pytest.approx(25.75)
+    assert published.players[0].pts == 38.62
