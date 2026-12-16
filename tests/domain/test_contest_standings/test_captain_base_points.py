@@ -74,20 +74,18 @@ def test_row_order_does_not_change_the_pool_points():
 
 
 @pytest.mark.parametrize(
-    ("name", "drafted", "captain", "base"),
-    [("Kenneth Walker III", "7.36%", "12.15", 8.1), ("Patrick Mahomes", "93.19%", "13.95", 9.3)],
+    ("sport", "slots", "name", "drafted", "captain", "base"),
+    [
+        (NFLShowdownSport, NFL_SLOTS, "Kenneth Walker III", "7.36%", "12.15", 8.1),
+        (NFLShowdownSport, NFL_SLOTS, "Patrick Mahomes", "93.19%", "13.95", 9.3),
+        # Real NBA Showdown CPT-only row: 4.25 x 1.5 = 6.375, which DraftKings rounds half-even to 6.38.
+        (NBAShowdownSport, NBA_SLOTS, "Jordan Clarkson", "1.75%", "6.38", 4.25),
+    ],
 )
-def test_captain_only_pool_player_gets_the_recovered_base_points(name, drafted, captain, base):
-    pool = _pool(NFLShowdownSport, NFL_SLOTS, (name, "CPT", drafted, captain))
+def test_captain_only_pool_player_gets_the_recovered_base_points(sport, slots, name, drafted, captain, base):
+    pool = _pool(sport, slots, (name, "CPT", drafted, captain))
     assert pool[name].fpts == pytest.approx(base)
     assert pool[name].value == pytest.approx(base / 5)
-
-
-def test_nba_captain_only_pool_player_gets_base_points_from_a_real_captain_score():
-    # Real finished NBA Showdown 198689267: the Captain Scorecard score 76.5 is 1.5 x the stat line's 51.
-    pool = _pool(NBAShowdownSport, NBA_SLOTS, ("Captain Only", "CPT", "3.00%", "76.5"))
-    assert pool["Captain Only"].fpts == pytest.approx(51)
-    assert pool["Captain Only"].value == pytest.approx(51 / 5)
 
 
 def test_classic_sport_points_are_unchanged():
