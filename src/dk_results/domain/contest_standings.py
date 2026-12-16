@@ -8,7 +8,7 @@ from typing import Any
 from dfs_common.sheets import NumberFormat
 
 from .dfs_sheet_domain import CellFormat
-from .lineup import Lineup, LockedSlot, normalize_name, parse_lineup_string
+from .lineup import Lineup, LockedSlot, SlotPlayer, normalize_name, parse_lineup_string
 from .player import Player
 from .slot_listings import SlotListings
 from .sport import Sport
@@ -237,7 +237,7 @@ def _apply_aggregated_player_stats(
             )
 
 
-def _add_to_dict(player: Player, d: dict[str, int]) -> dict[str, int]:
+def _add_to_dict(player: Player | SlotPlayer, d: dict[str, int]) -> dict[str, int]:
     d[player.name] = d.get(player.name, 0) + 1
     return d
 

@@ -1,6 +1,13 @@
 import pytest
 
-from dk_results.domain.lineup import Lineup, LineupParseError, LockedSlot, normalize_name, parse_lineup_string
+from dk_results.domain.lineup import (
+    Lineup,
+    LineupParseError,
+    LockedSlot,
+    SlotPlayer,
+    normalize_name,
+    parse_lineup_string,
+)
 from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
@@ -77,7 +84,7 @@ def test_captain_slot_without_a_captain_listing_takes_the_util_listing():
         ShowdownSport, {"Player A": util}, "CPT Player A", SlotListings.from_players([util])
     )
 
-    assert isinstance(captain, Player)
+    assert isinstance(captain, SlotPlayer)
     assert (captain.pos, captain.salary, captain.draftable_id) == ("CPT", 6000, "200")
 
 

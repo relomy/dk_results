@@ -72,7 +72,7 @@
             },
             "threat":{
               "field_remaining_is_partial":false,
-              "field_remaining_pct":0.0,
+              "field_remaining_pct":259.33,
               "field_remaining_scope":"contest_field",
               "field_remaining_source":"contest_standings_mean",
               "leverage_semantics":"positive=unique",
@@ -80,20 +80,20 @@
                 {
                   "display_name":"captain_wemby",
                   "entry_key":"s1",
-                  "field_remaining_pct":0.0,
+                  "field_remaining_pct":259.33,
                   "is_partial":false,
-                  "uniqueness_delta_pct":0.0,
+                  "uniqueness_delta_pct":-8.67,
                   "vip_entry_key":"s1",
-                  "vip_remaining_pct":0.0
+                  "vip_remaining_pct":268.0
                 },
                 {
                   "display_name":"captain_fox",
                   "entry_key":"s3",
-                  "field_remaining_pct":0.0,
+                  "field_remaining_pct":259.33,
                   "is_partial":false,
-                  "uniqueness_delta_pct":0.0,
+                  "uniqueness_delta_pct":4.33,
                   "vip_entry_key":"s3",
-                  "vip_remaining_pct":0.0
+                  "vip_remaining_pct":255.0
                 }
               ]
             },
@@ -107,39 +107,7 @@
                 "current_rank":1,
                 "display_name":"captain_wemby",
                 "entry_key":"s1",
-                "ownership_remaining_pct":0.0,
-                "pmr":0.0
-              },
-              {
-                "current_points":241.5,
-                "current_rank":2,
-                "display_name":"tatum_stack",
-                "entry_key":"s2",
-                "ownership_remaining_pct":0.0,
-                "pmr":0.0
-              },
-              {
-                "current_points":220.0,
-                "current_rank":3,
-                "display_name":"captain_fox",
-                "entry_key":"s3",
-                "ownership_remaining_pct":0.0,
-                "pmr":0.0
-              },
-              {
-                "current_points":212.75,
-                "current_rank":4,
-                "display_name":"fourth",
-                "entry_key":"s4",
-                "ownership_remaining_pct":0.0,
-                "pmr":0.0
-              },
-              {
-                "current_points":205.0,
-                "current_rank":5,
-                "display_name":"fifth",
-                "entry_key":"s5",
-                "ownership_remaining_pct":0.0,
+                "ownership_remaining_pct":268.0,
                 "pmr":0.0
               },
               {
@@ -147,11 +115,43 @@
                 "current_rank":6,
                 "display_name":"sixth",
                 "entry_key":"s6",
-                "ownership_remaining_pct":0.0,
+                "ownership_remaining_pct":268.0,
+                "pmr":0.0
+              },
+              {
+                "current_points":241.5,
+                "current_rank":2,
+                "display_name":"tatum_stack",
+                "entry_key":"s2",
+                "ownership_remaining_pct":255.0,
+                "pmr":0.0
+              },
+              {
+                "current_points":220.0,
+                "current_rank":3,
+                "display_name":"captain_fox",
+                "entry_key":"s3",
+                "ownership_remaining_pct":255.0,
+                "pmr":0.0
+              },
+              {
+                "current_points":212.75,
+                "current_rank":4,
+                "display_name":"fourth",
+                "entry_key":"s4",
+                "ownership_remaining_pct":255.0,
+                "pmr":0.0
+              },
+              {
+                "current_points":205.0,
+                "current_rank":5,
+                "display_name":"fifth",
+                "entry_key":"s5",
+                "ownership_remaining_pct":255.0,
                 "pmr":0.0
               }
             ],
-            "ownership_remaining_total_pct":0.0
+            "ownership_remaining_total_pct":259.3333333333333
           },
           "positions_paid":3,
           "prize_pool_cents":6000,
@@ -161,7 +161,7 @@
               "entry_key":"s1",
               "is_cashing":true,
               "is_vip":true,
-              "ownership_remaining_total_pct":0.0,
+              "ownership_remaining_total_pct":268.0,
               "payout_cents":2000,
               "pmr":0.0,
               "points":250.25,
@@ -173,7 +173,7 @@
               "entry_key":"s2",
               "is_cashing":true,
               "is_vip":false,
-              "ownership_remaining_total_pct":0.0,
+              "ownership_remaining_total_pct":255.0,
               "payout_cents":2000,
               "pmr":0.0,
               "points":241.5,
@@ -185,7 +185,7 @@
               "entry_key":"s3",
               "is_cashing":true,
               "is_vip":true,
-              "ownership_remaining_total_pct":0.0,
+              "ownership_remaining_total_pct":255.0,
               "payout_cents":2000,
               "pmr":0.0,
               "points":220.0,
@@ -197,7 +197,7 @@
               "entry_key":"s4",
               "is_cashing":false,
               "is_vip":false,
-              "ownership_remaining_total_pct":0.0,
+              "ownership_remaining_total_pct":255.0,
               "payout_cents":null,
               "pmr":0.0,
               "points":212.75,
@@ -209,7 +209,7 @@
               "entry_key":"s5",
               "is_cashing":false,
               "is_vip":false,
-              "ownership_remaining_total_pct":0.0,
+              "ownership_remaining_total_pct":255.0,
               "payout_cents":null,
               "pmr":0.0,
               "points":205.0,
@@ -221,7 +221,7 @@
               "entry_key":"s6",
               "is_cashing":false,
               "is_vip":false,
-              "ownership_remaining_total_pct":0.0,
+              "ownership_remaining_total_pct":268.0,
               "payout_cents":null,
               "pmr":0.0,
               "points":198.5,
