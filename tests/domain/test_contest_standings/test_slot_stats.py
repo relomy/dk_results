@@ -1,8 +1,11 @@
 """Lineup slots report the pool player's stats, including slots held under another label or price."""
 
+import pytest
+
 from dk_results.analytics.contest_metrics import remaining_ownership
 from dk_results.domain.contest_standings import parse_contest_standings
 from dk_results.domain.sport import NBAShowdownSport, NFLShowdownSport, NFLSport
+from dk_results.services.snapshot_v3 import sections
 
 from .helpers import _nba_showdown_salary, _salary_rows, _showdown_salary_with_dst
 
@@ -38,18 +41,8 @@ def _vip_slots(standings):
     return lineupobj.lineup
 
 
-def _assert_slots_match_pool(standings, expected_copied_positions: set[str]):
-    slots = _vip_slots(standings)
-    copied = set()
-    for slot in slots:
-        pool = standings.players[slot.name]
-        assert slot.ownership == pool.ownership > 0
-        assert slot.fpts == pool.fpts > 0
-        assert slot.value == pool.value
-        assert slot.matchup_info == pool.matchup_info
-        if slot is not pool:
-            copied.add(slot.pos)
-    assert copied == expected_copied_positions
+def _view(slot):
+    return (slot.pos, slot.name, slot.salary, slot.ownership, slot.fpts, slot.value, slot.matchup_info)
 
 
 def test_classic_flex_slot_reports_pool_stats():
@@ -63,14 +56,17 @@ def test_classic_flex_slot_reports_pool_stats():
         ["", "Travis Kelce", "TE", "25.00%", "9"],
     )
     standings = parse_contest_standings(NFLSport, salary, rows, positions_paid=1, vips=["VIP"])
-    _assert_slots_match_pool(standings, {"FLEX"})
-    assert remaining_ownership(_vip_slots(standings)) > 0
+    slots = {slot.pos: slot for slot in _vip_slots(standings)}
+    assert _view(slots["FLEX"]) == ("FLEX", "Justin Jefferson", 9000, 0.6, 30.0, 30 / 9, "at NE")
+    assert _view(slots["QB"]) == ("QB", "Tom Brady", 7000, 0.2, 10.0, 10 / 7, "vs. NYJ")
+    assert remaining_ownership(_vip_slots(standings)) == pytest.approx(60 + 20 + 15 + 25)
 
 
-def test_nfl_showdown_captain_slot_reports_pool_stats():
+def test_nfl_showdown_slots_report_pool_stats_and_the_captain_listing_salary():
     rows = _stats_rows(
         "CPT Josh Allen FLEX Lions ",
         ["", "Josh Allen", "CPT", "60.00%", "30"],
+        ["", "Josh Allen", "FLEX", "10.00%", "30"],
         ["", "Lions", "FLEX", "40.00%", "12"],
     )
     standings = parse_contest_standings(
@@ -80,13 +76,18 @@ def test_nfl_showdown_captain_slot_reports_pool_stats():
         positions_paid=1,
         vips=["VIP"],
     )
-    _assert_slots_match_pool(standings, {"CPT", "FLEX"})
+    captain, flex = _vip_slots(standings)
+    # Person-level stats: ownership sums the CPT and FLEX rows; the CPT multiplier is not applied.
+    assert captain.salary == 17100
+    assert (captain.pos, captain.ownership, captain.fpts) == ("CPT", pytest.approx(0.7), 30.0)
+    assert (flex.pos, flex.salary, flex.ownership, flex.fpts) == ("FLEX", 3400, 0.4, 12.0)
 
 
-def test_nba_showdown_slots_report_pool_stats():
+def test_nba_showdown_slots_report_pool_stats_and_the_captain_listing_salary():
     rows = _stats_rows(
         "CPT Victor Wembanyama UTIL Jayson Tatum ",
-        ["", "Victor Wembanyama", "CPT", "70.00%", "50"],
+        ["", "Victor Wembanyama", "CPT", "50.00%", "50"],
+        ["", "Victor Wembanyama", "UTIL", "20.00%", "50"],
         ["", "Jayson Tatum", "UTIL", "30.00%", "20"],
     )
     standings = parse_contest_standings(
@@ -96,4 +97,27 @@ def test_nba_showdown_slots_report_pool_stats():
         positions_paid=1,
         vips=["VIP"],
     )
-    _assert_slots_match_pool(standings, {"CPT", "UTIL"})
+    captain, util = _vip_slots(standings)
+    assert captain.salary == 19500
+    assert (captain.pos, captain.ownership, captain.fpts) == ("CPT", pytest.approx(0.7), 50.0)
+    assert (util.pos, util.salary, util.ownership, util.fpts) == ("UTIL", 11200, 0.3, 20.0)
+
+
+def test_nba_showdown_standings_report_ownership_remaining_summed_across_roles():
+    rows = _stats_rows(
+        "CPT Victor Wembanyama UTIL Jayson Tatum ",
+        ["", "Victor Wembanyama", "CPT", "50.00%", "50"],
+        ["", "Victor Wembanyama", "UTIL", "20.00%", "50"],
+        ["", "Jayson Tatum", "UTIL", "30.00%", "20"],
+    )
+    standings = parse_contest_standings(
+        NBAShowdownSport,
+        _with_game_info(_nba_showdown_salary(), "SAS@BOS 7:00PM ET"),
+        rows,
+        positions_paid=1,
+        vips=["VIP"],
+    )
+    (row,) = sections.build_standings_rows(
+        standings, leaderboard_payout_by_entry={}, vip_lookup={"VIP"}, vip_points_by_entry={}
+    )
+    assert row["ownership_remaining_total_pct"] == pytest.approx(100.0)

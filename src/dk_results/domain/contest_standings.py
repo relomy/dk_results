@@ -237,7 +237,7 @@ def _apply_aggregated_player_stats(
             )
 
 
-def _add_to_dict(player: Player | SlotPlayer, d: dict[str, int]) -> dict[str, int]:
+def _add_to_dict(player: SlotPlayer, d: dict[str, int]) -> dict[str, int]:
     d[player.name] = d.get(player.name, 0) + 1
     return d
 
