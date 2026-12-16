@@ -1,4 +1,3 @@
-import copy
 import unicodedata
 from dataclasses import dataclass
 
@@ -14,7 +13,11 @@ class LineupParseError(ValueError):
 
 @dataclass(frozen=True)
 class LockedSlot:
-    """A valid lineup slot whose player identity is not available yet."""
+    """A valid lineup slot whose player identity is not available yet.
+
+    Consumers read the same fields from a LockedSlot and a SlotPlayer (pos, name, salary,
+    game_info, team_abbv, ownership, fpts, value); add a field to both together.
+    """
 
     pos: str
     name: str = "LOCKED 🔒"
@@ -26,7 +29,65 @@ class LockedSlot:
     value: float = 0.0
 
 
-LineupSlot = Player | LockedSlot
+@dataclass(frozen=True, slots=True, eq=False)
+class SlotPlayer:
+    """A pool player as held in one lineup slot, read-only.
+
+    The slot carries its own label, salary and draftable ID (the listing it was
+    drafted under, such as the Captain listing). Every other field is a read-only
+    view of the pool player, so stats applied to the pool after lineups are parsed
+    show up in the slot. None of the pool player's methods are exposed.
+
+    Slots report person-level stats from the pool: ``ownership`` is summed across
+    the person's CPT and FLEX/UTIL rows, and ``fpts`` and ``value`` are the person's,
+    not scaled by the Captain multiplier or priced at the slot's salary. The Captain
+    multiplier is tracked separately (issues #388 and #64).
+    """
+
+    _player: Player
+    pos: str
+    salary: int
+    draftable_id: str | None
+
+    @property
+    def name(self) -> str:
+        return self._player.name
+
+    @property
+    def team_abbv(self) -> str:
+        return self._player.team_abbv
+
+    @property
+    def game_info(self) -> str:
+        return self._player.game_info
+
+    @property
+    def matchup_info(self) -> str:
+        return self._player.matchup_info
+
+    @property
+    def ownership(self) -> float:
+        return self._player.ownership
+
+    @property
+    def fpts(self) -> float:
+        return self._player.fpts
+
+    @property
+    def value(self) -> float:
+        return self._player.value
+
+    def __str__(self) -> str:
+        return (
+            f"[Player] {self.pos} {self.name} Sal: ${self.salary} - {self.ownership:.4f} - {self.fpts} pts "
+            f"Game_Info: {self.game_info} Team_Abbv: {self.team_abbv}"
+        )
+
+    def __repr__(self) -> str:
+        return f"SlotPlayer({self.name}, {self.pos}, {self.salary})"
+
+
+LineupSlot = SlotPlayer | LockedSlot
 
 
 def normalize_name(name: str) -> str:
@@ -35,19 +96,12 @@ def normalize_name(name: str) -> str:
     return stripped.strip()
 
 
-def _slot_player(player: Player, position: str, slot_listings: SlotListings) -> Player:
+def _slot_player(player: Player, position: str, slot_listings: SlotListings) -> SlotPlayer:
     """The pool player as held in ``position``, with that slot's salary and draftable ID."""
     listing = slot_listings.listing(player.name, position)
     if listing is None:
         raise LineupParseError(f"No salary listing for lineup slot {position}: {player.name}")
-    if position == player.pos and listing.salary == player.salary and listing.draftable_id == player.draftable_id:
-        return player
-    # copy so the sheet shows this slot's label and listing without touching the pool row
-    slot_player = copy.deepcopy(player)
-    slot_player.pos = position
-    slot_player.salary = listing.salary
-    slot_player.draftable_id = listing.draftable_id
-    return slot_player
+    return SlotPlayer(player, position, listing.salary, listing.draftable_id)
 
 
 def parse_lineup_string(

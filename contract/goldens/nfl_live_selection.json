@@ -129,7 +129,7 @@
             },
             "threat":{
               "field_remaining_is_partial":true,
-              "field_remaining_pct":59.0,
+              "field_remaining_pct":65.83,
               "field_remaining_scope":"contest_field",
               "field_remaining_source":"contest_standings_mean",
               "leverage_semantics":"positive=unique",
@@ -175,36 +175,36 @@
                 {
                   "display_name":"EmpireMaker2",
                   "entry_key":"e08",
-                  "field_remaining_pct":59.0,
+                  "field_remaining_pct":65.83,
                   "is_partial":true,
-                  "uniqueness_delta_pct":12.0,
+                  "uniqueness_delta_pct":18.83,
                   "vip_entry_key":"e08",
                   "vip_remaining_pct":47.0
                 },
                 {
                   "display_name":"vip_at_line",
                   "entry_key":"e10",
-                  "field_remaining_pct":59.0,
+                  "field_remaining_pct":65.83,
                   "is_partial":true,
-                  "uniqueness_delta_pct":8.0,
+                  "uniqueness_delta_pct":14.83,
                   "vip_entry_key":"e10",
                   "vip_remaining_pct":51.0
                 },
                 {
                   "display_name":"vip_below_a",
                   "entry_key":"e13",
-                  "field_remaining_pct":59.0,
+                  "field_remaining_pct":65.83,
                   "is_partial":true,
-                  "uniqueness_delta_pct":-19.5,
+                  "uniqueness_delta_pct":-12.67,
                   "vip_entry_key":"e13",
                   "vip_remaining_pct":78.5
                 },
                 {
                   "display_name":"vip_below_b",
                   "entry_key":"e17",
-                  "field_remaining_pct":59.0,
+                  "field_remaining_pct":65.83,
                   "is_partial":true,
-                  "uniqueness_delta_pct":-32.0,
+                  "uniqueness_delta_pct":-25.17,
                   "vip_entry_key":"e17",
                   "vip_remaining_pct":91.0
                 }
@@ -296,7 +296,7 @@
                 "pmr":510.0
               }
             ],
-            "ownership_remaining_total_pct":59.0
+            "ownership_remaining_total_pct":65.825
           },
           "positions_paid":10,
           "prize_pool_cents":100000,
@@ -306,7 +306,7 @@
               "entry_key":"e01",
               "is_cashing":true,
               "is_vip":false,
-              "ownership_remaining_total_pct":26.5,
+              "ownership_remaining_total_pct":47.5,
               "payout_cents":10000,
               "pmr":240.0,
               "points":188.52,
@@ -318,7 +318,7 @@
               "entry_key":"e02",
               "is_cashing":true,
               "is_vip":false,
-              "ownership_remaining_total_pct":6.0,
+              "ownership_remaining_total_pct":27.0,
               "payout_cents":10000,
               "pmr":300.0,
               "points":170.04,
@@ -330,7 +330,7 @@
               "entry_key":"e03",
               "is_cashing":true,
               "is_vip":false,
-              "ownership_remaining_total_pct":6.0,
+              "ownership_remaining_total_pct":27.0,
               "payout_cents":10000,
               "pmr":300.0,
               "points":170.04,
@@ -354,7 +354,7 @@
               "entry_key":"e05",
               "is_cashing":true,
               "is_vip":false,
-              "ownership_remaining_total_pct":6.0,
+              "ownership_remaining_total_pct":23.5,
               "payout_cents":10000,
               "pmr":420.0,
               "points":152.26,
@@ -366,7 +366,7 @@
               "entry_key":"e06",
               "is_cashing":true,
               "is_vip":false,
-              "ownership_remaining_total_pct":6.0,
+              "ownership_remaining_total_pct":23.5,
               "payout_cents":10000,
               "pmr":420.0,
               "points":152.26,
