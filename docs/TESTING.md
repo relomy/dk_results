@@ -76,6 +76,18 @@ git show origin/main:contract/snapshot.schema.json > /tmp/base.schema.json
 uv run python check_snapshot_schema_compat.py --base /tmp/base.schema.json
 ```
 
+## Re-capturing the classic optimizer goldens
+
+`tests/analytics/golden/classic_lineups_main.json` holds the objective of the pre-#64 optimizer (origin/main `5cd789d`) on recorded NFL and NBA files. To re-capture it:
+
+```text
+git worktree add /tmp/dk-main 5cd789d
+cd /tmp/dk-main && uv sync --locked --all-groups
+uv run --locked python <checkout>/tests/analytics/golden/capture_classic_goldens.py > classic_lineups_main.json
+```
+
+Copy the output over the golden. The script runs the Optimizer of the checkout it is run from.
+
 ## Supplying time in tests
 
 `dk_results.clock.now` raises in tests unless time is synthetic: pass `now=` to the code under test, or run under

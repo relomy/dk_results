@@ -1,9 +1,11 @@
-"""Characterization: classic sports optimize to the lineups ``main`` produced before the Showdown slate (#64).
+"""Characterization: classic sports optimize to the objective ``main`` reached before the Showdown slate (#64).
 
-The goldens in ``golden/classic_lineups_main.json`` were captured by running the
-pre-#64 ``Optimizer`` (origin/main 5cd789d) over recorded NFL and NBA salary and
-standings files. ``nba_all_points_tied`` scores every player 0, so every lineup
-ties on points and the slot assignment is decided by the solver alone.
+``golden/classic_lineups_main.json`` holds the total points of the pre-#64
+``Optimizer`` (origin/main 5cd789d) over recorded NFL and NBA salary and
+standings files; ``golden/capture_classic_goldens.py`` re-captures it (see
+docs/TESTING.md). Every case has tied optima, and ADR-0019 says tests do not
+pin a tie-broken roster, so each asserts the objective and a valid roster.
+``nba_all_points_tied`` scores every player 0, so every valid lineup ties.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -37,7 +40,10 @@ def test_classic_lineup_matches_main(case: str) -> None:
     lineup = Optimizer(sport, standings.players, slot_listings=standings.slot_listings).get_optimal_lineup()
 
     assert lineup is not None
-    assert sorted([s.slot, s.player.name, s.salary, s.points] for s in lineup) == golden["lineup"]
+    assert round(sum(s.points for s in lineup), 2) == golden["objective"]
+    assert sum(s.salary for s in lineup) <= sport.salary_cap
+    assert Counter(s.slot for s in lineup) == Counter(sport.positions)
+    assert len({s.player.name for s in lineup}) == len(lineup)
 
 
 def test_recorded_pool_is_keyed_by_player_name() -> None:

@@ -30,11 +30,13 @@ from dk_results.domain.sport import (
     CFBSport,
     GolfSport,
     MLBSport,
+    NBAShowdownSport,
     NBASport,
     NFLShowdownSport,
     NFLSport,
     NHLSport,
     PGAWeekendSport,
+    SOCShowdownSport,
     SOCSport,
     Sport,
     USFLSport,
@@ -166,3 +168,9 @@ def test_allow_optimizer_is_opt_in() -> None:
         assert enabled.allow_optimizer is True, f"{enabled.name} should be enabled"
     for gated in (NHLSport, XFLSport, USFLSport):
         assert gated.allow_optimizer is False, f"{gated.name} should be gated"
+
+
+def test_only_nfl_showdown_is_optimized_among_showdown_sports() -> None:
+    assert NFLShowdownSport.allow_optimizer is True
+    assert NBAShowdownSport.allow_optimizer is False
+    assert SOCShowdownSport.allow_optimizer is False

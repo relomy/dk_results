@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from dk_results.domain.points import CAPTAIN_MULTIPLIER, base_points
+from dk_results.domain.points import CAPTAIN_MULTIPLIER, base_points, points_per_thousand
 
 
 def test_captain_multiplier_is_exact():
@@ -45,3 +45,7 @@ def test_matched_value_does_not_warn(caplog):
     with caplog.at_level(logging.WARNING):
         base_points(38.62, CAPTAIN_MULTIPLIER, player="Fine")
     assert caplog.text == ""
+
+
+def test_points_per_thousand_is_zero_for_a_zero_salary():
+    assert points_per_thousand(12.0, 0) == 0.0

@@ -31,5 +31,8 @@ def base_points(points: float, multiplier: Decimal, *, player: str) -> float:
 
 
 def points_per_thousand(points: float, salary: int) -> float:
-    """Points per $1000 of salary; 0 when nothing was scored or the salary is 0."""
+    """Points per $1000 of salary; 0 when nothing was scored or the salary is 0.
+
+    ``Player.update_stats`` calls this, so it no longer raises on a zero salary.
+    """
     return points / (salary / 1000) if points > 0 and salary else 0.0

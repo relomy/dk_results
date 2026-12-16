@@ -1,174 +1,21 @@
 {
- "_source": "Captured by running origin/main 5cd789d Optimizer over tests/feed/recorded_run",
+ "_source": "Captured by the Optimizer of origin/main 5cd789d over tests/feed/recorded_run",
  "nfl": {
   "salary": "salary_0015.csv",
   "standings": "standings_0011.csv",
   "sport": "NFL",
-  "lineup": [
-   [
-    "DST",
-    "Colts",
-    2400,
-    15.0
-   ],
-   [
-    "FLEX",
-    "Travis Kelce",
-    5200,
-    20.8
-   ],
-   [
-    "QB",
-    "Bryce Young",
-    5900,
-    26.54
-   ],
-   [
-    "RB",
-    "Chuba Hubbard",
-    7200,
-    33.7
-   ],
-   [
-    "RB",
-    "Jonathan Taylor",
-    7000,
-    20.4
-   ],
-   [
-    "TE",
-    "Tommy Tremble",
-    2900,
-    24.7
-   ],
-   [
-    "WR",
-    "Amon-Ra St. Brown",
-    8400,
-    19.1
-   ],
-   [
-    "WR",
-    "Jameson Williams",
-    6200,
-    31.2
-   ],
-   [
-    "WR",
-    "Ted Hurst III",
-    3700,
-    16.5
-   ]
-  ]
+  "objective": 207.94
  },
  "nba": {
   "salary": "salary_0014.csv",
   "standings": "standings_0013.csv",
   "sport": "NBA",
-  "lineup": [
-   [
-    "C",
-    "Evan Mobley",
-    6500,
-    48.5
-   ],
-   [
-    "F",
-    "Mikal Bridges",
-    5100,
-    40.25
-   ],
-   [
-    "G",
-    "Donovan Mitchell",
-    8600,
-    52.0
-   ],
-   [
-    "PF",
-    "Yaxel Lendeborg",
-    8100,
-    57.25
-   ],
-   [
-    "PG",
-    "Zyon Pullin",
-    3500,
-    36.75
-   ],
-   [
-    "SF",
-    "Brice Sensabaugh",
-    5500,
-    48.25
-   ],
-   [
-    "SG",
-    "Brandon Miller",
-    6800,
-    45.25
-   ],
-   [
-    "UTIL",
-    "Bones Hyland",
-    5900,
-    46.75
-   ]
-  ]
+  "objective": 375.0
  },
  "nba_all_points_tied": {
   "salary": "salary_0014.csv",
   "standings": "standings_0011.csv",
   "sport": "NBA",
-  "lineup": [
-   [
-    "C",
-    "Tristan Vukcevic",
-    3900,
-    0.0
-   ],
-   [
-    "F",
-    "Jaylon Tyson",
-    4500,
-    0.0
-   ],
-   [
-    "G",
-    "Jamal Cain",
-    3000,
-    0.0
-   ],
-   [
-    "PF",
-    "Dillon Brooks",
-    5400,
-    0.0
-   ],
-   [
-    "PG",
-    "Tre Mann",
-    3000,
-    0.0
-   ],
-   [
-    "SF",
-    "Norchad Omier",
-    3100,
-    0.0
-   ],
-   [
-    "SG",
-    "Pat Spencer",
-    3000,
-    0.0
-   ],
-   [
-    "UTIL",
-    "Dru Smith",
-    3500,
-    0.0
-   ]
-  ]
+  "objective": 0.0
  }
 }
