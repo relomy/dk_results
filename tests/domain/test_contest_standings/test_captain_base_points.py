@@ -54,3 +54,27 @@ def test_captain_only_player_is_divided_back_to_base_points():
 def test_classic_sport_keeps_the_max_of_its_rows():
     rows = [_stat_row("Tom Brady", "QB", "40.00%", "20"), _stat_row("Tom Brady", "FLEX", "25.00%", "20.5")]
     assert _aggregate(NBASport, rows)["Tom Brady"]["fpts"] == 20.5
+
+
+def test_pool_row_value_divides_base_points_by_salary():
+    import logging
+
+    from dk_results.domain.contest_standings import _apply_aggregated_player_stats
+    from dk_results.domain.player import Player
+
+    def make(name):
+        return Player(name, "WR", "FLEX", 5000, "A@B 01:00PM ET", "A")
+
+    players = {"Captain Only": make("Captain Only"), "Meyers": make("Meyers")}
+    aggregated = _aggregate(
+        NFLShowdownSport,
+        [
+            _stat_row("Captain Only", "CPT", "2.00%", "38.62"),
+            _stat_row("Meyers", "FLEX", "69.21%", "23.8"),
+            _stat_row("Meyers", "CPT", "14.71%", "35.7"),
+        ],
+    )
+    _apply_aggregated_player_stats(NFLShowdownSport, players, aggregated, logging.getLogger("t"))
+    assert players["Captain Only"].fpts == 25.75
+    assert players["Captain Only"].value == pytest.approx(25.75 / 5)
+    assert players["Meyers"].fpts == 23.8
