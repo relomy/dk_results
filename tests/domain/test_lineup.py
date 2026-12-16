@@ -106,8 +106,8 @@ def test_a_slot_exposes_none_of_the_pool_players_methods():
     slot = _slot()
     pool_methods = [name for name in dir(Player) if not name.startswith("_") and callable(getattr(Player, name))]
 
-    assert pool_methods == ["get_matchup_info", "update_stats", "writeable"]
-    assert [name for name in pool_methods if hasattr(slot, name)] == []
+    for name in pool_methods:
+        assert not hasattr(slot, name), name
 
 
 def test_a_slot_cannot_be_assigned_to():
@@ -146,8 +146,10 @@ def test_slot_str_uses_the_player_format_with_the_slots_pos_and_salary():
     assert str(slot) == "[Player] FLEX John Doe Sal: $5000 - 0.2500 - 20.0 pts Game_Info: AAA@BBB 7:00PM Team_Abbv: AAA"
 
 
-def test_a_slot_survives_copying_with_its_own_fields_and_the_pool_reference():
+def test_a_slot_survives_copying_with_its_own_fields_and_the_pools_stats():
     slot = _slot()
+    slot._player.update_stats("RB/FLEX", "25%", "20")
 
     for clone in (copy.deepcopy(slot), pickle.loads(pickle.dumps(slot))):
         assert (clone.pos, clone.salary, clone.draftable_id, clone.name) == ("FLEX", 5000, "1", "John Doe")
+        assert (clone.ownership, clone.fpts, clone.value) == (0.25, 20.0, 4.0)

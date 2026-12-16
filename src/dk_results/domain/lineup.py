@@ -1,6 +1,5 @@
 import unicodedata
 from dataclasses import dataclass
-from typing import Any
 
 from dk_results.domain.sport import Sport
 
@@ -14,7 +13,11 @@ class LineupParseError(ValueError):
 
 @dataclass(frozen=True)
 class LockedSlot:
-    """A valid lineup slot whose player identity is not available yet."""
+    """A valid lineup slot whose player identity is not available yet.
+
+    Consumers read the same fields from a LockedSlot and a SlotPlayer (pos, name, salary,
+    game_info, team_abbv, ownership, fpts, value); add a field to both together.
+    """
 
     pos: str
     name: str = "LOCKED 🔒"
@@ -26,6 +29,7 @@ class LockedSlot:
     value: float = 0.0
 
 
+@dataclass(frozen=True, slots=True, eq=False)
 class SlotPlayer:
     """A pool player as held in one lineup slot, read-only.
 
@@ -40,26 +44,10 @@ class SlotPlayer:
     multiplier is tracked separately (issues #388 and #64).
     """
 
-    __slots__ = ("_player", "draftable_id", "pos", "salary")
-
-    def __init__(self, player: Player, pos: str, salary: int, draftable_id: str | None) -> None:
-        object.__setattr__(self, "_player", player)
-        object.__setattr__(self, "pos", pos)
-        object.__setattr__(self, "salary", salary)
-        object.__setattr__(self, "draftable_id", draftable_id)
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        raise AttributeError(f"{type(self).__name__} is read-only")
-
-    def __delattr__(self, name: str) -> None:
-        raise AttributeError(f"{type(self).__name__} is read-only")
-
-    def __getstate__(self) -> tuple[Player, str | None, str, int]:
-        return self._player, self.draftable_id, self.pos, self.salary
-
-    def __setstate__(self, state: tuple[Player, str | None, str, int]) -> None:
-        for name, value in zip(self.__slots__, state, strict=True):
-            object.__setattr__(self, name, value)
+    _player: Player
+    pos: str
+    salary: int
+    draftable_id: str | None
 
     @property
     def name(self) -> str:
