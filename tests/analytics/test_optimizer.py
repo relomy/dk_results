@@ -1,8 +1,9 @@
 """Tests for the ``Optimizer`` orchestrator over a ``LineupSolver``."""
 
-from dk_results.analytics.lineup_solver import Assignment
+from dk_results.analytics.lineup_solver import Candidate
 from dk_results.analytics.optimizer import Optimizer, SelectedPlayer
 from dk_results.domain.player import Player
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 
 
@@ -34,12 +35,12 @@ def _slate() -> dict[str, Player]:
 
 
 class _RecordingSolver:
-    def __init__(self, assignments: list[Assignment] | None) -> None:
+    def __init__(self, assignments: list[Candidate] | None) -> None:
         self.assignments = assignments
-        self.calls: list[tuple[dict[str, Player], tuple[str, ...], int]] = []
+        self.calls: list[tuple[list[Candidate], tuple[str, ...], int]] = []
 
-    def solve(self, players, positions, salary_cap):
-        self.calls.append((players, positions, salary_cap))
+    def solve(self, candidates, positions, salary_cap):
+        self.calls.append((list(candidates), positions, salary_cap))
         return self.assignments
 
 
@@ -48,20 +49,20 @@ def test_get_optimal_lineup_maps_assignments_to_selected_players() -> None:
     # A full roster: one assignment per slot in _TinySport.positions.
     solver = _RecordingSolver(
         [
-            Assignment("QB1", "QB"),
-            Assignment("RB1", "RB"),
-            Assignment("RB2", "FLEX"),
-            Assignment("49ers ", "DST"),
+            Candidate("QB1", "QB", 5000, 20.0),
+            Candidate("RB1", "RB", 5000, 15.0),
+            Candidate("RB2", "FLEX", 4000, 10.0),
+            Candidate("49ers ", "DST", 3000, 5.0),
         ]
     )
 
     result = Optimizer(_TinySport, players, solver=solver).get_optimal_lineup()
 
     assert result == [
-        SelectedPlayer(players["QB1"], "QB"),
-        SelectedPlayer(players["RB1"], "RB"),
-        SelectedPlayer(players["RB2"], "FLEX"),
-        SelectedPlayer(players["49ers "], "DST"),
+        SelectedPlayer(players["QB1"], "QB", 5000, 20.0),
+        SelectedPlayer(players["RB1"], "RB", 5000, 15.0),
+        SelectedPlayer(players["RB2"], "FLEX", 4000, 10.0),
+        SelectedPlayer(players["49ers "], "DST", 3000, 5.0),
     ]
 
 
@@ -106,4 +107,39 @@ def test_get_optimal_lineup_end_to_end_is_valid_and_optimal() -> None:
     assert result is not None
     assert sorted(sp.slot for sp in result) == sorted(_TinySport.positions)
     # Ties are solver-dependent; assert the objective, not a tie-broken roster.
-    assert sum(sp.player.fpts for sp in result) == 50.0
+    assert sum(sp.points for sp in result) == 50.0
+
+
+class _ShowdownSport(Sport):
+    name = "SHOWTEST"
+    positions = ("CPT", "FLEX", "FLEX")
+
+
+def _showdown_pool() -> tuple[dict[str, Player], SlotListings]:
+    """Each person has a CPT listing at 1.5x the FLEX salary; the pool holds base points."""
+    people = {"Ace": (6000, 20.0), "Bee": (4000, 12.0), "Cal": (2000, 6.0), "Dee": (2000, 3.0)}
+    players: dict[str, Player] = {}
+    listings = SlotListings()
+    for name, (salary, fpts) in people.items():
+        listings.add(_player(name, "CPT", salary * 3 // 2, 0.0))
+        flex = _player(name, "FLEX", salary, fpts)
+        listings.add(flex)
+        players[name] = flex
+    return players, listings
+
+
+def test_showdown_end_to_end_prefers_best_captain_with_cpt_price_and_points() -> None:
+    players, listings = _showdown_pool()
+    cpt_sport = type("CapSport", (_ShowdownSport,), {"salary_cap": 14000})
+
+    result = Optimizer(cpt_sport, players, slot_listings=listings).get_optimal_lineup()
+
+    assert result is not None
+    assert len({sp.player.name for sp in result}) == 3
+    captain = next(sp for sp in result if sp.slot == "CPT")
+    # Ace CPT (9000, 30 pts) + Bee (4000) + Cal (2000) = 15000 is over; Bee CPT
+    # (6000, 18) + Ace (6000) + Cal (2000) = 14000 scores 44, the best affordable.
+    assert captain.player.name == "Bee"
+    assert (captain.salary, captain.points) == (6000, 18.0)
+    assert sum(sp.salary for sp in result) <= 14000
+    assert sum(sp.points for sp in result) == 44.0

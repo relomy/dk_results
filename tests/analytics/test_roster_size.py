@@ -31,6 +31,7 @@ from dk_results.domain.sport import (
     GolfSport,
     MLBSport,
     NBASport,
+    NFLShowdownSport,
     NFLSport,
     NHLSport,
     PGAWeekendSport,
@@ -161,7 +162,7 @@ def test_optimizer_fills_full_roster(sport: type[Sport], slate: dict[str, Player
 def test_allow_optimizer_is_opt_in() -> None:
     # The base default is off; only confirmed sports turn it on (ADR-0005).
     assert Sport.allow_optimizer is False
-    for enabled in (NFLSport, NBASport, MLBSport, SOCSport, CFBSport, GolfSport, PGAWeekendSport):
+    for enabled in (NFLSport, NFLShowdownSport, NBASport, MLBSport, SOCSport, CFBSport, GolfSport, PGAWeekendSport):
         assert enabled.allow_optimizer is True, f"{enabled.name} should be enabled"
     for gated in (NHLSport, XFLSport, USFLSport):
         assert gated.allow_optimizer is False, f"{gated.name} should be gated"

@@ -56,3 +56,7 @@ than written.
 ## Update: golf classes (2026-12-13, issue #373)
 
 `WeekendGolf` is now `PGAWeekend` and carries its six `WG` slots with the optimizer on, and `PGAMain` is gone. The enabled list above is read with `PGAWeekend` in place of `WeekendGolf`. See ADR-0022.
+
+## Update: Showdown captain modelled (2026-12-15, issue #64)
+
+`NFLShowdown` is now enabled. The solver port takes `Candidate(person, slot, salary, points)` rows built by `build_slate` and returns the chosen candidates; it keeps at most one candidate per person. Each candidate's salary comes from the slot's own `SlotListings` listing (DraftKings' exact CPT price), and its points are the pool's base points times `Sport.slot_multiplier(slot)` (1.5 for `CPT`). `SelectedPlayer` carries the slot's salary and points, so the sheet shows the Captain's price and multiplied points. `NBAShowdown` (no sheet) and `SOCShowdown` (placeholder layout) stay off.

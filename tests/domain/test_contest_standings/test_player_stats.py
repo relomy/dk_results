@@ -2,12 +2,21 @@ import logging
 
 from dfs_common.sheets import NumberFormat
 
-from dk_results.analytics.lineup_solver import Assignment, PulpHighsSolver
+from dk_results.analytics.lineup_solver import PulpHighsSolver
+from dk_results.analytics.slate import build_slate
 from dk_results.domain.contest_standings import parse_contest_standings, players_to_values
 from dk_results.domain.dfs_sheet_domain import CellFormat
-from dk_results.domain.sport import GolfSport, NBASport, NFLSport
+from dk_results.domain.sport import GolfSport, NBASport, NFLSport, Sport
 
 from .helpers import _salary_rows, _standings_rows
+
+
+def _solve_persons(standings, positions, only=None):
+    sport = type("SlotSport", (Sport,), {"positions": positions})
+    players = {k: p for k, p in standings.players.items() if only is None or k == only}
+    slate = build_slate(sport, players, standings.slot_listings)
+    lineup = PulpHighsSolver().solve(slate, positions, salary_cap=50000)
+    return None if lineup is None else [(c.person, c.slot) for c in lineup]
 
 
 def test_player_stats_rows_update_ownership():
@@ -65,11 +74,9 @@ def test_standings_pos_does_not_affect_optimizer_pos():
     tom = standings.players["Tom Brady"]
     assert tom.standings_pos == "QB/FLEX"
     assert tom.pos == "QB"
-    solver = PulpHighsSolver()
-    players = {"Tom Brady": tom}
-    assert solver.solve(players, ("QB",), salary_cap=50000) == [Assignment("Tom Brady", "QB")]
+    assert _solve_persons(standings, ("QB",), only="Tom Brady") == [("Tom Brady", "QB")]
     # The FLEX seen in standings must not make him FLEX-eligible to the optimizer.
-    assert solver.solve(players, ("FLEX",), salary_cap=50000) is None
+    assert _solve_persons(standings, ("FLEX",), only="Tom Brady") is None
 
 
 def test_nba_dual_position_player():
@@ -89,9 +96,8 @@ def test_nba_dual_position_player():
     values, _format_plan = players_to_values(standings.players, "NBA")
     combo_row = next(r for r in values if r[1] == "Combo Guard")
     assert combo_row[0] == "PG/SG"
-    solver = PulpHighsSolver()
-    assert solver.solve(standings.players, ("PG",), salary_cap=50000) == [Assignment("Combo Guard", "PG")]
-    assert solver.solve(standings.players, ("SG",), salary_cap=50000) == [Assignment("Combo Guard", "SG")]
+    assert _solve_persons(standings, ("PG",)) == [("Combo Guard", "PG")]
+    assert _solve_persons(standings, ("SG",)) == [("Combo Guard", "SG")]
 
 
 def test_players_to_values_filters_zero_ownership():

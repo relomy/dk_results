@@ -1,9 +1,9 @@
 """Solve for a sport's optimal lineup via an injectable ``LineupSolver``.
 
 ``Optimizer`` is an orchestrator: it hands the slate to a solver and pairs each
-returned assignment with its ``Player``. It never mutates the caller's ``players``
-dict nor the shared ``Player.pos`` — the assigned slot rides beside the player in
-a frozen ``SelectedPlayer``.
+returned candidate with its ``Player``. It never mutates the caller's ``players``
+dict nor the shared ``Player.pos`` — the assigned slot, its salary and its points
+ride beside the player in a frozen ``SelectedPlayer``.
 """
 
 from __future__ import annotations
@@ -12,16 +12,25 @@ import logging
 from dataclasses import dataclass
 
 from dk_results.analytics.lineup_solver import LineupSolver, PulpHighsSolver
+from dk_results.analytics.slate import build_slate
 from dk_results.domain.player import Player
+from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import Sport
 
 
 @dataclass(frozen=True)
 class SelectedPlayer:
-    """A chosen player paired with the roster slot it fills, without mutation."""
+    """A chosen player paired with the slot it fills and that slot's price and points."""
 
     player: Player
     slot: str
+    salary: int
+    points: float
+
+    @property
+    def value(self) -> float:
+        """Points per $1000 of this slot's salary."""
+        return self.points / (self.salary / 1000) if self.points > 0 and self.salary else 0.0
 
 
 class Optimizer:
@@ -33,15 +42,18 @@ class Optimizer:
         players: dict[str, Player],
         logger: logging.Logger | None = None,
         solver: LineupSolver | None = None,
+        slot_listings: SlotListings | None = None,
     ) -> None:
         self.logger = logger or logging.getLogger(__name__)
         self.sport_obj = sport_obj
         self.players = players
+        self.slot_listings = slot_listings or SlotListings.from_players(players.values())
         self.solver: LineupSolver = solver or PulpHighsSolver()
 
     def get_optimal_lineup(self) -> list[SelectedPlayer] | None:
         positions = tuple(self.sport_obj.positions)
-        assignments = self.solver.solve(self.players, positions, self.sport_obj.salary_cap)
+        slate = build_slate(self.sport_obj, self.players, self.slot_listings)
+        assignments = self.solver.solve(slate, positions, self.sport_obj.salary_cap)
 
         if assignments is None:
             self.logger.warning(
@@ -64,4 +76,4 @@ class Optimizer:
             )
             return None
 
-        return [SelectedPlayer(self.players[a.player_key], a.slot) for a in assignments]
+        return [SelectedPlayer(self.players[a.person], a.slot, a.salary, a.points) for a in assignments]

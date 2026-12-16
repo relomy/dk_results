@@ -291,7 +291,7 @@ def test_write_logs_one_debug_line_for_all_train_clusters(
 
 def _optimizer_returning(picks=(), error=None):
     class _Optimizer:
-        def __init__(self, *_args):
+        def __init__(self, *_args, **_kwargs):
             pass
 
         def get_optimal_lineup(self):
@@ -307,7 +307,7 @@ def test_optimal_lineup_logs_one_debug_line_for_all_player_events(
 ):
     def _pick(slot, name, event):
         player = SimpleNamespace(name=name, salary=1, fpts=2.0, value=1.5, ownership=3.0, game_info=event)
-        return SimpleNamespace(slot=slot, player=player)
+        return SimpleNamespace(slot=slot, player=player, salary=1, points=2.0, value=1.5)
 
     monkeypatch.setattr(
         "dk_results.sport_processor.Optimizer",

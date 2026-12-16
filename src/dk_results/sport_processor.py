@@ -168,7 +168,7 @@ class SportProcessor:
                 logger.info("Skipping optimal lineup for %s", sport_name)
                 return
 
-            optimizer = Optimizer(sport_cls, results.players)
+            optimizer = Optimizer(sport_cls, results.players, slot_listings=results.slot_listings)
             optimized_players = optimizer.get_optimal_lineup()
             if optimized_players:
                 optimized_players.sort(key=lambda sp: (sport_cls.positions.index(sp.slot), sp.player.name))
@@ -178,15 +178,15 @@ class SportProcessor:
             optimized_info: list[list[Any]] = [["Pos", "Name", "Salary", "Pts", "Value", "Own%"]]
             for selected in optimized_players:
                 player = selected.player
-                row = [selected.slot, player.name, player.salary, player.fpts, player.value, player.ownership]
+                row = [selected.slot, player.name, selected.salary, selected.points, selected.value, player.ownership]
                 logger.info(
                     "top_player sport=%s pos=%s name=%r score=%s salary=%s value=%.2f own=%s",
                     sport_name,
                     selected.slot,
                     player.name,
-                    player.fpts,
-                    player.salary,
-                    float(player.value) if player.value is not None else 0.0,
+                    selected.points,
+                    selected.salary,
+                    selected.value,
                     player.ownership,
                 )
                 optimized_info.append(row)
