@@ -29,7 +29,7 @@ A named contest participant represented in standings, associated with one submit
 A user's roster of player assignments for a sport variant. Each slot is either associated with a known `Player` or is explicitly locked before that player's identity is available (DraftKings hides another user's player until their game starts, so a locked slot has no name, salary or ownership); an ordinary unresolved player reference makes the lineup invalid.
 
 **Captain**:
-The one Showdown roster slot whose player scores 1.5× points and costs 1.5× salary. The other five slots are FLEX in NFL Showdown and UTIL in NBA Showdown.
+The one Showdown roster slot whose player scores 1.5× points and costs the salary of the player's own Captain **Slot listing**: DraftKings' published price, never computed from the UTIL/FLEX price. The other five slots are FLEX in NFL Showdown and UTIL in NBA Showdown.
 _Avoid_: CPT as a standalone term (it is the slot code, not the concept).
 
 **Base points**:
@@ -143,7 +143,7 @@ _Avoid_: applying a `NumberFormat` in a separate write call; values and formats 
 
 Terms used mainly in one area live on that area's page:
 
-- [Lineup optimization](docs/glossary/lineup-optimization.md): The Optimizer, its LP solver port, and roster-slot eligibility.
+- [Lineup optimization](docs/glossary/lineup-optimization.md): The Optimizer, its LP solver port, the Slate of Candidates it solves, and roster-slot eligibility.
 - [Workflows and storage](docs/glossary/workflows-and-storage.md): The live-sport workflow and the SQLite contest store.
 - [Runtime configuration](docs/glossary/runtime-configuration.md): How executables load `.env` and build their runtime settings.
 - [Contest completion & notifications](docs/glossary/contest-completion-and-notifications.md): Contest milestones, announcement dedup and VIP presence.

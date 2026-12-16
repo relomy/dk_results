@@ -56,3 +56,9 @@ than written.
 ## Update: golf classes (2026-12-13, issue #373)
 
 `WeekendGolf` is now `PGAWeekend` and carries its six `WG` slots with the optimizer on, and `PGAMain` is gone. The enabled list above is read with `PGAWeekend` in place of `WeekendGolf`. See ADR-0022.
+
+## Update: Showdown captain modelled (2026-12-15, issue #64)
+
+`NFLShowdown` is now enabled. The solver port takes `Candidate(person, slot, salary, points)` rows built by `build_slate` and returns the chosen candidates; it keeps at most one candidate per person. Each candidate's salary comes from the slot's own `SlotListings` listing (DraftKings' exact CPT price), and its points are the pool's base points times `Sport.slot_multiplier(slot)` (1.5 for `CPT`). `SelectedPlayer` carries the slot's salary and points, so the sheet shows the Captain's price and multiplied points. `NBAShowdown` (no sheet) and `SOCShowdown` (placeholder layout) stay off.
+
+Classic sports are unchanged by this. `build_slate` drops candidates for slots outside `Sport.positions` and splits eligibility tokens from the salary file, where the old solver built a variable per `Player.roster_pos` token. A token outside `positions` had no slot constraint in the old model, so it could only add a free pick, which the post-solve size guard rejected; no classic sport's recorded data has one. Candidates keep the file's token order, so the model matches the old one variable for variable. `tests/analytics/test_classic_lineups_unchanged.py` pins NFL, NBA and an all-points-tied NBA pool to lineups captured from main's optimizer (5cd789d), slot labels included.

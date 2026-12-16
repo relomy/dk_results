@@ -4,6 +4,8 @@ import logging
 from dataclasses import InitVar, dataclass, field
 from typing import Any
 
+from .points import points_per_thousand
+
 
 @dataclass
 class Player:
@@ -37,10 +39,7 @@ class Player:
         self.fpts = float(fpts)
 
         # calculate value
-        if self.fpts > 0:
-            self.value = self.fpts / (self.salary / 1000)
-        else:
-            self.value = 0
+        self.value = points_per_thousand(self.fpts, self.salary)
 
         self.matchup_info = self.get_matchup_info()
 

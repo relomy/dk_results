@@ -32,3 +32,9 @@ assert objective value and roster validity rather than one tie-broken roster, so
 a different choice among equally optimal lineups is still a correct result.
 
 Ported from `relomy/nba_sheet@dc8e54b`, which made the same move.
+
+## Update: port takes candidates and slot counts (2026-12-15, issue #64)
+
+The port is now `solve(candidates, slot_counts, salary_cap) -> list[Candidate] | None`. `Assignment` is gone: the solver receives `Candidate(person, slot, salary, points)` rows built by `build_slate` and a `slot_counts` mapping (slot to how many a lineup fills, from `Sport.positions`), and returns the chosen candidates, at most one per person. The backend (HiGHS through PuLP 4) is unchanged.
+
+Candidates reach the solver in the salary file's eligibility order (`SlotListings.slots()`), so equally good lineups resolve the same way on every run. That order is the tie order. Tests do not pin tie-broken rosters: they assert the objective and roster validity, as above.

@@ -1,0 +1,21 @@
+{
+ "_source": "Captured by the Optimizer of origin/main 5cd789d over tests/feed/recorded_run",
+ "nfl": {
+  "salary": "salary_0015.csv",
+  "standings": "standings_0011.csv",
+  "sport": "NFL",
+  "objective": 207.94
+ },
+ "nba": {
+  "salary": "salary_0014.csv",
+  "standings": "standings_0013.csv",
+  "sport": "NBA",
+  "objective": 375.0
+ },
+ "nba_all_points_tied": {
+  "salary": "salary_0014.csv",
+  "standings": "standings_0011.csv",
+  "sport": "NBA",
+  "objective": 0.0
+ }
+}
