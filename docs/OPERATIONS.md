@@ -147,6 +147,14 @@ Run `sync_repos.sh`. The `app` group is one of read_datagolf's default groups,
 so `uv sync` keeps the cron's dependencies. A read_datagolf merge reaches
 `snapshot_feed.py` only after dk_results bumps its pinned tag.
 
+### Python version on the Pi
+
+`requires-python` is `>=3.13.14` because 3.13.0 to 3.13.13 break frozen `slots=True`
+dataclasses (a `TypeError` instead of `AttributeError` on assignment). The Pi's
+system Python is 3.13.5, so `uv sync` (run by `sync_repos.sh`) skips it, downloads
+uv's managed 3.13 and rebuilds `.venv` on it. Check with `.venv/bin/python --version`.
+`uv` lives in `~/.local/bin`, which a non-login SSH shell does not have on `PATH`.
+
 ### Git access on the Pi
 
 - `read_datagolf` is a public repository. No new git access is needed for it.
