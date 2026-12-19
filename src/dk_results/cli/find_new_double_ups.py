@@ -5,7 +5,7 @@ import logging
 from collections.abc import Mapping
 from os import getenv
 
-from dfs_common import contests, state
+from dfs_common import state
 from dfs_common.discord import WebhookSender
 
 from dk_results.config import load_and_apply_settings
@@ -23,31 +23,6 @@ logger = logging.getLogger(__name__)
 
 class UnknownSportError(Exception):
     """Raised when a requested sport has no matching Sport subclass."""
-
-
-def _contest_to_row(contest: Contest) -> dict:
-    return {
-        "dk_id": contest.id,
-        "sport": contest.sport,
-        "name": contest.name,
-        "start_date": contest.start_dt.isoformat(sep=" "),
-        "draft_group": contest.draft_group,
-        "total_prizes": contest.total_prizes,
-        "entries": contest.entries,
-        "positions_paid": None,
-        "entry_fee": contest.entry_fee,
-        "entry_count": contest.entry_count,
-        "max_entry_count": contest.max_entry_count,
-        "completed": 0,
-        "status": None,
-    }
-
-
-def _upsert_contests(items: list[Contest]) -> None:
-    contests.upsert_contests(
-        state.contests_db_path(),
-        [_contest_to_row(contest) for contest in items],
-    )
 
 
 def _format_new_double_ups_log(contests: list[Contest]) -> str:
@@ -141,7 +116,7 @@ def process_sport(
     if new_contest_ids:
         matching_contests = [c for c in contests if c.id in new_contest_ids]
         logger.info(_format_new_double_ups_log(matching_contests))
-        _upsert_contests(matching_contests)
+        db.insert_contests(matching_contests)
         send_discord_notification(bot, sport_obj.name, matching_contests)
 
 
@@ -174,11 +149,11 @@ def main() -> None:
     if args.quiet:
         set_quiet_verbosity()
 
-    db_path = str(contests.init_schema(state.contests_db_path()))
     lobby_cookies = _load_lobby_cookies()
 
-    db = ContestDatabase(db_path)
+    db = ContestDatabase(str(state.contests_db_path()))
     try:
+        db.ensure_schema()
         for sport_name in args.sport:
             process_sport(sport_name, choices, db, bot, lobby_cookies=lobby_cookies)
     finally:

@@ -301,8 +301,8 @@ def read_recording(directory: Path) -> Recording:
 def read_contest_rows(conn: sqlite3.Connection, sport_names: list[str]) -> list[dict[str, Any]]:
     """Every ``contests`` row for ``sport_names``, as column -> value, ordered by ``dk_id``.
 
-    ``updated_at`` is left out: it is DB bookkeeping that dfs_common's schema stamps on every write (the
-    Pi's DB has it), nothing in the feed reads it, and a replay cannot reproduce it when seeding.
+    ``updated_at`` is left out: databases created before dk_results owned the schema (the Pi's) still
+    carry that bookkeeping column, nothing in the feed reads it, and a replay cannot reproduce it when seeding.
     """
     if not sport_names:
         return []

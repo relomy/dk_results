@@ -222,7 +222,7 @@ so place the credential file at the repo root before running `db_main.py` or the
 ## Data Files and Artifacts
 
 - `contests.db` lives under `DFS_STATE_DIR` and stores shared contest state.
-  The `contests` table schema is managed by `dfs_common` via `dfs_common.contests.init_schema`,
+  The `contests` table schema is defined only by `ContestDatabase.ensure_schema` (ADR-0006),
   and `contest_notifications` is created by `update_contests.py` for de-duplication
   (`update_contests.py:create_notifications_table`).
 - Sample config templates live alongside the real files and are safe to share:

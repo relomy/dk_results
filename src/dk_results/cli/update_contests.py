@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 import requests
-from dfs_common import contests, state
+from dfs_common import state
 
 from dk_results import clock
 from dk_results.bot.discord_rest import DiscordRest
@@ -136,10 +136,9 @@ def main(argv: list[str] | None = None):
     argv_list = list(argv) if argv is not None else []
     _build_parser().parse_args(argv_list)
     try:
-        contests.init_schema(state.contests_db_path())
         db_path = _contests_db_path()
-        # dfs_common's init_schema does not know our columns (e.g. completed_at); ensure them
-        # before the completion job writes, since dkcontests may not have run yet (ADR-0015).
+        # ensure_schema is the only definition of the table; run it before the completion job writes,
+        # since dkcontests may not have run yet (ADR-0015).
         schema_db = ContestDatabase(db_path)
         try:
             schema_db.ensure_schema()
