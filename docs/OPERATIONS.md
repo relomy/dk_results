@@ -2,8 +2,7 @@
 
 What runs on the Pi, how often, where each job logs, and how a merged change
 gets there. The design of the snapshot feed is in
-[ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md); this page is the
-runbook.
+[ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md).
 
 Host names, users and secrets are deliberately not in this repo. Paths below
 are relative to the checkouts on the Pi; `<dk_results>` and `<read_datagolf>`
@@ -94,12 +93,9 @@ way, so it does not mean DraftKings was called.
 
 ## Where logs go
 
-Every entry point logs through `dk_results.logging.configure_logging`, which
-writes to stderr with the format `%(asctime)s %(levelname)s [%(name)s] %(message)s`.
-On the Pi the default level is `DEBUG` (set by `DK_PLATFORM=pi`), and
-`LOG_LEVEL` overrides it. Each cron entry appends stdout and stderr to its log
-in the table above (`>> <log> 2>&1`). The monthly logs start a new file each
-month.
+On the Pi the default log level is `DEBUG` (set by `DK_PLATFORM=pi`), and
+`LOG_LEVEL` overrides it. Each cron entry appends stdout and stderr to the log
+in the table above.
 
 The discord bot writes its own file, `logs/discord_bot.log` under the checkout,
 unless `DISCORD_LOG_FILE` is set.
@@ -146,14 +142,6 @@ continues. `--dry-run` prints the commands without running them.
 Run `sync_repos.sh`. The `app` group is one of read_datagolf's default groups,
 so `uv sync` keeps the cron's dependencies. A read_datagolf merge reaches
 `snapshot_feed.py` only after dk_results bumps its pinned tag.
-
-### Python version on the Pi
-
-`requires-python` is `>=3.13.14` because 3.13.0 to 3.13.13 break frozen `slots=True`
-dataclasses (a `TypeError` instead of `AttributeError` on assignment). The Pi's
-system Python is 3.13.5, so `uv sync` (run by `sync_repos.sh`) skips it, downloads
-uv's managed 3.13 and rebuilds `.venv` on it. Check with `.venv/bin/python --version`.
-`uv` lives in `~/.local/bin`, which a non-login SSH shell does not have on `PATH`.
 
 ### Git access on the Pi
 
