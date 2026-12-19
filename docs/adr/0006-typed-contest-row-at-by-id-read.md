@@ -52,3 +52,13 @@ primary live contest is its first entry. The separate state, contract-metadata a
 `completed_at` reads, and the collector's merge of their results over the row, are
 gone. `get_live_contest` and its other projections are unchanged and stay tuples.
 ADR-0015 still holds: the collector emits the stored `completed_at`.
+
+## Update: dk_results owns the `contests` table (issue #436, step 1 of #393, 2026-12-19)
+
+dk_results owns the shared `contests` table: its schema, every write and its live-selection rule.
+`ContestDatabase.ensure_schema` is the table's only definition; no dk_results CLI calls dfs-common's
+`init_schema` or `upsert_contests` any more, and `find_new_double_ups` inserts through
+`ContestDatabase.insert_contests`. A database created by dk_results has no `updated_at` column and no
+`schema_version` table; one that already has `updated_at` keeps it, inert. dfs-common's mirrored schema
+is being retired in steps that are not yet committed.
+

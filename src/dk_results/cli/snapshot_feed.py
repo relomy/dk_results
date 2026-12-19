@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from dfs_common import contests, state
+from dfs_common import state
 from dfs_common.discord import WebhookSender
 
 from dk_results import clock
@@ -38,6 +38,7 @@ from dk_results.feed.record_run import record_feed_run
 from dk_results.logging import configure_logging
 from dk_results.notifications.stale_cookie_alert import alert_if_cookies_stale
 from dk_results.paths import repo_file
+from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.persistence.notification_store import NotificationStore
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort
@@ -116,7 +117,12 @@ def _alert_if_cookies_stale(notifications_enabled: bool, now: datetime.datetime)
         return
     webhook = os.getenv("DISCORD_WEBHOOK")
     try:
-        db_path = str(contests.init_schema(state.contests_db_path()))
+        db_path = str(state.contests_db_path())
+        schema_db = ContestDatabase(db_path)
+        try:
+            schema_db.ensure_schema()
+        finally:
+            schema_db.close()
         conn = sqlite3.connect(db_path)
         try:
             alert_if_cookies_stale(

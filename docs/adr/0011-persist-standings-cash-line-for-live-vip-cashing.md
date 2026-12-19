@@ -23,7 +23,7 @@ Alternatives considered and rejected:
 
 No migration mechanism previously existed for `ContestDatabase`'s schema (`create_table` is a single `CREATE TABLE IF NOT EXISTS`, so new columns only land on a fresh database file). This change adds a small guarded migration — checking `PRAGMA table_info(contests)` and issuing `ALTER TABLE contests ADD COLUMN` for the two new cash-line columns if not already present — rather than requiring an out-of-band manual step against already-deployed database files. The new `vip_cash_status` table needs no such migration: it's a `CREATE TABLE IF NOT EXISTS` in its own right, which is safe against both a fresh and an already-deployed database.
 
-Out of scope: `dfs-common`'s mirrored `contests` table, which carries only contest lifecycle metadata (no standings/leaderboard data) and is unrelated to this feature; unifying the two independent VIP-list loaders (`vip_lineups.load_vips` vs. `update_contests._load_vips`), which predates this change and isn't touched by it.
+Out of scope: `dfs-common`'s mirrored `contests` table, which carries only contest lifecycle metadata (no standings/leaderboard data) and is unrelated to this feature (see the ADR-0006 update: dk_results now owns that table); unifying the two independent VIP-list loaders (`vip_lineups.load_vips` vs. `update_contests._load_vips`), which predates this change and isn't touched by it.
 
 ## Update: poll consistency (issue #285)
 
