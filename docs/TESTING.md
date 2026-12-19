@@ -164,7 +164,7 @@ the Pi while 2-3 sports are live, in the dk_results checkout, the way the cron j
 .venv/bin/python snapshot_feed.py --record-dk /tmp/dk_recording
 ```
 
-The cron job runs the feed every 5 minutes, at minute `1-59/5` (:01, :06, ...). Start this right
+The cron job runs the feed every 5 minutes (`docs/OPERATIONS.md`). Start this right
 after a cron tick, once that run has finished (`pgrep -f "[p]ython snapshot_feed"` prints
 nothing; the brackets stop it matching its own shell), so it does not overlap the cron's run on
 either side. `--record-dk DIR` is the normal feed run (it uploads and writes sheets and Discord
