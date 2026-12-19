@@ -17,7 +17,6 @@ import argparse
 import datetime
 import logging
 import os
-import sqlite3
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -117,23 +116,18 @@ def _alert_if_cookies_stale(notifications_enabled: bool, now: datetime.datetime)
         return
     webhook = os.getenv("DISCORD_WEBHOOK")
     try:
-        db_path = str(state.contests_db_path())
-        schema_db = ContestDatabase(db_path)
+        schema_db = ContestDatabase(str(state.contests_db_path()))
         try:
             schema_db.ensure_schema()
-        finally:
-            schema_db.close()
-        conn = sqlite3.connect(db_path)
-        try:
             alert_if_cookies_stale(
-                NotificationStore(conn),
+                NotificationStore(schema_db.conn),
                 WebhookSender(webhook) if webhook else None,
                 notifications_enabled=notifications_enabled,
                 cookies=CookieStore(),
                 now=now,
             )
         finally:
-            conn.close()
+            schema_db.close()
     except Exception:
         logger.exception("stale-cookie alert failed")
 

@@ -8,6 +8,9 @@ from dk_results.domain.contest import Contest
 from dk_results.persistence.contestdatabase import ContestDatabase
 
 
+ENSURE_SCHEMA_COLUMN_COUNT = 16
+
+
 def _payload(dk_id: int):
     return {
         "sd": "1700000000000",
@@ -73,7 +76,7 @@ def test_ensure_schema_alone_defines_columns_without_updated_at(tmp_path):
     columns = _columns(path)
     assert "updated_at" not in columns
     assert {"completed_at", "cash_line_rank", "cash_line_points"} <= set(columns)
-    assert len(columns) == 16
+    assert len(columns) == ENSURE_SCHEMA_COLUMN_COUNT
 
 
 def test_insert_contests_works_on_database_that_has_updated_at(tmp_path):
@@ -92,44 +95,52 @@ def test_insert_contests_works_on_database_that_has_updated_at(tmp_path):
     assert "updated_at" in _columns(path)
 
 
+def _assert_ensure_schema_columns_only(db_path) -> None:
+    columns = _columns(db_path)
+    assert "updated_at" not in columns
+    assert len(columns) == ENSURE_SCHEMA_COLUMN_COUNT
+
+
 def test_update_contests_main_creates_ensure_schema_columns(tmp_path, monkeypatch):
     from dk_results.cli import update_contests
 
+    def no_dk_client():
+        raise RuntimeError("no DraftKings client in this test")
+
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    monkeypatch.setattr(update_contests, "check_contests_for_completion", lambda _c, _s, _n: None)
+    monkeypatch.setattr(update_contests, "DraftKings", no_dk_client)
     update_contests.main()
 
-    columns = _columns(tmp_path / "contests.db")
-    assert "updated_at" not in columns
-    assert len(columns) == 16
+    _assert_ensure_schema_columns_only(tmp_path / "contests.db")
 
 
 def test_find_new_double_ups_main_creates_ensure_schema_columns(tmp_path, monkeypatch):
+    from requests.cookies import RequestsCookieJar
+
     from dk_results.cli import find_new_double_ups
 
+    class EmptyLobby:
+        def json(self):
+            return {"Contests": [], "DraftGroups": []}
+
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    monkeypatch.setattr(find_new_double_ups, "_load_lobby_cookies", lambda: None)
-    monkeypatch.setattr(find_new_double_ups, "_init_runtime", lambda: None)
-    monkeypatch.setattr(find_new_double_ups, "process_sport", lambda *_a, **_k: None)
     monkeypatch.setenv("DISCORD_WEBHOOK", "")
+    monkeypatch.setattr(find_new_double_ups, "_load_lobby_cookies", RequestsCookieJar)
+    monkeypatch.setattr("requests.get", lambda *_a, **_k: EmptyLobby())
     monkeypatch.setattr("sys.argv", ["prog", "-s", "NFL"])
     find_new_double_ups.main()
 
-    columns = _columns(tmp_path / "contests.db")
-    assert "updated_at" not in columns
-    assert len(columns) == 16
+    _assert_ensure_schema_columns_only(tmp_path / "contests.db")
 
 
 def test_stale_cookie_alert_creates_ensure_schema_columns(tmp_path, monkeypatch):
     from dk_results.cli import snapshot_feed
 
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    monkeypatch.setattr(snapshot_feed, "alert_if_cookies_stale", lambda *_a, **_k: None)
+    monkeypatch.delenv("DISCORD_WEBHOOK", raising=False)
     snapshot_feed._alert_if_cookies_stale(True, NOW)
 
-    columns = _columns(tmp_path / "contests.db")
-    assert "updated_at" not in columns
-    assert len(columns) == 16
+    _assert_ensure_schema_columns_only(tmp_path / "contests.db")
 
 
 def test_contests_db_path_requires_env(monkeypatch):
