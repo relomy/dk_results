@@ -7,7 +7,6 @@ from persistence.builders import NOW
 from dk_results.domain.contest import Contest
 from dk_results.persistence.contestdatabase import ContestDatabase
 
-
 ENSURE_SCHEMA_COLUMN_COUNT = 16
 
 
