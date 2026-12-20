@@ -140,7 +140,7 @@ def assemble_source_bundle(
     leaderboard_payout_by_entry: dict[str, int],
     standings_limit: int,
     live_golf: LiveGolfSource | None,
-    games: Sequence[Game] = (),
+    games: Sequence[Game],
 ) -> SourceBundle:
     """One contest's ``SourceBundle`` from what the collector read."""
     sport = sport_cls.name.lower()
