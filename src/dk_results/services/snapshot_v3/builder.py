@@ -119,7 +119,7 @@ def build_sport_payload(bundle: SourceBundle, generated_at: str) -> dict[str, An
 
     return {
         **live_cut_field(None if bundle.live_cut is None else dict(bundle.live_cut)),
-        **games_field(_rows(bundle.games)),
+        **games_field(bundle.games),
         "draftkings_sport": bundle.draftkings_sport,
         "status": "ok",
         "updated_at": generated_at,

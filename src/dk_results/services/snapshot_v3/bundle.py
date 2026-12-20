@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from dk_results.domain.draftables import Game
+
 
 def _empty_mapping() -> Mapping[str, Any]:
     return MappingProxyType({})
@@ -54,6 +56,6 @@ class SourceBundle:
     non_cashing_user_count: int | None = None
     non_cashing_avg_pmr: float | None = None
     # games from draftables, ordered by start time then competition ID; empty when unread
-    games: Sequence[dict[str, Any]] = ()
+    games: Sequence[Game] = ()
     # golf
     live_cut: Mapping[str, Any] | None = None

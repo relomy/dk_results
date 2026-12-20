@@ -10,18 +10,32 @@ types stay inside this adapter.
 
 import datetime
 from collections.abc import Mapping
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 _CONFIG = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
 
 
-_GAME_STATES = {"Upcoming": "upcoming", "Live": "live", "ScoresOfficial": "final"}
+GameState = Literal["upcoming", "live", "final", "unknown"]
+
+_GAME_STATES: dict[str, GameState] = {"Upcoming": "upcoming", "Live": "live", "ScoresOfficial": "final"}
 
 
-def _utc_iso(value: str | None) -> str | None:
-    """``value`` as ISO 8601 UTC to the second, or ``None`` when absent or unparseable."""
+@dataclass(frozen=True)
+class Game:
+    """One Competition as a game: who plays, its state and its scheduled start (UTC, whole seconds)."""
+
+    competition_id: int
+    away: str
+    home: str
+    state: GameState
+    start_time: datetime.datetime
+
+
+def _utc(value: str | None) -> datetime.datetime | None:
+    """``value`` as a UTC time to the second, or ``None`` when absent, zone-less or unparseable."""
     if not value:
         return None
     try:
@@ -30,7 +44,7 @@ def _utc_iso(value: str | None) -> str | None:
         return None
     if parsed.tzinfo is None:
         return None
-    return parsed.astimezone(datetime.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return parsed.astimezone(datetime.UTC).replace(microsecond=0)
 
 
 class _Team(BaseModel):
@@ -60,20 +74,20 @@ class _Competition(BaseModel):
             return None
         return home, away
 
-    def game(self) -> dict[str, Any] | None:
+    def game(self) -> Game | None:
         """This Competition as a snapshot game, or ``None`` when it lacks an ID, a team or a start time."""
         teams = self._teams()
-        start_time = _utc_iso(self.start_time)
+        start_time = _utc(self.start_time)
         if self.competition_id is None or teams is None or start_time is None:
             return None
         home, away = teams
-        return {
-            "competition_id": self.competition_id,
-            "away": away,
-            "home": home,
-            "state": _GAME_STATES.get(self.competition_state or "", "unknown"),
-            "start_time": start_time,
-        }
+        return Game(
+            competition_id=self.competition_id,
+            away=away,
+            home=home,
+            state=_GAME_STATES.get(self.competition_state or "", "unknown"),
+            start_time=start_time,
+        )
 
     def matchup_for(self, team: str) -> str | None:
         """The Matchup for a player on ``team``, or ``None`` when there is no opponent."""
@@ -130,7 +144,7 @@ class Draftables(BaseModel):
             matchups[str(draftable.draftable_id)] = matchup
         return matchups
 
-    def games(self) -> list[dict[str, Any]]:
+    def games(self) -> list[Game]:
         """Each Competition with an opponent and a start time as a game, ordered by start time then ID."""
         games = [game for competition in self.competitions if (game := competition.game()) is not None]
-        return sorted(games, key=lambda game: (game["start_time"], game["competition_id"]))
+        return sorted(games, key=lambda game: (game.start_time, game.competition_id))

@@ -6,12 +6,14 @@ written by the regenerate command documented in ``docs/TESTING.md``.
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
 from read_datagolf.live import LiveField
 
+from dk_results.domain.draftables import Game
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
@@ -322,27 +324,9 @@ def _mlb_bundle() -> SourceBundle:
         selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "300300"}},
         players=players,
         games=[
-            {
-                "competition_id": 7001,
-                "away": "LAD",
-                "home": "SF",
-                "state": "final",
-                "start_time": "2026-09-20T20:05:00Z",
-            },
-            {
-                "competition_id": 7002,
-                "away": "NYY",
-                "home": "BOS",
-                "state": "live",
-                "start_time": "2026-09-20T23:05:00Z",
-            },
-            {
-                "competition_id": 7003,
-                "away": "BAL",
-                "home": "NYM",
-                "state": "upcoming",
-                "start_time": "2026-09-21T01:10:00Z",
-            },
+            Game(7001, "LAD", "SF", "final", datetime.datetime(2026, 9, 20, 20, 5, tzinfo=datetime.UTC)),
+            Game(7002, "NYY", "BOS", "live", datetime.datetime(2026, 9, 20, 23, 5, tzinfo=datetime.UTC)),
+            Game(7003, "BAL", "NYM", "upcoming", datetime.datetime(2026, 9, 21, 1, 10, tzinfo=datetime.UTC)),
         ],
         standings=[
             _standing(

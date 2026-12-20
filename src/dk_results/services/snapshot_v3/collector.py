@@ -13,7 +13,7 @@ from typing import Any
 from dfs_common import state
 
 from dk_results.contest_fetch import SALARY_DIR, FetchedContest, fetch_with
-from dk_results.domain.draftables import Draftables
+from dk_results.domain.draftables import Draftables, Game
 from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings as Draftkings
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
@@ -127,7 +127,7 @@ def _fetch_leaderboard_payouts(dk: SnapshotDkPort, dk_id: Any) -> dict[str, int]
     return {}
 
 
-def _fetch_draftables(dk: SnapshotDkPort, draft_group: Any) -> tuple[dict[str, str | None], Sequence[dict[str, Any]]]:
+def _fetch_draftables(dk: SnapshotDkPort, draft_group: Any) -> tuple[dict[str, str | None], Sequence[Game]]:
     """Read the draftable ID -> Matchup lookup and the games, both empty on any failure."""
     if not draft_group:
         return {}, ()

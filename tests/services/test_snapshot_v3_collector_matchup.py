@@ -139,9 +139,9 @@ def test_bundle_games_come_from_the_same_draftables_read(make_sources, make_cont
 
     bundle = _collect_bundle(make_sources, make_contest_db, dk)
 
-    assert [(g["competition_id"], g["away"], g["home"], g["state"], g["start_time"]) for g in bundle.games] == [
-        (6182213, "BAMA", "MSST", "final", "2026-10-03T16:00:00Z"),
-        (6182214, "UF", "MIZZ", "live", "2026-10-03T19:30:00Z"),
+    assert [(g.competition_id, g.away, g.home, g.state, g.start_time.isoformat()) for g in bundle.games] == [
+        (6182213, "BAMA", "MSST", "final", "2026-10-03T16:00:00+00:00"),
+        (6182214, "UF", "MIZZ", "live", "2026-10-03T19:30:00+00:00"),
     ]
     assert dk.draftables_requests == [154161]
 

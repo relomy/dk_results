@@ -3,10 +3,12 @@
 The payloads are trimmed copies of real ones (see ``draftables_payloads``).
 """
 
+import datetime
+
 import pytest
 from pydantic import ValidationError
 
-from dk_results.domain.draftables import Draftables
+from dk_results.domain.draftables import Draftables, Game
 from tests.domain.draftables_payloads import cfb_payload, golf_payload
 
 
@@ -106,19 +108,19 @@ def test_games_map_each_competition_state_and_sort_by_start_time_then_id() -> No
 
     games = Draftables.from_payload(payload).games()
 
-    assert [(g["competition_id"], g["state"]) for g in games] == [
+    assert [(g.competition_id, g.state) for g in games] == [
         (3, "live"),
         (2, "upcoming"),
         (9, "final"),
         (5, "unknown"),
     ]
-    assert games[0] == {
-        "competition_id": 3,
-        "away": "UF",
-        "home": "MIZZ",
-        "state": "live",
-        "start_time": "2026-10-03T16:00:00Z",
-    }
+    assert games[0] == Game(
+        competition_id=3,
+        away="UF",
+        home="MIZZ",
+        state="live",
+        start_time=datetime.datetime(2026, 10, 3, 16, 0, tzinfo=datetime.UTC),
+    )
 
 
 def test_games_skip_competition_missing_start_time_or_unparseable_and_keep_the_rest() -> None:
@@ -127,7 +129,7 @@ def test_games_skip_competition_missing_start_time_or_unparseable_and_keep_the_r
         "competitions": [_game(1, "Live", start=None), _game(2, "Live", start="soon"), _game(3, "Live")],
     }
 
-    assert [g["competition_id"] for g in Draftables.from_payload(payload).games()] == [3]
+    assert [g.competition_id for g in Draftables.from_payload(payload).games()] == [3]
 
 
 def test_games_skip_competition_with_no_opponent() -> None:
@@ -153,7 +155,7 @@ def test_games_skip_competition_missing_an_id_or_team_and_keep_the_rest(broken) 
 
     draftables = Draftables.from_payload(payload)
 
-    assert [g["competition_id"] for g in draftables.games()] == [2]
+    assert [g.competition_id for g in draftables.games()] == [2]
 
 
 def test_competition_missing_a_team_does_not_cost_the_other_matchups() -> None:
@@ -181,11 +183,11 @@ def test_games_missing_or_null_state_is_unknown_and_kept(state) -> None:
 
     games = Draftables.from_payload(payload).games()
 
-    assert [(g["competition_id"], g["state"]) for g in games] == [(1, "unknown"), (2, "live")]
+    assert [(g.competition_id, g.state) for g in games] == [(1, "unknown"), (2, "live")]
 
 
 @pytest.mark.parametrize("side", ["home", "away"])
 def test_games_skip_competition_with_an_empty_team_abbreviation(side) -> None:
     payload = {"draftables": [], "competitions": [_game(1, "Live", **{side: ""}), _game(2, "Live")]}
 
-    assert [g["competition_id"] for g in Draftables.from_payload(payload).games()] == [2]
+    assert [g.competition_id for g in Draftables.from_payload(payload).games()] == [2]

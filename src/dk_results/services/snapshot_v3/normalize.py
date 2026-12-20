@@ -10,6 +10,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from dk_results.analytics.game_status import is_locked_slot
+from dk_results.domain.draftables import Game
 
 LOCKED_PLAYER_NAME = "LOCKED 🔒"
 
@@ -53,9 +54,19 @@ def live_cut_field(live_cut: object) -> dict[str, object]:
     return {} if live_cut is None else {"live_cut": live_cut}
 
 
-def games_field(games: Sequence[object]) -> dict[str, object]:
+def games_field(games: Sequence[Game]) -> dict[str, object]:
     """The ``games`` sport payload key, omitted (never null or empty) when no game is known."""
-    return {"games": list(games)} if games else {}
+    rows = [
+        {
+            "competition_id": game.competition_id,
+            "away": game.away,
+            "home": game.home,
+            "state": game.state,
+            "start_time": game.start_time.isoformat().replace("+00:00", "Z"),
+        }
+        for game in games
+    ]
+    return {"games": rows} if rows else {}
 
 
 def to_float(value: Any) -> float | None:
