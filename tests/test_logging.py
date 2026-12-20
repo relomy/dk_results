@@ -76,3 +76,13 @@ def test_pi_log_level_overrides_still_give_debug(monkeypatch):
     monkeypatch.delenv("LOG_LEVEL")
     assert app_logging.configure_logging(level_override="DEBUG").level == logging.DEBUG
     assert root.level == logging.DEBUG
+
+
+def test_unrecognised_log_level_falls_back_to_info(monkeypatch):
+    root = logging.getLogger()
+    monkeypatch.setenv("LOG_LEVEL", "DEBGU")
+    assert app_logging.configure_logging().level == logging.INFO
+
+    monkeypatch.delenv("LOG_LEVEL")
+    assert app_logging.configure_logging(level_override="nonsense").level == logging.INFO
+    assert root.level == logging.INFO

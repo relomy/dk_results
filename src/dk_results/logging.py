@@ -21,7 +21,7 @@ def _resolve_level(level_override: str | None = None, default: str | None = None
         level_name = level_override.upper()
     else:
         level_name = os.getenv("LOG_LEVEL", default or "INFO").upper()
-    return getattr(logging, level_name, logging.DEBUG)
+    return getattr(logging, level_name, logging.INFO)
 
 
 def _configure_library_log_levels() -> None:
