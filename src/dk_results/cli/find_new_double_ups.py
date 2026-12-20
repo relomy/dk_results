@@ -109,8 +109,6 @@ def process_sport(
         updated_groups = db.sync_draft_group_start_dates(start_map)
         if updated_groups:
             logger.info("updated %d draft_group start_date values", updated_groups)
-        else:
-            logger.debug("no draft_group start_date updates needed")
 
     new_contest_ids = db.compare_contests(double_ups)
     if new_contest_ids:

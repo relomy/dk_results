@@ -367,12 +367,12 @@ def test_ensure_schema_migrates_preexisting_database_file(tmp_path):
         db.close()
 
 
-def test_connecting_is_logged_at_debug_not_info(caplog):
+def test_connecting_is_not_logged(caplog):
     with caplog.at_level(logging.DEBUG):
         ContestDatabase(":memory:")
 
     connecting = [r for r in caplog.records if "Connecting to contests DB" in r.getMessage()]
-    assert [r.levelno for r in connecting] == [logging.DEBUG]
+    assert connecting == []
 
 
 _SQLITE_ERROR_CALLS = {

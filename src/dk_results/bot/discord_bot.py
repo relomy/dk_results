@@ -35,7 +35,6 @@ SportType = type[Sport]
 def _sheet_link(settings: RuntimeSettings, sheet_title: str | None) -> str | None:
     """Return a Discord-safe Google Sheets link for a sheet title; ``None`` title means no tab."""
     if sheet_title is None:
-        logger.debug("Sport has no Sheet tab; no Discord sheet link.")
         return None
     link = _shared_sheet_link(settings.spreadsheet_id, settings.sheet_gid_map, sheet_title)
     if link is None:

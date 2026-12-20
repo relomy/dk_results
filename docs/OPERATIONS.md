@@ -93,8 +93,10 @@ way, so it does not mean DraftKings was called.
 
 ## Where logs go
 
-On the Pi the default log level is `DEBUG` (set by `DK_PLATFORM=pi`), and
-`LOG_LEVEL` overrides it. Each cron entry appends stdout and stderr to the log
+On the Pi the default log level is `INFO` (the same as elsewhere), and
+`LOG_LEVEL=DEBUG` or `--verbose` raises it for one run. The discord bot uses the
+same setup, so its `logs/discord_bot.log` records INFO unless the bot is
+started with `LOG_LEVEL=DEBUG`. Each cron entry appends stdout and stderr to the log
 in the table above.
 
 The discord bot writes its own file, `logs/discord_bot.log` under the checkout,

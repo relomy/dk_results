@@ -8,7 +8,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-from dk_results.analytics.optimizer import Optimizer
 from dk_results.analytics.trainfinder import TrainFinder
 from dk_results.contest_fetch import FetchedContest
 from dk_results.domain.contest_standings import ContestStandings, players_to_values
@@ -17,6 +16,13 @@ from dk_results.notifications.bonus_announcements import announce_vip_bonuses
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, VipCashStatus
 
 logger = logging.getLogger(__name__)
+
+
+def _load_optimizer() -> type[Any]:
+    """Import the lineup optimizer on demand; it pulls in pulp and numpy."""
+    from dk_results.analytics.optimizer import Optimizer
+
+    return Optimizer
 
 
 # ── Ports ──────────────────────────────────────────────────────────────────────
@@ -168,7 +174,7 @@ class SportProcessor:
                 logger.info("Skipping optimal lineup for %s", sport_name)
                 return
 
-            optimizer = Optimizer(sport_cls, results.players, slot_listings=results.slot_listings)
+            optimizer = _load_optimizer()(sport_cls, results.players, slot_listings=results.slot_listings)
             optimized_players = optimizer.get_optimal_lineup()
             if optimized_players:
                 optimized_players.sort(key=lambda sp: (sport_cls.positions.index(sp.slot), sp.player.name))
@@ -179,7 +185,7 @@ class SportProcessor:
             for selected in optimized_players:
                 player = selected.player
                 row = [selected.slot, player.name, selected.salary, selected.points, selected.value, player.ownership]
-                logger.info(
+                logger.debug(
                     "top_player sport=%s pos=%s name=%r score=%s salary=%s value=%.2f own=%s",
                     sport_name,
                     selected.slot,

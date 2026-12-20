@@ -159,8 +159,7 @@ def main(
         return 0
 
     store = R2ObjectStore.from_env()
-    result = run_feed(snapshot, store)
-    logger.info("feed complete uploaded keys=%s", ",".join(result.uploaded_keys))
+    run_feed(snapshot, store)
     return 0
 
 

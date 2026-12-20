@@ -54,7 +54,6 @@ def test_skipped_contests_are_logged_with_their_name_and_draft_group(insert_cont
     insert_contest(dk_id=2, name="Contest2", status="LIVE", positions_paid=10)
     with caplog.at_level(logging.DEBUG):
         run_sync()
-    assert "dk_id: 2 positions_paid: 10" in caplog.messages
     assert "skipping Contest2 because we've already updated 1 [skipped draft groups 1]" in caplog.messages
 
 

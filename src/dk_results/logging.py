@@ -19,7 +19,7 @@ _HANDLER_MARKER = "_dk_results_configured_handler"
 def _default_level_name() -> str:
     platform_name = os.getenv("DK_PLATFORM", "").strip().lower()
     if platform_name == "pi":
-        return "DEBUG"
+        return "INFO"
     return "INFO"
 
 

@@ -201,8 +201,7 @@ class DraftKings:
 
         os.makedirs(cdir, exist_ok=True)
         for name in zip_obj.namelist():
-            path = zip_obj.extract(name, cdir)
-            self.logger.debug("standings_extract path=%s", os.path.basename(path))
+            zip_obj.extract(name, cdir)
             with zip_obj.open(name) as csvfile:
                 lines = io.TextIOWrapper(csvfile, encoding="utf-8-sig", newline="")
                 return list(csv.reader(lines, delimiter=","))
@@ -287,5 +286,4 @@ class DraftKings:
         # dump html to file to avoid multiple requests
         Path(filename).parent.mkdir(parents=True, exist_ok=True)
         with open(filename, "w", encoding="utf-8") as outfile:
-            self.logger.debug("salary_write path=%s", os.path.basename(filename))
             outfile.write(response.text)

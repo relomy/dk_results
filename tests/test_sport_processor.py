@@ -311,8 +311,8 @@ def test_optimal_lineup_logs_one_debug_line_for_all_player_events(
         return SimpleNamespace(slot=slot, player=player, salary=1, points=2.0, value=1.5)
 
     monkeypatch.setattr(
-        "dk_results.sport_processor.Optimizer",
-        _optimizer_returning([_pick("QB", "A", "X@Y"), _pick("RB", "B", "Z@W")]),
+        "dk_results.sport_processor._load_optimizer",
+        lambda: _optimizer_returning([_pick("QB", "A", "X@Y"), _pick("RB", "B", "Z@W")]),
     )
     processor = make_sport_processor(live_contest_db, vips=[], nolineups=True)
 
@@ -321,15 +321,16 @@ def test_optimal_lineup_logs_one_debug_line_for_all_player_events(
             sheet=fake_sheet, results=make_standings(), sport_cls=NFLSport, sport_name="NFL"
         )
 
-    debug = [r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG]
-    assert debug == ["top_player_detail sport=NFL events=A (X@Y); B (Z@W)"]
+    assert [r for r in caplog.records if r.levelno >= logging.INFO] == []
+    assert caplog.messages[-1] == "top_player_detail sport=NFL events=A (X@Y); B (Z@W)"
 
 
 def test_optimal_lineup_failure_is_logged_once_with_traceback(
     monkeypatch, caplog, live_contest_db, fake_sheet, make_sport_processor, make_standings
 ):
     monkeypatch.setattr(
-        "dk_results.sport_processor.Optimizer", _optimizer_returning(error=RuntimeError("solver exploded"))
+        "dk_results.sport_processor._load_optimizer",
+        lambda: _optimizer_returning(error=RuntimeError("solver exploded")),
     )
     processor = make_sport_processor(live_contest_db, vips=[], nolineups=True)
 

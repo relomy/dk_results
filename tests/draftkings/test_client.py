@@ -428,7 +428,7 @@ def test_download_salary_csv_logs_structured_events(tmp_path, caplog):
     messages = [r.message for r in caplog.records]
     assert any("contest_types" in m and "type_id=9" in m for m in messages)
     assert not any("CONTEST_TYPES" in m for m in messages)
-    assert any("salary_write" in m and "DKSalaries_GOLF_Sunday.csv" in m for m in messages)
+    assert not any("salary_write" in m for m in messages)
     assert not any("Writing r.text" in m for m in messages)
 
 
@@ -452,5 +452,5 @@ def test_download_contest_rows_logs_standings_extract(tmp_path, caplog):
         dk.download_contest_rows(123, contest_dir=str(tmp_path))
 
     messages = [r.message for r in caplog.records]
-    assert any("standings_extract" in m for m in messages)
+    assert not any("standings_extract" in m for m in messages)
     assert not any(m.startswith("extracted:") for m in messages)

@@ -98,7 +98,7 @@ class ContestSync:
         if not incomplete_contests:
             return
 
-        logger.debug("found %i incomplete contests", len(incomplete_contests))
+        logger.info("found %i incomplete contests", len(incomplete_contests))
 
         skip_draft_groups: list[int] = []
 
@@ -134,7 +134,6 @@ class ContestSync:
         """Whether an earlier unchanged contest of this draft group already covers this one."""
         if positions_paid is None or draft_group not in skip_draft_groups:
             return False
-        logger.debug("dk_id: %s positions_paid: %s", dk_id, positions_paid)
         logger.debug(
             "skipping %s because we've already updated %d [skipped draft groups %s]",
             name,
@@ -191,7 +190,6 @@ class ContestSync:
             )
         else:
             skip_draft_groups.append(draft_group)
-            logger.debug("contest data is the same, not updating")
         return contest_data
 
     # ── Live / completed transitions ────────────────────────────────────────

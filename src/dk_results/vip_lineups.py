@@ -390,7 +390,6 @@ def fetch_vip_lineups(
     """
     users_to_fetch = _resolve_users_to_fetch(contest_id, http, vips, vip_entries, timeout)
     if not users_to_fetch:
-        logger.debug("No VIP entries found to fetch.")
         return []
 
     lineups, missing_roster, failures = _run_vip_fetches(
