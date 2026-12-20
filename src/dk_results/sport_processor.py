@@ -18,11 +18,11 @@ from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, 
 logger = logging.getLogger(__name__)
 
 
-def _load_optimizer() -> type[Any]:
-    """Import the lineup optimizer on demand; it pulls in pulp and numpy."""
+def _make_optimizer(*args: Any, **kwargs: Any) -> Any:
+    """Build the lineup optimizer, importing it on demand; it pulls in pulp and numpy."""
     from dk_results.analytics.optimizer import Optimizer
 
-    return Optimizer
+    return Optimizer(*args, **kwargs)
 
 
 # ── Ports ──────────────────────────────────────────────────────────────────────
@@ -81,7 +81,8 @@ class SportProcessor:
     traceback and the others still run. ``write`` never raises an ``Exception`` subclass, so a
     bad output cannot stop its sport from being published.
 
-    Construction-time dependencies are injected. One instance may be reused across sports.
+    Construction-time dependencies are injected; ``optimizer_factory`` defaults to a lazy import of
+    the solver, so a run with no live lineup solve never loads it. One instance may be reused across sports.
     Not idempotent: sheet writes are destructive (clear then write).
     """
 
@@ -94,7 +95,9 @@ class SportProcessor:
         config: SportProcessorConfig,
         now: datetime.datetime,
         vips: list[str],
+        optimizer_factory: Callable[..., Any] = _make_optimizer,
     ) -> None:
+        self._optimizer_factory = optimizer_factory
         self._db = contest_db
         self._sheet_factory = sheet_factory
         self._bonus_sender = bonus_sender
@@ -174,7 +177,7 @@ class SportProcessor:
                 logger.info("Skipping optimal lineup for %s", sport_name)
                 return
 
-            optimizer = _load_optimizer()(sport_cls, results.players, slot_listings=results.slot_listings)
+            optimizer = self._optimizer_factory(sport_cls, results.players, slot_listings=results.slot_listings)
             optimized_players = optimizer.get_optimal_lineup()
             if optimized_players:
                 optimized_players.sort(key=lambda sp: (sport_cls.positions.index(sp.slot), sp.player.name))
