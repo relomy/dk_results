@@ -216,3 +216,13 @@ def test_a_golf_bundles_cut_distribution_reaches_the_payload() -> None:
     bundle = replace(live_bundle(), sport="golf", players=[], live_cut=live_cut)
 
     assert _payload(bundle)["live_cut"] == live_cut
+
+
+@pytest.mark.parametrize("sport", ["nfl", "nflshowdown", "nflafternoon", "cfb", "nba", "nbashowdown", "mlb"])
+def test_every_tally_sport_publishes_top_remaining_and_swing_players(sport: str) -> None:
+    bundle = replace(_full_bundle(), sport=sport)
+
+    metrics = _payload(bundle)["contests"][0]["metrics"]
+
+    assert metrics["non_cashing"]["top_remaining_players"] == [{"player_name": "A", "ownership_remaining_pct": 75.0}]
+    assert [row["player_key"] for row in metrics["threat"]["top_swing_players"]] == ["nba:a"]

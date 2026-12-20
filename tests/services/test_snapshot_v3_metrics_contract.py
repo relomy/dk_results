@@ -139,9 +139,9 @@ class TestEmittedMetricsSatisfyTheContract:
         assert contract_violations(envelope) == []
 
     def test_sport_without_a_non_cashing_tally_has_no_top_remaining_players(self) -> None:
-        envelope = _build(_non_cashing_bundle(40, positions_paid=60, sport="MLB"))
+        envelope = _build(_non_cashing_bundle(40, positions_paid=60, sport="NHL"))
 
-        assert "top_remaining_players" not in _contest_for(envelope, "mlb")["metrics"]["non_cashing"]
+        assert "top_remaining_players" not in _contest_for(envelope, "nhl")["metrics"]["non_cashing"]
         assert contract_violations(envelope) == []
 
 

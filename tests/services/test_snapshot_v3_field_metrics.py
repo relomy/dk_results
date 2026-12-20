@@ -104,7 +104,7 @@ class TestNonCashing:
         assert "top_remaining_players" in non_cashing
 
     def test_non_tallied_sport_omits_top_remaining_players(self) -> None:
-        bundle = replace(_non_cashing_bundle("MLB"), top_remaining_players=[])
+        bundle = replace(_non_cashing_bundle("NHL"), top_remaining_players=[])
 
         non_cashing = _contest(bundle)["metrics"]["non_cashing"]
 

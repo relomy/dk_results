@@ -46,6 +46,36 @@
             },
             "non_cashing":{
               "avg_pmr_remaining":0.0,
+              "top_remaining_players":[
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_name":"Derrick White"
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_name":"Harrison Barnes"
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_name":"Jayson Tatum"
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_name":"Keldon Johnson"
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_name":"Victor Wembanyama"
+                },
+                {
+                  "ownership_remaining_pct":66.67,
+                  "player_name":"De'Aaron Fox"
+                },
+                {
+                  "ownership_remaining_pct":33.33,
+                  "player_name":"Jaylen Brown"
+                }
+              ],
               "users_not_cashing":3
             },
             "ownership_summary":{
@@ -76,6 +106,50 @@
               "field_remaining_scope":"contest_field",
               "field_remaining_source":"contest_standings_mean",
               "leverage_semantics":"positive=unique",
+              "top_swing_players":[
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_key":"nbashowdown:derrick-white:bos:6000:g",
+                  "player_name":"Derrick White",
+                  "vip_count":2
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_key":"nbashowdown:harrison-barnes:sas:3000:f",
+                  "player_name":"Harrison Barnes",
+                  "vip_count":2
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_key":"nbashowdown:jayson-tatum:bos:10400:f",
+                  "player_name":"Jayson Tatum",
+                  "vip_count":2
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_key":"nbashowdown:keldon-johnson:sas:4000:f",
+                  "player_name":"Keldon Johnson",
+                  "vip_count":2
+                },
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_key":"nbashowdown:victor-wembanyama:sas:11000:f",
+                  "player_name":"Victor Wembanyama",
+                  "vip_count":2
+                },
+                {
+                  "ownership_remaining_pct":66.67,
+                  "player_key":"nbashowdown:de-aaron-fox:sas:9200:g",
+                  "player_name":"De'Aaron Fox",
+                  "vip_count":1
+                },
+                {
+                  "ownership_remaining_pct":33.33,
+                  "player_key":"nbashowdown:jaylen-brown:bos:8800:g",
+                  "player_name":"Jaylen Brown",
+                  "vip_count":1
+                }
+              ],
               "vip_vs_field_leverage":[
                 {
                   "display_name":"captain_wemby",

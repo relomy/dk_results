@@ -39,6 +39,7 @@
             },
             "non_cashing":{
               "avg_pmr_remaining":151.2,
+              "top_remaining_players":[],
               "users_not_cashing":82
             },
             "ownership_summary":{

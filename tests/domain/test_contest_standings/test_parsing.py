@@ -181,3 +181,56 @@ def test_blank_core_rows_skipped():
     standings = parse_contest_standings(NFLSport, _salary_rows(), rows, positions_paid=1)
     assert len(standings.users) == 1
     assert standings.users[0].name == "UserA"
+
+
+_TALLY_SPORTS = ["NFL", "NFLShowdown", "NFLAfternoon", "CFB", "NBA", "NBAShowdown", "MLB"]
+
+
+def _tally_case(sport, second_status):
+    """Salary and standings where one entry cashes and one holds a live and a second player."""
+    first, second = sport.positions[0], sport.positions[1]
+    header = ["Position", "ID", "Name", "ID2", "Roster Position", "Salary", "Game Info", "TeamAbbrev", "AvgPoints"]
+    salary = [
+        header,
+        [first, "", "Live Guy", "", first, "5000", "In Progress", "AAA", ""],
+        [second, "", "Other Guy", "", second, "5000", second_status, "BBB", ""],
+    ]
+    rows = [
+        ["rank", "player_id", "name", "pmr", "pts", "lineup_str"],
+        ["1", "111", "CashUser", "0", "150", f"{first} Live Guy"],
+        ["2", "222", "NonCashUser", "15", "120", f"{first} Live Guy {second} Other Guy"],
+    ]
+    return salary, rows
+
+
+@pytest.mark.parametrize("sport_name", _TALLY_SPORTS)
+def test_non_cashing_tally_is_produced_for_every_included_sport(sport_name):
+    from dk_results.domain.sport import get_sport_choices
+
+    sport = next(s for s in get_sport_choices().values() if s.name == sport_name)
+    salary, rows = _tally_case(sport, "Final")
+
+    standings = parse_contest_standings(sport, salary, rows, positions_paid=1)
+
+    assert standings.non_cashing_players == {"Live Guy": 1}
+
+
+@pytest.mark.parametrize("finished", ["Final", "Postponed", "Cancelled", "Canceled"])
+def test_finished_games_including_postponed_and_cancelled_are_not_remaining(finished):
+    from dk_results.domain.sport import MLBSport
+
+    salary, rows = _tally_case(MLBSport, finished)
+
+    standings = parse_contest_standings(MLBSport, salary, rows, positions_paid=1)
+
+    assert standings.non_cashing_players == {"Live Guy": 1}
+
+
+def test_golf_has_no_non_cashing_tally():
+    from dk_results.domain.sport import GolfSport
+
+    salary, rows = _tally_case(GolfSport, "Masters")
+
+    standings = parse_contest_standings(GolfSport, salary, rows, positions_paid=1)
+
+    assert standings.non_cashing_players == {}

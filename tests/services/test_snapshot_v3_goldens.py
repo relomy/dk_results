@@ -213,11 +213,11 @@ def test_nba_showdown_golden_does_not_warn_about_an_in_play_player_no_vip_holds(
     assert envelope["presence_warnings"] == []
 
 
-def test_mlb_golden_has_no_non_cashing_tally_and_no_swing_players() -> None:
+def test_mlb_golden_has_a_non_cashing_tally_and_no_swing_players_while_every_player_is_pre_game() -> None:
     contest = _committed_contest("mlb")
 
     assert contest["metrics"]["non_cashing"]["users_not_cashing"] > 0
-    assert "top_remaining_players" not in contest["metrics"]["non_cashing"]
+    assert contest["metrics"]["non_cashing"]["top_remaining_players"] == []
     assert "top_swing_players" not in contest["metrics"]["threat"]
     assert contest["metrics"]["threat"]["vip_vs_field_leverage"]
     assert contest["vip_lineups"]

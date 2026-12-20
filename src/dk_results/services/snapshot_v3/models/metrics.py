@@ -53,7 +53,7 @@ class TopRemainingPlayer(ContractModel):
 class NonCashing(ContractModel):
     """The tally of users below the cash line.
 
-    `top_remaining_players` is only emitted for sports that tally it (not MLB, not golf).
+    `top_remaining_players` is only emitted for sports that tally it (not golf).
     """
 
     users_not_cashing: StrictInt = Field(ge=1)

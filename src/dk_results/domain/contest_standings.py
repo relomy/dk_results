@@ -8,6 +8,8 @@ from typing import Any
 
 from dfs_common.sheets import NumberFormat
 
+from dk_results.analytics.game_status import classify_game_status
+
 from .dfs_sheet_domain import CellFormat
 from .lineup import Lineup, LockedSlot, SlotPlayer, normalize_name, parse_lineup_string
 from .player import Player
@@ -298,7 +300,7 @@ def _parse_standing_user(
 
 
 # Sports whose non-cashing entries get a per-player tally of unfinished players.
-NON_CASHING_TALLY_SPORTS = ("NFL", "NFLShowdown", "CFB", "NBA")
+NON_CASHING_TALLY_SPORTS = ("NFL", "NFLShowdown", "NFLAfternoon", "CFB", "NBA", "NBAShowdown", "MLB")
 
 
 def _record_non_cashing_user(
@@ -316,7 +318,7 @@ def _record_non_cashing_user(
             continue
         if player.pos == "CPT":
             _add_to_dict(player, showdown_captains)
-        if player.game_info != "Final":
+        if classify_game_status(player.game_info).remaining is not False:
             _add_to_dict(player, non_cashing_players)
 
 
