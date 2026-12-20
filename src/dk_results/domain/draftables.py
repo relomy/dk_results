@@ -160,6 +160,10 @@ class Draftables(BaseModel):
         return matchups
 
     def games(self) -> list[Game]:
-        """Each Competition with an opponent and a start time as a game, ordered by start time then ID."""
-        games = [game for competition in self.competitions if (game := competition.game()) is not None]
-        return sorted(games, key=lambda game: (game.start_time, game.competition_id))
+        """Each Competition with an opponent and a start time as a game, once per ID, by start time then ID."""
+        games: dict[int, Game] = {}
+        for competition in self.competitions:
+            game = competition.game()
+            if game is not None:
+                games.setdefault(game.competition_id, game)
+        return sorted(games.values(), key=lambda game: (game.start_time, game.competition_id))

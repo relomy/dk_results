@@ -212,3 +212,14 @@ def test_wrong_typed_competition_field_does_not_cost_the_other_games_or_matchups
 
     assert other in [g.competition_id for g in draftables.games()]
     assert any(matchup is not None for matchup in draftables.matchups_by_draftable_id().values())
+
+
+def test_games_keep_the_first_competition_for_a_repeated_id() -> None:
+    payload = {
+        "draftables": [],
+        "competitions": [_game(1, "Live", home="MIZZ", away="UF"), _game(1, "Upcoming", home="MSST", away="BAMA")],
+    }
+
+    games = Draftables.from_payload(payload).games()
+
+    assert [(g.competition_id, g.home, g.away) for g in games] == [(1, "MIZZ", "UF")]
