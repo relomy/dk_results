@@ -36,7 +36,7 @@ def _utc_iso(value: str | None) -> str | None:
 class _Team(BaseModel):
     model_config = _CONFIG
 
-    abbreviation: str
+    abbreviation: str | None = None
 
 
 class _Competition(BaseModel):
@@ -44,33 +44,43 @@ class _Competition(BaseModel):
 
     model_config = _CONFIG
 
-    competition_id: int = Field(alias="competitionId")
-    home_team: _Team = Field(alias="homeTeam")
-    away_team: _Team = Field(alias="awayTeam")
-    competition_state: str = Field(alias="competitionState")
+    # Every field is optional here, so one incomplete Competition is skipped (no game, no
+    # matchup) instead of failing the whole payload.
+    competition_id: int | None = Field(default=None, alias="competitionId")
+    home_team: _Team | None = Field(default=None, alias="homeTeam")
+    away_team: _Team | None = Field(default=None, alias="awayTeam")
+    competition_state: str | None = Field(default=None, alias="competitionState")
     start_time: str | None = Field(default=None, alias="startTime")
 
-    def game(self) -> dict[str, Any] | None:
-        """This Competition as a snapshot game, or ``None`` when it has no opponent or start time."""
-        home = self.home_team.abbreviation
-        away = self.away_team.abbreviation
-        start_time = _utc_iso(self.start_time)
-        if home == away or start_time is None:
+    def _teams(self) -> tuple[str, str] | None:
+        """The (home, away) abbreviations, or ``None`` when one is missing or both are the same."""
+        home = getattr(self.home_team, "abbreviation", None)
+        away = getattr(self.away_team, "abbreviation", None)
+        if home is None or away is None or home == away:
             return None
+        return home, away
+
+    def game(self) -> dict[str, Any] | None:
+        """This Competition as a snapshot game, or ``None`` when it lacks an ID, a team or a start time."""
+        teams = self._teams()
+        start_time = _utc_iso(self.start_time)
+        if self.competition_id is None or teams is None or start_time is None:
+            return None
+        home, away = teams
         return {
             "competition_id": self.competition_id,
             "away": away,
             "home": home,
-            "state": _GAME_STATES.get(self.competition_state, "unknown"),
+            "state": _GAME_STATES.get(self.competition_state or "", "unknown"),
             "start_time": start_time,
         }
 
     def matchup_for(self, team: str) -> str | None:
         """The Matchup for a player on ``team``, or ``None`` when there is no opponent."""
-        home = self.home_team.abbreviation
-        away = self.away_team.abbreviation
-        if home == away:
+        teams = self._teams()
+        if teams is None:
             return None
+        home, away = teams
         if team == home:
             return f"vs. {away}"
         if team == away:
@@ -112,7 +122,7 @@ class Draftables(BaseModel):
 
         A draftable maps to ``None`` when its Competition has no opponent for it.
         """
-        competitions = {competition.competition_id: competition for competition in self.competitions}
+        competitions = {c.competition_id: c for c in self.competitions if c.competition_id is not None}
         matchups: dict[str, str | None] = {}
         for draftable in self.draftables:
             competition = competitions.get(draftable.competition.competition_id)

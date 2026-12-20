@@ -217,8 +217,9 @@ omitted, never empty or null, when that read fails or yields no game.
 | `state` | `upcoming`, `live`, `final` (DraftKings `ScoresOfficial`) or `unknown` for any other value; the raw value is not exposed. |
 | `start_time` | Scheduled start, ISO 8601 UTC. |
 
-Entries are ordered by `start_time`, then `competition_id`. A Competition with no
-start time or no opponent (a golf tournament) is skipped and the rest kept.
+Entries are ordered by `start_time`, then `competition_id`. A Competition missing its ID,
+a team or its start time, or with no opponent (a golf tournament), is skipped and
+the rest kept. A missing or unrecognised state is `unknown`.
 Period, clock and score are not published.
 
 ## `presence_warnings`

@@ -56,9 +56,6 @@ def test_draftable_whose_competition_is_not_listed_has_no_matchup() -> None:
         (("draftables", 0, "draftableId"), "draftableId"),
         (("draftables", 0, "teamAbbreviation"), "teamAbbreviation"),
         (("draftables", 0, "competition", "competitionId"), "competitionId"),
-        (("competitions", 0, "homeTeam", "abbreviation"), "homeTeam.abbreviation"),
-        (("competitions", 0, "awayTeam"), "awayTeam"),
-        (("competitions", 0, "competitionState"), "competitionState"),
         (("competitions",), "competitions"),
     ],
 )
@@ -137,3 +134,51 @@ def test_games_skip_competition_with_no_opponent() -> None:
     payload = {"draftables": [], "competitions": [_game(1, "Upcoming", home="Golf", away="Golf")]}
 
     assert Draftables.from_payload(payload).games() == []
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"homeTeam": None},
+        {"awayTeam": None},
+        {"homeTeam": {}},
+        {"awayTeam": {}},
+        {"competitionId": None},
+    ],
+)
+def test_games_skip_competition_missing_an_id_or_team_and_keep_the_rest(broken) -> None:
+    incomplete = {k: v for k, v in _game(1, "Live").items() if k not in broken}
+    incomplete.update({k: v for k, v in broken.items() if v is not None})
+    payload = {"draftables": [], "competitions": [incomplete, _game(2, "Live")]}
+
+    draftables = Draftables.from_payload(payload)
+
+    assert [g["competition_id"] for g in draftables.games()] == [2]
+
+
+def test_competition_missing_a_team_does_not_cost_the_other_matchups() -> None:
+    payload = cfb_payload()
+    del payload["competitions"][0]["homeTeam"]
+    broken_id = payload["competitions"][0]["competitionId"]
+
+    matchups = Draftables.from_payload(payload).matchups_by_draftable_id()
+    broken_ids = {
+        str(d["draftableId"]) for d in payload["draftables"] if d["competition"]["competitionId"] == broken_id
+    }
+
+    assert all(matchups[i] is None for i in broken_ids)
+    assert any(matchup is not None for i, matchup in matchups.items() if i not in broken_ids)
+
+
+@pytest.mark.parametrize("state", [None, "Postponed"])
+def test_games_missing_or_null_state_is_unknown_and_kept(state) -> None:
+    competition = _game(1, "Live")
+    if state is None:
+        del competition["competitionState"]
+    else:
+        competition["competitionState"] = state
+    payload = {"draftables": [], "competitions": [competition, _game(2, "Live")]}
+
+    games = Draftables.from_payload(payload).games()
+
+    assert [(g["competition_id"], g["state"]) for g in games] == [(1, "unknown"), (2, "live")]
