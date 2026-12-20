@@ -9,11 +9,14 @@ types stay inside this adapter.
 """
 
 import datetime
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidatorFunctionWrapHandler, field_validator
+
+logger = logging.getLogger(__name__)
 
 _CONFIG = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
 
@@ -89,6 +92,10 @@ class _Competition(BaseModel):
             return None
         return home, away
 
+    def has_unusable_start_time(self) -> bool:
+        """Whether a ``startTime`` was given but is unparseable or has no zone."""
+        return bool(self.start_time) and _utc(self.start_time) is None
+
     def game(self) -> Game | None:
         """This Competition as a snapshot game, or ``None`` when it lacks an ID, a team or a start time."""
         teams = self._teams()
@@ -161,6 +168,9 @@ class Draftables(BaseModel):
 
     def games(self) -> list[Game]:
         """Each Competition with an opponent and a start time as a game, once per ID, by start time then ID."""
+        unusable = sum(competition.has_unusable_start_time() for competition in self.competitions)
+        if unusable:
+            logger.warning("skipped %d competitions with an unparseable or zone-less startTime", unusable)
         games: dict[int, Game] = {}
         for competition in self.competitions:
             game = competition.game()

@@ -223,3 +223,21 @@ def test_games_keep_the_first_competition_for_a_repeated_id() -> None:
     games = Draftables.from_payload(payload).games()
 
     assert [(g.competition_id, g.home, g.away) for g in games] == [(1, "MIZZ", "UF")]
+
+
+def test_games_log_one_warning_for_competitions_with_an_unusable_start_time(caplog) -> None:
+    payload = {
+        "draftables": [],
+        "competitions": [
+            _game(1, "Live", start="2026-10-03 19:30"),
+            _game(2, "Live", start="soon"),
+            _game(3, "Live", start=None),
+            _game(4, "Live"),
+        ],
+    }
+
+    with caplog.at_level("WARNING", logger="dk_results.domain.draftables"):
+        games = Draftables.from_payload(payload).games()
+
+    assert [g.competition_id for g in games] == [4]
+    assert caplog.messages == ["skipped 2 competitions with an unparseable or zone-less startTime"]
