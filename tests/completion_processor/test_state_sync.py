@@ -181,3 +181,19 @@ def test_completed_statuses_constant():
     from dk_results.completion_processor import COMPLETED_STATUSES
 
     assert COMPLETED_STATUSES == ("COMPLETED", "CANCELLED")
+
+
+def test_incomplete_contest_count_is_logged_at_info(insert_contest, run_sync, caplog):
+    insert_contest()
+    with caplog.at_level(logging.INFO):
+        run_sync()
+    assert [r.levelno for r in caplog.records if r.getMessage() == "found 1 incomplete contests"] == [logging.INFO]
+
+
+def test_unchanged_contest_logs_no_per_contest_noise(insert_contest, run_sync, caplog):
+    insert_contest(status="LIVE", positions_paid=10)
+    insert_contest(dk_id=2, name="Contest2", status="LIVE", positions_paid=10)
+    with caplog.at_level(logging.DEBUG):
+        run_sync()
+    assert not any(m.startswith("dk_id:") for m in caplog.messages)
+    assert "contest data is the same, not updating" not in caplog.messages

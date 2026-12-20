@@ -1,4 +1,5 @@
 import datetime
+import logging
 import sys
 
 import pytest
@@ -108,6 +109,50 @@ def test_process_sport_syncs_draft_group_start_dates(monkeypatch):
         111: datetime.datetime(2024, 2, 1, 12, 30),
         222: datetime.datetime(2024, 2, 2, 13, 0),
     }
+
+
+def test_process_sport_logs_nothing_when_no_start_dates_need_updating(monkeypatch, caplog):
+    contest = {
+        "sd": "1706781000000",
+        "n": "Test Contest",
+        "id": 101,
+        "dg": 111,
+        "po": 1000,
+        "m": 200,
+        "a": 10,
+        "ec": 0,
+        "mec": 1,
+        "attr": {"IsDoubleUp": True, "IsGuaranteed": True},
+        "gameType": "Classic",
+        "gameTypeId": 1,
+    }
+    draft_groups = [{"DraftGroupId": 111, "StartDateEst": "2024-02-01T12:30:00.000-05:00"}]
+
+    class FakeDB(ContestDatabase):
+        def __init__(self) -> None:
+            super().__init__(":memory:")
+
+        def ensure_schema(self) -> None:
+            return None
+
+        def sync_draft_group_start_dates(self, draft_group_start_dates: dict[int, datetime.datetime]) -> int:
+            return 0
+
+        def compare_contests(self, contests: list[Contest]) -> list[int]:
+            return []
+
+        def insert_contests(self, contests: list[Contest]) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "dk_results.cli.find_new_double_ups.get_dk_lobby",
+        lambda _sport, _url, **_kwargs: ([contest], [111], {"DraftGroups": draft_groups}),
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        process_sport("NFL", {"NFL": NFLSport}, FakeDB(), None)
+
+    assert not any("start_date" in m for m in caplog.messages)
 
 
 def _contest_payload(dk_id: int):
