@@ -1,7 +1,7 @@
 import pytest
 
 from dk_results.domain.contest_standings import parse_contest_standings
-from dk_results.domain.sport import NFLSport
+from dk_results.domain.sport import GolfSport, MLBSport, NFLSport, get_sport_choices
 
 from .helpers import _salary_rows, _standings_rows, _tied_standings_rows
 
@@ -205,8 +205,6 @@ def _tally_case(sport, second_status):
 
 @pytest.mark.parametrize("sport_name", _TALLY_SPORTS)
 def test_non_cashing_tally_is_produced_for_every_included_sport(sport_name):
-    from dk_results.domain.sport import get_sport_choices
-
     sport = next(s for s in get_sport_choices().values() if s.name == sport_name)
     salary, rows = _tally_case(sport, "Final")
 
@@ -217,8 +215,6 @@ def test_non_cashing_tally_is_produced_for_every_included_sport(sport_name):
 
 @pytest.mark.parametrize("finished", ["Final", "Postponed", "Cancelled", "Canceled"])
 def test_finished_games_including_postponed_and_cancelled_are_not_remaining(finished):
-    from dk_results.domain.sport import MLBSport
-
     salary, rows = _tally_case(MLBSport, finished)
 
     standings = parse_contest_standings(MLBSport, salary, rows, positions_paid=1)
@@ -227,8 +223,6 @@ def test_finished_games_including_postponed_and_cancelled_are_not_remaining(fini
 
 
 def test_golf_has_no_non_cashing_tally():
-    from dk_results.domain.sport import GolfSport
-
     salary, rows = _tally_case(GolfSport, "Masters")
 
     standings = parse_contest_standings(GolfSport, salary, rows, positions_paid=1)
