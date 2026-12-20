@@ -53,10 +53,10 @@ class _Competition(BaseModel):
     start_time: str | None = Field(default=None, alias="startTime")
 
     def _teams(self) -> tuple[str, str] | None:
-        """The (home, away) abbreviations, or ``None`` when one is missing or both are the same."""
+        """The (home, away) abbreviations, or ``None`` when one is missing, empty, or both are the same."""
         home = getattr(self.home_team, "abbreviation", None)
         away = getattr(self.away_team, "abbreviation", None)
-        if home is None or away is None or home == away:
+        if not home or not away or home == away:
             return None
         return home, away
 

@@ -182,3 +182,10 @@ def test_games_missing_or_null_state_is_unknown_and_kept(state) -> None:
     games = Draftables.from_payload(payload).games()
 
     assert [(g["competition_id"], g["state"]) for g in games] == [(1, "unknown"), (2, "live")]
+
+
+@pytest.mark.parametrize("side", ["home", "away"])
+def test_games_skip_competition_with_an_empty_team_abbreviation(side) -> None:
+    payload = {"draftables": [], "competitions": [_game(1, "Live", **{side: ""}), _game(2, "Live")]}
+
+    assert [g["competition_id"] for g in Draftables.from_payload(payload).games()] == [2]
