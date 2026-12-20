@@ -203,6 +203,24 @@ The remaining sections live in `docs/snapshot-schema/`:
   DataGolf leaderboard state and chances, how golfers are matched and when it is
   left out, and `live_cut`, the tournament's Cut distribution.
 
+## `games`
+
+`sports.<sport>.games` is optional: a list with one entry per DraftKings
+Competition in the primary contest's draft group, read from the draftables
+payload already fetched for `players[].matchup` (no extra request). It is
+omitted, never empty or null, when that read fails or yields no game.
+
+| Field | Meaning |
+| --- | --- |
+| `competition_id` | DraftKings' competition ID; the stable key. |
+| `away`, `home` | Team abbreviations as DraftKings gives them. |
+| `state` | `upcoming`, `live`, `final` (DraftKings `ScoresOfficial`) or `unknown` for any other value; the raw value is not exposed. |
+| `start_time` | Scheduled start, ISO 8601 UTC. |
+
+Entries are ordered by `start_time`, then `competition_id`. A Competition with no
+start time or no opponent (a golf tournament) is skipped and the rest kept.
+Period, clock and score are not published.
+
 ## `presence_warnings`
 
 A required top-level list of the presence rules the snapshot broke; `[]` when

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -51,6 +51,11 @@ def completed_at_field(completed_at: object) -> dict[str, str]:
 def live_cut_field(live_cut: object) -> dict[str, object]:
     """The ``live_cut`` sport payload key, omitted (never null) when there is no Cut distribution."""
     return {} if live_cut is None else {"live_cut": live_cut}
+
+
+def games_field(games: Sequence[object]) -> dict[str, object]:
+    """The ``games`` sport payload key, omitted (never null or empty) when no game is known."""
+    return {"games": list(games)} if games else {}
 
 
 def to_float(value: Any) -> float | None:

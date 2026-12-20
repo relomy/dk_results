@@ -62,6 +62,7 @@ def test_every_section_of_a_bundle_defaults_to_an_empty_value_that_cannot_be_mut
         "avg_salary_per_player_remaining": None,
         "non_cashing_user_count": None,
         "non_cashing_avg_pmr": None,
+        "games": (),
         "live_cut": None,
     }
     for name in ("vip_remaining_by_entry_key", "vip_remaining_is_partial_by_entry_key"):

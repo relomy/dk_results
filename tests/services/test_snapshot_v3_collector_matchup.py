@@ -118,3 +118,35 @@ def test_failed_draftables_read_logs_one_warning_and_snapshot_still_builds(
         assert len(warnings) == 1
         assert "draftables" in warnings[0].getMessage()
         assert dk.draftables_requests == [154161]
+
+
+def _collect_bundle(make_sources, make_contest_db, dk):
+    row = ContestRow(
+        dk_id=321,
+        name="Contest",
+        draft_group=154161,
+        positions_paid=10,
+        start_date="2026-10-03",
+        entry_fee=5,
+        entries=100,
+        contest_state="live",
+    )
+    return collect_snapshot(sport="CFB", contest_id=321, sources=make_sources(dk, make_contest_db(by_id=row)))
+
+
+def test_bundle_games_come_from_the_same_draftables_read(make_sources, make_contest_db, make_dk) -> None:
+    dk = make_dk(draftables=cfb_payload())
+
+    bundle = _collect_bundle(make_sources, make_contest_db, dk)
+
+    assert [(g["competition_id"], g["away"], g["home"], g["state"], g["start_time"]) for g in bundle.games] == [
+        (6182213, "BAMA", "MSST", "final", "2026-10-03T16:00:00Z"),
+        (6182214, "UF", "MIZZ", "live", "2026-10-03T19:30:00Z"),
+    ]
+    assert dk.draftables_requests == [154161]
+
+
+def test_failed_draftables_read_gives_no_games(make_sources, make_contest_db, make_dk) -> None:
+    dk = make_dk(draftables_error=RuntimeError("boom"))
+
+    assert _collect_bundle(make_sources, make_contest_db, dk).games == ()

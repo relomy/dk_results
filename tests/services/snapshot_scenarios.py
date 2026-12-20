@@ -321,6 +321,29 @@ def _mlb_bundle() -> SourceBundle:
         positions_paid=18,
         selection_reason={"mode": "explicit_id", "criteria": {"contest_id": "300300"}},
         players=players,
+        games=[
+            {
+                "competition_id": 7001,
+                "away": "LAD",
+                "home": "SF",
+                "state": "final",
+                "start_time": "2026-09-20T20:05:00Z",
+            },
+            {
+                "competition_id": 7002,
+                "away": "NYY",
+                "home": "BOS",
+                "state": "live",
+                "start_time": "2026-09-20T23:05:00Z",
+            },
+            {
+                "competition_id": 7003,
+                "away": "BAL",
+                "home": "NYM",
+                "state": "upcoming",
+                "start_time": "2026-09-21T01:10:00Z",
+            },
+        ],
         standings=[
             _standing(
                 1,

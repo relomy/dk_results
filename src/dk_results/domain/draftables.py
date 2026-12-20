@@ -8,12 +8,29 @@ what a player's Matchup needs and ignores every other field. Its output,
 types stay inside this adapter.
 """
 
+import datetime
 from collections.abc import Mapping
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 _CONFIG = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
+
+
+_GAME_STATES = {"Upcoming": "upcoming", "Live": "live", "ScoresOfficial": "final"}
+
+
+def _utc_iso(value: str | None) -> str | None:
+    """``value`` as ISO 8601 UTC to the second, or ``None`` when absent or unparseable."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(datetime.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 class _Team(BaseModel):
@@ -31,6 +48,22 @@ class _Competition(BaseModel):
     home_team: _Team = Field(alias="homeTeam")
     away_team: _Team = Field(alias="awayTeam")
     competition_state: str = Field(alias="competitionState")
+    start_time: str | None = Field(default=None, alias="startTime")
+
+    def game(self) -> dict[str, Any] | None:
+        """This Competition as a snapshot game, or ``None`` when it has no opponent or start time."""
+        home = self.home_team.abbreviation
+        away = self.away_team.abbreviation
+        start_time = _utc_iso(self.start_time)
+        if home == away or start_time is None:
+            return None
+        return {
+            "competition_id": self.competition_id,
+            "away": away,
+            "home": home,
+            "state": _GAME_STATES.get(self.competition_state, "unknown"),
+            "start_time": start_time,
+        }
 
     def matchup_for(self, team: str) -> str | None:
         """The Matchup for a player on ``team``, or ``None`` when there is no opponent."""
@@ -86,3 +119,8 @@ class Draftables(BaseModel):
             matchup = competition.matchup_for(draftable.team_abbreviation) if competition else None
             matchups[str(draftable.draftable_id)] = matchup
         return matchups
+
+    def games(self) -> list[dict[str, Any]]:
+        """Each Competition with an opponent and a start time as a game, ordered by start time then ID."""
+        games = [game for competition in self.competitions if (game := competition.game()) is not None]
+        return sorted(games, key=lambda game: (game["start_time"], game["competition_id"]))

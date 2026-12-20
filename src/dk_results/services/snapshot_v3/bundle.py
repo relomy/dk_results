@@ -53,5 +53,7 @@ class SourceBundle:
     avg_salary_per_player_remaining: float | None = None
     non_cashing_user_count: int | None = None
     non_cashing_avg_pmr: float | None = None
+    # games from draftables, ordered by start time then competition ID; empty when unread
+    games: Sequence[dict[str, Any]] = ()
     # golf
     live_cut: Mapping[str, Any] | None = None

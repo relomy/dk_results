@@ -254,6 +254,54 @@
       "title":"DistanceToCashVip",
       "type":"object"
     },
+    "Game":{
+      "additionalProperties":false,
+      "description":"One DraftKings Competition in the sport's draft group.",
+      "properties":{
+        "away":{
+          "description":"The away team's abbreviation as DraftKings gives it.",
+          "minLength":1,
+          "title":"Away",
+          "type":"string"
+        },
+        "competition_id":{
+          "description":"DraftKings' competition ID; the stable key.",
+          "title":"Competition Id",
+          "type":"integer"
+        },
+        "home":{
+          "description":"The home team's abbreviation as DraftKings gives it.",
+          "minLength":1,
+          "title":"Home",
+          "type":"string"
+        },
+        "start_time":{
+          "description":"Scheduled start, ISO 8601 UTC.",
+          "title":"Start Time",
+          "type":"string"
+        },
+        "state":{
+          "description":"`upcoming`, `live`, `final` (DraftKings `ScoresOfficial`), or `unknown` for any other value.",
+          "enum":[
+            "upcoming",
+            "live",
+            "final",
+            "unknown"
+          ],
+          "title":"State",
+          "type":"string"
+        }
+      },
+      "required":[
+        "competition_id",
+        "away",
+        "home",
+        "state",
+        "start_time"
+      ],
+      "title":"Game",
+      "type":"object"
+    },
     "LiveCut":{
       "additionalProperties":false,
       "description":"A golf tournament's Cut distribution.",
@@ -581,6 +629,14 @@
           "minLength":1,
           "title":"Draftkings Sport",
           "type":"string"
+        },
+        "games":{
+          "description":"The draft group's games, ordered by `start_time` then `competition_id`. Omitted when the draftables read fails or yields no game.",
+          "items":{
+            "$ref":"#/$defs/Game"
+          },
+          "title":"Games",
+          "type":"array"
         },
         "live_cut":{
           "$ref":"#/$defs/LiveCut",

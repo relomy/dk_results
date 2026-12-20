@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import logging
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -127,15 +127,16 @@ def _fetch_leaderboard_payouts(dk: SnapshotDkPort, dk_id: Any) -> dict[str, int]
     return {}
 
 
-def _fetch_matchups(dk: SnapshotDkPort, draft_group: Any) -> dict[str, str | None]:
-    """Read the draftable ID -> Matchup lookup, returning an empty lookup on any failure."""
+def _fetch_draftables(dk: SnapshotDkPort, draft_group: Any) -> tuple[dict[str, str | None], Sequence[dict[str, Any]]]:
+    """Read the draftable ID -> Matchup lookup and the games, both empty on any failure."""
     if not draft_group:
-        return {}
+        return {}, ()
     try:
-        return Draftables.from_payload(dk.get_draftables(int(draft_group))).matchups_by_draftable_id()
+        draftables = Draftables.from_payload(dk.get_draftables(int(draft_group)))
+        return draftables.matchups_by_draftable_id(), tuple(draftables.games())
     except Exception:
-        logger.warning("draftables matchup lookup failed for draft_group=%s", draft_group, exc_info=True)
-    return {}
+        logger.warning("draftables lookup failed for draft_group=%s", draft_group, exc_info=True)
+    return {}, ()
 
 
 def _open_contest_db() -> ContestDatabase | None:
@@ -193,12 +194,14 @@ def _collect_from_sources(
         fetched = fetch_with(sources)(sport_cls, resolved.contest)
     logger.info("selected contest id=%s mode=%s", fetched.contest.dk_id, resolved.mode)
 
+    matchups, games = _fetch_draftables(dk, fetched.contest.draft_group)
     return assemble_source_bundle(
         sport_cls=sport_cls,
         resolved=resolved,
         results=fetched.standings,
         vip_lineups=fetched.vip_lineups,
-        matchups=_fetch_matchups(dk, fetched.contest.draft_group),
+        matchups=matchups,
+        games=games,
         leaderboard_payout_by_entry=_fetch_leaderboard_payouts(dk, fetched.contest.dk_id),
         standings_limit=standings_limit,
         live_golf=sources.live_golf,

@@ -8,7 +8,7 @@ Nothing here reads a source, apart from the Live golf one it is handed.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -139,6 +139,7 @@ def assemble_source_bundle(
     leaderboard_payout_by_entry: dict[str, int],
     standings_limit: int,
     live_golf: LiveGolfSource | None,
+    games: Sequence[dict[str, Any]] = (),
 ) -> SourceBundle:
     """One contest's ``SourceBundle`` from what the collector read."""
     sport = sport_cls.name.lower()
@@ -205,6 +206,7 @@ def assemble_source_bundle(
         non_cashing_user_count=results.non_cashing_users,
         non_cashing_avg_pmr=results.non_cashing_avg_pmr,
         live_cut=live_cut,
+        games=games,
     )
 
 
