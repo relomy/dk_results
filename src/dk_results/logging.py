@@ -16,18 +16,11 @@ NOISY_LIBRARY_LOGGERS = (
 _HANDLER_MARKER = "_dk_results_configured_handler"
 
 
-def _default_level_name() -> str:
-    platform_name = os.getenv("DK_PLATFORM", "").strip().lower()
-    if platform_name == "pi":
-        return "INFO"
-    return "INFO"
-
-
 def _resolve_level(level_override: str | None = None, default: str | None = None) -> int:
     if level_override:
         level_name = level_override.upper()
     else:
-        level_name = os.getenv("LOG_LEVEL", default or _default_level_name()).upper()
+        level_name = os.getenv("LOG_LEVEL", default or "INFO").upper()
     return getattr(logging, level_name, logging.DEBUG)
 
 
