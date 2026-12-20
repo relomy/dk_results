@@ -191,3 +191,24 @@ def test_games_skip_competition_with_an_empty_team_abbreviation(side) -> None:
     payload = {"draftables": [], "competitions": [_game(1, "Live", **{side: ""}), _game(2, "Live")]}
 
     assert [g.competition_id for g in Draftables.from_payload(payload).games()] == [2]
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"competitionId": "x"},
+        {"homeTeam": "MIZZ"},
+        {"awayTeam": {"abbreviation": 5}},
+        {"startTime": 12345},
+        {"competitionState": 5},
+    ],
+)
+def test_wrong_typed_competition_field_does_not_cost_the_other_games_or_matchups(broken) -> None:
+    payload = cfb_payload()
+    payload["competitions"][0].update(broken)
+    other = payload["competitions"][1]["competitionId"]
+
+    draftables = Draftables.from_payload(payload)
+
+    assert other in [g.competition_id for g in draftables.games()]
+    assert any(matchup is not None for matchup in draftables.matchups_by_draftable_id().values())

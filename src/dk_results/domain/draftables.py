@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidatorFunctionWrapHandler, field_validator
 
 _CONFIG = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
 
@@ -47,10 +47,20 @@ def _utc(value: str | None) -> datetime.datetime | None:
     return parsed.astimezone(datetime.UTC).replace(microsecond=0)
 
 
+def _none_when_invalid(value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
+    """Validate ``value`` as the field's type, or give ``None`` when it has the wrong type."""
+    try:
+        return handler(value)
+    except ValidationError:
+        return None
+
+
 class _Team(BaseModel):
     model_config = _CONFIG
 
     abbreviation: str | None = None
+
+    _lenient = field_validator("abbreviation", mode="wrap")(_none_when_invalid)
 
 
 class _Competition(BaseModel):
@@ -65,6 +75,11 @@ class _Competition(BaseModel):
     away_team: _Team | None = Field(default=None, alias="awayTeam")
     competition_state: str | None = Field(default=None, alias="competitionState")
     start_time: str | None = Field(default=None, alias="startTime")
+
+    # A wrong-typed field is as incomplete as a missing one: the Competition is skipped, not the payload.
+    _lenient = field_validator(
+        "competition_id", "home_team", "away_team", "competition_state", "start_time", mode="wrap"
+    )(_none_when_invalid)
 
     def _teams(self) -> tuple[str, str] | None:
         """The (home, away) abbreviations, or ``None`` when one is missing, empty, or both are the same."""
