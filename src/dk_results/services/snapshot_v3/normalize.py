@@ -5,11 +5,12 @@ from __future__ import annotations
 import datetime
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from dk_results.analytics.game_status import is_locked_slot
+from dk_results.domain.draftables import Game
 
 LOCKED_PLAYER_NAME = "LOCKED 🔒"
 
@@ -51,6 +52,21 @@ def completed_at_field(completed_at: object) -> dict[str, str]:
 def live_cut_field(live_cut: object) -> dict[str, object]:
     """The ``live_cut`` sport payload key, omitted (never null) when there is no Cut distribution."""
     return {} if live_cut is None else {"live_cut": live_cut}
+
+
+def games_field(games: Sequence[Game]) -> dict[str, object]:
+    """The ``games`` sport payload key, omitted (never null or empty) when no game is known."""
+    rows = [
+        {
+            "competition_id": game.competition_id,
+            "away": game.away,
+            "home": game.home,
+            "state": game.state,
+            "start_time": game.start_time.isoformat().replace("+00:00", "Z"),
+        }
+        for game in games
+    ]
+    return {"games": rows} if rows else {}
 
 
 def to_float(value: Any) -> float | None:

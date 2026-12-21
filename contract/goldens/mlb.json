@@ -241,6 +241,29 @@
         }
       ],
       "draftkings_sport":"MLB",
+      "games":[
+        {
+          "away":"LAD",
+          "competition_id":7001,
+          "home":"SF",
+          "start_time":"2026-09-20T20:05:00Z",
+          "state":"final"
+        },
+        {
+          "away":"NYY",
+          "competition_id":7002,
+          "home":"BOS",
+          "start_time":"2026-09-20T23:05:00Z",
+          "state":"live"
+        },
+        {
+          "away":"BAL",
+          "competition_id":7003,
+          "home":"NYM",
+          "start_time":"2026-09-21T01:10:00Z",
+          "state":"upcoming"
+        }
+      ],
       "players":[
         {
           "fantasy_points":24.0,

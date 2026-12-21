@@ -8,13 +8,14 @@ Nothing here reads a source, apart from the Live golf one it is handed.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from dk_results.analytics.contest_metrics import average_remaining_salary
 from dk_results.analytics.game_status import is_locked_slot
 from dk_results.domain.contest_standings import ContestStandings
+from dk_results.domain.draftables import Game
 from dk_results.domain.sport import Sport
 from dk_results.services.snapshot_v3 import sections
 from dk_results.services.snapshot_v3.bundle import SourceBundle
@@ -139,6 +140,7 @@ def assemble_source_bundle(
     leaderboard_payout_by_entry: dict[str, int],
     standings_limit: int,
     live_golf: LiveGolfSource | None,
+    games: Sequence[Game],
 ) -> SourceBundle:
     """One contest's ``SourceBundle`` from what the collector read."""
     sport = sport_cls.name.lower()
@@ -205,6 +207,7 @@ def assemble_source_bundle(
         non_cashing_user_count=results.non_cashing_users,
         non_cashing_avg_pmr=results.non_cashing_avg_pmr,
         live_cut=live_cut,
+        games=games,
     )
 
 

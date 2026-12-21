@@ -14,7 +14,7 @@ from dk_results.services.snapshot_v3.derive import (
     derive_ownership_summary,
     derive_threat,
 )
-from dk_results.services.snapshot_v3.normalize import completed_at_field, live_cut_field, to_positions_paid
+from dk_results.services.snapshot_v3.normalize import completed_at_field, games_field, live_cut_field, to_positions_paid
 
 
 def _cash_line_metric(bundle: SourceBundle) -> dict[str, Any] | None:
@@ -119,6 +119,7 @@ def build_sport_payload(bundle: SourceBundle, generated_at: str) -> dict[str, An
 
     return {
         **live_cut_field(None if bundle.live_cut is None else dict(bundle.live_cut)),
+        **games_field(bundle.games),
         "draftkings_sport": bundle.draftkings_sport,
         "status": "ok",
         "updated_at": generated_at,
