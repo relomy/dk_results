@@ -1,6 +1,7 @@
 """Tests for the bot's runtime configuration and its main() entry point."""
 
 import inspect
+import logging
 
 import pytest
 from discord.ext import commands
@@ -159,3 +160,31 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
     ctx2 = make_ctx()
     await _callback(bot, "live")(as_context(ctx2))
     assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx2.sent[0]
+
+
+def test_sheet_link_for_a_sport_without_a_tab_logs_nothing(make_settings, caplog):
+    with caplog.at_level(logging.DEBUG, logger="dk_results.bot.discord_bot"):
+        assert discord_bot._sheet_link(make_settings(), None) is None
+    assert caplog.messages == []
+
+
+def test_discord_log_file_holds_info_but_not_debug_by_default(monkeypatch, tmp_path, make_settings):
+    log_path = tmp_path / "discord_bot.log"
+    root = logging.getLogger()
+    previous_level = root.level
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    try:
+        discord_bot.configure_logging()
+        discord_bot._configure_discord_log_file(make_settings(discord_log_file=str(log_path)))
+        discord_bot.logger.debug("debug-detail")
+        discord_bot.logger.info("info-detail")
+    finally:
+        for handler in list(discord_bot.logger.handlers):
+            handler.close()
+            discord_bot.logger.removeHandler(handler)
+        discord_bot.logger.propagate = True
+        root.setLevel(previous_level)
+
+    text = log_path.read_text()
+    assert "info-detail" in text
+    assert "debug-detail" not in text

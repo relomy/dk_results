@@ -106,7 +106,6 @@ class ContestDatabase:
         """
         self.logger = logger or logging.getLogger(__name__)
         self.sqlite_path = sqlite3_database
-        self.logger.debug("Connecting to contests DB %s", self.sqlite_path)
         self.conn: sqlite3.Connection = sqlite3.connect(sqlite3_database)
 
     @classmethod
@@ -469,7 +468,6 @@ class ContestDatabase:
             )
             cur.execute(sql, (sport, keyword, entry_fee, clock.local_stamp(now)))
             row = cur.fetchone()
-            self.logger.debug("returning %s", row)
             return row or None
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_next_upcoming_contest()")
@@ -498,7 +496,6 @@ class ContestDatabase:
             )
             cur.execute(sql, (sport, clock.local_stamp(now)))
             row = cur.fetchone()
-            self.logger.debug("returning %s", row)
             return row or None
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_next_upcoming_contest_any()")

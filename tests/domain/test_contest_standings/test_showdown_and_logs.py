@@ -130,7 +130,7 @@ def test_contest_standings_is_frozen():
         setattr(standings, field_name, 99)
 
 
-def test_vip_log_uses_vip_user_format(caplog):
+def test_vip_identity_is_not_logged(caplog):
     with caplog.at_level(logging.DEBUG):
         parse_contest_standings(
             NFLSport,
@@ -140,7 +140,7 @@ def test_vip_log_uses_vip_user_format(caplog):
             vips=["CashUser"],
         )
     messages = [r.message for r in caplog.records]
-    assert any("vip_user" in m and "name=CashUser" in m and "salary_rem=" in m for m in messages)
+    assert not any("vip_user" in m for m in messages)
     assert not any(m.startswith("found VIP") for m in messages)
     assert not any("VIP: [User]" in m for m in messages)
 

@@ -310,6 +310,14 @@ def test_fetch_vip_lineups_skips_empty_entry_key():
     assert result == []
 
 
+def test_fetch_vip_lineups_with_nothing_to_fetch_logs_nothing(caplog):
+    http = _FakeHttp()
+    with caplog.at_level(logging.DEBUG):
+        result = fetch_vip_lineups(1, 2, http, vip_entries={"Alice": {"entry_key": ""}}, slot_listings=NO_LISTINGS)
+    assert result == []
+    assert "No VIP entries found to fetch." not in caplog.messages
+
+
 def test_fetch_vip_lineups_no_roster_data_excluded():
     http = _FakeHttp(scorecard={"entries": []})
     result = fetch_vip_lineups(

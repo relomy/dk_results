@@ -277,7 +277,7 @@ class _CapturingSheet(_FakeSheet):
 
 
 def _build_processor(
-    db, vips, *, sheet=None, nolineups: bool = False, bonus_sender=None, sheet_factory=None
+    db, vips, *, sheet=None, nolineups: bool = False, bonus_sender=None, sheet_factory=None, **extra
 ) -> SportProcessor:
     if sheet is None:
         sheet = _FakeSheet()
@@ -288,6 +288,7 @@ def _build_processor(
         config=SportProcessorConfig(write_optimal_lineup=nolineups),
         now=datetime.datetime(2026, 2, 14, 12, 0, 0),
         vips=vips,
+        **extra,
     )
 
 
@@ -364,7 +365,7 @@ def capturing_sheet() -> _CapturingSheet:
 
 @pytest.fixture
 def make_sport_processor() -> Callable[..., SportProcessor]:
-    """``make_sport_processor(db, vips, sheet=..., nolineups=..., bonus_sender=..., sheet_factory=...)``."""
+    """``make_sport_processor(db, vips, sheet=..., nolineups=..., bonus_sender=..., sheet_factory=..., **extra)``."""
     return _build_processor
 
 

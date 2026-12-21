@@ -45,7 +45,7 @@ def test_configure_logging_applies_levels_and_idempotent_handler(monkeypatch):
     assert logging.getLogger("dfs_common.sheets").level == logging.WARNING
 
 
-def test_configure_logging_defaults_to_debug_on_pi(monkeypatch):
+def test_configure_logging_defaults_to_info_on_pi(monkeypatch):
     root = logging.getLogger()
     root.handlers.clear()
     monkeypatch.delenv("LOG_LEVEL", raising=False)
@@ -54,7 +54,7 @@ def test_configure_logging_defaults_to_debug_on_pi(monkeypatch):
     logger = app_logging.configure_logging()
 
     assert logger is root
-    assert root.level == logging.DEBUG
+    assert root.level == logging.INFO
 
     logger = app_logging.configure_logging()
 
@@ -65,3 +65,24 @@ def test_configure_logging_defaults_to_debug_on_pi(monkeypatch):
     assert logging.getLogger("charset_normalizer").level == logging.INFO
     assert logging.getLogger("google_auth_httplib2").level == logging.INFO
     assert logging.getLogger("dfs_common.sheets").level == logging.WARNING
+
+
+def test_pi_log_level_overrides_still_give_debug(monkeypatch):
+    root = logging.getLogger()
+    monkeypatch.setenv("DK_PLATFORM", "pi")
+    monkeypatch.setenv("LOG_LEVEL", "DEBUG")
+    assert app_logging.configure_logging().level == logging.DEBUG
+
+    monkeypatch.delenv("LOG_LEVEL")
+    assert app_logging.configure_logging(level_override="DEBUG").level == logging.DEBUG
+    assert root.level == logging.DEBUG
+
+
+def test_unrecognised_log_level_falls_back_to_info(monkeypatch):
+    root = logging.getLogger()
+    monkeypatch.setenv("LOG_LEVEL", "DEBGU")
+    assert app_logging.configure_logging().level == logging.INFO
+
+    monkeypatch.delenv("LOG_LEVEL")
+    assert app_logging.configure_logging(level_override="nonsense").level == logging.INFO
+    assert root.level == logging.INFO

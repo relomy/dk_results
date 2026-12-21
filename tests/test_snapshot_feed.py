@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import logging
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -74,3 +75,17 @@ def test_feed_stamps_null_when_git_fails(feed_calls: list[dict[str, Any]], monke
     assert snapshot_feed.main(["-s", "NBA"]) == 0
 
     assert [call["producer_commit"] for call in feed_calls] == [None]
+
+
+def test_feed_logs_the_upload_once_in_the_pipeline_not_again_in_the_cli(
+    feed_calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("DK_RESULTS_COMMIT", ENV_SHA)
+    monkeypatch.setattr(
+        snapshot_feed, "run_feed", lambda snapshot, store: SimpleNamespace(uploaded_keys=["snap.json", "latest.json"])
+    )
+
+    with caplog.at_level(logging.DEBUG):
+        assert snapshot_feed.main(["-s", "NBA"]) == 0
+
+    assert not any(m.startswith("feed complete") for m in caplog.messages)

@@ -1,6 +1,7 @@
 """Draft Group Filter rules (`filter_draft_groups`) and Featured draft group selection."""
 
 import datetime
+import logging
 
 from dk_results.domain.sport import (
     NBAShowdownSport,
@@ -543,3 +544,34 @@ def test_filter_draft_groups_nba_keeps_only_featured_classic():
 
 def test_filter_draft_groups_nba_showdown_keeps_only_featured_showdown():
     assert filter_draft_groups(_nba_lobby(), NBAShowdownSport) == [158173, 158225, 158229]
+
+
+def _single_group_response():
+    return [
+        {
+            "DraftGroupTag": "Featured",
+            "ContestStartTimeSuffix": "(Main)",
+            "DraftGroupId": 6,
+            "StartDateEst": "2024-02-01T20:00:00.000-05:00",
+            "ContestTypeId": 1,
+            "GameTypeId": 99,
+        }
+    ]
+
+
+def test_appended_draft_groups_are_logged_at_debug_not_info(caplog):
+    class DummySport(Sport):
+        name = "TEST"
+        suffixes = (r"\(Main\)",)
+        start_windows = (StartWindow(datetime.time(18, 0)),)
+        contest_restraint_game_type_id = 99
+
+    with caplog.at_level(logging.INFO):
+        assert filter_draft_groups(_single_group_response(), DummySport) == [6]
+    assert not any("Append" in m for m in caplog.messages)
+
+    caplog.clear()
+    with caplog.at_level(logging.DEBUG):
+        filter_draft_groups(_single_group_response(), DummySport)
+    appended = [r for r in caplog.records if "Append" in r.getMessage()]
+    assert [r.levelno for r in appended] == [logging.DEBUG]

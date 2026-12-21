@@ -50,7 +50,17 @@ def _deduplicate_showdown(
     result = []
     for start_key, draft_group_id, tag, suffix, contest_type_id, game_type_id, dt_start in entries:
         if counts[start_key] == 1:
-            log_draft_group_event("Append", sport, dt_start, draft_group_id, tag, suffix, contest_type_id, game_type_id)
+            log_draft_group_event(
+                "Append",
+                sport,
+                dt_start,
+                draft_group_id,
+                tag,
+                suffix,
+                contest_type_id,
+                game_type_id,
+                level=logging.DEBUG,
+            )
             result.append(draft_group_id)
         else:
             log_draft_group_event(
@@ -155,7 +165,17 @@ def _process_draft_group(
         acc.showdown_entries.append((start_key, draft_group_id, tag, suffix, contest_type_id, game_type_id, dt_start))
         return
 
-    log_draft_group_event("Append", sport, dt_start, draft_group_id, tag, suffix, contest_type_id, game_type_id)
+    log_draft_group_event(
+        "Append",
+        sport,
+        dt_start,
+        draft_group_id,
+        tag,
+        suffix,
+        contest_type_id,
+        game_type_id,
+        level=logging.DEBUG,
+    )
     acc.result.append(draft_group_id)
 
 
