@@ -39,6 +39,20 @@
             },
             "non_cashing":{
               "avg_pmr_remaining":151.2,
+              "top_remaining_players":[
+                {
+                  "ownership_remaining_pct":48.78,
+                  "player_name":"Aaron Judge"
+                },
+                {
+                  "ownership_remaining_pct":36.59,
+                  "player_name":"Corbin Burnes"
+                },
+                {
+                  "ownership_remaining_pct":24.39,
+                  "player_name":"Gerrit Cole"
+                }
+              ],
               "users_not_cashing":82
             },
             "ownership_summary":{
@@ -61,6 +75,26 @@
               "field_remaining_scope":"contest_field",
               "field_remaining_source":"contest_standings_mean",
               "leverage_semantics":"positive=unique",
+              "top_swing_players":[
+                {
+                  "ownership_remaining_pct":48.78,
+                  "player_key":"mlb:aaron-judge",
+                  "player_name":"Aaron Judge",
+                  "vip_count":1
+                },
+                {
+                  "ownership_remaining_pct":36.59,
+                  "player_key":"mlb:corbin-burnes",
+                  "player_name":"Corbin Burnes",
+                  "vip_count":0
+                },
+                {
+                  "ownership_remaining_pct":24.39,
+                  "player_key":"mlb:gerrit-cole",
+                  "player_name":"Gerrit Cole",
+                  "vip_count":1
+                }
+              ],
               "vip_vs_field_leverage":[
                 {
                   "display_name":"vipslugger",

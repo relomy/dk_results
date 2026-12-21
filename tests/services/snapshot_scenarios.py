@@ -283,7 +283,7 @@ def _completed_nba_bundle() -> SourceBundle:
 
 
 def _mlb_bundle() -> SourceBundle:
-    """MLB: Game status present, but no non-cashing player tally and so no swing players."""
+    """MLB: Game status present, with a non-cashing player tally of its unfinished players and so swing players."""
     final, live, pregame = "Final", "In Progress", "NYY@BOS 07:10PM ET"
     pool = [
         ("Shohei Ohtani", "OF", 6200, "LAD", final, 35.0, 24.0),
@@ -399,6 +399,10 @@ def _mlb_bundle() -> SourceBundle:
         ],
         non_cashing_user_count=82,
         non_cashing_avg_pmr=151.2,
+        top_remaining_players=[
+            {"player_name": name, "player_key": by_name[name]["player_key"], "ownership_remaining_pct": pct}
+            for name, pct in (("Aaron Judge", 48.78), ("Corbin Burnes", 36.59), ("Gerrit Cole", 24.39))
+        ],
         field_remaining_pct=52.5,
         vip_remaining_by_entry_key={"m2": 40.25},
         vip_remaining_is_partial_by_entry_key={"m2": True},

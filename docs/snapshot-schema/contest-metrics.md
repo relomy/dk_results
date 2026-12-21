@@ -88,11 +88,11 @@ Omitted when:
 | `top_remaining_players` | array, optional | Up to 10 `{player_name, ownership_remaining_pct}` rows, highest first. `ownership_remaining_pct` is the share of non-cashing entries (percentage points) still holding that unfinished player. |
 
 `top_remaining_players` appears only for sports that tally it: NFL,
-NFLShowdown, CFB and NBA. For any other sport (for example MLB) the key is
+NFLShowdown, NFLAfternoon, CFB, NBA, NBAShowdown and MLB. For any other sport (for example golf) the key is
 absent, not an empty list. For a tallied sport it is a list and may be empty
 when every held player is finished. It is omitted for any pool without Game status,
 even when the sport normally tallies it. Snapshot rows exclude all finished statuses
-using the shared classifier; the Google Sheet's separate tally is unchanged.
+using the shared classifier, and the Google Sheet's tally uses the same classifier (Postponed and Cancelled count as finished).
 
 `users_not_cashing` can never exceed the entries beyond the paid positions:
 `max_entries` minus `contest.positions_paid`. The envelope carries no separate
@@ -104,14 +104,13 @@ The whole metric is omitted when no entry is below the cash line or the
 non-cashing figures are unavailable. It is emitted for sports with no Game
 status (golf) because it does not depend on per-player status.
 
-The Google Sheet's non-cashing block is produced separately and is unaffected
-by this metric.
+The Google Sheet's non-cashing block is built from the same tally and appears for the same sports.
 
 ## `contest.metrics.threat`: field remaining and VIP-vs-field leverage
 
 `threat` is emitted when **any** of its parts is present: `top_swing_players`,
 the field-remaining fields, or `vip_vs_field_leverage`. A sport with no top
-swing players (for example MLB) still gets `threat` when field remaining is
+swing players (for example golf) still gets `threat` when field remaining is
 available. Terms (Field remaining, Uniqueness delta) are defined in
 `GLOSSARY.md`.
 

@@ -402,7 +402,7 @@
     },
     "NonCashing":{
       "additionalProperties":false,
-      "description":"The tally of users below the cash line.\n\n`top_remaining_players` is only emitted for sports that tally it (not MLB, not golf).",
+      "description":"The tally of users below the cash line.\n\n`top_remaining_players` is only emitted for sports that tally it (not golf).",
       "properties":{
         "avg_pmr_remaining":{
           "title":"Avg Pmr Remaining",

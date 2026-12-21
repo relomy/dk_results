@@ -2,9 +2,13 @@
 
 from collections.abc import Sequence
 
+import pytest
+
+from dk_results.domain.sport import get_sport_choices
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
+from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.conftest import STANDINGS_HEADER
 
 _POOL = [
@@ -220,3 +224,53 @@ def test_collect_snapshot_marks_textual_live_status_as_live(make_sources, make_d
     assert players_live[0]["is_live"] is True
     assert players_live[1]["player_name"] == "Player B"
     assert players_live[1]["is_live"] is False
+
+
+_TALLY_SPORTS = ["NFL", "NFLShowdown", "NFLAfternoon", "CFB", "NBA", "NBAShowdown", "MLB"]
+
+
+@pytest.mark.parametrize("sport_name", _TALLY_SPORTS)
+def test_standings_of_every_tally_sport_reach_the_snapshot_tally_and_swing_players(
+    sport_name, make_sources, make_dk, make_contest_db
+) -> None:
+    sport = next(s for s in get_sport_choices().values() if s.name == sport_name)
+    first, second = sport.positions[0], sport.positions[1]
+    pool = [
+        [first, "Livex", "101", first, "9000", "In Progress", "BOS"],
+        [second, "Donex", "102", second, "8000", "Final", "BOS"],
+    ]
+    entries = [
+        ["1", "e1", "cashuser", "0", "50", f"{first} Livex"],
+        ["2", "e2", "vipuser", "10", "40", f"{first} Livex {second} Donex"],
+        ["3", "e3", "rival", "10", "30", f"{first} Livex {second} Donex"],
+    ]
+    row = ContestRow(
+        dk_id=123,
+        name="Contest",
+        draft_group=8,
+        positions_paid=1,
+        start_date="2026-10-04",
+        entry_fee=5,
+        entries=3,
+        contest_state="live",
+        prize_pool=100,
+        max_entries_per_user=1,
+    )
+    dk = make_dk(
+        standings_rows=[STANDINGS_HEADER, *entries],
+        salary_rows=pool,
+        scorecards={"e2": [{"displayName": "Livex", "rosterPosition": first}]},
+    )
+    sources = make_sources(dk, make_contest_db(by_id=row), vips=["vipuser"])
+    bundle = collect_snapshot(sport=sport_name, contest_id=123, standings_limit=10, sources=sources)
+
+    envelope = build_snapshot_v3_envelope(
+        {sport_name: 123}, generated_at="2026-10-04T12:00:00Z", producer_commit="0" * 40, collector=lambda **_: bundle
+    )
+
+    (payload,) = envelope["sports"].values()
+    metrics = payload["contests"][0]["metrics"]
+    assert metrics["non_cashing"]["top_remaining_players"] == [
+        {"player_name": "Livex", "ownership_remaining_pct": 100.0}
+    ]
+    assert [row["player_name"] for row in metrics["threat"]["top_swing_players"]] == ["Livex"]
