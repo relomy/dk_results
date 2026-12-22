@@ -22,7 +22,8 @@ jobs:
       github.event.label.name == 'agent:explore')) ||
       (github.event_name == 'pull_request_target' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.label.name == 'agent:review'))
+      (github.event.label.name == 'agent:review' ||
+      github.event.label.name == 'agent:update-branch')))
     runs-on: ${{ fromJSON(vars.FACTORY_FORWARDER_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 5
     steps:
@@ -42,9 +43,10 @@ jobs:
               'agent:implement': 'implement',
               'agent:explore': 'explore',
               'agent:review': 'review',
+              'agent:update-branch': 'update-branch',
             };
             const operation = operations[context.payload.label.name];
-            // Issue number, or pull request number for review.
+            // Issue number, or pull request number for review and update-branch.
             const number = context.issue.number;
             const dispatch = await fetch(
               'https://api.github.com/repos/relomy/factory_ops/actions/workflows/factory.yml/dispatches',
