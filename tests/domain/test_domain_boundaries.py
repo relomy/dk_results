@@ -7,14 +7,12 @@ DOMAIN_DIR = Path(__file__).resolve().parents[2] / "src" / "dk_results" / "domai
 FORBIDDEN = "dk_results.analytics"
 
 
-def _imported_names(node: ast.AST, package: str) -> list[str]:
+def _imported_names(node: ast.Import | ast.ImportFrom, package: str) -> list[str]:
     if isinstance(node, ast.Import):
         return [alias.name for alias in node.names]
-    if isinstance(node, ast.ImportFrom):
-        anchor = package.split(".")[: len(package.split(".")) - (node.level - 1)] if node.level else []
-        module = ".".join([*anchor, *([node.module] if node.module else [])])
-        return [module] + [f"{module}.{alias.name}" for alias in node.names]
-    return []
+    anchor = package.split(".")[: len(package.split(".")) - (node.level - 1)] if node.level else []
+    module = ".".join([*anchor, *([node.module] if node.module else [])])
+    return [module] + [f"{module}.{alias.name}" for alias in node.names]
 
 
 def _is_analytics(name: str) -> bool:
@@ -27,9 +25,10 @@ def analytics_imports(source: str, package: str = "dk_results.domain") -> list[i
     ``package`` is the importing module's package, used to resolve relative imports.
     """
     return [
-        getattr(node, "lineno", 0)
+        node.lineno
         for node in ast.walk(ast.parse(source))
-        if any(_is_analytics(name) for name in _imported_names(node, package))
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        and any(_is_analytics(name) for name in _imported_names(node, package))
     ]
 
 
