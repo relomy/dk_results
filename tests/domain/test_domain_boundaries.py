@@ -3,7 +3,7 @@
 import ast
 from pathlib import Path
 
-DOMAIN_DIR = Path(__file__).resolve().parents[1] / "src" / "dk_results" / "domain"
+DOMAIN_DIR = Path(__file__).resolve().parents[2] / "src" / "dk_results" / "domain"
 FORBIDDEN = "dk_results.analytics"
 
 
