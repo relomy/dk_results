@@ -33,4 +33,4 @@ Make the smallest safe change that solves the request, reaching for existing cod
 
 ## Domain vocabulary
 
-Names use `GLOSSARY.md` terms. A change that contradicts an ADR says so explicitly.
+Names use `GLOSSARY.md` terms. A change that adds a term to the snapshot or to user-facing text adds its `GLOSSARY.md` entry in the same diff. A change that contradicts an ADR says so explicitly.

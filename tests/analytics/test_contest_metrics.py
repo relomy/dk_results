@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from dk_results.analytics.contest_metrics import average_remaining_salary, remaining_ownership
-from dk_results.analytics.game_status import classify_slot_game_status
+from dk_results.domain.game_status import classify_slot_game_status
 from dk_results.domain.lineup import LockedSlot
 
 

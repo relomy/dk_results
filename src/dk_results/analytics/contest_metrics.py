@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from dk_results.analytics.game_status import classify_slot_game_status, is_locked_slot
+from dk_results.domain.game_status import classify_slot_game_status, is_locked_slot
 
 
 def _is_finished(slot: Any) -> bool:

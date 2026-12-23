@@ -13,9 +13,9 @@ from collections.abc import Mapping
 from typing import Any
 
 from dk_results.analytics.contest_metrics import remaining_ownership
-from dk_results.analytics.game_status import classify_slot_game_status
 from dk_results.analytics.trainfinder import TrainCluster, TrainFinder
 from dk_results.domain.contest_standings import ContestStandings
+from dk_results.domain.game_status import classify_slot_game_status
 from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.services.snapshot_v3.normalize import to_float

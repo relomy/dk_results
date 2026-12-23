@@ -8,7 +8,7 @@ from typing import Any
 
 from dfs_common.sheets import NumberFormat
 
-from dk_results.analytics.game_status import classify_game_status
+from dk_results.domain.game_status import classify_game_status
 
 from .dfs_sheet_domain import CellFormat
 from .lineup import Lineup, LockedSlot, SlotPlayer, normalize_name, parse_lineup_string
