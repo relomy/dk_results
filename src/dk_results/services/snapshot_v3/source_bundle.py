@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from typing import Any, NamedTuple
 
 from dk_results.analytics.contest_metrics import average_remaining_salary
-from dk_results.analytics.game_status import is_locked_slot
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.draftables import Game
+from dk_results.domain.game_status import is_locked_slot
 from dk_results.domain.sport import Sport
 from dk_results.services.snapshot_v3 import sections
 from dk_results.services.snapshot_v3.bundle import SourceBundle

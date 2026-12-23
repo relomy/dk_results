@@ -210,7 +210,7 @@ Value. PGA/GOLF standings rows and the VIP lineup footer have no Value cell.
 (ADR-0004). The solver uses HiGHS through PuLP 4 on every platform
 (ADR-0019). Returned `SelectedPlayer(player, slot)` values are frozen and do not
 mutate their shared `Player`; the salary cap comes from `Sport.salary_cap`.
-`analytics/game_status.py` is the single owner of DraftKings game-info
+`domain/game_status.py` is the single owner of DraftKings game-info
 classification shared by snapshot "remaining" metrics.
 `analytics/trainfinder.py` defines `TrainFinder`, which clusters users by salary
 spent.

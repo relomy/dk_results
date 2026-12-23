@@ -9,7 +9,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, TypedDict
 
-from dk_results.analytics.game_status import classify_game_status
+from dk_results.domain.game_status import classify_game_status
 from dk_results.domain.slot_listings import CAPTAIN_SLOT
 
 

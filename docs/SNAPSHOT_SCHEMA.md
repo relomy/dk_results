@@ -126,7 +126,7 @@ the guard for that.
   decimals. Salaries are DraftKings dollars (`6543.22`), rounded to two
   decimals.
 - **Game status** is classified by one shared classifier
-  (`analytics/game_status.py`). Status text is normalized first, so
+  (`domain/game_status.py`). Status text is normalized first, so
   `In-Progress` and `In Progress` match.
 
   | Game status | Remaining | In play |

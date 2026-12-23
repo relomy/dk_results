@@ -22,6 +22,10 @@ A player's opponent in their Competition, relative to the player's team ("vs. X"
 The current state of a player's Competition (pre-game, in progress, finished). It replaces the matchup in the sheet's Matchup column once the game starts; the sheet's conditional formatting depends on that. A paused game (Delayed, Suspended) is still *in progress*; a game moved off the slate or called off (Postponed, Cancelled) counts as *finished*, alongside Final. A **locked** slot (a player DraftKings hides until their game starts) is always *pre-game*: remaining, never in play or finished. Golf players have no Game status (only the tournament name), so golf has no ownership remaining or ownership in play.
 _Avoid_: "game info". That's DraftKings' raw salary-CSV column: it holds a Matchup before the game and a Game status after.
 
+**Game state**:
+The snapshot's `games[].state` for one Competition: `upcoming`, `live`, `final` (DraftKings `ScoresOfficial`) or `unknown` for any other or missing value. It comes from the draftables payload's Competition, not from a player's game-info text. It differs from **Game status**: Game status is the per-player text that drives the sheet and the remaining metrics (and treats Postponed or Cancelled as finished, and paused games as in progress), whereas Game state is a coarse per-Competition value that treats only `ScoresOfficial` as `final`.
+_Avoid_: "game status" for `games[].state`.
+
 **User**:
 A named contest participant represented in standings, associated with one submitted lineup.
 

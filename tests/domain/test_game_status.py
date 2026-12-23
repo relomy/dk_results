@@ -1,6 +1,6 @@
 import pytest
 
-from dk_results.analytics.game_status import classify_game_status, sport_has_game_status
+from dk_results.domain.game_status import classify_game_status, sport_has_game_status
 
 
 @pytest.mark.parametrize(

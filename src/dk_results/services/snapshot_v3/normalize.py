@@ -9,8 +9,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from dk_results.analytics.game_status import is_locked_slot
 from dk_results.domain.draftables import Game
+from dk_results.domain.game_status import is_locked_slot
 
 LOCKED_PLAYER_NAME = "LOCKED 🔒"
 
