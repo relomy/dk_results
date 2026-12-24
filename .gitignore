@@ -168,3 +168,6 @@ dmypy.json
 # mutation testing (scripts/mutate-file.sh)
 mutants/
 setup.cfg
+
+# app logs, including rotated files that *.log misses
+/logs/
