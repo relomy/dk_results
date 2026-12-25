@@ -59,9 +59,11 @@ days and has a saved standings file (`contests/contest-standings-<id>.csv`). The
 saved file is used when it is final, meaning no entry has time remaining.
 Otherwise the standings are downloaded again; if they are still not final the
 contest is not published and the next run tries it again. A contest that fails
-is logged and tried again on the next run. A run tries at most 5 contests, newest
-first, so the first run backfills the 30 days over a few runs without delaying
-the feed. Contests whose `completed_at` is older than 30 days are dropped, and so is a
+is logged and tried again on the next run. A run adds at most 5 contests, newest
+first, and makes at most 20 tries to find them: a contest that fails or is not
+final costs a try, not an add, so a few stuck contests never keep the older ones
+out. The first run therefore backfills the 30 days over a few runs without
+delaying the feed. Contests whose `completed_at` is older than 30 days are dropped, and so is a
 stored record that is not a contest in the format above. The
 object is uploaded only when something was added or dropped, and a run with
 nothing new makes no DraftKings call for results.

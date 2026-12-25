@@ -7,8 +7,9 @@ results. ``update_recent_results`` keeps one object that does, after the feed's 
 1. find each sport's primary contests completed in the window that are not in the object yet and
    have a saved standings file (the CSV the standings download writes);
 2. use that file when it is final (no entry has time remaining), else download the standings again;
-3. add them (at most ``MAX_CONTESTS_PER_RUN`` attempts, so a backfill never delays the feed), drop
-   contests older than the window, and upload only when something changed.
+3. add them (at most ``MAX_CONTESTS_PER_RUN`` a run, from at most ``MAX_ATTEMPTS_PER_RUN`` tries, so a
+   backfill never delays the feed), drop contests older than the window, and upload only when
+   something changed.
 
 A contest that fails, or whose standings are still not final, is logged and tried again next run.
 Payouts come from the DraftKings leaderboard; ``resolve_payouts`` decides what an entry the
@@ -39,6 +40,9 @@ RECENT_KEY = "results/recent.json"
 SCHEMA_VERSION = 1
 WINDOW = datetime.timedelta(days=30)
 MAX_CONTESTS_PER_RUN = 5
+# A contest that fails or is not final stays a candidate, so a run counts its tries apart from its adds: a few
+# stuck contests cost a few calls a run but never fill the adds, and so never starve the older contests.
+MAX_ATTEMPTS_PER_RUN = 20
 
 _DOUBLE_UP = re.compile(r"double[\s-]?up", re.IGNORECASE)
 
@@ -314,6 +318,24 @@ def _candidates(
     return sorted(found.values(), key=lambda pair: (str(pair[1].completed_at), int(pair[1].dk_id)), reverse=True)
 
 
+def _add_results(
+    candidates: Sequence[tuple[type[Sport], ContestRow]], dk: ContestFetchPort, contest_dir: str, limit: int
+) -> list[RecentContest]:
+    """The results of the candidates that finish, newest first, until ``limit`` are added; a failure is logged."""
+    added: list[RecentContest] = []
+    for sport, row in candidates:
+        if len(added) >= limit:
+            break
+        try:
+            result = _result_for(sport, row, dk, contest_dir)
+        except Exception:
+            logger.exception("recent_results contest_id=%s failed; it is tried again next run", row.dk_id)
+            continue
+        if result is not None:
+            added.append(result)
+    return added
+
+
 def update_recent_results(
     store: ObjectStore,
     dk: ContestFetchPort,
@@ -324,24 +346,19 @@ def update_recent_results(
     *,
     contest_dir: str = CONTEST_DIR,
     limit: int = MAX_CONTESTS_PER_RUN,
+    max_attempts: int = MAX_ATTEMPTS_PER_RUN,
 ) -> bool:
     """Bring ``results/recent.json`` up to date; True when it was uploaded.
 
-    At most ``limit`` contests are tried per run. A contest that fails is logged and left for the next run.
+    A run adds at most ``limit`` contests and tries at most ``max_attempts``, newest first. A contest that
+    fails, or whose standings are not final, is logged and left for the next run; it takes an attempt, not an add.
     """
     cutoff = completed_after(now, WINDOW)
     stored, unreadable = _stored_contests(store)
     kept = [contest for contest in stored if contest.completed_at > cutoff]
     known = {contest.contest_id for contest in kept}
-    added: list[RecentContest] = []
-    for sport, row in _candidates(contest_db, sports, sport_names, known, cutoff, contest_dir)[:limit]:
-        try:
-            result = _result_for(sport, row, dk, contest_dir)
-        except Exception:
-            logger.exception("recent_results contest_id=%s failed; it is tried again next run", row.dk_id)
-            continue
-        if result is not None:
-            added.append(result)
+    candidates = _candidates(contest_db, sports, sport_names, known, cutoff, contest_dir)[:max_attempts]
+    added = _add_results(candidates, dk, contest_dir, limit)
     dropped = unreadable + len(stored) - len(kept)
     if not added and not dropped:
         return False

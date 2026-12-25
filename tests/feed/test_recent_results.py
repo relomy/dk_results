@@ -187,6 +187,52 @@ def test_one_run_tries_at_most_the_limit_newest_first_so_the_backfill_finishes_o
     assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["4", "3", "2", "1"]
 
 
+def _add_saved(db: ContestDatabase, tmp_path: Path, dk_id: int, completed_at: str, *, remaining: str = "0") -> None:
+    add_completed(db, dk_id, completed_at=completed_at)
+    save(tmp_path, dk_id, standings(10, remaining=remaining))
+
+
+def test_contests_that_are_not_final_do_not_use_up_the_adds_so_older_ones_are_still_published(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    for dk_id in (13, 12, 11):
+        _add_saved(db, tmp_path, dk_id, f"2026-12-{dk_id}T05:00:00Z", remaining="5")
+    for dk_id in (2, 1):
+        _add_saved(db, tmp_path, dk_id, f"2026-12-0{dk_id}T05:00:00Z")
+    store, dk = FakeStore(), FakeDk({dk_id: standings(10, remaining="5") for dk_id in (13, 12, 11)})
+
+    run(store, dk, db, tmp_path, limit=2, max_attempts=5)
+
+    assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["2", "1"]
+
+
+def test_a_failing_contest_does_not_use_up_the_adds_so_older_ones_are_still_published(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    for dk_id in (13, 12):
+        _add_saved(db, tmp_path, dk_id, f"2026-12-{dk_id}T05:00:00Z")
+    _add_saved(db, tmp_path, 1, "2026-12-01T05:00:00Z")
+    store, dk = FakeStore(), FakeDk()
+    dk.failing.update({13, 12})
+
+    run(store, dk, db, tmp_path, limit=1, max_attempts=3)
+
+    assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["1"]
+
+
+def test_a_run_makes_at_most_max_attempts_tries_however_many_contests_are_stuck(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    for dk_id in (13, 12, 11):
+        _add_saved(db, tmp_path, dk_id, f"2026-12-{dk_id}T05:00:00Z", remaining="5")
+    _add_saved(db, tmp_path, 1, "2026-12-01T05:00:00Z")
+    store, dk = FakeStore(), FakeDk({dk_id: standings(10, remaining="5") for dk_id in (13, 12, 11)})
+
+    assert run(store, dk, db, tmp_path, limit=5, max_attempts=3) is False
+
+    assert dk.calls == [("rows", 13), ("rows", 12), ("rows", 11)]
+
+
 def test_only_each_draft_groups_primary_contest_is_published(db: ContestDatabase, tmp_path: Path) -> None:
     add_completed(db, 1, draft_group=7)
     add_completed(db, 2, draft_group=7, total_prizes=100)
