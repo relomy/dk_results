@@ -17,7 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class ContestAttributes(BaseModel):
     """The nested DraftKings ``attr`` flags object.
 
-    Each flag defaults to ``False`` when DraftKings omits it.
+    Each flag defaults to ``False`` when DraftKings omits it, and a ``null``
+    flag counts as ``False`` too. Any other non-boolean value still raises.
     """
 
     model_config = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
@@ -25,6 +26,11 @@ class ContestAttributes(BaseModel):
     is_double_up: bool = Field(default=False, alias="IsDoubleUp")
     is_guaranteed: bool = Field(default=False, alias="IsGuaranteed")
     is_starred: bool = Field(default=False, alias="IsStarred")
+
+    @field_validator("is_double_up", "is_guaranteed", "is_starred", mode="before")
+    @classmethod
+    def _null_flag_is_false(cls, value: Any) -> Any:
+        return False if value is None else value
 
 
 class Contest(BaseModel):
