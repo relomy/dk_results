@@ -1,5 +1,7 @@
 # NFLShowdown admits two start-time windows, not one 6:00 PM floor
 
+_Superseded for `NFLShowdown` by [ADR-0023](0023-nflshowdown-tracks-non-overlapping-games.md): games are chosen by overlap, not by start window. The `start_windows` mechanism stays, with no sport using it._
+
 ADR-0013 kept only primetime and marquee Showdowns by requiring a start at or after 6:00 PM ET. That also excluded the Featured Showdown for a morning game: international games kick off at 9:30 AM ET, and a live lobby pull on 2026-10-18 showed draft group 154948 (HOU vs JAX, London) starting at `Sun 9:30AM`. `NFLShowdownSport` now accepts a draft group whose start falls in `[06:00, 13:00)` ET or at or after `18:00` ET, so the morning game (and a Thanksgiving 12:30 PM game) surfaces while the 1:00 PM and afternoon Featured picks stay out.
 
 `Sport.contest_restraint_time` (one floor) is replaced by `Sport.start_windows`, a `tuple[StartWindow, ...] | None` where `None` means unconstrained. `StartWindow` is a `NamedTuple` `(start, end=None)`; windows are half-open, and `end=None` runs to the end of the day. `NFLShowdownSport` is its only user. This is the same single-field collapse as `suffixes` in ADR-0012. The morning game's suffix is `(HOU vs JAX)`, not `(TEAM @ TEAM)`. The existing catch-all suffix pattern already accepts it, so suffix matching is unchanged.

@@ -1,6 +1,6 @@
 import re
 from collections.abc import Iterator, Mapping
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 from types import MappingProxyType
 from typing import NamedTuple
@@ -43,6 +43,9 @@ class Sport:
 
     dub_min_entry_fee: int = 5
     dub_min_entries: int = 125
+    # When a draft group has no double up of ``dub_min_entries``, take its largest
+    # one with at least this many entries; ``None`` means take none.
+    dub_fallback_min_entries: int | None = None
 
     # Suffix constraint for this sport's draft groups:
     #   None                -> unconstrained: any suffix, or none, passes
@@ -57,6 +60,10 @@ class Sport:
     # Start-time constraint: None -> any start time passes; otherwise the start
     # must fall inside at least one window.
     start_windows: tuple[StartWindow, ...] | None = None
+    # Single-game sports only: two draft groups starting closer together than this
+    # overlap (ADR-0023). When set, the ``Featured`` tag only decides between
+    # overlapping night games; ``None`` requires the tag and ignores overlap.
+    min_start_gap: timedelta | None = None
     contest_restraint_type_id: int | None = None
     contest_restraint_game_type_id: int | None = None
 
@@ -219,15 +226,10 @@ class NFLShowdownSport(Sport):
     # also allowed.
     suffixes = (None, r"\(\w{2,3} @ \w{2,3}\)", r"\([A-Za-z0-9 .'-]+\)")
 
-    # DraftKings tags one "Featured" Showdown per game window, not just
-    # primetime: Sunday 1:00 and 4:05/4:25 PM ET each get their own, with an
-    # ordinary (TEAM @ TEAM) suffix, indistinguishable from the night games by
-    # suffix or game type. Only start time separates them. Two windows keep the
-    # 9:30 AM international game and a Thanksgiving 12:30 PM game ([06:00,
-    # 13:00); the bound is exclusive and relies on the Sunday 1:00 PM window
-    # starting at exactly 13:00 ET) and every evening game, including the
-    # ~18:30 Super Bowl, while dropping 13:00, 16:05 and 16:25. See ADR-0017.
-    start_windows = (StartWindow(time(6, 0), time(13, 0)), StartWindow(time(18, 0)))
+    # Track every game that overlaps no other, Featured or not. 3h15 stands in
+    # for a game's length. See ADR-0023.
+    min_start_gap = timedelta(hours=3, minutes=15)
+    dub_fallback_min_entries = 50
     contest_restraint_game_type_id = 96
 
 

@@ -1,5 +1,5 @@
 import datetime
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from dk_results.domain.contest import Contest
 
@@ -46,6 +46,30 @@ def filter_double_ups(
 def largest_by_entries(contests: Sequence[Contest]) -> Contest | None:
     """Return the contest with the highest entry count, or None if the list is empty."""
     return max(contests, key=lambda c: c.entries) if contests else None
+
+
+def largest_double_up_per_draft_group(
+    contests: Sequence[Contest],
+    draft_groups: Collection[int],
+    *,
+    min_entry_fee: int,
+    max_entry_fee: int,
+    min_entries: int,
+) -> list[Contest]:
+    """Return each draft group's largest double up in the fee range with at least ``min_entries`` entries."""
+    largest = (
+        largest_by_entries(
+            filter_double_ups(
+                contests,
+                min_entry_fee=min_entry_fee,
+                max_entry_fee=max_entry_fee,
+                draft_groups=[draft_group],
+                min_entries=min_entries,
+            )
+        )
+        for draft_group in draft_groups
+    )
+    return [contest for contest in largest if contest is not None]
 
 
 def _matches(

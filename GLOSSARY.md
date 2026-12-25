@@ -62,7 +62,7 @@ The parsed DraftKings *lobby row*: a frozen value validated once at the DraftKin
 _Avoid_: ContestStandings (parsed salary/standings CSVs, not the lobby row); ContestDatabase (stored SQLite contest rows, not the lobby DTO).
 
 **Draft Group Filter**:
-The single owner of the sport-specific rules for which draft groups a sport plays: tag, game type, suffix, start window, and NFLShowdown deduplication. Module: `lobby/draft_group_filter.py`; see ADR-0012, ADR-0013 and ADR-0017.
+The single owner of the sport-specific rules for which draft groups a sport plays: tag, game type, suffix, start window, and, for NFLShowdown, **Overlapping Showdowns** in place of the tag and start window. Module: `lobby/draft_group_filter.py`; see ADR-0012, ADR-0017 and ADR-0023.
 
 **Featured draft group**:
 A raw DraftKings draft group whose `DraftGroupTag` is exactly `Featured`.
@@ -72,10 +72,13 @@ The sport DraftKings files a `Sport` class under: `GOLF` for every golf class. P
 _Avoid_: sport code, sport family.
 
 **Featured Showdown**:
-A **Featured draft group** whose game type is Showdown. It is one **Competition**, a single game, so it is never a multi-game slate. DraftKings tags one per game window.
+A **Featured draft group** whose game type is Showdown. It is one **Competition**, a single game, so it is never a multi-game slate. DraftKings tags at most one per game window.
+
+**Overlapping Showdowns**:
+Two Showdowns whose starts are close enough that both games may be in progress at once: less than 3 hours 15 minutes apart. Module: `lobby/showdown_overlap.py`; see ADR-0023.
 
 **Start window**:
-A half-open time-of-day range `[start, end)` in ET that a sport accepts for a draft group's start. A sport may have several windows; a sport with none accepts any start time. See ADR-0017.
+A half-open time-of-day range `[start, end)` in ET that a sport accepts for a draft group's start. A sport may have several windows; a sport with none accepts any start time. No sport sets one today: NFLShowdown now goes by **Overlapping Showdowns**. See ADR-0017 and ADR-0023.
 
 **Start-time bucket**:
 A group of lobby contests sharing a calendar date and the same displayed local start time at `HH:MM` precision. Used by the `dkcontests` report to distinguish same-day slates without affecting contest selection or persistence.

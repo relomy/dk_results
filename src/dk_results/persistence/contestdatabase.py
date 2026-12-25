@@ -209,6 +209,10 @@ class ContestDatabase:
         found_ids = {row[0] for row in rows}
         return [dk_id for dk_id in dk_ids if dk_id not in found_ids]
 
+    def get_stored_draft_groups(self, sport: str) -> set[int]:
+        """Return the draft groups with a stored contest for ``sport``."""
+        return {row[0] for row in self.conn.execute("SELECT draft_group FROM contests WHERE sport=?", (sport,))}
+
     def insert_contests(self, contests: list[Contest]) -> None:
         """
         Insert contests into the database, ignoring duplicates.
