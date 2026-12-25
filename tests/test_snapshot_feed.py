@@ -136,4 +136,4 @@ def test_a_failing_recent_results_update_is_logged_and_does_not_fail_the_feed(
     with caplog.at_level(logging.ERROR):
         snapshot_feed._publish_recent_results(cast(Any, object()), cast(Any, object()), ["NBA"], NOW)
 
-    assert "recent results update failed" in caplog.text
+    assert "recent results update failed" in caplog.messages

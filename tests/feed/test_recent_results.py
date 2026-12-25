@@ -223,7 +223,7 @@ def test_a_failing_contest_is_logged_and_tried_again_without_blocking_the_others
     run(store, dk, db, tmp_path)
 
     assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["2"]
-    assert "contest_id=1 failed" in caplog.text
+    assert "recent_results contest_id=1 failed; it is tried again next run" in caplog.messages
     dk.failing.clear()
     run(store, dk, db, tmp_path)
     assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["1", "2"]
