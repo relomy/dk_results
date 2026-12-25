@@ -51,8 +51,11 @@ or changes `latest.json`.
 ## Which contests, and when
 
 The primary contest is the one the feed would show for the sport when its
-completion window is open: per draft group, the `COMPLETED` contest at or above
-the sport's minimum entry fee with the highest fee, then the most entries.
+completion window is open, chosen once per sport and start day across all of the
+day's draft groups: the contest at or above the sport's minimum entry fee with
+the highest fee, then the most entries. A cancelled contest is not considered.
+While that contest has not completed, no lower contest of the day is published
+in its place.
 
 A contest is added when it is not in the object yet, completed in the last 30
 days and has a saved standings file (`contests/contest-standings-<id>.csv`). The

@@ -404,13 +404,18 @@ def add_completed(
     positions_paid: int | None = 5,
     total_prizes: int = 250,
     draft_group: int | None = None,
+    start_date: str | None = None,
 ) -> None:
+    """A COMPLETED contest; unless ``start_date`` says otherwise it started the evening before ``completed_at``."""
+    if start_date is None:
+        completed = datetime.datetime.fromisoformat(completed_at)
+        start_date = f"{completed.date() - datetime.timedelta(days=1):%Y-%m-%d} 19:00:00"
     insert_contest(
         db,
         dk_id=dk_id,
         sport=sport,
         name=name,
-        start_date="2026-12-12 19:00:00",
+        start_date=start_date,
         draft_group=draft_group or dk_id,
         total_prizes=total_prizes,
         entries=10,

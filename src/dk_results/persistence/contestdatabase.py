@@ -9,6 +9,7 @@ from dk_results.domain.contest import Contest
 from dk_results.persistence.sqlite_guard import _sqlite_guard
 
 COMPLETED_STATUS = "COMPLETED"
+CANCELLED_STATUS = "CANCELLED"
 
 # How long after its completed-at a COMPLETED contest stays in the snapshot
 # feed for a sport with no live contest (ADR-0015).
@@ -452,22 +453,27 @@ class ContestDatabase:
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, completed_after: str
     ) -> list[int]:
         """
-        The primary ``COMPLETED`` contest of each draft group of a sport whose ``completed_at`` is after
-        ``completed_after`` (a ``completed_after()`` text), newest first. The primary contest is the one
-        ``get_recently_completed_contest`` prefers. Cancelled contests and those with no stamp never match.
+        The primary contest of each start day of a sport, when it is ``COMPLETED`` and its ``completed_at`` is
+        after ``completed_after`` (a ``completed_after()`` text), newest first. The primary contest is the one
+        ``get_recently_completed_contest`` prefers, chosen among the day's contests of every draft group and
+        status but ``CANCELLED``: while the day's preferred contest is unfinished, no lower one stands in for it.
+        Cancelled contests and those with no stamp never match.
         """
         sql = (
             "SELECT dk_id FROM ("
-            "  SELECT dk_id, completed_at, ROW_NUMBER() OVER ("
-            "    PARTITION BY draft_group "
+            "  SELECT dk_id, status, completed_at, ROW_NUMBER() OVER ("
+            "    PARTITION BY substr(start_date, 1, 10) "
             "    ORDER BY (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
             "  ) AS pick "
             "  FROM contests "
-            "  WHERE sport=? AND name LIKE ? AND status=? AND completed_at IS NOT NULL AND completed_at > ?"
-            ") WHERE pick=1 ORDER BY completed_at DESC, dk_id DESC"
+            "  WHERE sport=? AND name LIKE ? AND status IS NOT ?"
+            ") WHERE pick=1 AND status=? AND completed_at IS NOT NULL AND completed_at > ? "
+            "ORDER BY completed_at DESC, dk_id DESC"
         )
         try:
-            cur = self.conn.execute(sql, (entry_fee, sport, keyword, COMPLETED_STATUS, completed_after))
+            cur = self.conn.execute(
+                sql, (entry_fee, sport, keyword, CANCELLED_STATUS, COMPLETED_STATUS, completed_after)
+            )
             return [int(row[0]) for row in cur.fetchall()]
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_completed_contest_ids() (%s)", self.sqlite_path)

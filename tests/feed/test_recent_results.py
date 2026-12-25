@@ -117,8 +117,8 @@ def test_a_contest_with_no_saved_standings_file_is_left_alone(db: ContestDatabas
 def test_a_failing_contest_is_logged_and_tried_again_without_blocking_the_others(
     db: ContestDatabase, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    add_completed(db, 1, completed_at="2026-12-13T06:00:00Z")
-    add_completed(db, 2, completed_at="2026-12-13T05:00:00Z")
+    add_completed(db, 1, completed_at="2026-12-13T06:00:00Z", start_date="2026-12-12 19:00:00")
+    add_completed(db, 2, completed_at="2026-12-13T05:00:00Z", start_date="2026-12-11 19:00:00")
     save(tmp_path, 1, standings(10))
     save(tmp_path, 2, standings(10))
     store, dk = FakeStore(), FakeDk()
@@ -233,18 +233,59 @@ def test_a_run_makes_at_most_max_attempts_tries_however_many_contests_are_stuck(
     assert dk.calls == [("rows", 13), ("rows", 12), ("rows", 11)]
 
 
-def test_only_each_draft_groups_primary_contest_is_published(db: ContestDatabase, tmp_path: Path) -> None:
+def _set(db: ContestDatabase, dk_id: int, **columns: Any) -> None:
+    for column, value in columns.items():
+        db.conn.execute(f"UPDATE contests SET {column}=? WHERE dk_id=?", (value, dk_id))
+    db.conn.commit()
+
+
+def _published(store: FakeStore) -> list[str]:
+    return [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]]
+
+
+def test_a_sport_publishes_one_primary_contest_a_day_whatever_its_draft_groups(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
     add_completed(db, 1, draft_group=7)
     add_completed(db, 2, draft_group=7, total_prizes=100)
-    db.conn.execute("UPDATE contests SET entry_fee=5 WHERE dk_id=2")
-    db.conn.commit()
+    add_completed(db, 3, draft_group=8)
+    add_completed(db, 4, draft_group=9, sport="MLB", name="MLB $25 Double Up")
+    _set(db, 2, entry_fee=5)
+    _set(db, 3, entry_fee=1)
+    for dk_id in (1, 2, 3, 4):
+        save(tmp_path, dk_id, standings(10))
+    store = FakeStore()
+
+    update_recent_results(store, FakeDk(), db, get_sport_choices(), ["NBA", "MLB"], NOW, contest_dir=str(tmp_path))
+
+    assert sorted(_published(store)) == ["1", "4"]
+
+
+def test_each_day_has_its_own_primary_contest(db: ContestDatabase, tmp_path: Path) -> None:
+    add_completed(db, 1, completed_at="2026-12-12T05:00:00Z")
+    add_completed(db, 2, completed_at="2026-12-13T05:00:00Z")
     for dk_id in (1, 2):
         save(tmp_path, dk_id, standings(10))
     store = FakeStore()
 
     run(store, FakeDk(), db, tmp_path)
 
-    assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["1"]
+    assert _published(store) == ["2", "1"]
+
+
+def test_a_lower_fee_contest_is_not_primary_while_the_days_top_fee_contest_is_unfinished(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    add_completed(db, 1)
+    add_completed(db, 2)
+    _set(db, 2, entry_fee=100, status="LIVE", completed=0, completed_at=None)
+    save(tmp_path, 1, standings(10))
+    store, dk = FakeStore(), FakeDk()
+
+    assert run(store, dk, db, tmp_path) is False
+
+    assert dk.calls == []
+    assert RECENT_KEY not in store.objects
 
 
 def test_a_failed_upload_raises_to_the_caller(db: ContestDatabase, tmp_path: Path) -> None:
