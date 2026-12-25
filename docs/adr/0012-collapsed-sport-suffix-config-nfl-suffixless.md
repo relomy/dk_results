@@ -23,7 +23,8 @@ sharing that suffix text.
   rejected.
 - `(None, p1, p2, ...)` — suffixless OR one of these patterns.
 
-`NFLSport.suffixes = ()`: suffixless-only, so a Showdown/Tiers/Snake/Afternoon
+`NFLSport.suffixes = ()`: suffixless-only (since amended to also accept a single
+weekday label; see the #461 update below), so a Showdown/Tiers/Snake/Afternoon
 contest can never be selected as the live "NFL" contest by suffix alone.
 `NFLAfternoonSport` keeps its `(Afternoon Only)` pattern and gains
 `contest_restraint_game_type_id = 1`, scoping it to Classic the same way
