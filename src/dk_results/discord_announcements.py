@@ -349,7 +349,7 @@ class UpcomingContest:
 class LiveContest:
     """What one live contest's block reports; ``None`` marks an unknown fact, which is left out.
 
-    ``start`` is Eastern. ``vip_entered`` shows only while no VIP has a score.
+    ``start`` is Eastern. ``vip_entered`` shows only while no VIP row is stored.
     """
 
     sport_name: str
@@ -439,9 +439,18 @@ def build_upcoming_cards(contests: Sequence[UpcomingContest], today: datetime.da
     return _cards("Upcoming contests", _pages(sections), UPCOMING_COLOUR)
 
 
+def _no_points_yet(snapshot: StandingsCashSnapshot) -> bool:
+    """Whether the cash line and every VIP are still at 0, where all entries tie and look paid."""
+    return snapshot.cash_line[1] == 0 and not any(vip.points for vip in snapshot.vip_statuses)
+
+
+def _shown_cash_points(snapshot: StandingsCashSnapshot) -> float | None:
+    return None if _no_points_yet(snapshot) else snapshot.cash_line[1]
+
+
 def _cash_line(contest: LiveContest) -> list[str]:
-    """The cash line, places paid and, while no VIP has a score, VIP presence: one line, or none."""
-    cash_points = contest.snapshot.cash_line[1]
+    """The cash line, places paid and, while no VIP row is stored, VIP presence: one line, or none."""
+    cash_points = _shown_cash_points(contest.snapshot)
     parts = [f"Cash line **{cash_points:.2f}**"] if cash_points is not None else []
     if contest.places_paid:
         parts.append(f"{'top' if parts else 'Top'} {contest.places_paid:,} paid")
@@ -463,6 +472,13 @@ def _live_vip_line(vip: VipCashStatus, cash_rank: int | None, cash_points: float
     return " · ".join(parts)
 
 
+def _vip_lines(snapshot: StandingsCashSnapshot) -> list[str]:
+    if snapshot.vip_statuses and _no_points_yet(snapshot):
+        names = ", ".join(f"**{escape_name(vip.vip_name)}**" for vip in snapshot.vip_statuses)
+        return [f"⭐ {names} entered, no scores yet"]
+    return [_live_vip_line(vip, *snapshot.cash_line) for vip in snapshot.vip_statuses]
+
+
 def _live_lines(contest: LiveContest, dashboard_base_url: str | None) -> list[str]:
     """A live contest's lines below its sport line."""
     links = _links(
@@ -472,7 +488,7 @@ def _live_lines(contest: LiveContest, dashboard_base_url: str | None) -> list[st
     return [
         _contest_link(contest.contest_name, contest.dk_id),
         *_cash_line(contest),
-        *(_live_vip_line(vip, *contest.snapshot.cash_line) for vip in contest.snapshot.vip_statuses),
+        *_vip_lines(contest.snapshot),
         *([links] if links else []),
     ]
 

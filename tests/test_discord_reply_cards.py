@@ -158,12 +158,54 @@ def test_live_card_leaves_out_every_unknown_fact():
             "💵 Cash line **84.50** · top 9 paid · ⭐ No VIP entered",
         ),
         ({"vip_entered": True}, "⭐ VIP entered, no scores yet"),
+        ({"snapshot": StandingsCashSnapshot((5, 0.0), []), "vip_entered": False}, "⭐ No VIP entered"),
+        (
+            {"snapshot": StandingsCashSnapshot((5, 0.0), [VipCashStatus("a", 1, 0.0)])},
+            "⭐ **a** entered, no scores yet",
+        ),
         ({"snapshot": StandingsCashSnapshot((5, None), [VipCashStatus("a", 3, 9.0)])}, "🤑 **a** · 9.00 · rank 3"),
         ({"snapshot": StandingsCashSnapshot((5, None), [VipCashStatus("a", None, None)])}, "☠️ **a**"),
     ],
 )
 def test_live_card_with_partial_facts(facts, expected):
     [card] = build_live_cards([_live(**facts)])
+    assert card.text == f"🏀 **NBA**\n[Contest]({_dk(1)})\n{expected}"
+
+
+ZERO_LINE = "💵 Cash line **0.00** · top 100 paid"
+
+
+@pytest.mark.parametrize(
+    ("cash_points", "vips", "expected"),
+    [
+        (0.0, [("VIP one", 51, 0.0)], "💵 Top 100 paid\n⭐ **VIP one** entered, no scores yet"),
+        (
+            0,
+            [("VIP one", 51, 0.0), ("VIP_two", 51, None), ("VIP three", None, 0)],
+            "💵 Top 100 paid\n⭐ **VIP one**, **VIP\\_two**, **VIP three** entered, no scores yet",
+        ),
+        (
+            0.0,
+            [("a", 1, 2.5), ("b", 101, 0.0)],
+            f"{ZERO_LINE}\n🤑 **a** · 2.50 (+2.50) · rank 1\n☠️ **b** · 0.00 (+0.00) · rank 101",
+        ),
+        (0.0, [("a", 101, -1.0)], f"{ZERO_LINE}\n☠️ **a** · -1.00 (\u22121.00) · rank 101"),
+        (
+            4.5,
+            [("a", 101, 0.0)],
+            "💵 Cash line **4.50** · top 100 paid\n☠️ **a** · 0.00 (\u22124.50) · rank 101",
+        ),
+        (
+            -1.0,
+            [("a", 51, 0.0)],
+            "💵 Cash line **-1.00** · top 100 paid\n🤑 **a** · 0.00 (+1.00) · rank 51",
+        ),
+        (0.0, [], "💵 Top 100 paid · ⭐ VIP entered, no scores yet"),
+    ],
+)
+def test_live_card_shows_scores_only_once_points_come_in(cash_points, vips, expected):
+    snapshot = StandingsCashSnapshot((100, cash_points), [VipCashStatus(*vip) for vip in vips])
+    [card] = build_live_cards([_live(snapshot=snapshot, places_paid=100, vip_entered=True)])
     assert card.text == f"🏀 **NBA**\n[Contest]({_dk(1)})\n{expected}"
 
 

@@ -104,7 +104,7 @@ The last paid position and its score in a contest's standings. A positional/scor
 _Avoid_: conflating with **Cashing**: it marks the cutoff, not whether an entry's payout is confirmed.
 
 **Projected cashing**:
-A tracked VIP's standings row sits at or above the current **cash line** (`rank <= cash line rank`), as of the last `SportProcessor` poll. A provisional estimate shown in the bot's `!live` command, computed at read time. Distinct from **Cashing**, the realized-payout fact. See ADR-0011.
+A tracked VIP's standings row sits at or above the current **cash line** (`rank <= cash line rank`), as of the last `SportProcessor` poll. A provisional estimate shown in the bot's `!live` and `!contests` commands once points come in (ADR-0010), computed at read time. Distinct from **Cashing**, the realized-payout fact. See ADR-0011.
 
 **VipCashStatus**:
 One tracked VIP's own standings row (name, rank, points) in one contest, as of the last poll. See ADR-0011.
