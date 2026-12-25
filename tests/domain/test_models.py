@@ -174,6 +174,15 @@ def _lobby_row(**overrides):
     return row
 
 
+def _error_locations(error: ValidationError) -> set[str]:
+    """The fields a ValidationError names (exact, not a substring match).
+
+    A flag is ``attr.<flag>``; a union field such as ``po: int | float`` reports one
+    error per branch (``po.int``, ``po.float``), so the union branch is dropped from the path.
+    """
+    return {".".join(str(part) for part in e["loc"][:2] if part not in ("int", "float")) for e in error.errors()}
+
+
 @pytest.mark.parametrize(
     ("alias", "attribute"),
     [("IsDoubleUp", "is_double_up"), ("IsGuaranteed", "is_guaranteed"), ("IsStarred", "is_starred")],
@@ -192,8 +201,9 @@ def test_contest_all_flags_null_count_as_false():
 
 @pytest.mark.parametrize("flag", ["IsDoubleUp", "IsGuaranteed", "IsStarred"])
 def test_contest_invalid_flag_value_still_raises(flag):
-    with pytest.raises(ValidationError, match=flag):
+    with pytest.raises(ValidationError) as excinfo:
         Contest.from_lobby(_lobby_row(attr={flag: "not-a-bool"}), "NFL")
+    assert _error_locations(excinfo.value) == {f"attr.{flag}"}
 
 
 @pytest.mark.parametrize("field", ["sd", "n", "id", "dg", "po", "m", "a", "ec", "mec", "gameType", "gameTypeId"])
@@ -204,8 +214,9 @@ def test_contest_missing_or_null_required_field_still_raises_naming_it(field, nu
         row[field] = None
     else:
         del row[field]
-    with pytest.raises(ValidationError, match=field):
+    with pytest.raises(ValidationError) as excinfo:
         Contest.from_lobby(row, "NFL")
+    assert _error_locations(excinfo.value) == {field}
 
 
 @pytest.mark.parametrize("null", [True, False])
@@ -215,5 +226,6 @@ def test_contest_missing_or_null_attr_still_raises(null):
         row["attr"] = None
     else:
         del row["attr"]
-    with pytest.raises(ValidationError, match="attr"):
+    with pytest.raises(ValidationError) as excinfo:
         Contest.from_lobby(row, "NFL")
+    assert _error_locations(excinfo.value) == {"attr"}
