@@ -390,3 +390,35 @@ def test_main_resolves_db_path_once(monkeypatch):
     find_mod.main()
 
     assert calls == {"contests_db_path": 1}
+
+
+def test_process_sport_adds_double_up_when_another_contest_has_null_flags(monkeypatch):
+    qualifying = {**_contest_payload(1), "dg": 111}
+    null_flags = {
+        **_contest_payload(2),
+        "dg": 111,
+        "attr": {"IsDoubleUp": None, "IsGuaranteed": None, "IsStarred": None},
+    }
+    inserted: list[int] = []
+
+    class FakeDB(ContestDatabase):
+        def __init__(self) -> None:
+            super().__init__(":memory:")
+
+        def ensure_schema(self) -> None:
+            return None
+
+        def compare_contests(self, contests: list[Contest]) -> list[int]:
+            return [c.id for c in contests]
+
+        def insert_contests(self, contests: list[Contest]) -> None:
+            inserted.extend(c.id for c in contests)
+
+    monkeypatch.setattr(
+        "dk_results.cli.find_new_double_ups.get_dk_lobby",
+        lambda _sport, _url, **_kwargs: ([null_flags, qualifying], [111], {"DraftGroups": []}),
+    )
+
+    process_sport("NFL", {"NFL": NFLSport}, FakeDB(), None)
+
+    assert inserted == [1]

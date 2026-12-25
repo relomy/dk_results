@@ -1,5 +1,8 @@
 import datetime
 
+import pytest
+from pydantic import ValidationError
+
 from dk_results.domain.contest import Contest
 from dk_results.domain.lineup import Lineup
 from dk_results.domain.player import Player
@@ -150,3 +153,71 @@ def test_contest_get_dt_from_timestamp_and_str_smoke():
 
     assert contest.get_dt_from_timestamp("/Date(0)/") == datetime.datetime.fromtimestamp(0)
     assert "Contest" in str(contest)
+
+
+def _lobby_row(**overrides):
+    row = {
+        "sd": "/Date(1700000000000)/",
+        "n": "Contest",
+        "id": 123,
+        "dg": 10,
+        "po": 1000,
+        "m": 100,
+        "a": 25,
+        "ec": 1,
+        "mec": 1,
+        "attr": {"IsDoubleUp": True, "IsGuaranteed": True, "IsStarred": True},
+        "gameType": "Classic",
+        "gameTypeId": 1,
+    }
+    row.update(overrides)
+    return row
+
+
+@pytest.mark.parametrize("flag", ["IsDoubleUp", "IsGuaranteed", "IsStarred"])
+def test_contest_null_flag_counts_as_false(flag):
+    attr = {"IsDoubleUp": True, "IsGuaranteed": True, "IsStarred": True, flag: None}
+    contest = Contest.from_lobby(_lobby_row(attr=attr), "NFL")
+    assert (
+        getattr(
+            contest.attr,
+            {"IsDoubleUp": "is_double_up", "IsGuaranteed": "is_guaranteed", "IsStarred": "is_starred"}[flag],
+        )
+        is False
+    )
+    assert sum([contest.is_double_up, contest.is_guaranteed, contest.is_starred]) == 2
+
+
+def test_contest_all_flags_null_count_as_false():
+    attr = {"IsDoubleUp": None, "IsGuaranteed": None, "IsStarred": None}
+    contest = Contest.from_lobby(_lobby_row(attr=attr), "NFL")
+    assert (contest.is_double_up, contest.is_guaranteed, contest.is_starred) == (False, False, False)
+
+
+@pytest.mark.parametrize("flag", ["IsDoubleUp", "IsGuaranteed", "IsStarred"])
+def test_contest_invalid_flag_value_still_raises(flag):
+    with pytest.raises(ValidationError, match=flag):
+        Contest.from_lobby(_lobby_row(attr={flag: "not-a-bool"}), "NFL")
+
+
+@pytest.mark.parametrize("field", ["sd", "n", "id", "dg", "po", "m", "a", "ec", "mec", "gameType", "gameTypeId"])
+@pytest.mark.parametrize("null", [True, False])
+def test_contest_missing_or_null_required_field_still_raises_naming_it(field, null):
+    row = _lobby_row()
+    if null:
+        row[field] = None
+    else:
+        del row[field]
+    with pytest.raises(ValidationError, match=field):
+        Contest.from_lobby(row, "NFL")
+
+
+@pytest.mark.parametrize("null", [True, False])
+def test_contest_missing_or_null_attr_still_raises(null):
+    row = _lobby_row()
+    if null:
+        row["attr"] = None
+    else:
+        del row["attr"]
+    with pytest.raises(ValidationError, match="attr"):
+        Contest.from_lobby(row, "NFL")
