@@ -24,9 +24,9 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
-from dk_results.contest_fetch import CONTEST_DIR, COOKIES_FILE
+from dk_results.contest_fetch import CONTEST_DIR, COOKIES_FILE, ContestFetchPort
 from dk_results.domain.sport import Sport
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.feed.object_store import ObjectStore
@@ -41,21 +41,6 @@ WINDOW = datetime.timedelta(days=30)
 MAX_CONTESTS_PER_RUN = 5
 
 _DOUBLE_UP = re.compile(r"double[\s-]?up", re.IGNORECASE)
-
-
-class ResultsDkPort(Protocol):
-    """The DraftKings calls a result needs: the full standings and the leaderboard."""
-
-    def download_contest_rows(
-        self,
-        contest_id: int,
-        /,
-        *,
-        timeout: int = 30,
-        cookies_dump_file: str | None = None,
-        contest_dir: str | None = None,
-    ) -> list[list[str]] | None: ...
-    def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -203,7 +188,7 @@ def build_result(
     }
 
 
-def _final_entries(dk: ResultsDkPort, dk_id: int, contest_dir: str) -> list[StandingsEntry] | None:
+def _final_entries(dk: ContestFetchPort, dk_id: int, contest_dir: str) -> list[StandingsEntry] | None:
     """The contest's final standings: the saved file if final, else a fresh download; None when not final."""
     saved = read_saved_rows(standings_path(contest_dir, dk_id))
     entries = parse_entries(saved) if saved else []
@@ -214,7 +199,7 @@ def _final_entries(dk: ResultsDkPort, dk_id: int, contest_dir: str) -> list[Stan
     return entries if is_final(entries) else None
 
 
-def _result_for(sport: type[Sport], row: ContestRow, dk: ResultsDkPort, contest_dir: str) -> dict[str, Any] | None:
+def _result_for(sport: type[Sport], row: ContestRow, dk: ContestFetchPort, contest_dir: str) -> dict[str, Any] | None:
     dk_id = int(row.dk_id)
     entries = _final_entries(dk, dk_id, contest_dir)
     if entries is None:
@@ -258,7 +243,7 @@ def _candidates(
 
 def update_recent_results(
     store: ObjectStore,
-    dk: ResultsDkPort,
+    dk: ContestFetchPort,
     contest_db: ContestDatabase,
     sports: Mapping[str, type[Sport]],
     sport_names: Sequence[str],

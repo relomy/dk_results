@@ -358,6 +358,18 @@ class FakeDk:
             raise RuntimeError("leaderboard down")
         return self.leaderboards.get(contest_id, {"leaderBoard": []})
 
+    # The rest of ``ContestFetchPort``: results never read the salary file or an entry's lineup.
+    def download_salary_csv(self, sport: str, draft_group: int, filename: str, /) -> None:
+        raise AssertionError("results do not download salaries")
+
+    def get_entry(
+        self, draft_group: int, entry_key: str, *, timeout: int | None = None, session: requests.Session | None = None
+    ) -> dict[str, Any]:
+        raise AssertionError("results do not read lineups")
+
+    def clone_auth_to(self, target_session: requests.Session) -> None:
+        raise AssertionError("results do not clone the session")
+
 
 def standings(count: int, *, remaining: str = "0", tie_at: int | None = None) -> list[list[str]]:
     """A standings CSV: ``count`` entries ranked 1..count with falling points (or all tied at rank ``tie_at``)."""
