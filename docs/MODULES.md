@@ -308,6 +308,3 @@ into callers, and surfaces worth tightening.
    derivation, building, normalization, validation, and serialization behind
    `build_snapshot_v3_envelope` rather than adding another snapshot generation
    surface.
-3. **`completion_processor/` — preserve the thin CLI.** `cli/update_contests.py`
-   only wires `CompletionProcessor`; keep completion detection, VIP-presence and
-   soft-finish announcements behind it rather than back in the adapter.
