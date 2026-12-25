@@ -35,11 +35,11 @@ The seam through which the completion workflow reads one contest's live DraftKin
 _Avoid_: Lobby feed (the anonymous per-sport listing of new contests); stored contest state (the `ContestRow` from `ContestDatabase.get_contest_by_id`).
 
 **Announcement**:
-The shared visual chrome (sport emoji, header line, bulleted detail lines, links line) every push notification renders through. Module: `discord_announcements.py`. See ADR-0010.
+The shared visual chrome (sport emoji, header line, bulleted detail lines, links line) every push notification renders through. Module: `discord_announcements/announcements.py`. See ADR-0010.
 _Avoid_: Notification event (the dedup identity, not the message text); reply card (a bot command's answer).
 
 **Reply card**:
-One embed of a `!upcoming`, `!live` or `!contests` reply. Module: `discord_announcements.py` (`Card`). See ADR-0010.
+One embed of a `!upcoming`, `!live` or `!contests` reply. Module: `discord_announcements/reply_cards.py` (`Card`). See ADR-0010.
 _Avoid_: Announcement (a pushed plain-text message).
 
 **Qualifying contest**:

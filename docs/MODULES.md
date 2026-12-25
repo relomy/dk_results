@@ -286,8 +286,9 @@ to a deep module, as the sheet pipeline did with `SportProcessor`.
 - **Stale-cookie alert:** `notifications/stale_cookie_alert.py` sends the
   snapshot feed's once-per-day (Eastern) Discord alert when the cookie pickle is
   missing or over 2 hours old, deduplicated in `NotificationStore`.
-- **Announcements:** `discord_announcements.py` owns the message chrome for
-  push notifications and the layout of the bot's reply cards (ADR-0010).
+- **Announcements:** `discord_announcements/` owns Discord message text (ADR-0010):
+  `announcements.py` the pushed kinds, `reply_cards.py` the bot's cards, and
+  `chrome.py` what both share. Import from the package.
 
 ## Notes for architecture work
 

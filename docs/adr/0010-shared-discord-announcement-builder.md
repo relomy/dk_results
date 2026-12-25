@@ -57,3 +57,7 @@ The user approved a card layout for the `!upcoming`, `!live` and `!contests` rep
 ## Update: no scores yet in the live card (2026-12-25, issue #456)
 
 Just after a contest starts everyone is tied at 0, so every rank is a paid one and the live card showed every VIP as cashing. This amends **Facts** above. While the stored cash line is 0 and no stored VIP row has a nonzero score, the card leaves out the cash line, points, ranks and cashing marks, and names the VIPs instead: `⭐ **VIP one**, **VIP two** entered, no scores yet`. Any nonzero score, including a negative one, brings the scores back. Cached VIP presence shows only while no VIP row is stored. The card builder decides this when it reads the snapshot; stored data is unchanged.
+
+## Update: module split into a package (2026-12-25)
+
+`discord_announcements.py` reached the token budget and is now the package `discord_announcements/`: `announcements` (pushed kinds), `reply_cards` (bot replies) and `chrome` (what both share). Callers still import from `dk_results.discord_announcements`, and no text changed. The reason above for not naming it `discord` still applies.
