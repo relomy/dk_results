@@ -60,4 +60,4 @@ dk_results owns the shared `contests` table: its schema, every write and its liv
 `init_schema` or `upsert_contests` any more, and `find_new_double_ups` inserts through
 `ContestDatabase.insert_contests`. A database created by dk_results has no `updated_at` column and no
 `schema_version` table; one that already has `updated_at` keeps it, inert. dfs-common's mirrored schema
-is being retired in steps that are not yet committed.
+and its writers were deleted on 2026-12-25 (relomy/dfs-common#44); it keeps only a read.
