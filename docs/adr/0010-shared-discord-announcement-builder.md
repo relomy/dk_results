@@ -29,3 +29,15 @@ Out of scope, per the originating spec: `DiscordRest`/`WebhookSender` transport 
 ## Update: duplicate 0009 numbering resolved (2026-12-10, issue #336)
 
 The duplicate `0009-*` collision noted above is resolved. The runtime-bootstrap ADR was added later (2026-09-06, `ec7fb93`) than the lobby-reads ADR (2026-09-05, `a3dbd7e`), so it moved to `0020-runtime-bootstrap-at-executable-boundaries.md`. `0009-lobby-reads-are-unauthenticated.md` keeps its number. `tests/test_adr_numbering.py` now fails if two files in `docs/adr/` share a numeric prefix.
+
+## Update: contest alert text (2026-12-24)
+
+The user approved a new layout for the pushed contest alerts. It amends the decisions above as follows:
+
+- **Prefix.** The soft-finish header gains a leading `🏁`. The four milestone wordings, including `(updated)`, are otherwise still verbatim. Nothing matches on the header text: deduplication uses the stored notification event.
+- **Start time.** Only an alert sent before the start shows it, as `Thu 8:15 PM ET (⏳ 13m)`. Stored starts are naive system-local time, so they are converted to Eastern before being labelled.
+- **Links.** The milestones end with one line, `🔗 DK | 📈 Dashboard | 📊 Sheet`, without the contest ID or sport name. A link that is not configured is left out; `Sheet: n/a` is gone from these alerts.
+- **Soft-finish.** Results come first: scores, places paid, each cashed VIP (rank, score, margin, payout), then VIPs who missed. A fact the data cannot support is left out. The stored event key still hashes only the scores and the cashed VIP set, so the added facts never cause a resend.
+- **Names.** `escape_name` neutralizes markdown and mentions in VIP and contest names in every pushed kind. `DiscordRest`, which carries only the milestones, also sends `allowed_mentions: {"parse": []}`. The double-up alert goes through `WebhookSender` and keeps its role ping.
+
+This partly undoes the issue #133 update: `!contests` keeps the previous text through its own `build_live_reply`, and `!live` is unchanged, because the approval covered pushed alerts only. `build_milestone_announcement` no longer takes `vip_presence`.

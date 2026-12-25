@@ -5,6 +5,7 @@ from dk_results.bot.discord_rest import DiscordRest, DiscordSendError
 
 URL = "https://discord.com/api/v10/channels/123/messages"
 HEADERS = {"Authorization": "Bot tok"}
+HELLO = {"content": "hello", "allowed_mentions": {"parse": []}}
 
 
 def _client(post, sleeps):
@@ -16,7 +17,7 @@ def test_send_message_posts(make_post, sleeps):
 
     _client(post, sleeps).send_message("hello")
 
-    assert post.requests == [{"url": URL, "json": {"content": "hello"}, "headers": HEADERS, "timeout": 15}]
+    assert post.requests == [{"url": URL, "json": HELLO, "headers": HEADERS, "timeout": 15}]
     assert sleeps == []
 
 
@@ -47,7 +48,7 @@ def test_send_message_retries_429_after_retry_after(make_post, make_response, sl
 
     _client(post, sleeps).send_message("hello")
 
-    sent = {"url": URL, "json": {"content": "hello"}, "headers": HEADERS, "timeout": 15}
+    sent = {"url": URL, "json": HELLO, "headers": HEADERS, "timeout": 15}
     assert post.requests == [sent, sent]
     assert sleeps == [1.25]
 
@@ -84,6 +85,7 @@ def test_send_message_splits_long_message_at_paragraphs(make_post, sleeps):
     _client(post, sleeps).send_message(f"{a}\n\n{b}\n\n{c}")
 
     assert _contents(post) == [f"{a}\n\n{b}", c]
+    assert [request["json"]["allowed_mentions"] for request in post.requests] == [{"parse": []}] * 2
     assert {request["url"] for request in post.requests} == {URL}
 
 

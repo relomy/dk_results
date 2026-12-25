@@ -83,7 +83,7 @@ def test_unknown_capped_verdict_allows_live_announcement(
 def test_unknown_verdict_allows_soft_finish(run_soft_finish, make_presence):
     sender = run_soft_finish(presence=make_presence(VIP_UNKNOWN))
 
-    assert [m.splitlines()[0] for m in sender.messages] == ["Contest soft-finished: 🏀 NBA — Main Slate"]
+    assert [m.splitlines()[0] for m in sender.messages] == ["🏁 Contest soft-finished: 🏀 NBA — Main Slate"]
 
 
 def test_present_verdict_allows_live_announcement(conn, sender, live_contest, make_presence, make_processor, bare_text):

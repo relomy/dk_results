@@ -107,6 +107,16 @@ def test_announce_candidate_uses_internal_state_store_seam():
     assert len(sender.messages) == 2
 
 
+def test_bonus_announcement_shows_vip_names_literally(conn):
+    sender = _Sender()
+    players = [{"name": "Rory McIlroy", "stats": "1 EAG", "ownership": 0.347}]
+    vip_lineups = [{"user": name, "players": players} for name in ("a_x", "b_y")]
+
+    announce_vip_bonuses(now=NOW, conn=conn, sport="GOLF", contest_id=777, vip_lineups=vip_lineups, sender=sender)
+
+    assert sender.messages == [r"⛳ GOLF — Rory McIlroy (34.7%) recorded an eagle (+8 pts) (VIPs: a\_x, b\_y)"]
+
+
 def test_announce_vip_bonuses_first_run_insert_and_update(conn):
     sender = _Sender()
     vip_lineups = [

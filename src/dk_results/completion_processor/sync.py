@@ -1,8 +1,8 @@
 """Contest-state sync: one contest's DraftKings state, written back when it changed.
 
 `fetch_contest_state` reads a contest's detail through `ContestResultsPort` and
-normalizes it to ``{"completed", "status", "entries", "positions_paid"}`` (or
-``None`` when the read fails or the contest is not live or finished).
+normalizes it to ``{"completed", "status", "entries", "positions_paid",
+"places_paid", "field_entries"}`` (or ``None`` when the read fails or the contest is not live or finished).
 `ContestSync` walks the incomplete contests, compares each with the stored row
 and updates it, skips the draft groups that need no further fetch this run, and
 announces a contest's live / completed transition.
@@ -27,6 +27,12 @@ logger = logging.getLogger(__package__)
 COMPLETED_STATUSES = ("COMPLETED", "CANCELLED")
 
 
+def _places_paid(payout_summary: Any) -> int | None:
+    """Last paid position across every payout tier (``positions_paid`` is the first tier's only)."""
+    positions = [tier.get("maxPosition") for tier in payout_summary if isinstance(tier, dict)]
+    return max((position for position in positions if type(position) is int), default=None)
+
+
 def _normalize_contest_state(response_json: dict) -> dict | None:
     cd = response_json["contestDetail"]
     payout_summary = cd["payoutSummary"]
@@ -45,6 +51,9 @@ def _normalize_contest_state(response_json: dict) -> dict | None:
             "status": status,
             "entries": entries,
             "positions_paid": positions_paid,
+            "places_paid": _places_paid(payout_summary),
+            # The actual field; "entries" above is the contest's capacity.
+            "field_entries": cd.get("entries"),
         }
     return None
 

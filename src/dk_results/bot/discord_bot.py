@@ -11,7 +11,7 @@ from discord.ext import commands
 from dk_results import clock
 from dk_results.config import RuntimeSettings, load_runtime_settings
 from dk_results.discord_announcements import NO_LINKS_PART as _NO_LINKS_PART
-from dk_results.discord_announcements import build_milestone_announcement as _shared_build_milestone_announcement
+from dk_results.discord_announcements import build_live_reply as _shared_build_live_reply
 from dk_results.discord_announcements import dk_and_links_parts as _shared_dk_and_links_parts
 from dk_results.discord_announcements import relative_time_from_seconds as _shared_relative_time
 from dk_results.discord_announcements import sheet_link as _shared_sheet_link
@@ -218,8 +218,7 @@ async def contests(settings: RuntimeSettings, ctx: commands.Context, sport: str 
 
     dk_id, name, _, _, start_date = contest
     sheet_link = _sheet_link(settings, _sport_sheet_title(sport_choice))
-    message = _shared_build_milestone_announcement(
-        prefix="Live",
+    message = _shared_build_live_reply(
         sport_name=sport_choice.name,
         contest_name=name,
         start_date=str(start_date),
@@ -283,7 +282,7 @@ def _format_live_contest_block(
 ) -> str:
     """Format one contest's `!live` block.
 
-    Deviates from the shared `build_milestone_announcement` chrome
+    Deviates from the `build_live_reply` chrome
     (bot-side seam, ADR candidate pending): the elapsed-time-since-start is
     shown alongside the start date. When any link (Dashboard or
     Sheet) exists, the links appear on their own bullet after the DraftKings

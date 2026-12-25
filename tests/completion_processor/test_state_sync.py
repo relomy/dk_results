@@ -173,8 +173,18 @@ def test_fetched_contest_state_is_normalised_and_unfinished_statuses_are_dropped
         "status": "LIVE",
         "entries": 100,
         "positions_paid": 5,
+        "places_paid": 5,
+        "field_entries": 90,
     }
     assert fetch_contest_state(make_results(detail=detail(status="POSTPONED")), 2) is None
+
+
+def test_places_paid_spans_every_payout_tier_and_a_missing_field_size_is_none(make_results, detail):
+    tiered = detail(status="LIVE", positions_paid=1, entries=None)
+    tiered["contestDetail"]["payoutSummary"] += [{"maxPosition": 40}, {"maxPosition": 12}, {}]
+    state = fetch_contest_state(make_results(detail=tiered), 1)
+    assert state is not None
+    assert (state["positions_paid"], state["places_paid"], state["field_entries"]) == (1, 40, None)
 
 
 def test_completed_statuses_constant():

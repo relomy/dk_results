@@ -4,14 +4,23 @@ Asserts exact output text per kind — the single place formatted layout is
 verified, so call-site tests don't have to re-assert full formatting.
 """
 
+import datetime
+from decimal import Decimal
+
+import pytest
+
 from dk_results.discord_announcements import (
     DISCORD_ROLE_MAP,
+    CashedVip,
+    MissedVip,
+    SoftFinishSummary,
     build_bonus_achievement_announcement,
     build_double_up_found_announcement,
     build_milestone_announcement,
     build_soft_finish_announcement,
     dashboard_link,
     dk_and_links_parts,
+    escape_name,
     relative_time_from_seconds,
     sheet_link,
     sport_emoji,
@@ -81,23 +90,6 @@ def test_dk_and_links_parts_sheet_without_dashboard():
     assert links_part == "📊 Sheet: [NBA](<https://sheet.example/1>)"
 
 
-def test_build_milestone_announcement_dashboard_without_sheet_link():
-    msg = build_milestone_announcement(
-        prefix="Contest started",
-        sport_name="NBAShowdown",
-        contest_name="NBA Showdown $25 Double Up (SAS vs BOS)",
-        start_date="2026-12-11 20:00:00",
-        dk_id=198689267,
-        dashboard_base_url="https://dashboard.example",
-    )
-    assert msg == (
-        "Contest started: 🏀 NBAShowdown — NBA Showdown $25 Double Up (SAS vs BOS)\n"
-        "• 🕒 2026-12-11 20:00:00\n"
-        "• 🔗 DK: [198689267](<https://www.draftkings.com/contest/gamecenter/198689267#/>)\n"
-        "• 📈 Dashboard: [NBAShowdown](<https://dashboard.example/live/nbashowdown>)"
-    )
-
-
 def test_sheet_link_requires_spreadsheet_id_and_gid():
     assert sheet_link(None, {"NBA": 1}, "NBA") is None
     assert sheet_link("sheet-id", {}, "NBA") is None
@@ -106,39 +98,31 @@ def test_sheet_link_requires_spreadsheet_id_and_gid():
     )
 
 
-def test_build_milestone_announcement_full_chrome():
+def test_build_milestone_announcement_before_the_start():
     msg = build_milestone_announcement(
-        prefix="Contest started",
+        prefix="Contest starting soon (25m)",
         sport_name="NBA",
         contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
         dk_id=123,
+        upcoming_start=datetime.datetime(2026, 12, 17, 20, 15),
         relative_time="13m",
-        sheet_link_url="<https://docs.google.com/spreadsheets/d/sheet/edit#gid=1>",
+        sheet_link_url="<https://sheet.example/1>",
         dashboard_base_url="https://dashboard.example",
     )
     assert msg == (
-        "Contest started: 🏀 NBA — Test Contest\n"
-        "• 🕒 2026-01-01 00:00:00 (⏳ 13m)\n"
-        "• 🔗 DK: [123](<https://www.draftkings.com/contest/gamecenter/123#/>)\n"
-        "• 📈 Dashboard: [NBA](<https://dashboard.example/live/nba>) | "
-        "📊 Sheet: [NBA](<https://docs.google.com/spreadsheets/d/sheet/edit#gid=1>)"
+        "Contest starting soon (25m): 🏀 NBA — Test Contest\n"
+        "• 🕒 Thu 8:15 PM ET (⏳ 13m)\n"
+        "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/123#/>)"
+        " | 📈 [Dashboard](<https://dashboard.example/live/nba>) | 📊 [Sheet](<https://sheet.example/1>)"
     )
 
 
-def test_build_milestone_announcement_nba_showdown_uses_nba_emoji():
+def test_build_milestone_announcement_after_the_start_has_no_time_and_only_configured_links():
     msg = build_milestone_announcement(
-        prefix="Contest started",
-        sport_name="NBAShowdown",
-        contest_name="NBA Showdown $25 Double Up (SAS vs BOS)",
-        start_date="2026-12-11 20:00:00",
-        dk_id=1,
+        prefix="Contest ended", sport_name="UNKNOWN", contest_name="Test Contest", dk_id=1
     )
     assert msg == (
-        "Contest started: 🏀 NBAShowdown — NBA Showdown $25 Double Up (SAS vs BOS)\n"
-        "• 🕒 2026-12-11 20:00:00\n"
-        "• 🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)\n"
-        "• 📊 Sheet: n/a"
+        "Contest ended: 🏟️ UNKNOWN — Test Contest\n• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/1#/>)"
     )
 
 
@@ -149,118 +133,67 @@ def test_build_double_up_found_announcement_skips_nba_showdown():
     assert build_double_up_found_announcement("NBAShowdown", [contest]) is None
 
 
-def test_build_milestone_announcement_no_relative_time_or_sheet_link():
-    msg = build_milestone_announcement(
-        prefix="Contest ended",
-        sport_name="UNKNOWN",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=1,
+def test_escape_name_shows_markdown_literally_and_breaks_mentions():
+    assert escape_name("a_x *b* ~c~ `d` |e| [f](g) \\h") == r"a\_x \*b\* \~c\~ \`d\` \|e\| \[f\](g) \\h"
+    assert escape_name("@everyone @here <@&123> <@456> <@!789>") == (
+        "@\u200beveryone @\u200bhere \\<@\u200b&123\\> \\<@\u200b456\\> \\<@\u200b!789\\>"
     )
-    assert msg == (
-        "Contest ended: 🏟️ UNKNOWN — Test Contest\n"
-        "• 🕒 2026-01-01 00:00:00\n"
-        "• 🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>)\n"
-        "• 📊 Sheet: n/a"
+    assert escape_name("NFL Showdown $25 Double Up (HOU @ PHI)") == "NFL Showdown $25 Double Up (HOU @ PHI)"
+
+
+def _soft_finish(summary, **kwargs):
+    return build_soft_finish_announcement(
+        summary, sport_name="NFLShowdown", contest_name="Double_Up (HOU @ PHI)", dk_id=1, **kwargs
+    ).splitlines()
+
+
+def test_build_soft_finish_announcement_full_layout():
+    summary = SoftFinishSummary(
+        top_score="76.21",
+        cashing_score="56.01",
+        cashed=(
+            CashedVip("Aj_cray", 12, Decimal("71.40"), Decimal("15.39"), 5000),
+            CashedVip("cglenn91", 1048, Decimal("56.01"), Decimal("0.00"), 123456, more_cashed=2, total_cents=130000),
+        ),
+        vips_entered=5,
+        missed=(MissedVip("a*b", Decimal("-2.30")), MissedVip("late", None)),
+        places_paid=1300,
+        entries=2681,
     )
+    assert _soft_finish(
+        summary, sheet_link_url="<https://sheet.example/1>", dashboard_base_url="https://dashboard.example"
+    ) == [
+        r"🏁 Contest soft-finished: 🏈 NFLShowdown — Double\_Up (HOU @ PHI)",
+        "• 🏆 Top 76.21 | 💵 Cash line 56.01 | 1,300 of 2,681 paid",
+        "• ⭐ VIPs cashed (2 of 5)",
+        r"   12\. Aj\_cray: 71.40 (+15.39), $50",
+        r"   1048\. cglenn91: 56.01 (+0.00), $1,234.56 (+2 more cashed, $1,300 total)",
+        r"• ❌ Missed: a\*b (-2.30), late",
+        (
+            "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/1#/>)"
+            " | 📈 [Dashboard](<https://dashboard.example/live/nflshowdown>) | 📊 [Sheet](<https://sheet.example/1>)"
+        ),
+    ]
 
 
-def test_build_milestone_announcement_vip_present_appends_bullet():
-    msg = build_milestone_announcement(
-        prefix="Live",
-        sport_name="NBA",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=123,
-        vip_presence="present",
-    )
-    assert msg == (
-        "Live: 🏀 NBA — Test Contest\n"
-        "• 🕒 2026-01-01 00:00:00\n"
-        "• 🔗 DK: [123](<https://www.draftkings.com/contest/gamecenter/123#/>)\n"
-        "• 📊 Sheet: n/a\n"
-        "• ⭐ VIP: present"
-    )
-
-
-def test_build_milestone_announcement_vip_absent_appends_bullet():
-    msg = build_milestone_announcement(
-        prefix="Live",
-        sport_name="NBA",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=123,
-        vip_presence="absent",
-    )
-    assert msg.endswith("• ⭐ VIP: absent")
-
-
-def test_build_milestone_announcement_vip_presence_default_unchanged():
-    msg = build_milestone_announcement(
-        prefix="Contest started",
-        sport_name="NBA",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=123,
-        relative_time="13m",
-        sheet_link_url="<https://docs.google.com/spreadsheets/d/sheet/edit#gid=1>",
-        dashboard_base_url="https://dashboard.example",
-    )
-    assert msg == (
-        "Contest started: 🏀 NBA — Test Contest\n"
-        "• 🕒 2026-01-01 00:00:00 (⏳ 13m)\n"
-        "• 🔗 DK: [123](<https://www.draftkings.com/contest/gamecenter/123#/>)\n"
-        "• 📈 Dashboard: [NBA](<https://dashboard.example/live/nba>) | "
-        "📊 Sheet: [NBA](<https://docs.google.com/spreadsheets/d/sheet/edit#gid=1>)"
-    )
-    assert "VIP" not in msg
-
-
-def test_build_soft_finish_announcement_appends_cash_summary():
-    msg = build_soft_finish_announcement(
-        sport_name="NBA",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=1,
-        top_score="229.00",
-        cashing_score="185.50",
-        vips_cashed=["FooBar"],
-    )
-    assert msg.startswith("Contest soft-finished: 🏀 NBA — Test Contest\n")
-    assert "• 🏆 Top score: 229.00" in msg
-    assert "• 💵 Cashing score: 185.50" in msg
-    assert "• ⭐ VIPs cashed (visible rows): FooBar" in msg
-
-
-def test_build_soft_finish_announcement_includes_dashboard_with_sheet_link():
-    msg = build_soft_finish_announcement(
-        sport_name="NBA",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=1,
-        top_score="229.00",
-        cashing_score="185.50",
-        vips_cashed=[],
-        sheet_link_url="<https://sheet.example/nba>",
-        dashboard_base_url="https://dashboard.example",
-    )
-
-    assert "• 📈 Dashboard: [NBA](<https://dashboard.example/live/nba>) | " in msg
-
-
-def test_build_soft_finish_announcement_update_marker_and_no_vips():
-    msg = build_soft_finish_announcement(
-        sport_name="NBA",
-        contest_name="Test Contest",
-        start_date="2026-01-01 00:00:00",
-        dk_id=1,
-        top_score="229.00",
-        cashing_score="185.50",
-        vips_cashed=[],
-        is_update=True,
-    )
-    assert msg.startswith("Contest soft-finished (updated): ")
-    assert "VIPs cashed (visible rows): none" in msg
+@pytest.mark.parametrize(
+    ("facts", "scores", "vips"),
+    [
+        ({}, "", "• ⭐ VIPs cashed: none"),
+        ({"vips_entered": 0, "places_paid": 10}, " | 10 paid", "• ⭐ VIPs cashed: none"),
+        ({"vips_entered": 3, "entries": 90}, "", "• ⭐ VIPs cashed (0 of 3)"),
+        ({"cashed_may_be_incomplete": True}, "", "• ⭐ VIPs cashed (visible rows): none"),
+    ],
+    ids=["nothing-known", "no-vip-entered", "all-missed", "partial-board"],
+)
+def test_build_soft_finish_announcement_leaves_out_what_is_not_known(facts, scores, vips):
+    lines = _soft_finish(SoftFinishSummary(top_score="9.00", cashing_score="5.00", **facts), is_update=True)
+    assert lines == [
+        r"🏁 Contest soft-finished (updated): 🏈 NFLShowdown — Double\_Up (HOU @ PHI)",
+        f"• 🏆 Top 9.00 | 💵 Cash line 5.00{scores}",
+        vips,
+        "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/1#/>)",
+    ]
 
 
 def test_build_bonus_achievement_announcement_has_no_sheet_link_or_entry_fee():
@@ -285,6 +218,16 @@ def test_build_double_up_found_announcement_mapped_sport():
         "• 🔗 DK: [1](<https://www.draftkings.com/contest/gamecenter/1#/>) "
         "<@&1034206287153594470>"
     )
+
+
+def test_build_double_up_found_announcement_neutralizes_the_contest_name_and_keeps_the_role_ping():
+    contest = Contest.from_lobby(_contest_payload(1) | {"n": "*Big* @everyone <@&99>"}, "NBA")
+    msg = build_double_up_found_announcement("NBA", [contest])
+    assert msg is not None
+    assert msg.splitlines()[0] == (
+        ":basketball: New double-up found: 🏀 NBA — \\*Big\\* @\u200beveryone \\<@\u200b&99\\>"
+    )
+    assert msg.endswith(" <@&1034206287153594470>")
 
 
 def test_build_double_up_found_announcement_joins_multiple_contests():

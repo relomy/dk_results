@@ -67,5 +67,5 @@ def test_warning_announced_once_within_window_then_silent(
     processor.run(conn)
     processor.run(conn)
 
-    expected = bare_text("Contest starting soon (25m)", name="Upcoming", when=f"{scenario.far_start} (⏳ 10m)")
+    expected = bare_text("Contest starting soon (25m)", name="Upcoming", when="Mon 8:00 PM ET (⏳ 10m)")
     assert sender.messages == [expected]

@@ -3,7 +3,7 @@
 Every automated contest announcement — contest-warning, live, completed,
 soft-finish, bonus-achievement, double-up-found — goes through one of the
 ``build_*`` functions here, so the visual chrome (sport emoji, header line,
-bulleted detail lines, inline sheet link) is assembled once and reused. Each
+bulleted detail lines, links line) is assembled once and reused. Each
 builder accepts only the fields relevant to its kind; there is no shared
 schema forcing empty placeholders.
 
@@ -18,10 +18,15 @@ and a same-named ``discord`` package there would shadow the real, pip-installed
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import datetime
+    from decimal import Decimal
+
     from dk_results.domain.contest import Contest
 
 DEFAULT_SPORT_EMOJI = "🏟️"
@@ -63,6 +68,19 @@ def sport_emoji(sport_name: str, overrides: Mapping[str, str] | None = None) -> 
     """Return the emoji for a sport, or the default marker."""
     table = overrides if overrides is not None else SPORT_EMOJI
     return table.get(sport_name, DEFAULT_SPORT_EMOJI)
+
+
+_MENTION_RE = re.compile(r"@(everyone|here|[!&]?\d+)")
+_MARKDOWN_RE = re.compile(r"([\\*_~`|<>\[\]])")
+
+
+def escape_name(name: str) -> str:
+    """Make a VIP or contest name show literally: no markdown, and no mention.
+
+    A zero-width space breaks mentions (as ``discord.utils.escape_mentions`` does), since a
+    backslash alone does not stop ``@everyone`` and a webhook post carries no ``allowed_mentions``.
+    """
+    return _MARKDOWN_RE.sub(r"\\\1", _MENTION_RE.sub("@\u200b\\1", name))
 
 
 def sheet_link(spreadsheet_id: str | None, sheet_gid_map: Mapping[str, int], sheet_title: str) -> str | None:
@@ -119,9 +137,8 @@ def dk_and_links_parts(
 ) -> tuple[str, str]:
     """Return the (DK, Dashboard-and-Sheet) detail-line strings, unbulleted.
 
-    Shared by :func:`build_milestone_announcement`'s two-line layout and any
-    caller (e.g. the bot's `!live` command) that wants to lay them out
-    differently, such as joined onto one line.
+    The bot replies' link format (`!contests`, `!live`); the pushed milestones use
+    :func:`_links_line`.
 
     The dashboard link shows whenever a dashboard is configured, even for a
     sport with no sheet; ``Sheet: n/a`` shows only when neither link exists.
@@ -144,80 +161,157 @@ def _assemble(header: str, detail_lines: Sequence[str]) -> str:
     return "\n".join([header, *(f"• {line}" for line in detail_lines)])
 
 
+def _links_line(dk_id: int, sport_name: str, sheet_link_url: str | None, dashboard_base_url: str | None) -> str:
+    """The pushed milestones' last line: short labels, leaving out a link that is not configured."""
+    links = [
+        ("🔗", "DK", _contest_url(dk_id)),
+        ("📈", "Dashboard", dashboard_link(sport_name, dashboard_base_url)),
+        ("📊", "Sheet", sheet_link_url),
+    ]
+    return " | ".join(f"{emoji} [{label}]({url})" for emoji, label, url in links if url)
+
+
+def _start_text(start: datetime.datetime) -> str:
+    """An Eastern start time as ``Thu 8:15 PM ET``."""
+    return f"{start:%a} {start.hour % 12 or 12}:{start:%M %p} ET"
+
+
 def build_milestone_announcement(
     *,
     prefix: str,
     sport_name: str,
     contest_name: str,
-    start_date: str,
     dk_id: int,
+    upcoming_start: datetime.datetime | None = None,
     relative_time: str | None = None,
     sheet_link_url: str | None = None,
     dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
     emoji_map: Mapping[str, str] | None = None,
-    vip_presence: str | None = None,
 ) -> str:
     """Build the shared warning/live/completed announcement text.
 
     ``prefix`` carries the milestone's verbatim wording (e.g. ``"Contest
     started"``); this function only supplies the shared chrome around it.
 
-    ``vip_presence`` is an opt-in bullet: when set (``"present"`` or
-    ``"absent"``), it's appended as a final ``⭐ VIP: ...`` bullet. Left
-    ``None`` (the default), output is byte-for-byte unchanged from before this
-    parameter existed — the four automated announcements that already gate on
-    presence rely on that.
+    ``upcoming_start`` is the Eastern start of a contest that has not started;
+    ``None`` leaves the start line out.
     """
-    header = _header(prefix, sport_name, contest_name, emoji_map)
-    relative_part = f" (⏳ {relative_time})" if relative_time else ""
-    dk_part, links_part = dk_and_links_parts(dk_id, sport_name, sheet_link_url, dashboard_base_url)
-    detail_lines = [
-        f"🕒 {start_date}{relative_part}",
-        dk_part,
-        links_part,
-    ]
-    if vip_presence is not None:
-        detail_lines.append(f"⭐ VIP: {vip_presence}")
-    return _assemble(header, detail_lines)
+    detail_lines = []
+    if upcoming_start is not None:
+        relative_part = f" (⏳ {relative_time})" if relative_time else ""
+        detail_lines.append(f"🕒 {_start_text(upcoming_start)}{relative_part}")
+    detail_lines.append(_links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url))
+    return _assemble(_header(prefix, sport_name, escape_name(contest_name), emoji_map), detail_lines)
 
 
-def build_soft_finish_announcement(
+def build_live_reply(
     *,
     sport_name: str,
     contest_name: str,
     start_date: str,
     dk_id: int,
-    top_score: str,
-    cashing_score: str,
-    vips_cashed: Sequence[str],
+    sheet_link_url: str | None = None,
+    dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
+    vip_presence: str | None = None,
+) -> str:
+    """Build the `!contests` reply; ``vip_presence`` adds a final ``⭐ VIP: ...`` bullet when set."""
+    detail_lines = [
+        f"🕒 {start_date}",
+        *dk_and_links_parts(dk_id, sport_name, sheet_link_url, dashboard_base_url),
+    ]
+    if vip_presence is not None:
+        detail_lines.append(f"⭐ VIP: {vip_presence}")
+    return _assemble(_header("Live", sport_name, contest_name), detail_lines)
+
+
+@dataclass(frozen=True)
+class CashedVip:
+    """One VIP who cashed: their best entry, plus how much their other cashed entries add."""
+
+    name: str
+    rank: int | None
+    score: Decimal | None
+    margin: Decimal | None
+    payout_cents: int
+    more_cashed: int = 0
+    total_cents: int = 0
+
+
+@dataclass(frozen=True)
+class MissedVip:
+    """One VIP who entered and did not cash; ``margin`` is ``None`` when no final score is known."""
+
+    name: str
+    margin: Decimal | None
+
+
+@dataclass(frozen=True)
+class SoftFinishSummary:
+    """What a soft-finish announcement reports. ``None`` marks a fact the data cannot support."""
+
+    top_score: str
+    cashing_score: str
+    cashed: tuple[CashedVip, ...] = ()
+    cashed_may_be_incomplete: bool = False
+    vips_entered: int | None = None
+    missed: tuple[MissedVip, ...] = ()
+    places_paid: int | None = None
+    entries: int | None = None
+
+
+def _money(cents: int) -> str:
+    return f"${cents // 100:,}" if cents % 100 == 0 else f"${cents / 100:,.2f}"
+
+
+def _cashed_line(vip: CashedVip) -> str:
+    # The escaped period stops Discord reading "12." as a list item and renumbering the next ones.
+    rank = f"{vip.rank}\\. " if vip.rank is not None else ""
+    margin = f" ({vip.margin:+.2f})" if vip.margin is not None else ""
+    score = f"{vip.score:.2f}{margin}, " if vip.score is not None else ""
+    more = f" (+{vip.more_cashed} more cashed, {_money(vip.total_cents)} total)" if vip.more_cashed else ""
+    return f"   {rank}{escape_name(vip.name)}: {score}{_money(vip.payout_cents)}{more}"
+
+
+def _cashed_part(summary: SoftFinishSummary) -> str:
+    title = "⭐ VIPs cashed"
+    if summary.vips_entered and not summary.cashed_may_be_incomplete:
+        title += f" ({len(summary.cashed)} of {summary.vips_entered})"
+    else:
+        title += " (visible rows)" if summary.cashed_may_be_incomplete else ""
+        title += "" if summary.cashed else ": none"
+    return "\n".join([title, *map(_cashed_line, summary.cashed)])
+
+
+def _missed_part(vip: MissedVip) -> str:
+    return escape_name(vip.name) + (f" ({vip.margin:+.2f})" if vip.margin is not None else "")
+
+
+def _scores_part(summary: SoftFinishSummary) -> str:
+    parts = [f"🏆 Top {summary.top_score}", f"💵 Cash line {summary.cashing_score}"]
+    if summary.places_paid is not None:
+        field = f" of {summary.entries:,}" if summary.entries is not None else ""
+        parts.append(f"{summary.places_paid:,}{field} paid")
+    return " | ".join(parts)
+
+
+def build_soft_finish_announcement(
+    summary: SoftFinishSummary,
+    *,
+    sport_name: str,
+    contest_name: str,
+    dk_id: int,
     is_update: bool = False,
-    relative_time: str | None = None,
     sheet_link_url: str | None = None,
     dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
     emoji_map: Mapping[str, str] | None = None,
 ) -> str:
-    """Build the soft-finish announcement: milestone chrome plus a cash summary."""
-    prefix = "Contest soft-finished (updated)" if is_update else "Contest soft-finished"
-    base = build_milestone_announcement(
-        prefix=prefix,
-        sport_name=sport_name,
-        contest_name=contest_name,
-        start_date=start_date,
-        dk_id=dk_id,
-        relative_time=relative_time,
-        sheet_link_url=sheet_link_url,
-        dashboard_base_url=dashboard_base_url,
-        emoji_map=emoji_map,
-    )
-    vip_text = ", ".join(vips_cashed) if vips_cashed else "none"
-    return "\n".join(
-        [
-            base,
-            f"• 🏆 Top score: {top_score}",
-            f"• 💵 Cashing score: {cashing_score}",
-            f"• ⭐ VIPs cashed (visible rows): {vip_text}",
-        ]
-    )
+    """Build the soft-finish announcement: scores, VIPs who cashed, VIPs who missed, links."""
+    prefix = "🏁 Contest soft-finished (updated)" if is_update else "🏁 Contest soft-finished"
+    detail_lines = [_scores_part(summary), _cashed_part(summary)]
+    if summary.missed:
+        detail_lines.append(f"❌ Missed: {', '.join(map(_missed_part, summary.missed))}")
+    detail_lines.append(_links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url))
+    return _assemble(_header(prefix, sport_name, escape_name(contest_name), emoji_map), detail_lines)
 
 
 def build_bonus_achievement_announcement(sport_name: str, headline: str) -> str:
@@ -237,7 +331,7 @@ def build_double_up_found_announcement(sport_name: str, contests: Sequence[Conte
     emoji, role = DISCORD_ROLE_MAP[sport_name]
     blocks = [
         _assemble(
-            f"New double-up found: {sport_emoji(sport_name)} {sport_name} — {contest.name}",
+            f"New double-up found: {sport_emoji(sport_name)} {sport_name} — {escape_name(contest.name)}",
             [
                 f"🕒 {contest.start_dt:%Y-%m-%d}",
                 f"💰 Entry: {contest.entry_fee} | Entries: {contest.entries}",

@@ -20,6 +20,10 @@ _Avoid_: cron interval (schedules the run itself, not the warning).
 The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary.
 _Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
 
+**Missed**:
+In a soft-finish announcement, a tracked VIP who entered the contest and scored below the cash line. Listed only when the leaderboard shows every paid row and the entered VIPs are known, from the whole field or a usable standings poll.
+_Avoid_: a VIP merely absent from the visible rows; a non-cash (ticket) winner.
+
 **VipPresence**:
 The oracle answering whether *any* tracked VIP is entered in a contest, returning a presence verdict. Reads the persisted standings poll when it has a cash line (ADR-0018), else short-circuits an entrant-page scan at the first tracked VIP found. `present_vips` returns which configured names the last usable standings poll found. Module: `notifications/vip_presence.py`.
 
@@ -31,5 +35,5 @@ The seam through which the completion workflow reads one contest's live DraftKin
 _Avoid_: Lobby feed (the anonymous per-sport listing of new contests); stored contest state (the `ContestRow` from `ContestDatabase.get_contest_by_id`).
 
 **Announcement**:
-The shared visual chrome (sport emoji, header line, bulleted detail lines, inline sheet link) every push notification, and the `!contests`/`!live` bot commands, render through. Module: `discord_announcements.py`. See ADR-0010.
+The shared visual chrome (sport emoji, header line, bulleted detail lines, links line) every push notification, and the `!contests`/`!live` bot commands, render through. Module: `discord_announcements.py`. See ADR-0010.
 _Avoid_: Notification event (the dedup identity, not the message text).
