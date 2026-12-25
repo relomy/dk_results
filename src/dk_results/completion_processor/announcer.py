@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     import datetime
 
     from dk_results.completion_processor.ports import CompletionProcessorConfig, PresenceOracle
+    from dk_results.discord_announcements import SoftFinishSummary
     from dk_results.persistence.notification_store import NotificationStore
     from dk_results.sport_processor import BonusSenderPort
 
@@ -113,28 +114,21 @@ class MilestoneAnnouncer:
     def announce_soft_finish(
         self,
         store: NotificationStore,
+        summary: SoftFinishSummary,
         *,
         event_key: str,
         sport_name: str,
         contest_name: str,
-        start_date: str,
         dk_id: int,
-        top_score: str,
-        cashing_score: str,
-        vips_cashed: list[str],
     ) -> None:
         """Send + record one soft-finish summary, marked "(updated)" after the first."""
         assert self._sender is not None
         message = messages.format_soft_finish(
             self._config,
-            self._now,
+            summary,
             sport_name=sport_name,
             contest_name=contest_name,
-            start_date=start_date,
             dk_id=dk_id,
-            top_score=top_score,
-            cashing_score=cashing_score,
-            vips_cashed=vips_cashed,
             is_update=store.has_any_soft_finish_notification(dk_id),
         )
         self._sender.send_message(message)

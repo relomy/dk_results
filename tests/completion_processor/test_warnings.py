@@ -34,7 +34,7 @@ def test_warning_with_a_timezone_aware_start_is_measured_in_that_zone(run_warnin
     start = "2099-06-01T20:00:00+00:00"
     now = datetime.datetime(2099, 6, 1, 19, 35, tzinfo=datetime.UTC)
     sender = run_warning(at=now, start=start)
-    assert sender.messages[0].splitlines()[1] == f"• 🕒 {start} (⏳ 25m)"
+    assert sender.messages[0].splitlines()[1] == "• 🕒 Mon 4:00 PM ET (⏳ 25m)"
 
 
 SCHEDULES = {
@@ -171,4 +171,4 @@ def test_warning_schedule_is_resolved_once_per_sport_name(
     with caplog.at_level(logging.DEBUG):
         processor.run(conn)
     assert caplog.messages.count("warning schedule for NBA: [25] (source=default)") == 1
-    assert sender.messages == [bare_text("Contest starting soon (25m)", when=f"{scenario.far_start} (⏳ 10m)")]
+    assert sender.messages == [bare_text("Contest starting soon (25m)", when="Mon 8:00 PM ET (⏳ 10m)")]

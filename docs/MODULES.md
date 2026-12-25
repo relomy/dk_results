@@ -94,7 +94,8 @@ DraftKings.
   `PresenceOracle`, config, and the `Now` clock (`now(tz)`, default
   `datetime.datetime.now`). `MilestoneAnnouncer` owns suppression, sending, and
   recording; message text is pure. `warnings.py`, `sync.py`, and
-  `soft_finish.py` each own one milestone.
+  `soft_finish.py` each own one milestone. `leaderboard_summary.py` (pure)
+  decides which VIP facts a soft-finish can support.
 
 ### Snapshot v3 — `services/snapshot_v3/`
 

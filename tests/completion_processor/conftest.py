@@ -21,25 +21,6 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.persistence.notification_store import NotificationStore
 from tests.clock_lock import local_tz
 
-CONTESTS_TABLE_SQL = """
-CREATE TABLE contests (
-    dk_id INTEGER PRIMARY KEY,
-    sport varchar(10) NOT NULL,
-    name varchar(50) NOT NULL,
-    start_date datetime NOT NULL,
-    draft_group INTEGER NOT NULL,
-    total_prizes INTEGER NOT NULL,
-    entries INTEGER NOT NULL,
-    positions_paid INTEGER,
-    entry_fee INTEGER NOT NULL,
-    entry_count INTEGER NOT NULL,
-    max_entry_count INTEGER NOT NULL,
-    completed INTEGER NOT NULL DEFAULT 0,
-    status TEXT,
-    completed_at TEXT
-);
-"""
-
 # The clock when a test does not pick one: long after every started contest below.
 DEFAULT_MOMENT = datetime.datetime(2030, 1, 1, 12, 0, tzinfo=datetime.UTC)
 
@@ -141,8 +122,15 @@ class Scenario:
     far_now: datetime.datetime = datetime.datetime(2099, 6, 1, 19, 35)  # 25 minutes before far_start
 
 
+@pytest.fixture(autouse=True)
+def eastern_local_time():
+    """Run in the Pi's time zone: a stored start is naive system-local time, shown as Eastern."""
+    with local_tz("America/New_York"):
+        yield
+
+
 @pytest.fixture
-def utc_local_time():
+def utc_local_time(eastern_local_time):
     """Run with the system's local time at UTC: the DB compares naive local stamps with an aware start's text."""
     with local_tz("UTC"):
         yield
@@ -154,8 +142,7 @@ def utc_local_time():
 @pytest.fixture
 def conn():
     connection = sqlite3.connect(":memory:")
-    connection.execute(CONTESTS_TABLE_SQL)
-    connection.commit()
+    ContestDatabase.from_connection(connection).ensure_schema()
     yield connection
     connection.close()
 
@@ -196,12 +183,13 @@ def scenario():
 
 @pytest.fixture
 def bare_text():
-    def build(prefix: str, *, name: str = "Contest1", dk_id: int = 1, when: str = "2024-01-01 00:00:00") -> str:
+    def build(prefix: str, *, name: str = "Contest1", dk_id: int = 1, when: str | None = None) -> str:
         """A warning / live / completed message when no sheet or dashboard is configured."""
-        link = f"https://www.draftkings.com/contest/gamecenter/{dk_id}#/"
-        return "\n".join(
-            [f"{prefix}: 🏀 NBA — {name}", f"• 🕒 {when}", f"• 🔗 DK: [{dk_id}](<{link}>)", "• 📊 Sheet: n/a"]
-        )
+        lines = [f"{prefix}: 🏀 NBA — {name}"]
+        if when is not None:
+            lines.append(f"• 🕒 {when}")
+        lines.append(f"• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/{dk_id}#/>)")
+        return "\n".join(lines)
 
     return build
 
@@ -211,14 +199,16 @@ def bare_text():
 
 @pytest.fixture
 def detail():
-    def build(*, status: str, positions_paid: int = 10) -> dict:
-        return {
-            "contestDetail": {
-                "payoutSummary": [{"maxPosition": positions_paid}],
-                "contestStateDetail": status,
-                "maximumEntries": 100,
-            }
+    def build(*, status: str, positions_paid: int = 10, entries: int | None = 90) -> dict:
+        """A contest detail; ``entries=None`` leaves the field size out."""
+        contest = {
+            "payoutSummary": [{"maxPosition": positions_paid}],
+            "contestStateDetail": status,
+            "maximumEntries": 100,
         }
+        if entries is not None:
+            contest["entries"] = entries
+        return {"contestDetail": contest}
 
     return build
 
@@ -407,7 +397,7 @@ def run_completed(conn, scenario, insert_contest, record, detail, make_results, 
 
 @pytest.fixture
 def run_soft_finish(conn, scenario, insert_contest, detail, leaderboard, make_results, make_processor):
-    def run(*, payload=None, start=None, seed=True, sport="NBA", at=None, **kwargs):
+    def run(*, payload=None, start=None, seed=True, sport="NBA", at=None, contest_detail=None, **kwargs):
         """An unchanged LIVE contest whose leaderboard is ``payload`` (default: a clean final one).
 
         ``seed=False`` re-runs against the contest an earlier call already inserted.
@@ -421,7 +411,8 @@ def run_soft_finish(conn, scenario, insert_contest, detail, leaderboard, make_re
                 sport=sport,
             )
         sender = RecordingSender()
-        results = make_results(detail=detail(status="LIVE"), leaderboard=leaderboard() if payload is None else payload)
+        contest_detail = contest_detail or detail(status="LIVE")
+        results = make_results(detail=contest_detail, leaderboard=leaderboard() if payload is None else payload)
         make_processor(results=results, sender=sender, now=at, **kwargs).run(conn)
         return sender
 

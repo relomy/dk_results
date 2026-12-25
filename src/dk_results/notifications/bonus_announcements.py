@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from dk_results import clock
-from dk_results.discord_announcements import build_bonus_achievement_announcement
+from dk_results.discord_announcements import build_bonus_achievement_announcement, escape_name
 from dk_results.domain.bonus_rules import parse_bonus_counts
 from dk_results.domain.lineup import normalize_name
 
@@ -241,7 +241,7 @@ def _get_bonus_meta(sport: str, bonus_code: str) -> dict[str, Any]:
 
 def _format_message(sport: str, candidate: BonusCandidate, announced_count: int) -> str:
     meta = _get_bonus_meta(sport, candidate.bonus_code)
-    vip_part = _format_vip_users(candidate.vip_users)
+    vip_part = escape_name(_format_vip_users(candidate.vip_users))
     ownership = _format_ownership(candidate.max_ownership)
     points = float(meta["points"])
     points_text = f"+{_format_points(points)} pts"

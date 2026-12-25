@@ -21,7 +21,9 @@ builds from its own dependencies:
 - `warnings`: `WarningScheduler`, starting-soon warnings.
 - `sync`: `ContestSync`, each incomplete contest's DraftKings state written
   back, and its live / completed transition.
-- `soft_finish`: `SoftFinishAnnouncer` and its summary helpers.
+- `soft_finish`: `SoftFinishAnnouncer`, eligibility and the summary's dedup key.
+- `leaderboard_summary`: the VIP facts a final leaderboard and the last standings
+  poll support (pure).
 
 The suppression policy differs by milestone. Warning and live require a
 *confirmed* VIP: ``present`` announces, and so does ``unknown_capped`` (the

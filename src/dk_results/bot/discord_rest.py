@@ -110,7 +110,8 @@ class DiscordRest:
     def _post_piece(self, content: str) -> None:
         url = f"https://discord.com/api/v10/channels/{self.channel_id}/messages"
         headers = {"Authorization": f"Bot {self.token}"}
-        payload = {"content": content}
+        # Contest and VIP names are other people's text, so nothing in a message may ping.
+        payload = {"content": content, "allowed_mentions": {"parse": []}}
         response = self._post(url, json=payload, headers=headers, timeout=15)
         for _ in range(MAX_ATTEMPTS - 1):
             if response.status_code != 429:

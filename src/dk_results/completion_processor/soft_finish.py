@@ -11,11 +11,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 
+from dk_results.completion_processor.leaderboard_summary import summarize_leaderboard, to_decimal, to_score
 from dk_results.completion_processor.sync import fetch_contest_state
-from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.notifications.vip_presence import vip_key
 
 if TYPE_CHECKING:
@@ -34,30 +33,9 @@ logger = logging.getLogger(__package__)
 # ── Pure helpers ─────────────────────────────────────────────────────────────
 
 
-def _to_decimal(value: Any) -> Decimal | None:
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, str):
-        value = value.strip()
-        if not value:
-            return None
-    try:
-        return Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return None
-
-
 def _is_zero_time_remaining(value: Any) -> bool:
-    parsed = _to_decimal(value)
+    parsed = to_decimal(value)
     return parsed is not None and parsed == 0
-
-
-def _canonical_score_text(value: Any) -> str | None:
-    parsed = _to_decimal(value)
-    if parsed is None:
-        return None
-    normalized = parsed.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return f"{normalized:.2f}"
 
 
 def _soft_finish_eligible(payload: dict[str, Any]) -> bool:
@@ -80,6 +58,11 @@ def _soft_finish_eligible(payload: dict[str, Any]) -> bool:
     return True
 
 
+def _canonical_score_text(value: Any) -> str | None:
+    score = to_score(value)
+    return None if score is None else f"{score:.2f}"
+
+
 def _resolve_soft_finish_scores(leaderboard_payload: dict[str, Any]) -> tuple[str, str] | None:
     leader = leaderboard_payload.get("leader", {})
     last_winning = leaderboard_payload.get("lastWinningEntry", {})
@@ -90,25 +73,8 @@ def _resolve_soft_finish_scores(leaderboard_payload: dict[str, Any]) -> tuple[st
     return top_score, cashing_score
 
 
-def _row_cashed(row: dict[str, Any]) -> bool:
-    return (leaderboard_cash_cents(row) or 0) > 0
-
-
-def _resolve_cashed_vips(leaderboard_payload: dict[str, Any], vip_keys: set[str]) -> list[str]:
-    cashed_lookup: dict[str, str] = {}
-    for row in leaderboard_payload.get("leaderBoard", []):
-        if not isinstance(row, dict):
-            continue
-        username_raw = row.get("userName")
-        username = str(username_raw).strip() if username_raw is not None else ""
-        key = vip_key(username)
-        if not key or key not in vip_keys:
-            continue
-        if not _row_cashed(row):
-            continue
-        if key not in cashed_lookup:
-            cashed_lookup[key] = username
-    return sorted(cashed_lookup.values(), key=lambda vip: vip.lower())
+def _int_or_none(value: Any) -> int | None:
+    return value if type(value) is int else None
 
 
 def _soft_finish_event_key(
@@ -119,6 +85,10 @@ def _soft_finish_event_key(
     cashing_score: Any,
     vips_cashed: list[str],
 ) -> str:
+    """Identity of one summary: a new key resends it, so only scores and the cashed VIP set count.
+
+    Keys are stored; changing the payload would resend every live contest already announced.
+    """
     vip_key_payload = sorted({vip_key(name) for name in vips_cashed if vip_key(name)})
     payload = {
         "sport": sport_name.upper(),
@@ -189,8 +159,8 @@ class SoftFinishAnnouncer:
                     store,
                     sport_name=sport_cls.name,
                     contest_name=str(live_contest_name),
-                    start_date=str(live_start_date),
                     dk_id=int(live_dk_id),
+                    contest_state=contest_state,
                 )
             except Exception:
                 logger.warning(
@@ -206,8 +176,8 @@ class SoftFinishAnnouncer:
         *,
         sport_name: str,
         contest_name: str,
-        start_date: str,
         dk_id: int,
+        contest_state: dict[str, Any],
     ) -> None:
         leaderboard_payload = self._results.get_leaderboard(dk_id)
         if not _soft_finish_eligible(leaderboard_payload):
@@ -218,27 +188,31 @@ class SoftFinishAnnouncer:
             return
         top_score, cashing_score = scores
 
-        vip_keys = {vip_key(name) for name in self._config.vips if vip_key(name)}
-        vips_cashed = _resolve_cashed_vips(leaderboard_payload, vip_keys)
+        summary = summarize_leaderboard(
+            leaderboard_payload,
+            top_score=top_score,
+            cashing_score=cashing_score,
+            vips=self._config.vips,
+            places_paid=_int_or_none(contest_state.get("places_paid")),
+            entries=_int_or_none(contest_state.get("field_entries")),
+            poll=self._db.get_standings_cash_snapshot(dk_id),
+        )
 
         event_key = _soft_finish_event_key(
             sport_name=sport_name,
             dk_id=dk_id,
             top_score=top_score,
             cashing_score=cashing_score,
-            vips_cashed=vips_cashed,
+            vips_cashed=[vip.name for vip in summary.cashed],
         )
         if store.has_notification(dk_id, event_key):
             return
 
         self._announcer.announce_soft_finish(
             store,
+            summary,
             event_key=event_key,
             sport_name=sport_name,
             contest_name=contest_name,
-            start_date=start_date,
             dk_id=dk_id,
-            top_score=top_score,
-            cashing_score=cashing_score,
-            vips_cashed=vips_cashed,
         )
