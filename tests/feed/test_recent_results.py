@@ -187,6 +187,10 @@ def test_one_run_tries_at_most_the_limit_newest_first_so_the_backfill_finishes_o
     assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["4", "3", "2", "1"]
 
 
+# Completed inside the retry window (48 hours before NOW), each started on a different day.
+RETRIED = {13: "2026-12-14T05:00:00Z", 12: "2026-12-13T05:00:00Z", 11: "2026-12-12T13:00:00Z"}
+
+
 def _add_saved(db: ContestDatabase, tmp_path: Path, dk_id: int, completed_at: str, *, remaining: str = "0") -> None:
     add_completed(db, dk_id, completed_at=completed_at)
     save(tmp_path, dk_id, standings(10, remaining=remaining))
@@ -195,8 +199,8 @@ def _add_saved(db: ContestDatabase, tmp_path: Path, dk_id: int, completed_at: st
 def test_contests_that_are_not_final_do_not_use_up_the_adds_so_older_ones_are_still_published(
     db: ContestDatabase, tmp_path: Path
 ) -> None:
-    for dk_id in (13, 12, 11):
-        _add_saved(db, tmp_path, dk_id, f"2026-12-{dk_id}T05:00:00Z", remaining="5")
+    for dk_id, completed_at in RETRIED.items():
+        _add_saved(db, tmp_path, dk_id, completed_at, remaining="5")
     for dk_id in (2, 1):
         _add_saved(db, tmp_path, dk_id, f"2026-12-0{dk_id}T05:00:00Z")
     store, dk = FakeStore(), FakeDk({dk_id: standings(10, remaining="5") for dk_id in (13, 12, 11)})
@@ -210,7 +214,7 @@ def test_a_failing_contest_does_not_use_up_the_adds_so_older_ones_are_still_publ
     db: ContestDatabase, tmp_path: Path
 ) -> None:
     for dk_id in (13, 12):
-        _add_saved(db, tmp_path, dk_id, f"2026-12-{dk_id}T05:00:00Z")
+        _add_saved(db, tmp_path, dk_id, RETRIED[dk_id])
     _add_saved(db, tmp_path, 1, "2026-12-01T05:00:00Z")
     store, dk = FakeStore(), FakeDk()
     dk.failing.update({13, 12})
@@ -223,8 +227,8 @@ def test_a_failing_contest_does_not_use_up_the_adds_so_older_ones_are_still_publ
 def test_a_run_makes_at_most_max_attempts_tries_however_many_contests_are_stuck(
     db: ContestDatabase, tmp_path: Path
 ) -> None:
-    for dk_id in (13, 12, 11):
-        _add_saved(db, tmp_path, dk_id, f"2026-12-{dk_id}T05:00:00Z", remaining="5")
+    for dk_id, completed_at in RETRIED.items():
+        _add_saved(db, tmp_path, dk_id, completed_at, remaining="5")
     _add_saved(db, tmp_path, 1, "2026-12-01T05:00:00Z")
     store, dk = FakeStore(), FakeDk({dk_id: standings(10, remaining="5") for dk_id in (13, 12, 11)})
 
@@ -241,6 +245,47 @@ def _set(db: ContestDatabase, dk_id: int, **columns: Any) -> None:
 
 def _published(store: FakeStore) -> list[str]:
     return [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]]
+
+
+def test_past_the_retry_window_a_contest_that_is_not_final_costs_no_call_and_no_attempt(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    _add_saved(db, tmp_path, 2, "2026-12-12T12:00:00Z", remaining="5")
+    _add_saved(db, tmp_path, 1, "2026-12-01T05:00:00Z")
+    store, dk = FakeStore(), FakeDk({2: standings(10)})
+
+    run(store, dk, db, tmp_path, max_attempts=1)
+
+    assert _published(store) == ["1"]
+    assert dk.calls == [("leaderboard", 1)]
+
+
+def test_just_inside_the_retry_window_a_contest_that_is_not_final_is_downloaded_again(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    _add_saved(db, tmp_path, 2, "2026-12-12T12:00:01Z", remaining="5")
+    store, dk = FakeStore(), FakeDk({2: standings(10)})
+
+    run(store, dk, db, tmp_path)
+
+    assert _published(store) == ["2"]
+
+
+def test_past_the_retry_window_a_failing_leaderboard_no_longer_holds_the_contest_back(
+    db: ContestDatabase, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _add_saved(db, tmp_path, 1, "2026-12-12T12:00:00Z")
+    store, dk = FakeStore(), FakeDk()
+    dk.failing.add(1)
+
+    run(store, dk, db, tmp_path)
+
+    (contest,) = store.objects[RECENT_KEY]["contests"]
+    assert [entry["payout_cents"] for entry in contest["entries"]] == [5000] * 5 + [0] * 5
+    assert "recent_results contest_id=1 published without leaderboard payouts" in caplog.messages
+    dk.calls.clear()
+    assert run(store, dk, db, tmp_path) is False
+    assert dk.calls == []
 
 
 def test_a_sport_publishes_one_primary_contest_a_day_whatever_its_draft_groups(

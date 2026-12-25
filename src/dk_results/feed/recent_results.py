@@ -11,7 +11,9 @@ results. ``update_recent_results`` keeps one object that does, after the feed's 
    backfill never delays the feed), drop contests older than the window, and upload only when
    something changed.
 
-A contest that fails, or whose standings are still not final, is logged and tried again next run.
+A contest that fails, or whose standings are still not final, is logged and tried again next run, for
+``RETRY_WINDOW`` after it completed. After that, standings that are not final are left alone, and a
+leaderboard that fails no longer holds the contest back: it is published with the payouts the rules settle.
 Payouts come from the DraftKings leaderboard; ``resolve_payouts`` decides what an entry the
 leaderboard does not pay is worth. Nothing is guessed: a payout it cannot settle is null.
 """
@@ -31,7 +33,8 @@ from dk_results.contest_fetch import CONTEST_DIR, COOKIES_FILE, ContestFetchPort
 from dk_results.domain.sport import Sport
 from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.feed.object_store import ObjectStore
-from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, completed_after
+from dk_results.persistence.completed_contests import completed_after, completed_primary_contest_ids
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
 from dk_results.services.snapshot_v3.normalize import money_to_cents, to_positions_paid, to_utc_iso
 
 logger = logging.getLogger(__name__)
@@ -39,6 +42,8 @@ logger = logging.getLogger(__name__)
 RECENT_KEY = "results/recent.json"
 SCHEMA_VERSION = 1
 WINDOW = datetime.timedelta(days=30)
+# How long after completing a contest is worth asking DraftKings about again.
+RETRY_WINDOW = datetime.timedelta(days=2)
 MAX_CONTESTS_PER_RUN = 5
 # A contest that fails or is not final stays a candidate, so a run counts its tries apart from its adds: a few
 # stuck contests cost a few calls a run but never fill the adds, and so never starve the older contests.
@@ -263,24 +268,48 @@ def build_result(
     )
 
 
-def _final_entries(dk: ContestFetchPort, dk_id: int, contest_dir: str) -> list[StandingsEntry] | None:
-    """The contest's final standings: the saved file if final, else a fresh download; None when not final."""
-    saved = read_saved_rows(standings_path(contest_dir, dk_id))
-    entries = parse_entries(saved) if saved else []
-    if is_final(entries):
-        return entries
-    rows = dk.download_contest_rows(dk_id, timeout=30, cookies_dump_file=COOKIES_FILE, contest_dir=contest_dir)
+@dataclass(frozen=True)
+class _Candidate:
+    """A contest to publish. ``saved`` is its saved standings when final, else None: they must be downloaded.
+
+    ``wait`` is whether DraftKings is still worth waiting for: true for ``RETRY_WINDOW`` after it completed.
+    """
+
+    sport: type[Sport]
+    row: ContestRow
+    saved: list[StandingsEntry] | None
+    wait: bool
+
+
+def _final_or_none(rows: list[list[str]] | None) -> list[StandingsEntry] | None:
     entries = parse_entries(rows) if rows else []
     return entries if is_final(entries) else None
 
 
-def _result_for(sport: type[Sport], row: ContestRow, dk: ContestFetchPort, contest_dir: str) -> RecentContest | None:
-    dk_id = int(row.dk_id)
-    entries = _final_entries(dk, dk_id, contest_dir)
+def _payouts(candidate: _Candidate, dk: ContestFetchPort) -> dict[str, int]:
+    """The leaderboard's payouts. A failed request raises while the contest can wait, else counts as no payouts."""
+    dk_id = int(candidate.row.dk_id)
+    try:
+        payload = dk.get_leaderboard(dk_id)
+    except Exception:
+        if candidate.wait:
+            raise
+        logger.warning("recent_results contest_id=%s published without leaderboard payouts", dk_id, exc_info=True)
+        return {}
+    return leaderboard_payouts(payload)
+
+
+def _result_for(candidate: _Candidate, dk: ContestFetchPort, contest_dir: str) -> RecentContest | None:
+    dk_id = int(candidate.row.dk_id)
+    entries = candidate.saved
+    if entries is None:
+        entries = _final_or_none(
+            dk.download_contest_rows(dk_id, timeout=30, cookies_dump_file=COOKIES_FILE, contest_dir=contest_dir)
+        )
     if entries is None:
         logger.info("recent_results contest_id=%s skipped: standings not final", dk_id)
         return None
-    return build_result(sport, row, entries, leaderboard_payouts(dk.get_leaderboard(dk_id)))
+    return build_result(candidate.sport, candidate.row, entries, _payouts(candidate, dk))
 
 
 def _stored_contests(store: ObjectStore) -> tuple[list[RecentContest], int]:
@@ -297,39 +326,45 @@ def _stored_contests(store: ObjectStore) -> tuple[list[RecentContest], int]:
 
 def _candidates(
     contest_db: ContestDatabase,
-    sports: Mapping[str, type[Sport]],
-    sport_names: Sequence[str],
+    sports: Sequence[type[Sport]],
     known: set[str],
-    cutoff: str,
+    now: datetime.datetime,
     contest_dir: str,
-) -> list[tuple[type[Sport], ContestRow]]:
-    """Primary contests completed in the window, with a saved standings file, not yet in the object; newest first."""
-    found: dict[int, tuple[type[Sport], ContestRow]] = {}
-    for sport_name in sport_names:
-        sport = sports[sport_name]
-        for dk_id in contest_db.get_completed_contest_ids(
-            sport.name, sport.sheet_min_entry_fee, sport.keyword, completed_after=cutoff
-        ):
-            if str(dk_id) in known or dk_id in found or not standings_path(contest_dir, dk_id).is_file():
+) -> list[_Candidate]:
+    """Primary contests completed in the window, with a saved standings file, not yet in the object; newest first.
+
+    One whose saved file is not final is left out once it is no longer worth waiting for, so it costs no attempt.
+    """
+    cutoff, wait_cutoff = completed_after(now, WINDOW), completed_after(now, RETRY_WINDOW)
+    found: dict[int, _Candidate] = {}
+    for sport in sports:
+        for dk_id in completed_primary_contest_ids(contest_db.conn, sport, cutoff):
+            path = standings_path(contest_dir, dk_id)
+            if str(dk_id) in known or dk_id in found or not path.is_file():
                 continue
             row = contest_db.get_contest_by_id(dk_id)
-            if row is not None:
-                found[dk_id] = (sport, row)
-    return sorted(found.values(), key=lambda pair: (str(pair[1].completed_at), int(pair[1].dk_id)), reverse=True)
+            if row is None:
+                continue
+            candidate = _Candidate(
+                sport, row, saved=_final_or_none(read_saved_rows(path)), wait=str(row.completed_at) > wait_cutoff
+            )
+            if candidate.saved is not None or candidate.wait:
+                found[dk_id] = candidate
+    return sorted(found.values(), key=lambda c: (str(c.row.completed_at), int(c.row.dk_id)), reverse=True)
 
 
 def _add_results(
-    candidates: Sequence[tuple[type[Sport], ContestRow]], dk: ContestFetchPort, contest_dir: str, limit: int
+    candidates: Sequence[_Candidate], dk: ContestFetchPort, contest_dir: str, limit: int
 ) -> list[RecentContest]:
     """The results of the candidates that finish, newest first, until ``limit`` are added; a failure is logged."""
     added: list[RecentContest] = []
-    for sport, row in candidates:
+    for candidate in candidates:
         if len(added) >= limit:
             break
         try:
-            result = _result_for(sport, row, dk, contest_dir)
+            result = _result_for(candidate, dk, contest_dir)
         except Exception:
-            logger.exception("recent_results contest_id=%s failed; it is tried again next run", row.dk_id)
+            logger.exception("recent_results contest_id=%s failed; it is tried again next run", candidate.row.dk_id)
             continue
         if result is not None:
             added.append(result)
@@ -352,12 +387,13 @@ def update_recent_results(
 
     A run adds at most ``limit`` contests and tries at most ``max_attempts``, newest first. A contest that
     fails, or whose standings are not final, is logged and left for the next run; it takes an attempt, not an add.
+    The module docstring says how long that goes on.
     """
     cutoff = completed_after(now, WINDOW)
     stored, unreadable = _stored_contests(store)
     kept = [contest for contest in stored if contest.completed_at > cutoff]
     known = {contest.contest_id for contest in kept}
-    candidates = _candidates(contest_db, sports, sport_names, known, cutoff, contest_dir)[:max_attempts]
+    candidates = _candidates(contest_db, [sports[name] for name in sport_names], known, now, contest_dir)[:max_attempts]
     added = _add_results(candidates, dk, contest_dir, limit)
     dropped = unreadable + len(stored) - len(kept)
     if not added and not dropped:

@@ -62,7 +62,10 @@ days and has a saved standings file (`contests/contest-standings-<id>.csv`). The
 saved file is used when it is final, meaning no entry has time remaining.
 Otherwise the standings are downloaded again; if they are still not final the
 contest is not published and the next run tries it again. A contest that fails
-is logged and tried again on the next run. A run adds at most 5 contests, newest
+is logged and tried again on the next run. Both stop two days after the contest
+completed: standings that are still not final are then left out, and a contest
+whose leaderboard still fails is published with the payouts the rules below
+settle, and is not updated later. A run adds at most 5 contests, newest
 first, and makes at most 20 tries to find them: a contest that fails or is not
 final costs a try, not an add, so a few stuck contests never keep the older ones
 out. The first run therefore backfills the 30 days over a few runs without

@@ -6,32 +6,12 @@ from typing import Any
 
 from dk_results import clock
 from dk_results.domain.contest import Contest
+from dk_results.persistence.completed_contests import COMPLETED_STATUS, completed_after, format_utc
 from dk_results.persistence.sqlite_guard import _sqlite_guard
-
-COMPLETED_STATUS = "COMPLETED"
-CANCELLED_STATUS = "CANCELLED"
 
 # How long after its completed-at a COMPLETED contest stays in the snapshot
 # feed for a sport with no live contest (ADR-0015).
 COMPLETION_WINDOW = datetime.timedelta(hours=18)
-
-_UTC_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-
-
-def _format_utc(moment: datetime.datetime) -> str:
-    """Render a tz-aware moment as the fixed-width UTC text used for ``completed_at``.
-
-    Raises ``ValueError`` for a naive moment: ``astimezone()`` would silently read it as
-    host-local time and shift both the stamp and the window cutoff by the UTC offset.
-    """
-    if moment.tzinfo is None:
-        raise ValueError("completed_at moments must be timezone-aware")
-    return moment.astimezone(datetime.UTC).strftime(_UTC_FORMAT)
-
-
-def completed_after(now: datetime.datetime, window: datetime.timedelta) -> str:
-    """The ``completed_at`` text ``window`` before ``now``: a contest stamped after it finished inside the window."""
-    return _format_utc(now - window)
 
 
 def completion_cutoff(now: datetime.datetime) -> str:
@@ -449,36 +429,6 @@ class ContestDatabase:
             self.logger.exception("sqlite error in get_recently_completed_contest() (%s)", self.sqlite_path)
             return None
 
-    def get_completed_contest_ids(
-        self, sport: str, entry_fee: int = 25, keyword: str = "%", *, completed_after: str
-    ) -> list[int]:
-        """
-        The primary contest of each start day of a sport, when it is ``COMPLETED`` and its ``completed_at`` is
-        after ``completed_after`` (a ``completed_after()`` text), newest first. The primary contest is the one
-        ``get_recently_completed_contest`` prefers, chosen among the day's contests of every draft group and
-        status but ``CANCELLED``: while the day's preferred contest is unfinished, no lower one stands in for it.
-        Cancelled contests and those with no stamp never match.
-        """
-        sql = (
-            "SELECT dk_id FROM ("
-            "  SELECT dk_id, status, completed_at, ROW_NUMBER() OVER ("
-            "    PARTITION BY substr(start_date, 1, 10) "
-            "    ORDER BY (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
-            "  ) AS pick "
-            "  FROM contests "
-            "  WHERE sport=? AND name LIKE ? AND status IS NOT ?"
-            ") WHERE pick=1 AND status=? AND completed_at IS NOT NULL AND completed_at > ? "
-            "ORDER BY completed_at DESC, dk_id DESC"
-        )
-        try:
-            cur = self.conn.execute(
-                sql, (entry_fee, sport, keyword, CANCELLED_STATUS, COMPLETED_STATUS, completed_after)
-            )
-            return [int(row[0]) for row in cur.fetchall()]
-        except sqlite3.Error:
-            self.logger.exception("sqlite error in get_completed_contest_ids() (%s)", self.sqlite_path)
-            return []
-
     def get_next_upcoming_contest(
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
     ) -> tuple | None:
@@ -596,7 +546,7 @@ class ContestDatabase:
             "completed_at=CASE WHEN ?=1 THEN COALESCE(completed_at, ?) ELSE completed_at END "
             "WHERE dk_id=?"
         )
-        stamp = _format_utc(now)
+        stamp = format_utc(now)
         try:
             cur.execute(sql, (positions_paid, status, completed, int(status == COMPLETED_STATUS), stamp, dk_id))
             self.conn.commit()
