@@ -174,18 +174,14 @@ def _lobby_row(**overrides):
     return row
 
 
-@pytest.mark.parametrize("flag", ["IsDoubleUp", "IsGuaranteed", "IsStarred"])
-def test_contest_null_flag_counts_as_false(flag):
-    attr = {"IsDoubleUp": True, "IsGuaranteed": True, "IsStarred": True, flag: None}
-    contest = Contest.from_lobby(_lobby_row(attr=attr), "NFL")
-    assert (
-        getattr(
-            contest.attr,
-            {"IsDoubleUp": "is_double_up", "IsGuaranteed": "is_guaranteed", "IsStarred": "is_starred"}[flag],
-        )
-        is False
-    )
-    assert sum([contest.is_double_up, contest.is_guaranteed, contest.is_starred]) == 2
+@pytest.mark.parametrize(
+    ("alias", "attribute"),
+    [("IsDoubleUp", "is_double_up"), ("IsGuaranteed", "is_guaranteed"), ("IsStarred", "is_starred")],
+)
+def test_contest_null_flag_counts_as_false(alias, attribute):
+    attr = {"IsDoubleUp": True, "IsGuaranteed": True, "IsStarred": True, alias: None}
+    flags = Contest.from_lobby(_lobby_row(attr=attr), "NFL").attr.model_dump()
+    assert flags == {"is_double_up": True, "is_guaranteed": True, "is_starred": True, attribute: False}
 
 
 def test_contest_all_flags_null_count_as_false():
