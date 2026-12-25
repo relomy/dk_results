@@ -88,6 +88,9 @@ A group of lobby contests sharing a calendar date and the same displayed local s
 **Completed-contest fill**:
 The completed contest that stands in for a sport with no live contest in the snapshot feed: the sport's primary `COMPLETED` contest whose `completed_at` is inside the completion window (18 hours). A live contest in the same sport always wins. Its DraftKings responses are cached, since they no longer change (ADR-0015). Module: `feed/live_selection.py`.
 
+**Recent results**:
+`results/recent.json`: every primary contest that finished in the last 30 days and has a saved standings file, with every entry's rank, points and payout, no top-500 limit. Unlike the **Completed-contest fill** (one contest per idle sport, 18 hours), it keeps the whole 30 days. Only a contest whose standings are final (no entry has time remaining) is published; one that is not, or that fails, is tried again on the next run. The snapshot feed updates it after its normal upload, and a failure there never stops the upload or changes `latest.json`. Not an envelope: see `docs/snapshot-schema/recent-results.md`. Module: `feed/recent_results.py`.
+
 **ContestStandings**:
 The data structure produced by parsing a DraftKings contest's salary and standings CSVs. Owns players, users, VIP list, cash line, and non-cashing stats. Contest metadata (`contest_id`, `name`) stays with callers. Module: `domain/contest_standings.py`.
 
@@ -101,6 +104,9 @@ _Avoid_: reading it as unspent money mid-slate, or as all salary still to play (
 
 **Cashing**:
 An entry has a positive realized payout; having payout data alone does not make it cashing. Payout is decoded in one place. Module: `draftkings/leaderboard.py`.
+
+**Equal share**:
+The payout **Recent results** gives a paid place in a double-up when the DraftKings leaderboard has none for it: total prizes divided by paid places, but only when no tie crosses the last paid place. Otherwise the payout is null, never a guess. An entry ranked below the last paid place with no leaderboard payout gets 0; that is a payout claim made by **Recent results**, unlike **Non-cashing**, which is a positional fact and no payout claim.
 
 **Cash line**:
 The last paid position and its score in a contest's standings. A positional/scoring cutoff, not a realized-payout fact. Owned by `ContestStandings`; see ADR-0011.
