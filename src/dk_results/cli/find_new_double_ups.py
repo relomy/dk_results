@@ -101,6 +101,11 @@ def _find_fallback_double_ups(
     )
 
 
+def _fetch_lobby(*args, **kwargs):
+    """Default lobby fetcher: :func:`get_dk_lobby`, looked up at call time."""
+    return get_dk_lobby(*args, **kwargs)
+
+
 def process_sport(
     sport_name: str,
     choices: Mapping[str, type[Sport]],
@@ -108,8 +113,12 @@ def process_sport(
     bot: WebhookSender | None,
     *,
     lobby_cookies=None,
+    fetch_lobby=_fetch_lobby,
 ) -> None:
-    """Process contests for a given sport and send Discord notifications."""
+    """Process contests for a given sport and send Discord notifications.
+
+    ``fetch_lobby`` replaces :func:`get_dk_lobby` (same signature).
+    """
     if sport_name not in choices:
         raise UnknownSportError("Could not find matching Sport subclass")
 
@@ -120,7 +129,7 @@ def process_sport(
     db.ensure_schema()
     stored_draft_groups = _load_stored_draft_groups(sport_obj, db)
 
-    response_contests, draft_groups, response = get_dk_lobby(
+    response_contests, draft_groups, response = fetch_lobby(
         sport_obj,
         url,
         fetch_json=requests_fetch_json,
