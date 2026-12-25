@@ -1,10 +1,12 @@
 import datetime
 import logging
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from dk_results.domain.sport import Sport
 from dk_results.lobby.parsing import _parse_start_date, log_draft_group_event
+from dk_results.lobby.showdown_overlap import ShowdownGame, overlap_skip_reason
 
 logger = logging.getLogger(__name__)
 
@@ -37,45 +39,6 @@ def _passes_time(dt_start: datetime.datetime, sport: type[Sport]) -> bool:
         return True
     start = dt_start.time()
     return any(window.contains(start) for window in sport.start_windows)
-
-
-def _deduplicate_showdown(
-    entries: list[tuple[datetime.datetime, int, str, str | None, int, int, datetime.datetime]],
-    sport: type[Sport],
-) -> list[int]:
-    counts: dict[datetime.datetime, int] = {}
-    for start_key, *_ in entries:
-        counts[start_key] = counts.get(start_key, 0) + 1
-
-    result = []
-    for start_key, draft_group_id, tag, suffix, contest_type_id, game_type_id, dt_start in entries:
-        if counts[start_key] == 1:
-            log_draft_group_event(
-                "Append",
-                sport,
-                dt_start,
-                draft_group_id,
-                tag,
-                suffix,
-                contest_type_id,
-                game_type_id,
-                level=logging.DEBUG,
-            )
-            result.append(draft_group_id)
-        else:
-            log_draft_group_event(
-                "Skip",
-                sport,
-                dt_start,
-                draft_group_id,
-                tag,
-                suffix,
-                contest_type_id,
-                game_type_id,
-                level=logging.DEBUG,
-                reason="multiple NFLShowdown draft groups at same start time",
-            )
-    return result
 
 
 def _normalize_suffix(suffix: str | None) -> str | None:
@@ -118,17 +81,13 @@ def _log_group_skip(
 
 @dataclass
 class _DraftGroupAccumulator:
-    result: list[int] = field(default_factory=list)
+    qualified: list[dict[str, Any]] = field(default_factory=list)
     skipped_suffixes: list[str] = field(default_factory=list)
-    showdown_entries: list[tuple[datetime.datetime, int, str, str | None, int, int, datetime.datetime]] = field(
-        default_factory=list
-    )
 
 
 def _process_draft_group(
     group: dict[str, Any],
     sport: type[Sport],
-    is_nfl_showdown: bool,
     acc: _DraftGroupAccumulator,
 ) -> None:
     tag = group["DraftGroupTag"]
@@ -137,7 +96,7 @@ def _process_draft_group(
     contest_type_id = group["ContestTypeId"]
     game_type_id = group["GameTypeId"]
 
-    if not _passes_tag(tag):
+    if sport.min_start_gap is None and not _passes_tag(tag):
         if suffix:
             acc.skipped_suffixes.append(suffix)
         return
@@ -160,37 +119,83 @@ def _process_draft_group(
         _log_group_skip(sport, dt_start, draft_group_id, tag, suffix, contest_type_id, game_type_id, reason)
         return
 
-    if is_nfl_showdown:
-        start_key = dt_start.replace(second=0, microsecond=0)
-        acc.showdown_entries.append((start_key, draft_group_id, tag, suffix, contest_type_id, game_type_id, dt_start))
-        return
-
-    log_draft_group_event(
-        "Append",
-        sport,
-        dt_start,
-        draft_group_id,
-        tag,
-        suffix,
-        contest_type_id,
-        game_type_id,
-        level=logging.DEBUG,
-    )
-    acc.result.append(draft_group_id)
+    acc.qualified.append(group)
 
 
-def filter_draft_groups(groups: list[dict[str, Any]], sport: type[Sport]) -> list[int]:
-    """Return qualifying draft-group IDs for the given sport."""
-    is_nfl_showdown = sport.name == "NFLShowdown"
+def _drop_overlapping(
+    groups: list[dict[str, Any]],
+    sport: type[Sport],
+    started: Sequence[ShowdownGame],
+    stored_draft_groups: Collection[int],
+) -> list[dict[str, Any]]:
+    """Drop the groups that lose to an overlapping game; all are kept for a sport without a ``min_start_gap``."""
+    if sport.min_start_gap is None:
+        return groups
+    games = [
+        ShowdownGame(
+            draft_group_id=group["DraftGroupId"],
+            start=_parse_start_date(group["StartDateEst"]).replace(second=0, microsecond=0),
+            label=_normalize_suffix(group["ContestStartTimeSuffix"]),
+            featured=_passes_tag(group["DraftGroupTag"]),
+        )
+        for group in groups
+    ]
+    upcoming_ids = {game.draft_group_id for game in games}
+    # A game that starts between the two lobby reads is in both; its upcoming row has the tag.
+    all_games = games + [
+        game for game in started if game.draft_group_id not in upcoming_ids and _passes_suffix(game.label, sport)
+    ]
+
+    kept = []
+    for group, game in zip(groups, games, strict=True):
+        reason = overlap_skip_reason(game, all_games, sport.min_start_gap, stored_draft_groups)
+        if reason is None:
+            kept.append(group)
+            continue
+        _log_group_skip(
+            sport,
+            game.start,
+            game.draft_group_id,
+            group["DraftGroupTag"],
+            game.label,
+            group["ContestTypeId"],
+            group["GameTypeId"],
+            reason,
+        )
+    return kept
+
+
+def filter_draft_groups(
+    groups: list[dict[str, Any]],
+    sport: type[Sport],
+    *,
+    started: Sequence[ShowdownGame] = (),
+    stored_draft_groups: Collection[int] = frozenset(),
+) -> list[int]:
+    """Return qualifying draft-group IDs for the given sport.
+
+    ``started`` and ``stored_draft_groups`` matter only to a sport with a ``min_start_gap``:
+    the games that have left the upcoming lobby, and the draft groups with a stored contest.
+    """
     acc = _DraftGroupAccumulator()
 
     for group in groups:
-        _process_draft_group(group, sport, is_nfl_showdown, acc)
+        _process_draft_group(group, sport, acc)
 
     if acc.skipped_suffixes:
         logger.debug("[%4s] Skipped suffixes [%s]", sport.name, ", ".join(acc.skipped_suffixes))
 
-    if is_nfl_showdown and acc.showdown_entries:
-        acc.result.extend(_deduplicate_showdown(acc.showdown_entries, sport))
-
-    return acc.result
+    qualified = _drop_overlapping(acc.qualified, sport, started, stored_draft_groups)
+    for group in qualified:
+        log_draft_group_event(
+            "Append",
+            sport,
+            _parse_start_date(group["StartDateEst"]),
+            group["DraftGroupId"],
+            group["DraftGroupTag"],
+            _normalize_suffix(group["ContestStartTimeSuffix"]),
+            group["ContestTypeId"],
+            group["GameTypeId"],
+            level=logging.DEBUG,
+        )
+    return [group["DraftGroupId"] for group in qualified]

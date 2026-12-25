@@ -1,4 +1,4 @@
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,8 +9,10 @@ from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings
 from dk_results.lobby.draft_group_filter import filter_draft_groups, get_featured_draft_group_ids
 from dk_results.lobby.parsing import get_contests_from_response
+from dk_results.lobby.showdown_overlap import ShowdownGame, started_games
 
 LOBBY_URL_TEMPLATE = "https://www.draftkings.com/lobby/getcontests?sport={sport}"
+LIVE_LOBBY_URL_TEMPLATE = "https://www.draftkings.com/lobby/getlivecontests?sport={sport}"
 
 DEFAULT_HEADERS = {
     "Accept": "*/*",
@@ -40,6 +42,17 @@ def requests_fetch_json(
     return requests.get(url, headers=headers, cookies=cookies, timeout=15).json()
 
 
+def _load_started_games(sport: type[Sport], fetch_live: Callable[[], Any]) -> list[ShowdownGame]:
+    """The sport's started games, or none (and no request) for a sport without an overlap rule.
+
+    Call it after the upcoming lobby is read: a game starting in between is then in at least one.
+    A failed read raises, so a run never decides overlap without the started games.
+    """
+    if sport.min_start_gap is None:
+        return []
+    return started_games(get_contests_from_response(fetch_live()), sport.contest_restraint_game_type_id)
+
+
 def get_dk_lobby(
     sport: type[Sport],
     url: str,
@@ -47,12 +60,20 @@ def get_dk_lobby(
     fetch_json: FetchJson = requests_fetch_json,
     headers: Mapping[str, str] | None = None,
     cookies: RequestsCookieJar | None = None,
+    stored_draft_groups: Collection[int] = frozenset(),
 ) -> tuple[list[dict[str, Any]], list[int], dict[str, Any] | list[Any]]:
-    """Get contests + filtered draft groups from DK lobby endpoint."""
+    """Get contests + filtered draft groups from DK lobby endpoint.
+
+    ``stored_draft_groups`` are the sport's draft groups with a stored contest (ADR-0023).
+    """
     active_headers = headers or DEFAULT_HEADERS
     response = fetch_json(url, active_headers, cookies)
     contests = get_contests_from_response(response)
-    draft_groups = filter_draft_groups(response["DraftGroups"], sport)
+    live_url = LIVE_LOBBY_URL_TEMPLATE.format(sport=sport.get_primary_sport())
+    started = _load_started_games(sport, lambda: fetch_json(live_url, active_headers, cookies))
+    draft_groups = filter_draft_groups(
+        response["DraftGroups"], sport, started=started, stored_draft_groups=stored_draft_groups
+    )
     return contests, draft_groups, response
 
 
@@ -84,15 +105,16 @@ class SportClassContests:
 def load_sport_class_contests(sport_cls: type[Sport]) -> SportClassContests:
     """Fetch, qualify, and filter a sport class's upcoming lobby contests.
 
-    Sport-class mode always reads the anonymous, non-live getcontests lobby
-    (ADR-0009): fetch it, resolve the sport's qualifying draft groups
-    (``filter_draft_groups``) and its featured draft groups, then narrow the
-    lobby's contests down to the qualifying ones.
+    Sport-class mode always lists the anonymous, non-live getcontests lobby
+    (ADR-0009); the live lobby only supplies started games for overlap (ADR-0023).
+    Resolve the sport's qualifying draft groups (``filter_draft_groups``) and its
+    featured draft groups, then narrow the lobby's contests down to the qualifying ones.
     """
     response = get_lobby_response(sport_cls.get_primary_sport(), live=False)
     if not isinstance(response, dict) or "DraftGroups" not in response:
         raise SystemExit("Sport-class mode requires getcontests response with DraftGroups.")
     featured_draft_group_ids = get_featured_draft_group_ids(response["DraftGroups"])
-    draft_groups = set(filter_draft_groups(response["DraftGroups"], sport_cls))
+    started = _load_started_games(sport_cls, lambda: get_lobby_response(sport_cls.get_primary_sport(), live=True))
+    draft_groups = set(filter_draft_groups(response["DraftGroups"], sport_cls, started=started))
     contests = [contest for contest in get_contests_from_response(response) if contest.get("dg") in draft_groups]
     return SportClassContests(contests, featured_draft_group_ids)
