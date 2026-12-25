@@ -38,7 +38,7 @@ def _group(start: str, suffix: str | None, game_type_id: int = 1, tag: str = "Fe
     ],
 )
 def test_nfl_tracks_only_unlabelled_or_single_weekday_classic_featured_slates(group, tracked) -> None:
-    assert bool(filter_draft_groups([group], NFLSport)) is tracked
+    assert filter_draft_groups([group], NFLSport) == ([group["DraftGroupId"]] if tracked else [])
 
 
 def test_nfl_afternoon_still_selects_only_its_own_slate() -> None:
