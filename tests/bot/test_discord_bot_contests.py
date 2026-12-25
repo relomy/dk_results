@@ -56,21 +56,19 @@ async def test_contests_shows_the_live_card_with_cash_line_and_vip_scores(
 
     assert ctx.sent == []
     assert ctx.cards() == [
-        [
+        (
+            "Live contests",
             (
-                "🏀 NBA",
-                (
-                    "[Contest](https://www.draftkings.com/contest/gamecenter/1#/)\n"
-                    f"-# Started 6:00 AM ET · <t:{int(start.timestamp())}:R>\n\n"
-                    "💵 Cash line **84.50** · top 420 paid\n\n"
-                    "🤑 **VipA** · 97.25 (+12.75) · rank 88\n\n"
-                    "📈 [Dashboard](https://dashboard.example/live/nba)"
-                    " | 📊 [Sheet](https://docs.google.com/spreadsheets/d/sheet/edit#gid=123)"
-                ),
-            )
-        ]
+                f"🏀 **NBA** · 6:00 AM ET · <t:{int(start.timestamp())}:R>\n"
+                "[Contest](https://www.draftkings.com/contest/gamecenter/1#/)\n"
+                "💵 Cash line **84.50** · top 420 paid\n"
+                "🤑 **VipA** · 97.25 (+12.75) · rank 88\n"
+                "📈 [Dashboard](https://dashboard.example/live/nba)"
+                " | 📊 [Sheet](https://docs.google.com/spreadsheets/d/sheet/edit#gid=123)"
+            ),
+        )
     ]
-    assert ctx.embeds[0][0].colour == discord.Colour(LIVE_COLOUR)
+    assert ctx.embeds[0].colour == discord.Colour(LIVE_COLOUR)
 
 
 @pytest.mark.asyncio

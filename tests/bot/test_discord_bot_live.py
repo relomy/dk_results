@@ -1,4 +1,4 @@
-"""Tests for the !live command: one card per contest, VIP scores and VIP presence."""
+"""Tests for the !live command: one card for all contests, VIP scores and VIP presence."""
 
 import datetime
 
@@ -10,7 +10,7 @@ from dk_results.persistence.contestdatabase import VipCashStatus
 from tests.bot.conftest import BOT_NOW, stored
 
 START = BOT_NOW - datetime.timedelta(hours=2)
-STARTED = f"-# Started 5:00 AM ET · <t:{int(START.timestamp())}:R>"
+STARTED = f"5:00 AM ET · <t:{int(START.timestamp())}:R>"
 
 
 def _link(dk_id: int, name: str = "Contest") -> str:
@@ -24,7 +24,7 @@ def two_sports(monkeypatch, dummy_sport, dummy_sport_two):
 
 @pytest.mark.usefixtures("two_sports")
 @pytest.mark.asyncio
-async def test_live_sends_one_card_per_contest_with_vip_presence(ctx, as_context, make_settings, contest_db):
+async def test_live_sends_one_card_for_all_contests_with_vip_presence(ctx, as_context, make_settings, contest_db):
     insert_contest(contest_db, dk_id=1, start_date=stored(START))
     insert_contest(contest_db, dk_id=2, sport="NFL", start_date=stored(START))
     store = discord_bot.NotificationStore(contest_db.conn)
@@ -35,10 +35,13 @@ async def test_live_sends_one_card_per_contest_with_vip_presence(ctx, as_context
 
     assert ctx.sent == []
     assert ctx.cards() == [
-        [
-            ("🏀 NBA", f"{_link(1)}\n{STARTED}\n\n⭐ VIP entered, no scores yet"),
-            ("🏈 NFL", f"{_link(2)}\n{STARTED}\n\n⭐ No VIP entered"),
-        ]
+        (
+            "Live contests",
+            (
+                f"🏀 **NBA** · {STARTED}\n{_link(1)}\n⭐ VIP entered, no scores yet\n\n"
+                f"🏈 **NFL** · {STARTED}\n{_link(2)}\n⭐ No VIP entered"
+            ),
+        )
     ]
 
 
@@ -54,25 +57,10 @@ async def test_live_follows_each_standings_poll(ctx, as_context, make_settings, 
     contest_db.persist_standings_cash_snapshot(1, 15, 80.0, [VipCashStatus("VipA", 10, 90.0)])
     await discord_bot.live(make_settings(), as_context(ctx))
 
-    assert ctx.cards() == [
-        [
-            (
-                "🏀 NBA",
-                (
-                    f"{_link(1)}\n{STARTED}\n\n💵 Cash line **100.00** · top 10 paid\n\n"
-                    "☠️ **VipA** · 90.00 (\u221210.00) · rank 10"
-                ),
-            )
-        ],
-        [
-            (
-                "🏀 NBA",
-                (
-                    f"{_link(1)}\n{STARTED}\n\n💵 Cash line **80.00** · top 10 paid\n\n"
-                    "🤑 **VipA** · 90.00 (+10.00) · rank 10"
-                ),
-            )
-        ],
+    sport_and_link = f"🏀 **NBA** · {STARTED}\n{_link(1)}\n"
+    assert [text for _title, text in ctx.cards()] == [
+        f"{sport_and_link}💵 Cash line **100.00** · top 10 paid\n☠️ **VipA** · 90.00 (\u221210.00) · rank 10",
+        f"{sport_and_link}💵 Cash line **80.00** · top 10 paid\n🤑 **VipA** · 90.00 (+10.00) · rank 10",
     ]
 
 

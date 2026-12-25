@@ -28,18 +28,18 @@ os.environ.setdefault("DFS_STATE_DIR", "/tmp")
 class FakeCtx:
     def __init__(self):
         self.sent: list[str] = []
-        self.embeds: list[list[discord.Embed]] = []
+        self.embeds: list[discord.Embed] = []
         self.channel = types.SimpleNamespace(id=None)
 
-    async def send(self, message: str | None = None, *, embeds: list[discord.Embed] | None = None):
+    async def send(self, message: str | None = None, *, embed: discord.Embed | None = None):
         if message is not None:
             self.sent.append(message)
-        if embeds is not None:
-            self.embeds.append(embeds)
+        if embed is not None:
+            self.embeds.append(embed)
 
-    def cards(self) -> list[list[tuple[str | None, str | None]]]:
-        """Each message's embeds, as (title, description)."""
-        return [[(embed.title, embed.description) for embed in message] for message in self.embeds]
+    def cards(self) -> list[tuple[str | None, str | None]]:
+        """Each message's embed, as (title, description)."""
+        return [(embed.title, embed.description) for embed in self.embeds]
 
 
 class DummySport(Sport):

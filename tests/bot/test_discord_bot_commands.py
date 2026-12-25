@@ -70,21 +70,19 @@ async def test_upcoming_separates_a_sport_with_no_qualifying_contest(
 
     assert ctx.sent == []
     assert ctx.cards() == [
-        [
+        (
+            "Upcoming contests",
             (
-                "Upcoming contests",
-                (
-                    "**Today, Mon Dec 14**\n"
-                    f"🏀 **NBA** · 8:15 PM ET · <t:{int(tonight.timestamp())}:R>\n"
-                    "[NBA \\[Single Entry\\]](https://www.draftkings.com/contest/gamecenter/10#/)\n\n"
-                    "**No qualifying contest yet**\n"
-                    "-# Next one listed for each sport:\n"
-                    "-# 🏈 NFL · Tue 7:00 AM ET · [Cheap NFL](https://www.draftkings.com/contest/gamecenter/21#/)"
-                ),
-            )
-        ]
+                "**Today, Mon Dec 14**\n"
+                f"🏀 **NBA** · 8:15 PM ET · <t:{int(tonight.timestamp())}:R>\n"
+                "[NBA [Single Entry]](https://www.draftkings.com/contest/gamecenter/10#/)\n\n"
+                "**No qualifying contest yet**\n"
+                "-# Next one listed for each sport:\n"
+                "-# 🏈 NFL · Tue 7:00 AM ET · [Cheap NFL](https://www.draftkings.com/contest/gamecenter/21#/)"
+            ),
+        )
     ]
-    assert ctx.embeds[0][0].colour == discord.Colour(UPCOMING_COLOUR)
+    assert ctx.embeds[0].colour == discord.Colour(UPCOMING_COLOUR)
 
 
 @pytest.mark.asyncio

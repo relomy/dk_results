@@ -13,10 +13,10 @@ from dk_results import clock
 from dk_results.config import RuntimeSettings, load_runtime_settings
 from dk_results.discord_announcements import (
     Card,
+    LiveContest,
     UpcomingContest,
     build_live_cards,
     build_upcoming_cards,
-    card_messages,
 )
 from dk_results.discord_announcements import sheet_link as _shared_sheet_link
 from dk_results.domain.sport import Sport, get_sheet_name, get_sport_choices
@@ -142,10 +142,9 @@ def _eastern_start(start_date: object) -> datetime.datetime | None:
 
 
 async def _send_cards(ctx: commands.Context, cards: list[Card]) -> None:
-    """Send cards as embeds, in as many messages as Discord's limits need."""
-    for message in card_messages(cards):
-        embeds = [discord.Embed(title=card.title, description=card.text, colour=card.colour) for card in message]
-        await ctx.send(embeds=embeds)
+    """Send each card as an embed in its own message; two full cards would pass Discord's per-message limit."""
+    for card in cards:
+        await ctx.send(embed=discord.Embed(title=card.title, description=card.text, colour=card.colour))
 
 
 def _system_uptime_seconds() -> float | None:
@@ -218,9 +217,8 @@ async def contests(settings: RuntimeSettings, ctx: commands.Context, sport: str 
         return
 
     (dk_id, name, _, positions_paid, start_date), snapshot = found
-    await _send_cards(
-        ctx, _live_contest_cards(settings, dk_id, name, start_date, sport_choice.name, snapshot, positions_paid)
-    )
+    contest = _live_contest(settings, dk_id, name, start_date, sport_choice.name, snapshot, positions_paid)
+    await _send_cards(ctx, build_live_cards([contest], settings.dashboard_base_url))
 
 
 def _fetch_live_contests_with_cash_status(
@@ -231,7 +229,7 @@ def _fetch_live_contests_with_cash_status(
     return rows, {dk_id: _cash_snapshot(contest_db, dk_id) for dk_id, *_rest in rows}
 
 
-def _live_contest_cards(
+def _live_contest(
     settings: RuntimeSettings,
     dk_id: int,
     name: str,
@@ -239,10 +237,10 @@ def _live_contest_cards(
     sport: str,
     snapshot: StandingsCashSnapshot,
     positions_paid: int | None,
-) -> list[Card]:
-    """One live contest's card, with the cached VIP presence looked up only when no VIP has a score."""
+) -> LiveContest:
+    """One live contest's facts, with the cached VIP presence looked up only when no VIP has a score."""
     presence = None if snapshot.vip_statuses else _vip_presence_for_contest(dk_id)
-    return build_live_cards(
+    return LiveContest(
         sport_name=sport,
         contest_name=name,
         dk_id=dk_id,
@@ -251,7 +249,6 @@ def _live_contest_cards(
         places_paid=positions_paid,
         vip_entered=None if presence is None else presence == VIP_PRESENT,
         sheet_link_url=_sheet_link(settings, get_sheet_name(sport)),
-        dashboard_base_url=settings.dashboard_base_url,
     )
 
 
@@ -271,10 +268,11 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
         await ctx.send("No live contests found.")
         return
 
-    cards = []
-    for dk_id, name, _, positions_paid, start_date, sport in rows:
-        cards += _live_contest_cards(settings, dk_id, name, start_date, sport, snapshots[dk_id], positions_paid)
-    await _send_cards(ctx, cards)
+    contests = [
+        _live_contest(settings, dk_id, name, start_date, sport, snapshots[dk_id], positions_paid)
+        for dk_id, name, _, positions_paid, start_date, sport in rows
+    ]
+    await _send_cards(ctx, build_live_cards(contests, settings.dashboard_base_url))
 
 
 def _next_upcoming_contest(

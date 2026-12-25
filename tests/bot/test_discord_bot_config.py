@@ -124,7 +124,7 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
 
     ctx.channel.id = 123
     await _callback(bot, "contests")(as_context(ctx), "nba")
-    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx.embeds[0][0].description
+    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx.embeds[0].description
 
     other = make_ctx()
     other.channel.id = 999
@@ -149,7 +149,7 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
 
     ctx2 = make_ctx()
     await _callback(bot, "live")(as_context(ctx2))
-    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx2.embeds[0][0].description
+    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx2.embeds[0].description
 
 
 def test_create_bot_allows_no_mentions(make_settings):
