@@ -183,7 +183,7 @@ def test_filter_draft_groups_nfl_classic_excludes_showdown():
 
 
 def test_filter_draft_groups_nfl_classic_excludes_suffixed_draft_groups():
-    """NFLSport is suffixless-only: real Classic-suffixed groups all get rejected."""
+    """NFLSport takes no label or one weekday: these Classic-suffixed groups all get rejected."""
 
     def _group(draft_group_id, suffix):
         return {

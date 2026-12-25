@@ -169,11 +169,11 @@ class NFLSport(Sport):
     # defense in FLEX.
     contest_restraint_game_type_id = 1
 
-    # Suffixless only — excludes the Afternoon/Thu-Mon/Sun-Mon/Early/Turbo
-    # suffixed Classic draft groups from the classic NFL pool. Only
-    # (Afternoon Only) has a dedicated sibling sport (NFLAfternoonSport);
-    # the others are not tracked under any sport yet.
-    suffixes = ()
+    # Suffixless, or a label that is exactly one weekday, e.g. "(Fri)" for
+    # Christmas Day (ADR-0012). Excludes day ranges and labels with extra
+    # words, and the Afternoon/Early/Turbo labels. Only (Afternoon Only) has a
+    # dedicated sibling sport (NFLAfternoonSport); the others are not tracked.
+    suffixes = (None, r"^\((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\)$")
 
     # optimizer
     positions = ("QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DST")
