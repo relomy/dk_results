@@ -245,10 +245,13 @@ and raises `DiscordSendError` on any other non-2xx response.
 `dkcontests.py` and `db_main.py` are one-import `sys.path` shims to their CLI
 counterparts. `commands/export_fixture.py` owns export behavior behind its CLI.
 
-`cli/update_contests.py` remains a known architecture pressure point: contest
-completion, VIP-presence tracking, soft-finish and bonus announcements, and
-SQLite helpers sit in the adapter tier. Its DB and notification logic could move
-to a deep module, as the sheet pipeline did with `SportProcessor`.
+`cli/update_contests.py` is a thin adapter: it loads `RuntimeSettings`, builds the
+Discord sender, DraftKings client and `VipPresence`, and starts
+`CompletionProcessor`. The completion workflow lives in
+`completion_processor/` (warnings, contest sync, milestone and soft-finish
+announcements, message text) with `NotificationStore` as the single writer of the
+de-duplication and presence tables, and VIP-presence lookup and announcement
+helpers in `notifications/`.
 
 ## 9. Cross-cutting infrastructure
 
@@ -305,6 +308,6 @@ into callers, and surfaces worth tightening.
    derivation, building, normalization, validation, and serialization behind
    `build_snapshot_v3_envelope` rather than adding another snapshot generation
    surface.
-3. **`cli/update_contests.py` — a CLI carrying domain logic.** Contest-completion
-   detection, VIP-presence, soft-finish announcements, and SQLite helpers could
-   move into a deep module, leaving the CLI thin.
+3. **`completion_processor/` — preserve the thin CLI.** `cli/update_contests.py`
+   only wires `CompletionProcessor`; keep completion detection, VIP-presence and
+   soft-finish announcements behind it rather than back in the adapter.

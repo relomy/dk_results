@@ -1,7 +1,7 @@
 # dk_results
 
 Operational tooling for DraftKings contest tracking, Google Sheets updates, and Discord
-notifications (see `db_main.py:main`, `update_contests.py:check_contests_for_completion`,
+notifications (see `db_main.py:main`, `completion_processor/processor.py:CompletionProcessor`,
 `find_new_double_ups.py:main`, `bot/discord_bot.py:main`).
 
 ## Tooling
@@ -143,25 +143,27 @@ Snapshot operations:
 
 - `db_main.py` updates Google Sheets for a live contest per sport by downloading salary
   and standings CSVs, constructing `Results`, and writing via `DfsSheetService`
-  (`db_main.py:process_sport`, `dk_results/draftkings/client.py:download_salary_csv`,
+  (`db_main.py:main`, `dk_results/sport_processor.py:SportProcessor`,
+  `dk_results/draftkings/client.py:download_salary_csv`,
   `dk_results/draftkings/client.py:download_contest_rows`, `dk_results/domain/contest_standings.py:ContestStandings`,
   `dk_results/sheets/dfs_sheet_service.py:DfsSheetService`).
 - `find_new_double_ups.py` polls the DraftKings lobby, filters double-up contests using
   sport-specific thresholds, compares against the database, inserts new contests, and
   sends Discord webhook notifications (`find_new_double_ups.py:process_sport`,
-  `find_new_double_ups.py:get_double_ups`, `dk_results/persistence/contestdatabase.py:insert_contests`,
+  `dk_results/lobby/contest_filter.py:filter_double_ups`, `dk_results/persistence/contestdatabase.py:insert_contests`,
   `dfs_common/discord.py:WebhookSender`).
-- `update_contests.py` updates contest status and `positions_paid` for entries already
-  in the database and sends Discord bot notifications for warning/live/completed events,
-  with de-duplication tracked in a notifications table. Those lifecycle notifications
-  are VIP-gated using the DraftKings entrants page before-start lookup: presence
-  `present` and `unknown` still send, while `absent` suppresses the warning/live/
-  completed notification for that contest.
-  (`update_contests.py:check_contests_for_completion`,
-  `update_contests.py:db_update_contest`, `update_contests.py:create_notifications_table`,
-  `update_contests.py:create_vip_presence_table`,
-  `update_contests.py:_resolve_vip_presence`,
-  `update_contests.py:_format_contest_announcement`).
+- `update_contests.py` is a thin CLI: it loads settings, wires the collaborators and
+  starts the run. `CompletionProcessor` updates contest status and `positions_paid`
+  for entries already in the database and sends Discord bot notifications for
+  warning/live/completed events, with de-duplication tracked in a notifications
+  table. Those lifecycle notifications are VIP-gated using the DraftKings entrants
+  page before-start lookup: a confirmed VIP (`present`) sends, and so does
+  `unknown_capped`; `absent` suppresses the warning/live/completed notification for
+  that contest, and a plain `unknown` suppresses warning/live but still sends
+  completed (`update_contests.py:check_contests_for_completion`,
+  `dk_results/completion_processor/processor.py:CompletionProcessor`,
+  `dk_results/notifications/vip_presence.py:VipPresence`,
+  `dk_results/persistence/notification_store.py:NotificationStore`).
 - `bot/discord_bot.py` runs a long-lived Discord bot that exposes contest lookup and
   health commands (see command handlers in `bot/discord_bot.py:contests`,
   `bot/discord_bot.py:live`, `bot/discord_bot.py:upcoming`,
@@ -193,17 +195,17 @@ Sample config files are provided to copy/adapt:
 | Variable                        | Used by                                                                                                                                                      | Notes                                                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `DFS_STATE_DIR`                 | `dfs_common.state.contests_db_path`, `update_contests.py:_contests_db_path`, `bot/discord_bot.py:_db_path`                                                 | Required. Shared state directory containing `contests.db`.        |
-| `DISCORD_NOTIFICATIONS_ENABLED` | `update_contests.py:DISCORD_NOTIFICATIONS_ENABLED`                                                                                                           | Controls whether `update_contests.py` sends notifications.        |
-| `DISCORD_BOT_TOKEN`             | `update_contests.py:_build_discord_sender`, `bot/discord_bot.py:BOT_TOKEN`                                                                                   | Required for bot-based notifications and the Discord service.     |
+| `DISCORD_NOTIFICATIONS_ENABLED` | `dk_results/config.py:ResolvedSettings`, `dk_results/feed/default_writer.py:build_bonus_sender`                                                                | Controls whether `update_contests.py` and the bonus sender send notifications. |
+| `DISCORD_BOT_TOKEN`             | `update_contests.py:_build_discord_sender`, `bot/discord_bot.py:main`                                                                                   | Required for bot-based notifications and the Discord service.     |
 | `DISCORD_CHANNEL_ID`            | `update_contests.py:_build_discord_sender`, `bot/discord_bot.py:limit_to_channel`                                                                          | Required for bot-based notifications; also gates allowed channel. |
 | `DISCORD_WEBHOOK`               | `find_new_double_ups.py:main`                                                                                                                                | Enables webhook-based notifications for double-ups.               |
-| `DISCORD_BONUS_WEBHOOK`         | `db_main.py:_build_bonus_sender`, `db_main.py:write_players_to_sheet`                                                                                         | Optional dedicated webhook for VIP bonus announcements; falls back to `DISCORD_WEBHOOK`. |
-| `SPREADSHEET_ID`                | `dk_results/sheets/sheets_service.py:build_dfs_sheet_service`, `update_contests.py:SPREADSHEET_ID`, `bot/discord_bot.py:SPREADSHEET_ID`, `generate_sheet_gids.py:main` | Required for Google Sheets access and sheet link generation.      |
-| `SHEET_GIDS_FILE`               | `update_contests.py:SHEET_GIDS_FILE`, `bot/discord_bot.py:SHEET_GIDS_FILE`                                                                                   | Defaults to `sheet_gids.yaml` in those modules.                   |
-| `CONTEST_WARNING_MINUTES`       | `update_contests.py:CONTEST_WARNING_MINUTES`                                                                                                                 | Default warning minutes used if schedule file missing.            |
-| `DASHBOARD_BASE_URL`            | `update_contests.py:DASHBOARD_BASE_URL`, `bot/discord_bot.py:DASHBOARD_BASE_URL`                                                                            | Private dashboard origin for Discord links. Unset or empty suppresses Dashboard links while preserving Sheet links. |
-| `CONTEST_WARNING_SCHEDULE_FILE` | `update_contests.py:WARNING_SCHEDULE_FILE_ENV`                                                                                                               | Defaults to `contest_warning_schedules.yaml`.                     |
-| `DISCORD_LOG_FILE`              | `bot/discord_bot.py:DISCORD_LOG_FILE`                                                                                                                        | Optional file path for bot logs.                                  |
+| `DISCORD_BONUS_WEBHOOK`         | `dk_results/feed/default_writer.py:build_bonus_sender`                                                                                         | Optional dedicated webhook for VIP bonus announcements; falls back to `DISCORD_WEBHOOK`. |
+| `SPREADSHEET_ID`                | `dk_results/sheets/sheets_service.py:build_dfs_sheet_service`, `dk_results/config.py:ResolvedSettings`, `generate_sheet_gids.py:main` | Required for Google Sheets access and sheet link generation.      |
+| `SHEET_GIDS_FILE`               | `dk_results/config.py:_load_sheet_gid_map`, `dk_results/config.py:ResolvedSettings`                                                                              | Defaults to `sheet_gids.yaml` (resolved in `config.py`).                   |
+| `CONTEST_WARNING_MINUTES`       | `dk_results/config.py:DEFAULT_CONTEST_WARNING_MINUTES`                                                                                                             | Default warning minutes used if schedule file missing.            |
+| `DASHBOARD_BASE_URL`            | `dk_results/config.py:ResolvedSettings`                                                                            | Private dashboard origin for Discord links. Unset or empty suppresses Dashboard links while preserving Sheet links. |
+| `CONTEST_WARNING_SCHEDULE_FILE` | `dk_results/config.py:_load_warning_schedules`                                                                                                               | Defaults to `contest_warning_schedules.yaml`.                     |
+| `DISCORD_LOG_FILE`              | `dk_results/config.py:ResolvedSettings`                                                                                                                        | Optional file path for bot logs.                                  |
 | `DK_PLATFORM`                   | `dk_results/draftkings/cookies.py:get_browser_cookies`                                                                                                  | Controls cookie source path behavior.                             |
 | `COOKIES_DB_PATH`               | `dk_results/draftkings/cookies.py:get_browser_cookies`                                                                                                  | Optional Chromium cookie DB path for DK cookies.                  |
 
@@ -223,39 +225,41 @@ so place the credential file at the repo root before running `db_main.py` or the
 
 - `contests.db` lives under `DFS_STATE_DIR` and stores shared contest state.
   The `contests` table schema is defined only by `ContestDatabase.ensure_schema` (ADR-0006),
-  and `contest_notifications` is created by `update_contests.py` for de-duplication
-  (`update_contests.py:create_notifications_table`).
+  and `contest_notifications` is created by `NotificationStore` for de-duplication
+  (`dk_results/persistence/notification_store.py:NotificationStore`).
 - Sample config templates live alongside the real files and are safe to share:
   `client_secret.json.sample`, `sheet_gids.yaml.sample`, and `vips.yaml.sample`.
 - `contest_warning_schedules.yaml` defines per-sport warning schedules; keys are
-  normalized to lowercase and fall back to `default` (`update_contests.py:_load_warning_schedule_map`,
-  `update_contests.py:_warning_schedule_for`, `contest_warning_schedules.yaml`).
+  normalized to lowercase and fall back to `default` (`dk_results/config.py:_load_warning_schedules`,
+  `dk_results/completion_processor/warnings.py:WarningScheduler`, `contest_warning_schedules.yaml`).
 - `contest_vip_presence` caches VIP presence decisions for contest notification
   gating. `present` is sticky, `absent` is refreshed every 10 minutes before start,
   and `absent` becomes sticky after start once the contest is locked in.
 - `sheet_gids.yaml` is a YAML mapping of sheet title to numeric gid; used for building
-  sheet links (`update_contests.py:_load_sheet_gid_map`, `bot/discord_bot.py:_load_sheet_gid_map`).
+  sheet links (`dk_results/config.py:_load_sheet_gid_map`).
   It can be generated via `generate_sheet_gids.py` (`generate_sheet_gids.py:main`,
   `dk_results/sheets/sheets_service.py:fetch_sheet_gids`).
 - `client_secret.json` is required for Google Sheets service account auth
   (`dk_results/sheets/sheets_service.py:build_dfs_sheet_service`).
 - `vips.yaml` is an optional list of VIP usernames used by `db_main.py`
-  (`db_main.py:load_vips`).
+  (`dk_results/vip_lineups.py:load_vips`).
 - `salary/` and `contests/` are used to store downloaded CSVs for salary and standings
-  (`db_main.py:SALARY_DIR`, `db_main.py:CONTEST_DIR`,
+  (`dk_results/contest_fetch.py:SALARY_DIR`, `dk_results/contest_fetch.py:CONTEST_DIR`,
   `dk_results/draftkings/client.py:download_salary_csv`,
   `dk_results/draftkings/client.py:download_contest_rows`).
 
 ## Contest Warning Schedules
 
-`update_contests.py` loads a per-sport warning schedule from
-`CONTEST_WARNING_SCHEDULE_FILE` and falls back to `CONTEST_WARNING_MINUTES` when needed
-(`update_contests.py:_load_warning_schedule_map`,
-`update_contests.py:_warning_schedule_for`, `update_contests.py:CONTEST_WARNING_MINUTES`).
+`config.py` loads a per-sport warning schedule from
+`CONTEST_WARNING_SCHEDULE_FILE` and falls back to `CONTEST_WARNING_MINUTES` when needed;
+`WarningScheduler` picks the sport's schedule or `default`
+(`dk_results/config.py:_load_warning_schedules`,
+`dk_results/completion_processor/warnings.py:WarningScheduler`,
+`dk_results/config.py:DEFAULT_CONTEST_WARNING_MINUTES`).
 
 The warning logic compares the next upcoming contest start time to `now` plus each
 warning window, so periodic execution is expected (see the window check in
-`update_contests.py:check_contests_for_completion`).
+`dk_results/completion_processor/warnings.py:WarningScheduler`).
 
 Default schedule file contents (from `contest_warning_schedules.yaml`):
 
