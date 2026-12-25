@@ -27,6 +27,7 @@ from dfs_common.discord import WebhookSender
 
 from dk_results import clock
 from dk_results.config import load_and_apply_settings
+from dk_results.contest_fetch import ContestFetchPort
 from dk_results.domain.sport import get_sport_choices
 from dk_results.draftkings import DraftKings
 from dk_results.draftkings.cookies import CookieStore
@@ -136,27 +137,36 @@ def _alert_if_cookies_stale(notifications_enabled: bool, now: datetime.datetime)
 
 
 def _publish_recent_results(
-    store: ObjectStore | None, dk: SnapshotDkPort | None, sport_names: list[str], now: datetime.datetime
+    store: ObjectStore | None,
+    dk: ContestFetchPort | None,
+    contest_db: ContestDatabase | None,
+    sport_names: list[str],
+    now: datetime.datetime,
 ) -> None:
     """Best-effort update of ``results/recent.json`` after the upload step; never fails the feed.
 
-    ``store`` is None on a run with no live contest, which has not opened one yet.
+    ``store`` is None on a run with no live contest, which has not opened one yet; a dependency that is
+    still None is built here, inside the guard, so one that cannot be built fails the update, not the run.
+    A ``contest_db`` passed in stays open for its owner.
     """
     try:
-        contest_db = ContestDatabase(str(state.contests_db_path()))
+        results_store = store if store is not None else R2ObjectStore.from_env()
+        results_dk = dk if dk is not None else DraftKings()
+        results_db = contest_db if contest_db is not None else ContestDatabase(str(state.contests_db_path()))
         try:
-            update_recent_results(
-                store or R2ObjectStore.from_env(),
-                DraftKings() if dk is None else dk,
-                contest_db,
-                get_sport_choices(),
-                sport_names,
-                now,
-            )
+            update_recent_results(results_store, results_dk, results_db, get_sport_choices(), sport_names, now)
         finally:
-            contest_db.close()
+            if contest_db is None:
+                results_db.close()
     except Exception:
         logger.exception("recent results update failed")
+
+
+def _upload(snapshot: dict[str, Any], store: ObjectStore | None) -> ObjectStore:
+    """Load ``snapshot`` into ``store``, or into R2 when none is given; the store it went to."""
+    target = store if store is not None else R2ObjectStore.from_env()
+    run_feed(snapshot, target)
+    return target
 
 
 def _run_time(now: datetime.datetime | None) -> datetime.datetime:
@@ -165,9 +175,18 @@ def _run_time(now: datetime.datetime | None) -> datetime.datetime:
 
 
 def main(
-    argv: Sequence[str] | None = None, *, dk: SnapshotDkPort | None = None, now: datetime.datetime | None = None
+    argv: Sequence[str] | None = None,
+    *,
+    dk: SnapshotDkPort | None = None,
+    now: datetime.datetime | None = None,
+    store: ObjectStore | None = None,
+    contest_db: ContestDatabase | None = None,
 ) -> int:
-    """Build, publish and load one snapshot; ``dk`` replaces the DraftKings client and ``now`` the clock (tests)."""
+    """Build, publish and load one snapshot, then update ``results/recent.json``.
+
+    ``dk`` replaces the DraftKings client, ``now`` the clock, ``store`` the object store and ``contest_db`` the
+    contest database the results read (tests).
+    """
     settings = load_and_apply_settings()
 
     parser = build_parser()
@@ -181,13 +200,11 @@ def main(
 
     producer_commit = resolve_producer_commit(os.environ, _run_git)
     snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now)
-    store: ObjectStore | None = None
     if snapshot is None:
         logger.info("feed skipped: no live contests selected; latest pointer left intact")
     else:
-        store = R2ObjectStore.from_env()
-        run_feed(snapshot, store)
-    _publish_recent_results(store, dk, sport_names, now)
+        store = _upload(snapshot, store)
+    _publish_recent_results(store, dk, contest_db, sport_names, now)
     return 0
 
 
