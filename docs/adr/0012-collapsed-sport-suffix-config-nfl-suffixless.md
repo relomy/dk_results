@@ -50,3 +50,13 @@ intentional for now, not an oversight.
 ## Update: golf cluster settled (2026-12-13, issue #373)
 
 The deferred golf note above is settled by ADR-0022: one `Sport` class per golf contest kind (`GOLF`, `PGAWeekend`, `PGAShowdown`), each with a real suffix filter. `PGAMain` and `WeekendGolf` are deleted.
+
+## Update: NFL accepts a single-weekday label (2026-12-25, issue #461)
+
+`NFLSport.suffixes` is now `(None, r"^\((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\)$")`: a slate with no label, or whose whole label is one weekday in parentheses such as `(Fri)` (Christmas Day) or `(Thu)` (Thanksgiving). DraftKings labels these main slates when they are not on the usual Sunday, and `suffixes = ()` skipped them. Featured and Classic (game type 1) still apply, so the `(Sat)` labels on game types 51 and 189 stay skipped.
+
+Every other label stays out:
+
+- `(Sat-Mon)` and other day ranges start with the same slate as the `(Sat)` slate, so tracking both would duplicate it.
+- `(Sun Only)` and other labels with extra words: an unlabelled slate that started the day before was already tracked.
+- `(Afternoon)` overlaps the `(Thu)` slate; `(Afternoon Only)` still belongs to `NFLAfternoonSport`.
