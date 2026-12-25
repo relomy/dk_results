@@ -4,7 +4,7 @@ import datetime
 import logging
 from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -32,6 +32,7 @@ def feed_calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict[str, Any]]
     monkeypatch.setattr(snapshot_feed, "build_live_snapshot", _build_live_snapshot)
     monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: object()))
     monkeypatch.setattr(snapshot_feed, "run_feed", lambda snapshot, store: SimpleNamespace(uploaded_keys=[]))
+    monkeypatch.setattr(snapshot_feed, "_publish_recent_results", lambda store, dk, sport_names, now: None)
     with fixed_clock(NOW):
         yield calls
 
@@ -89,3 +90,50 @@ def test_feed_logs_the_upload_once_in_the_pipeline_not_again_in_the_cli(
         assert snapshot_feed.main(["-s", "NBA"]) == 0
 
     assert not any(m.startswith("feed complete") for m in caplog.messages)
+
+
+def test_recent_results_are_updated_after_the_upload_step(
+    feed_calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    store = object()
+    monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: store))
+    monkeypatch.setattr(snapshot_feed, "run_feed", lambda snapshot, s: order.append("upload"))
+    monkeypatch.setattr(
+        snapshot_feed,
+        "_publish_recent_results",
+        lambda s, dk, sports, now: order.append(f"results {s is store} {sports}"),
+    )
+
+    assert snapshot_feed.main(["-s", "NBA"]) == 0
+
+    assert order == ["upload", "results True ['NBA']"]
+
+
+def test_recent_results_are_updated_on_a_run_with_no_live_contest(
+    feed_calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[Any] = []
+    monkeypatch.setattr(snapshot_feed, "build_live_snapshot", lambda sport_names, **_: None)
+    monkeypatch.setattr(snapshot_feed, "run_feed", lambda snapshot, store: pytest.fail("nothing to upload"))
+    monkeypatch.setattr(snapshot_feed, "_publish_recent_results", lambda s, dk, sports, now: seen.append(s))
+
+    assert snapshot_feed.main(["-s", "NBA"]) == 0
+
+    assert seen == [None]
+
+
+def test_a_failing_recent_results_update_is_logged_and_does_not_fail_the_feed(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
+
+    def boom(*_args: Any, **_kwargs: Any) -> bool:
+        raise RuntimeError("results broke")
+
+    monkeypatch.setattr(snapshot_feed, "update_recent_results", boom)
+
+    with caplog.at_level(logging.ERROR):
+        snapshot_feed._publish_recent_results(cast(Any, object()), cast(Any, object()), ["NBA"], NOW)
+
+    assert "recent results update failed" in caplog.text

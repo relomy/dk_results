@@ -28,11 +28,14 @@ from dfs_common.discord import WebhookSender
 from dk_results import clock
 from dk_results.config import load_and_apply_settings
 from dk_results.domain.sport import get_sport_choices
+from dk_results.draftkings import DraftKings
 from dk_results.draftkings.cookies import CookieStore
 from dk_results.feed.live_selection import build_live_snapshot
+from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
 from dk_results.feed.r2 import R2ObjectStore
+from dk_results.feed.recent_results import update_recent_results
 from dk_results.feed.record_run import record_feed_run
 from dk_results.logging import configure_logging
 from dk_results.notifications.stale_cookie_alert import alert_if_cookies_stale
@@ -132,6 +135,30 @@ def _alert_if_cookies_stale(notifications_enabled: bool, now: datetime.datetime)
         logger.exception("stale-cookie alert failed")
 
 
+def _publish_recent_results(
+    store: ObjectStore | None, dk: SnapshotDkPort | None, sport_names: list[str], now: datetime.datetime
+) -> None:
+    """Best-effort update of ``results/recent.json`` after the upload step; never fails the feed.
+
+    ``store`` is None on a run with no live contest, which has not opened one yet.
+    """
+    try:
+        contest_db = ContestDatabase(str(state.contests_db_path()))
+        try:
+            update_recent_results(
+                store or R2ObjectStore.from_env(),
+                DraftKings() if dk is None else dk,
+                contest_db,
+                get_sport_choices(),
+                sport_names,
+                now,
+            )
+        finally:
+            contest_db.close()
+    except Exception:
+        logger.exception("recent results update failed")
+
+
 def _run_time(now: datetime.datetime | None) -> datetime.datetime:
     """The run's time: the one a test injects, else the clock, read once at the start of the run."""
     return now or clock.now(datetime.UTC)
@@ -154,12 +181,13 @@ def main(
 
     producer_commit = resolve_producer_commit(os.environ, _run_git)
     snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now)
+    store: ObjectStore | None = None
     if snapshot is None:
         logger.info("feed skipped: no live contests selected; latest pointer left intact")
-        return 0
-
-    store = R2ObjectStore.from_env()
-    run_feed(snapshot, store)
+    else:
+        store = R2ObjectStore.from_env()
+        run_feed(snapshot, store)
+    _publish_recent_results(store, dk, sport_names, now)
     return 0
 
 

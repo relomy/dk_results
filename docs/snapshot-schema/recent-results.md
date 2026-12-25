@@ -1,0 +1,79 @@
+# Snapshot schema 3: recent results
+
+Split out of [`docs/SNAPSHOT_SCHEMA.md`](../SNAPSHOT_SCHEMA.md), which holds the
+contract, constraints, compatibility gate and the Breaking changes log. This
+object is part of the producer-owned contract of
+[ADR-0014](../adr/0014-producer-owned-snapshot-contract.md), but it is not an
+envelope: it has no pydantic model and no entry in
+`contract/snapshot.schema.json`. This page is its only definition; a change to
+it is announced in the Breaking changes log like any other.
+
+## `results/recent.json`
+
+One object holding every contest that finished in the last 30 days and has a
+saved standings file. It exists for the dashboard's "My contests" page: the
+published snapshots stop at the top 500 entries, keep a finished contest for 18
+hours and do not say which snapshots hold final results.
+
+`snapshot_feed` updates it after its normal upload step, on every run, live
+contest or not. A failure there is logged and never stops the snapshot upload
+or changes `latest.json`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schema_version` | integer | `1`. |
+| `contests` | array | Newest `completed_at` first. Empty when no contest qualifies. |
+
+### `contests[]`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `contest_id` | string | DraftKings contest ID, as `contest.contest_id` in a snapshot. |
+| `sport` | string | The sport name, as in the contests table (`NBA`, `NFLShowdown`). |
+| `name` | string | DraftKings' contest name. |
+| `start_time` | string or null | ISO 8601 UTC, whole seconds. |
+| `completed_at` | string | `YYYY-MM-DDTHH:MM:SSZ`, when the producer first saw the contest `COMPLETED`. |
+| `entry_fee_cents` | integer or null | Entry fee in US cents. |
+| `entry_count` | integer | Entries in `entries`: the whole field, with no 500 limit. |
+| `paid_places` | integer or null | The last paid place; null when DraftKings gave none. |
+| `is_primary` | boolean | Always `true` for now: only each sport's primary contest is published. |
+| `entries` | array | One per standings row, in standings order. |
+
+### `contests[].entries[]`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | The entry name as in the standings, including a multi-entry suffix such as `(2/150)`. |
+| `rank` | integer | Rank in the final standings; tied entries share it. |
+| `points` | number or null | Fantasy points; null when the standings show none. |
+| `payout_cents` | integer or null | Cash paid, in US cents; null when it cannot be settled. |
+
+## Which contests, and when
+
+The primary contest is the one the feed would show for the sport when its
+completion window is open: per draft group, the `COMPLETED` contest at or above
+the sport's minimum entry fee with the highest fee, then the most entries.
+
+A contest is added when it is not in the object yet, completed in the last 30
+days and has a saved standings file (`contests/contest-standings-<id>.csv`). The
+saved file is used when it is final, meaning no entry has time remaining.
+Otherwise the standings are downloaded again; if they are still not final the
+contest is not published and the next run tries it again. A contest that fails
+is logged and tried again on the next run. A run tries at most 5 contests, newest
+first, so the first run backfills the 30 days over a few runs without delaying
+the feed. Contests whose `completed_at` is older than 30 days are dropped. The
+object is uploaded only when something was added or dropped, and a run with
+nothing new makes no DraftKings call for results.
+
+## Payouts
+
+`payout_cents` is the DraftKings leaderboard's cash for the entry (matched by
+entry key), `0` included. When the leaderboard has none for the entry:
+
+1. `0` when the entry's rank is below the last paid place (`paid_places`).
+2. The equal share, prize pool / `paid_places` rounded to the cent, for a paid
+   place in a double-up (a name containing "Double Up"), when no tie crosses the
+   last paid place (more entries ranked at or above it than there are paid places).
+3. Otherwise `null`. A payout is never guessed.
+
+Later DraftKings score corrections are not republished.

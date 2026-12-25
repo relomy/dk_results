@@ -1,0 +1,301 @@
+"""Publish the last 30 days of finished contests, with every entry, as ``results/recent.json``.
+
+The published snapshots cannot list a user's finished contests: standings stop at the top 500, a
+finished contest is published for 18 hours at most, and nothing says which snapshots hold final
+results. ``update_recent_results`` keeps one object that does, after the feed's normal upload step:
+
+1. find each sport's primary contests completed in the window that are not in the object yet and
+   have a saved standings file (the CSV the standings download writes);
+2. use that file when it is final (no entry has time remaining), else download the standings again;
+3. add them (at most ``MAX_CONTESTS_PER_RUN`` attempts, so a backfill never delays the feed), drop
+   contests older than the window, and upload only when something changed.
+
+A contest that fails, or whose standings are still not final, is logged and tried again next run.
+Payouts come from the DraftKings leaderboard; ``resolve_payouts`` decides what an entry the
+leaderboard does not pay is worth. Nothing is guessed: a payout it cannot settle is null.
+"""
+
+from __future__ import annotations
+
+import csv
+import datetime
+import logging
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+from dk_results.contest_fetch import CONTEST_DIR, COOKIES_FILE
+from dk_results.domain.sport import Sport
+from dk_results.draftkings.leaderboard import leaderboard_cash_cents
+from dk_results.feed.object_store import ObjectStore
+from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow, completed_after
+from dk_results.services.snapshot_v3.normalize import money_to_cents, to_positions_paid, to_utc_iso
+
+logger = logging.getLogger(__name__)
+
+RECENT_KEY = "results/recent.json"
+SCHEMA_VERSION = 1
+WINDOW = datetime.timedelta(days=30)
+MAX_CONTESTS_PER_RUN = 5
+
+_DOUBLE_UP = re.compile(r"double[\s-]?up", re.IGNORECASE)
+
+
+class ResultsDkPort(Protocol):
+    """The DraftKings calls a result needs: the full standings and the leaderboard."""
+
+    def download_contest_rows(
+        self,
+        contest_id: int,
+        /,
+        *,
+        timeout: int = 30,
+        cookies_dump_file: str | None = None,
+        contest_dir: str | None = None,
+    ) -> list[list[str]] | None: ...
+    def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]: ...
+
+
+@dataclass(frozen=True)
+class StandingsEntry:
+    """One standings row: the entry key DraftKings pays by, name, rank and points (None when blank)."""
+
+    entry_key: str
+    name: str
+    rank: int
+    points: float | None
+    time_remaining: str
+
+
+def standings_path(contest_dir: str | Path, dk_id: int) -> Path:
+    """Where the standings download saves a contest's CSV."""
+    return Path(contest_dir) / f"contest-standings-{dk_id}.csv"
+
+
+def read_saved_rows(path: Path) -> list[list[str]] | None:
+    """The saved standings CSV's rows; None when the file is missing or unreadable."""
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as fp:
+            return list(csv.reader(fp))
+    except (OSError, UnicodeDecodeError, csv.Error):
+        return None
+
+
+def _int_or_none(text: str) -> int | None:
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def _float_or_none(text: str) -> float | None:
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def parse_entries(rows: Iterable[Sequence[str]]) -> list[StandingsEntry]:
+    """The standings entries of CSV ``rows`` (header first); player-stat rows and rows with no rank are skipped."""
+    entries: list[StandingsEntry] = []
+    for row in list(rows)[1:]:
+        if len(row) < 6 or all(not str(col).strip() for col in row[:6]):
+            continue
+        rank_text, entry_key, name, time_remaining, points_text = (str(col).strip() for col in row[:5])
+        rank = _int_or_none(rank_text)
+        if rank is None:
+            continue
+        entries.append(StandingsEntry(entry_key, name, rank, _float_or_none(points_text), time_remaining))
+    return entries
+
+
+def is_final(entries: Sequence[StandingsEntry]) -> bool:
+    """Whether the standings are final: there are entries and none has time remaining."""
+    return bool(entries) and all(_no_time_remaining(entry.time_remaining) for entry in entries)
+
+
+def _no_time_remaining(text: str) -> bool:
+    if not text:
+        return True
+    remaining = _float_or_none(text)
+    return remaining is not None and remaining <= 0
+
+
+def _is_double_up(name: Any) -> bool:
+    return bool(_DOUBLE_UP.search(str(name or "")))
+
+
+def leaderboard_payouts(payload: Mapping[str, Any]) -> dict[str, int]:
+    """Cents the leaderboard pays, by entry key; rows that carry no payout are left out."""
+    payouts: dict[str, int] = {}
+    for row in payload.get("leaderBoard") or []:
+        if not isinstance(row, dict):
+            continue
+        key = str(row.get("entryKey") or "")
+        cents = leaderboard_cash_cents(row)
+        if key and cents is not None:
+            payouts[key] = cents
+    return payouts
+
+
+def resolve_payouts(
+    entries: Sequence[StandingsEntry],
+    leaderboard: Mapping[str, int],
+    *,
+    paid_places: int | None,
+    prize_pool_cents: int | None,
+    double_up: bool,
+) -> list[int | None]:
+    """Each entry's payout in cents, in ``entries`` order.
+
+    The leaderboard's payout wins. Without one: 0 below the last paid place; the equal share
+    (prize pool / paid places) for a paid place in a double-up with no tie across the last paid place;
+    otherwise None.
+    """
+    tied_across_last_paid = (
+        paid_places is not None and sum(entry.rank <= paid_places for entry in entries) > paid_places
+    )
+    share = _equal_share(prize_pool_cents, paid_places) if double_up and not tied_across_last_paid else None
+    payouts: list[int | None] = []
+    for entry in entries:
+        if entry.entry_key in leaderboard:
+            payouts.append(leaderboard[entry.entry_key])
+        elif paid_places is None:
+            payouts.append(None)
+        elif entry.rank > paid_places:
+            payouts.append(0)
+        else:
+            payouts.append(share)
+    return payouts
+
+
+def _equal_share(prize_pool_cents: int | None, paid_places: int | None) -> int | None:
+    if prize_pool_cents is None or not paid_places:
+        return None
+    return (prize_pool_cents * 2 + paid_places) // (paid_places * 2)
+
+
+def build_result(
+    sport: type[Sport], row: ContestRow, entries: Sequence[StandingsEntry], leaderboard: Mapping[str, int]
+) -> dict[str, Any]:
+    """The object's record of one finished contest."""
+    paid_places = to_positions_paid(row.positions_paid)
+    payouts = resolve_payouts(
+        entries,
+        leaderboard,
+        paid_places=paid_places,
+        prize_pool_cents=money_to_cents(row.prize_pool),
+        double_up=_is_double_up(row.name),
+    )
+    return {
+        "contest_id": str(row.dk_id),
+        "sport": sport.name,
+        "name": row.name,
+        "start_time": to_utc_iso(row.start_date),
+        "completed_at": row.completed_at,
+        "entry_fee_cents": money_to_cents(row.entry_fee),
+        "entry_count": len(entries),
+        "paid_places": paid_places,
+        "is_primary": True,
+        "entries": [
+            {"name": entry.name, "rank": entry.rank, "points": entry.points, "payout_cents": payout}
+            for entry, payout in zip(entries, payouts, strict=True)
+        ],
+    }
+
+
+def _final_entries(dk: ResultsDkPort, dk_id: int, contest_dir: str) -> list[StandingsEntry] | None:
+    """The contest's final standings: the saved file if final, else a fresh download; None when not final."""
+    saved = read_saved_rows(standings_path(contest_dir, dk_id))
+    entries = parse_entries(saved) if saved else []
+    if is_final(entries):
+        return entries
+    rows = dk.download_contest_rows(dk_id, timeout=30, cookies_dump_file=COOKIES_FILE, contest_dir=contest_dir)
+    entries = parse_entries(rows) if rows else []
+    return entries if is_final(entries) else None
+
+
+def _result_for(sport: type[Sport], row: ContestRow, dk: ResultsDkPort, contest_dir: str) -> dict[str, Any] | None:
+    dk_id = int(row.dk_id)
+    entries = _final_entries(dk, dk_id, contest_dir)
+    if entries is None:
+        logger.info("recent_results contest_id=%s skipped: standings not final", dk_id)
+        return None
+    return build_result(sport, row, entries, leaderboard_payouts(dk.get_leaderboard(dk_id)))
+
+
+def _stored_contests(store: ObjectStore) -> list[dict[str, Any]]:
+    body = store.get_json(RECENT_KEY)
+    contests = body.get("contests") if isinstance(body, dict) else None
+    if not isinstance(contests, list):
+        if body is not None:
+            logger.warning("recent_results %s unreadable; rebuilding it", RECENT_KEY)
+        return []
+    return [contest for contest in contests if isinstance(contest, dict)]
+
+
+def _candidates(
+    contest_db: ContestDatabase,
+    sports: Mapping[str, type[Sport]],
+    sport_names: Sequence[str],
+    known: set[str],
+    cutoff: str,
+    contest_dir: str,
+) -> list[tuple[type[Sport], ContestRow]]:
+    """Primary contests completed in the window, with a saved standings file, not yet in the object; newest first."""
+    found: dict[int, tuple[type[Sport], ContestRow]] = {}
+    for sport_name in sport_names:
+        sport = sports[sport_name]
+        for dk_id in contest_db.get_completed_contest_ids(
+            sport.name, sport.sheet_min_entry_fee, sport.keyword, completed_after=cutoff
+        ):
+            if str(dk_id) in known or dk_id in found or not standings_path(contest_dir, dk_id).is_file():
+                continue
+            row = contest_db.get_contest_by_id(dk_id)
+            if row is not None:
+                found[dk_id] = (sport, row)
+    return sorted(found.values(), key=lambda pair: (str(pair[1].completed_at), int(pair[1].dk_id)), reverse=True)
+
+
+def update_recent_results(
+    store: ObjectStore,
+    dk: ResultsDkPort,
+    contest_db: ContestDatabase,
+    sports: Mapping[str, type[Sport]],
+    sport_names: Sequence[str],
+    now: datetime.datetime,
+    *,
+    contest_dir: str = CONTEST_DIR,
+    limit: int = MAX_CONTESTS_PER_RUN,
+) -> bool:
+    """Bring ``results/recent.json`` up to date; True when it was uploaded.
+
+    At most ``limit`` contests are tried per run. A contest that fails is logged and left for the next run.
+    """
+    cutoff = completed_after(now, WINDOW)
+    stored = _stored_contests(store)
+    kept = [contest for contest in stored if str(contest.get("completed_at") or "") > cutoff]
+    known = {str(contest.get("contest_id")) for contest in kept}
+    added: list[dict[str, Any]] = []
+    for sport, row in _candidates(contest_db, sports, sport_names, known, cutoff, contest_dir)[:limit]:
+        try:
+            result = _result_for(sport, row, dk, contest_dir)
+        except Exception:
+            logger.exception("recent_results contest_id=%s failed; it is tried again next run", row.dk_id)
+            continue
+        if result is not None:
+            added.append(result)
+    if not added and len(kept) == len(stored):
+        return False
+    contests = sorted(
+        [*kept, *added],
+        key=lambda contest: (str(contest.get("completed_at")), str(contest.get("contest_id"))),
+        reverse=True,
+    )
+    store.put_json(RECENT_KEY, {"schema_version": SCHEMA_VERSION, "contests": contests})
+    logger.info(
+        "recent_results uploaded added=%d dropped=%d total=%d", len(added), len(stored) - len(kept), len(contests)
+    )
+    return True

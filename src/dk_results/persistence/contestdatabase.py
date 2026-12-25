@@ -28,9 +28,14 @@ def _format_utc(moment: datetime.datetime) -> str:
     return moment.astimezone(datetime.UTC).strftime(_UTC_FORMAT)
 
 
+def completed_after(now: datetime.datetime, window: datetime.timedelta) -> str:
+    """The ``completed_at`` text ``window`` before ``now``: a contest stamped after it finished inside the window."""
+    return _format_utc(now - window)
+
+
 def completion_cutoff(now: datetime.datetime) -> str:
     """The ``completed_at`` text at ``now``'s window edge: a contest stamped after it is inside the window."""
-    return _format_utc(now - COMPLETION_WINDOW)
+    return completed_after(now, COMPLETION_WINDOW)
 
 
 @dataclass(frozen=True)
@@ -442,6 +447,31 @@ class ContestDatabase:
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_recently_completed_contest() (%s)", self.sqlite_path)
             return None
+
+    def get_completed_contest_ids(
+        self, sport: str, entry_fee: int = 25, keyword: str = "%", *, completed_after: str
+    ) -> list[int]:
+        """
+        The primary ``COMPLETED`` contest of each draft group of a sport whose ``completed_at`` is after
+        ``completed_after`` (a ``completed_after()`` text), newest first. The primary contest is the one
+        ``get_recently_completed_contest`` prefers. Cancelled contests and those with no stamp never match.
+        """
+        sql = (
+            "SELECT dk_id FROM ("
+            "  SELECT dk_id, completed_at, ROW_NUMBER() OVER ("
+            "    PARTITION BY draft_group "
+            "    ORDER BY (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
+            "  ) AS pick "
+            "  FROM contests "
+            "  WHERE sport=? AND name LIKE ? AND status=? AND completed_at IS NOT NULL AND completed_at > ?"
+            ") WHERE pick=1 ORDER BY completed_at DESC, dk_id DESC"
+        )
+        try:
+            cur = self.conn.execute(sql, (entry_fee, sport, keyword, COMPLETED_STATUS, completed_after))
+            return [int(row[0]) for row in cur.fetchall()]
+        except sqlite3.Error:
+            self.logger.exception("sqlite error in get_completed_contest_ids() (%s)", self.sqlite_path)
+            return []
 
     def get_next_upcoming_contest(
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
