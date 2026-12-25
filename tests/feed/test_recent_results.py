@@ -11,6 +11,8 @@ from dk_results.domain.sport import get_sport_choices
 from dk_results.feed.object_store import ObjectStoreError
 from dk_results.feed.recent_results import (
     RECENT_KEY,
+    RecentContest,
+    RecentEntry,
     StandingsEntry,
     is_final,
     parse_entries,
@@ -131,16 +133,37 @@ def test_a_failing_contest_is_logged_and_tried_again_without_blocking_the_others
     assert [c["contest_id"] for c in store.objects[RECENT_KEY]["contests"]] == ["1", "2"]
 
 
+def _stored(contest_id: str, completed_at: str) -> dict[str, Any]:
+    entry = RecentEntry("user1", 1, 10.5, 2500)
+    return RecentContest(
+        contest_id, "NBA", "NBA $25 Double Up", None, completed_at, 2500, 1, 1, True, (entry,)
+    ).to_json()
+
+
 def test_contests_older_than_30_days_are_dropped_and_the_drop_alone_uploads(
     db: ContestDatabase, tmp_path: Path
 ) -> None:
-    old = {"contest_id": "9", "completed_at": "2026-11-13T11:59:59Z"}
-    fresh = {"contest_id": "8", "completed_at": "2026-11-14T12:00:01Z"}
+    old = _stored("9", "2026-11-13T11:59:59Z")
+    fresh = _stored("8", "2026-11-14T12:00:01Z")
     store = FakeStore({"schema_version": 1, "contests": [old, fresh]})
 
     assert run(store, FakeDk(), db, tmp_path) is True
 
     assert store.objects[RECENT_KEY]["contests"] == [fresh]
+
+
+def test_a_stored_record_that_is_not_a_contest_is_dropped_and_the_drop_alone_uploads(
+    db: ContestDatabase, tmp_path: Path
+) -> None:
+    fresh = _stored("8", "2026-12-13T12:00:00Z")
+    no_entries = {key: value for key, value in _stored("7", "2026-12-13T11:00:00Z").items() if key != "entries"}
+    no_stamp = {**_stored("6", "2026-12-13T10:00:00Z"), "completed_at": None}
+    store = FakeStore({"schema_version": 1, "contests": [fresh, no_entries, no_stamp, "junk"]})
+
+    assert run(store, FakeDk(), db, tmp_path) is True
+
+    assert store.objects[RECENT_KEY]["contests"] == [fresh]
+    assert run(store, FakeDk(), db, tmp_path) is False
 
 
 def test_a_contest_completed_more_than_30_days_ago_is_not_added(db: ContestDatabase, tmp_path: Path) -> None:

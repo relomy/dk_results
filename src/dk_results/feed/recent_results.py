@@ -159,9 +159,80 @@ def _equal_share(prize_pool_cents: int | None, paid_places: int | None) -> int |
     return (prize_pool_cents * 2 + paid_places) // (paid_places * 2)
 
 
+@dataclass(frozen=True)
+class RecentEntry:
+    """One entry of a published contest: its standings name, rank, points and payout in cents (None: unsettled)."""
+
+    name: str
+    rank: int
+    points: float | None
+    payout_cents: int | None
+
+    def to_json(self) -> dict[str, Any]:
+        return {"name": self.name, "rank": self.rank, "points": self.points, "payout_cents": self.payout_cents}
+
+    @classmethod
+    def from_json(cls, body: Mapping[str, Any]) -> RecentEntry:
+        return cls(body["name"], body["rank"], body["points"], body["payout_cents"])
+
+
+@dataclass(frozen=True)
+class RecentContest:
+    """One finished contest of ``results/recent.json``, the whole field included."""
+
+    contest_id: str
+    sport: str
+    name: str
+    start_time: str | None
+    completed_at: str
+    entry_fee_cents: int | None
+    entry_count: int
+    paid_places: int | None
+    is_primary: bool
+    entries: tuple[RecentEntry, ...]
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "contest_id": self.contest_id,
+            "sport": self.sport,
+            "name": self.name,
+            "start_time": self.start_time,
+            "completed_at": self.completed_at,
+            "entry_fee_cents": self.entry_fee_cents,
+            "entry_count": self.entry_count,
+            "paid_places": self.paid_places,
+            "is_primary": self.is_primary,
+            "entries": [entry.to_json() for entry in self.entries],
+        }
+
+    @classmethod
+    def from_json(cls, body: object) -> RecentContest | None:
+        """The contest a stored record describes; None when the record is not one (it is then dropped)."""
+        if not isinstance(body, dict):
+            return None
+        completed_at = body.get("completed_at")
+        if not isinstance(completed_at, str) or not completed_at:
+            return None
+        try:
+            return cls(
+                contest_id=str(body["contest_id"]),
+                sport=body["sport"],
+                name=body["name"],
+                start_time=body["start_time"],
+                completed_at=completed_at,
+                entry_fee_cents=body["entry_fee_cents"],
+                entry_count=body["entry_count"],
+                paid_places=body["paid_places"],
+                is_primary=body["is_primary"],
+                entries=tuple(RecentEntry.from_json(entry) for entry in body["entries"]),
+            )
+        except (KeyError, TypeError):
+            return None
+
+
 def build_result(
     sport: type[Sport], row: ContestRow, entries: Sequence[StandingsEntry], leaderboard: Mapping[str, int]
-) -> dict[str, Any]:
+) -> RecentContest:
     """The object's record of one finished contest."""
     paid_places = to_positions_paid(row.positions_paid)
     payouts = resolve_payouts(
@@ -171,21 +242,21 @@ def build_result(
         prize_pool_cents=money_to_cents(row.prize_pool),
         double_up=_is_double_up(row.name),
     )
-    return {
-        "contest_id": str(row.dk_id),
-        "sport": sport.name,
-        "name": row.name,
-        "start_time": to_utc_iso(row.start_date),
-        "completed_at": row.completed_at,
-        "entry_fee_cents": money_to_cents(row.entry_fee),
-        "entry_count": len(entries),
-        "paid_places": paid_places,
-        "is_primary": True,
-        "entries": [
-            {"name": entry.name, "rank": entry.rank, "points": entry.points, "payout_cents": payout}
+    return RecentContest(
+        contest_id=str(row.dk_id),
+        sport=sport.name,
+        name=str(row.name),
+        start_time=to_utc_iso(row.start_date),
+        completed_at=str(row.completed_at),
+        entry_fee_cents=money_to_cents(row.entry_fee),
+        entry_count=len(entries),
+        paid_places=paid_places,
+        is_primary=True,
+        entries=tuple(
+            RecentEntry(entry.name, entry.rank, entry.points, payout)
             for entry, payout in zip(entries, payouts, strict=True)
-        ],
-    }
+        ),
+    )
 
 
 def _final_entries(dk: ContestFetchPort, dk_id: int, contest_dir: str) -> list[StandingsEntry] | None:
@@ -199,7 +270,7 @@ def _final_entries(dk: ContestFetchPort, dk_id: int, contest_dir: str) -> list[S
     return entries if is_final(entries) else None
 
 
-def _result_for(sport: type[Sport], row: ContestRow, dk: ContestFetchPort, contest_dir: str) -> dict[str, Any] | None:
+def _result_for(sport: type[Sport], row: ContestRow, dk: ContestFetchPort, contest_dir: str) -> RecentContest | None:
     dk_id = int(row.dk_id)
     entries = _final_entries(dk, dk_id, contest_dir)
     if entries is None:
@@ -208,14 +279,16 @@ def _result_for(sport: type[Sport], row: ContestRow, dk: ContestFetchPort, conte
     return build_result(sport, row, entries, leaderboard_payouts(dk.get_leaderboard(dk_id)))
 
 
-def _stored_contests(store: ObjectStore) -> list[dict[str, Any]]:
+def _stored_contests(store: ObjectStore) -> tuple[list[RecentContest], int]:
+    """The contests the object holds, and how many of its records were not contests (those are dropped)."""
     body = store.get_json(RECENT_KEY)
-    contests = body.get("contests") if isinstance(body, dict) else None
-    if not isinstance(contests, list):
+    records = body.get("contests") if isinstance(body, dict) else None
+    if not isinstance(records, list):
         if body is not None:
             logger.warning("recent_results %s unreadable; rebuilding it", RECENT_KEY)
-        return []
-    return [contest for contest in contests if isinstance(contest, dict)]
+        return [], 0
+    contests = [contest for record in records if (contest := RecentContest.from_json(record)) is not None]
+    return contests, len(records) - len(contests)
 
 
 def _candidates(
@@ -257,10 +330,10 @@ def update_recent_results(
     At most ``limit`` contests are tried per run. A contest that fails is logged and left for the next run.
     """
     cutoff = completed_after(now, WINDOW)
-    stored = _stored_contests(store)
-    kept = [contest for contest in stored if str(contest.get("completed_at") or "") > cutoff]
-    known = {str(contest.get("contest_id")) for contest in kept}
-    added: list[dict[str, Any]] = []
+    stored, unreadable = _stored_contests(store)
+    kept = [contest for contest in stored if contest.completed_at > cutoff]
+    known = {contest.contest_id for contest in kept}
+    added: list[RecentContest] = []
     for sport, row in _candidates(contest_db, sports, sport_names, known, cutoff, contest_dir)[:limit]:
         try:
             result = _result_for(sport, row, dk, contest_dir)
@@ -269,15 +342,12 @@ def update_recent_results(
             continue
         if result is not None:
             added.append(result)
-    if not added and len(kept) == len(stored):
+    dropped = unreadable + len(stored) - len(kept)
+    if not added and not dropped:
         return False
-    contests = sorted(
-        [*kept, *added],
-        key=lambda contest: (str(contest.get("completed_at")), str(contest.get("contest_id"))),
-        reverse=True,
+    contests = sorted([*kept, *added], key=lambda contest: (contest.completed_at, contest.contest_id), reverse=True)
+    store.put_json(
+        RECENT_KEY, {"schema_version": SCHEMA_VERSION, "contests": [contest.to_json() for contest in contests]}
     )
-    store.put_json(RECENT_KEY, {"schema_version": SCHEMA_VERSION, "contests": contests})
-    logger.info(
-        "recent_results uploaded added=%d dropped=%d total=%d", len(added), len(stored) - len(kept), len(contests)
-    )
+    logger.info("recent_results uploaded added=%d dropped=%d total=%d", len(added), dropped, len(contests))
     return True

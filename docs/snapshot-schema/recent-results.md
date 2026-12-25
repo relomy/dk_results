@@ -61,7 +61,8 @@ Otherwise the standings are downloaded again; if they are still not final the
 contest is not published and the next run tries it again. A contest that fails
 is logged and tried again on the next run. A run tries at most 5 contests, newest
 first, so the first run backfills the 30 days over a few runs without delaying
-the feed. Contests whose `completed_at` is older than 30 days are dropped. The
+the feed. Contests whose `completed_at` is older than 30 days are dropped, and so is a
+stored record that is not a contest in the format above. The
 object is uploaded only when something was added or dropped, and a run with
 nothing new makes no DraftKings call for results.
 
