@@ -1,4 +1,4 @@
-"""Shared Discord announcement chrome for the six push-notification kinds.
+"""Shared Discord announcement chrome for the six push-notification kinds, and the bot's reply cards.
 
 Every automated contest announcement — contest-warning, live, completed,
 soft-finish, bonus-achievement, double-up-found — goes through one of the
@@ -6,6 +6,10 @@ soft-finish, bonus-achievement, double-up-found — goes through one of the
 bulleted detail lines, links line) is assembled once and reused. Each
 builder accepts only the fields relevant to its kind; there is no shared
 schema forcing empty placeholders.
+
+The bot's `!upcoming`, `!live` and `!contests` replies are laid out here as :class:`Card` values;
+``bot/discord_bot.py`` turns those into embeds, so the scheduled jobs that import this module do not
+load ``discord.py``.
 
 ``DISCORD_ROLE_MAP`` and ``SPORT_EMOJI`` live here too, alongside the chrome
 that reads them, rather than staying isolated in their own modules.
@@ -18,16 +22,17 @@ and a same-named ``discord`` package there would shadow the real, pip-installed
 
 from __future__ import annotations
 
+import datetime
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    import datetime
     from decimal import Decimal
 
     from dk_results.domain.contest import Contest
+    from dk_results.persistence.contestdatabase import StandingsCashSnapshot, VipCashStatus
 
 DEFAULT_SPORT_EMOJI = "🏟️"
 DEFAULT_DASHBOARD_BASE_URL: str | None = None
@@ -126,33 +131,6 @@ def relative_time_from_seconds(seconds_remaining: int) -> str:
     return "".join(parts)
 
 
-NO_LINKS_PART = "📊 Sheet: n/a"
-
-
-def dk_and_links_parts(
-    dk_id: int,
-    sport_name: str,
-    sheet_link_url: str | None,
-    dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
-) -> tuple[str, str]:
-    """Return the (DK, Dashboard-and-Sheet) detail-line strings, unbulleted.
-
-    The bot replies' link format (`!contests`, `!live`); the pushed milestones use
-    :func:`_links_line`.
-
-    The dashboard link shows whenever a dashboard is configured, even for a
-    sport with no sheet; ``Sheet: n/a`` shows only when neither link exists.
-    """
-    parts = []
-    dashboard_url = dashboard_link(sport_name, dashboard_base_url)
-    if dashboard_url:
-        parts.append(f"📈 Dashboard: [{sport_name}]({dashboard_url})")
-    if sheet_link_url:
-        parts.append(f"📊 Sheet: [{sport_name}]({sheet_link_url})")
-    links_part = " | ".join(parts) or NO_LINKS_PART
-    return f"🔗 DK: [{dk_id}]({_contest_url(dk_id)})", links_part
-
-
 def _header(prefix: str, sport_name: str, contest_name: str, emoji_map: Mapping[str, str] | None = None) -> str:
     return f"{prefix}: {sport_emoji(sport_name, emoji_map)} {sport_name} — {contest_name}"
 
@@ -161,19 +139,28 @@ def _assemble(header: str, detail_lines: Sequence[str]) -> str:
     return "\n".join([header, *(f"• {line}" for line in detail_lines)])
 
 
+def _links(*links: tuple[str, str, str | None]) -> str:
+    """Join ``(emoji, label, url)`` links, leaving out one that is not configured."""
+    return " | ".join(f"{emoji} [{label}]({url})" for emoji, label, url in links if url)
+
+
 def _links_line(dk_id: int, sport_name: str, sheet_link_url: str | None, dashboard_base_url: str | None) -> str:
     """The pushed milestones' last line: short labels, leaving out a link that is not configured."""
-    links = [
+    return _links(
         ("🔗", "DK", _contest_url(dk_id)),
         ("📈", "Dashboard", dashboard_link(sport_name, dashboard_base_url)),
         ("📊", "Sheet", sheet_link_url),
-    ]
-    return " | ".join(f"{emoji} [{label}]({url})" for emoji, label, url in links if url)
+    )
+
+
+def _clock_text(start: datetime.datetime) -> str:
+    """An Eastern start time as ``8:15 PM ET``."""
+    return f"{start.hour % 12 or 12}:{start:%M %p} ET"
 
 
 def _start_text(start: datetime.datetime) -> str:
     """An Eastern start time as ``Thu 8:15 PM ET``."""
-    return f"{start:%a} {start.hour % 12 or 12}:{start:%M %p} ET"
+    return f"{start:%a} {_clock_text(start)}"
 
 
 def build_milestone_announcement(
@@ -202,26 +189,6 @@ def build_milestone_announcement(
         detail_lines.append(f"🕒 {_start_text(upcoming_start)}{relative_part}")
     detail_lines.append(_links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url))
     return _assemble(_header(prefix, sport_name, escape_name(contest_name), emoji_map), detail_lines)
-
-
-def build_live_reply(
-    *,
-    sport_name: str,
-    contest_name: str,
-    start_date: str,
-    dk_id: int,
-    sheet_link_url: str | None = None,
-    dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
-    vip_presence: str | None = None,
-) -> str:
-    """Build the `!contests` reply; ``vip_presence`` adds a final ``⭐ VIP: ...`` bullet when set."""
-    detail_lines = [
-        f"🕒 {start_date}",
-        *dk_and_links_parts(dk_id, sport_name, sheet_link_url, dashboard_base_url),
-    ]
-    if vip_presence is not None:
-        detail_lines.append(f"⭐ VIP: {vip_presence}")
-    return _assemble(_header("Live", sport_name, contest_name), detail_lines)
 
 
 @dataclass(frozen=True)
@@ -341,3 +308,163 @@ def build_double_up_found_announcement(sport_name: str, contests: Sequence[Conte
         for contest in contests
     ]
     return f"{emoji} " + "\n\n".join(blocks) + f" {role}"
+
+
+UPCOMING_COLOUR = 0x3498DB
+LIVE_COLOUR = 0x2ECC71
+
+# Discord allows 4096 characters per embed description, and 10 embeds and 6000 characters of embed
+# text per message. The text limits stay lower because Discord may count an emoji as two.
+_MAX_CARD_TEXT = 4000
+_MAX_MESSAGE_TEXT = 5800
+_MAX_MESSAGE_CARDS = 10
+
+
+@dataclass(frozen=True)
+class Card:
+    """One embed of a bot reply."""
+
+    title: str
+    text: str
+    colour: int
+
+
+@dataclass(frozen=True)
+class UpcomingContest:
+    """One sport's next contest; ``start`` is Eastern. ``qualifies`` is false when it misses the sport's criteria."""
+
+    sport_name: str
+    contest_name: str
+    dk_id: int
+    start: datetime.datetime
+    qualifies: bool = True
+
+
+def card_messages(cards: Sequence[Card]) -> list[list[Card]]:
+    """Group cards, in order, into messages that stay within Discord's per-message limits."""
+    messages: list[list[Card]] = []
+    room = 0
+    for card in cards:
+        size = len(card.title) + len(card.text)
+        if not messages or size > room or len(messages[-1]) == _MAX_MESSAGE_CARDS:
+            messages.append([])
+            room = _MAX_MESSAGE_TEXT
+        messages[-1].append(card)
+        room -= size
+    return messages
+
+
+def _pages(sections: Sequence[tuple[str, Sequence[str]]], separator: str) -> list[str]:
+    """Join each section's heading and items into as few card texts as fit, repeating a heading that is split."""
+    pages: list[str] = []
+    for heading, items in sections:
+        for index, item in enumerate(items):
+            headed = f"{heading}\n{item}" if heading else item
+            joined = separator.join([*pages[-1:], item if index else headed])
+            if pages and len(joined) <= _MAX_CARD_TEXT:
+                pages[-1] = joined
+            else:
+                pages.append(headed)
+    return pages
+
+
+def _cards(title: str, pages: Sequence[str], colour: int) -> list[Card]:
+    return [Card(f"{title} (continued)" if index else title, page, colour) for index, page in enumerate(pages)]
+
+
+def _bare(url: str | None) -> str | None:
+    """A link target without the ``<>`` that stops previews in plain messages; an embed has none to stop."""
+    return url.strip("<>") if url else None
+
+
+def _contest_link(contest_name: str, dk_id: int) -> str:
+    return f"[{escape_name(contest_name)}]({_bare(_contest_url(dk_id))})"
+
+
+def _relative_timestamp(moment: datetime.datetime) -> str:
+    """Discord's own "in 10 hours" / "an hour ago", which stays correct when read later."""
+    return f"<t:{int(moment.timestamp())}:R>"
+
+
+def _day_heading(day: datetime.date, today: datetime.date) -> str:
+    prefix = {0: "Today, ", 1: "Tomorrow, "}.get((day - today).days, "")
+    return f"**{prefix}{day:%a %b} {day.day}**"
+
+
+def _upcoming_item(contest: UpcomingContest) -> str:
+    return (
+        f"{sport_emoji(contest.sport_name)} **{contest.sport_name}** · {_clock_text(contest.start)}"
+        f" · {_relative_timestamp(contest.start)}\n{_contest_link(contest.contest_name, contest.dk_id)}"
+    )
+
+
+def _unqualified_item(contest: UpcomingContest) -> str:
+    return (
+        f"-# {sport_emoji(contest.sport_name)} {contest.sport_name} · {_start_text(contest.start)}"
+        f" · {_contest_link(contest.contest_name, contest.dk_id)}"
+    )
+
+
+def build_upcoming_cards(contests: Sequence[UpcomingContest], today: datetime.date) -> list[Card]:
+    """Build the `!upcoming` reply; ``today`` is the Eastern date. More than one card only when one is full."""
+    ordered = sorted(contests, key=lambda contest: contest.start)
+    days: dict[datetime.date, list[str]] = {}
+    for contest in ordered:
+        if contest.qualifies:
+            days.setdefault(contest.start.date(), []).append(_upcoming_item(contest))
+    sections = [(_day_heading(day, today), items) for day, items in days.items()]
+    unqualified = [_unqualified_item(contest) for contest in ordered if not contest.qualifies]
+    sections.append(("**No qualifying contest yet**\n-# Next one listed for each sport:", unqualified))
+    return _cards("Upcoming contests", _pages(sections, "\n\n"), UPCOMING_COLOUR)
+
+
+def _cash_line(cash_points: float | None, places_paid: int | None) -> list[str]:
+    """The cash line and places paid as one line, or no line when neither is known."""
+    parts = [f"Cash line **{cash_points:.2f}**"] if cash_points is not None else []
+    if places_paid:
+        parts.append(f"{'top' if parts else 'Top'} {places_paid:,} paid")
+    return [f"💵 {' · '.join(parts)}"] if parts else []
+
+
+def _live_vip_line(vip: VipCashStatus, cash_rank: int | None, cash_points: float | None) -> str:
+    cashing = cash_rank is not None and vip.rank is not None and vip.rank <= cash_rank
+    parts = [f"{'🤑' if cashing else '☠️'} **{escape_name(vip.vip_name)}**"]
+    if vip.points is not None:
+        margin = f" ({vip.points - cash_points:+.2f})".replace("-", "\u2212") if cash_points is not None else ""
+        parts.append(f"{vip.points:.2f}{margin}")
+    if vip.rank is not None:
+        parts.append(f"rank {vip.rank:,}")
+    return " · ".join(parts)
+
+
+def build_live_cards(
+    *,
+    sport_name: str,
+    contest_name: str,
+    dk_id: int,
+    start: datetime.datetime | None,
+    snapshot: StandingsCashSnapshot,
+    places_paid: int | None = None,
+    vip_entered: bool | None = None,
+    sheet_link_url: str | None = None,
+    dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
+) -> list[Card]:
+    """Build one live contest's card for `!live` and `!contests`; more than one only when it is full.
+
+    ``start`` is Eastern. ``vip_entered`` shows only while no VIP has a score; ``None`` means unknown.
+    """
+    cash_rank, cash_points = snapshot.cash_line
+    vip_lines = [_live_vip_line(vip, cash_rank, cash_points) for vip in snapshot.vip_statuses]
+    if not vip_lines and vip_entered is not None:
+        vip_lines = ["⭐ VIP entered, no scores yet" if vip_entered else "⭐ No VIP entered"]
+    links = _links(
+        ("📈", "Dashboard", _bare(dashboard_link(sport_name, dashboard_base_url))),
+        ("📊", "Sheet", _bare(sheet_link_url)),
+    )
+    lines = [_contest_link(contest_name, dk_id)]
+    if start is not None:
+        lines.append(f"-# Started {_clock_text(start)} · {_relative_timestamp(start)}")
+    for group in (_cash_line(cash_points, places_paid), vip_lines, [links] if links else []):
+        if group:
+            lines += ["", *group]
+    return _cards(f"{sport_emoji(sport_name)} {sport_name}", _pages([("", lines)], "\n"), LIVE_COLOUR)

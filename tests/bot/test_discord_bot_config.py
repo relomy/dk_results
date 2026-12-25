@@ -51,18 +51,6 @@ def test_sheet_link_none_title_gives_no_link_even_with_a_gid(make_settings):
     assert discord_bot._sheet_link(settings, None) is None
 
 
-def test_sport_sheet_title_is_sheet_name_and_none_means_no_tab():
-    class DummySport(discord_bot.Sport):
-        name = "NBA"
-        sheet_name = "NBA Sheet"
-
-    class DummySportNoSheet(discord_bot.Sport):
-        name = "NFL"
-
-    assert discord_bot._sport_sheet_title(DummySport) == "NBA Sheet"
-    assert discord_bot._sport_sheet_title(DummySportNoSheet) is None
-
-
 def test_configure_discord_log_file_handles_exception(monkeypatch, make_settings):
     class BoomHandler:
         def __init__(self, *args, **kwargs):
@@ -121,7 +109,9 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
 ):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
     monkeypatch.setattr(
-        discord_bot, "_fetch_live_contest", lambda sport_cls, now: (1, "Contest", None, None, "2000-01-01")
+        discord_bot,
+        "_fetch_live_contest",
+        lambda sport_cls, now: ((1, "Contest", None, None, "2000-01-01"), StandingsCashSnapshot((None, None), [])),
     )
     monkeypatch.setattr(discord_bot, "_vip_presence_for_contest", lambda _dk_id: None)
     settings = make_settings(
@@ -134,7 +124,7 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
 
     ctx.channel.id = 123
     await _callback(bot, "contests")(as_context(ctx), "nba")
-    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx.sent[0]
+    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx.embeds[0][0].description
 
     other = make_ctx()
     other.channel.id = 999
@@ -159,7 +149,13 @@ async def test_create_bot_registered_commands_use_the_injected_settings(
 
     ctx2 = make_ctx()
     await _callback(bot, "live")(as_context(ctx2))
-    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx2.sent[0]
+    assert "https://docs.google.com/spreadsheets/d/sheet/edit#gid=123" in ctx2.embeds[0][0].description
+
+
+def test_create_bot_allows_no_mentions(make_settings):
+    allowed = discord_bot.create_bot(make_settings()).allowed_mentions
+    assert allowed is not None
+    assert allowed.to_dict() == {"parse": []}
 
 
 def test_sheet_link_for_a_sport_without_a_tab_logs_nothing(make_settings, caplog):

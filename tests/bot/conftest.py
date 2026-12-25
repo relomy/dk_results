@@ -8,14 +8,18 @@ import dataclasses
 import datetime
 import os
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, cast
 
+import discord
 import pytest
 from discord.ext import commands
 
+from dk_results import clock
+from dk_results.bot import discord_bot
 from dk_results.config import RuntimeSettings
 from dk_results.domain.sport import Sport
+from dk_results.persistence.contestdatabase import ContestDatabase
 from tests.clock_lock import fixed_clock
 
 os.environ.setdefault("DFS_STATE_DIR", "/tmp")
@@ -24,10 +28,18 @@ os.environ.setdefault("DFS_STATE_DIR", "/tmp")
 class FakeCtx:
     def __init__(self):
         self.sent: list[str] = []
+        self.embeds: list[list[discord.Embed]] = []
         self.channel = types.SimpleNamespace(id=None)
 
-    async def send(self, message: str):
-        self.sent.append(message)
+    async def send(self, message: str | None = None, *, embeds: list[discord.Embed] | None = None):
+        if message is not None:
+            self.sent.append(message)
+        if embeds is not None:
+            self.embeds.append(embeds)
+
+    def cards(self) -> list[list[tuple[str | None, str | None]]]:
+        """Each message's embeds, as (title, description)."""
+        return [[(embed.title, embed.description) for embed in message] for message in self.embeds]
 
 
 class DummySport(Sport):
@@ -147,6 +159,23 @@ def dummy_sport_two() -> type[Sport]:
 
 
 BOT_NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+"""7:00 AM ET on Mon Dec 14."""
+
+
+def stored(moment: datetime.datetime) -> str:
+    """``moment`` as the naive local-time string the contest DB stores."""
+    return clock.local_stamp(moment)
+
+
+@pytest.fixture
+def contest_db(monkeypatch, tmp_path) -> Iterator[ContestDatabase]:
+    """A contest DB on disk that the bot's commands read."""
+    path = str(tmp_path / "contests.db")
+    monkeypatch.setattr(discord_bot, "_db_path", lambda: path)
+    db = ContestDatabase(path)
+    db.ensure_schema()
+    yield db
+    db.close()
 
 
 @pytest.fixture(autouse=True)
