@@ -53,3 +53,7 @@ The user approved a card layout for the `!upcoming`, `!live` and `!contests` rep
 - **Facts.** The cash line and places paid appear once per contest. VIP presence shares that line, and shows only while no VIP has a score. A fact or link the data lacks is left out.
 - **Limits.** A full card continues in another one, so nothing is dropped. `!live` splits between contests, and inside one only when it alone is too long.
 - **Names.** VIP names go through `escape_name`. Contest names are link text, where Discord shows a backslash literally, so they get none: balanced square brackets stay, and brackets that could break the link become round ones. Mentions are broken in both, and the bot sends every reply with no mentions allowed.
+
+## Update: no scores yet in the live card (2026-12-25, issue #456)
+
+Just after a contest starts everyone is tied at 0, so every rank is a paid one and the live card showed every VIP as cashing. This amends **Facts** above. While the stored cash line is 0 and no stored VIP row has a nonzero score, the card leaves out the cash line, points, ranks and cashing marks, and names the VIPs instead: `⭐ **VIP one**, **VIP two** entered, no scores yet`. Any nonzero score, including a negative one, brings the scores back. Cached VIP presence shows only while no VIP row is stored. The card builder decides this when it reads the snapshot; stored data is unchanged.
