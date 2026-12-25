@@ -13,11 +13,12 @@ from dk_results.feed.recent_results import (
     RECENT_KEY,
     StandingsEntry,
     is_final,
+    parse_entries,
     resolve_payouts,
     update_recent_results,
 )
 from dk_results.persistence.contestdatabase import ContestDatabase
-from tests.feed.conftest import NOW, FakeDk, FakeStore, add_completed, save, standings
+from tests.feed.conftest import HEADER, NOW, FakeDk, FakeStore, add_completed, save, standings
 
 
 def run(store: FakeStore, dk: FakeDk, db: ContestDatabase, contest_dir: Path, **kwargs: Any) -> bool:
@@ -190,7 +191,7 @@ def test_a_failed_upload_raises_to_the_caller(db: ContestDatabase, tmp_path: Pat
 
 
 def _entries(ranks: list[int]) -> list[StandingsEntry]:
-    return [StandingsEntry(f"e{i}", f"u{i}", rank, 1.0, "0") for i, rank in enumerate(ranks, start=1)]
+    return [StandingsEntry(f"e{i}", f"u{i}", rank, 1.0, 0.0) for i, rank in enumerate(ranks, start=1)]
 
 
 def test_the_leaderboards_payout_wins() -> None:
@@ -240,5 +241,17 @@ def test_without_paid_places_nothing_is_guessed() -> None:
 
 def test_standings_are_final_only_when_no_entry_has_time_remaining() -> None:
     assert is_final(_entries([1, 2]))
-    assert not is_final([*_entries([1]), StandingsEntry("x", "x", 2, 1.0, "4.5")])
+    assert not is_final([*_entries([1]), StandingsEntry("x", "x", 2, 1.0, 4.5)])
     assert not is_final([])
+
+
+def test_time_remaining_is_parsed_once_blank_is_zero_and_text_is_unreadable() -> None:
+    rows = [HEADER, *standings(3)[1:4]]
+    rows[1][3], rows[2][3], rows[3][3] = "12.5", "", "soon"
+
+    entries = parse_entries(rows)
+
+    assert [entry.time_remaining for entry in entries] == [12.5, 0.0, None]
+    assert not is_final(entries)
+    assert is_final(parse_entries([HEADER, *standings(3)[1:4]]))
+    assert is_final(parse_entries([HEADER, rows[2]]))

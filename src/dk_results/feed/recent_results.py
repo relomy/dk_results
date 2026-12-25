@@ -60,13 +60,16 @@ class ResultsDkPort(Protocol):
 
 @dataclass(frozen=True)
 class StandingsEntry:
-    """One standings row: the entry key DraftKings pays by, name, rank and points (None when blank)."""
+    """One standings row: the entry key DraftKings pays by, name, rank and points (None when blank).
+
+    ``time_remaining`` is 0 when the column is blank and None when it is not a number.
+    """
 
     entry_key: str
     name: str
     rank: int
     points: float | None
-    time_remaining: str
+    time_remaining: float | None
 
 
 def standings_path(contest_dir: str | Path, dk_id: int) -> Path:
@@ -107,20 +110,14 @@ def parse_entries(rows: Iterable[Sequence[str]]) -> list[StandingsEntry]:
         rank = _int_or_none(rank_text)
         if rank is None:
             continue
-        entries.append(StandingsEntry(entry_key, name, rank, _float_or_none(points_text), time_remaining))
+        remaining = _float_or_none(time_remaining) if time_remaining else 0.0
+        entries.append(StandingsEntry(entry_key, name, rank, _float_or_none(points_text), remaining))
     return entries
 
 
 def is_final(entries: Sequence[StandingsEntry]) -> bool:
     """Whether the standings are final: there are entries and none has time remaining."""
-    return bool(entries) and all(_no_time_remaining(entry.time_remaining) for entry in entries)
-
-
-def _no_time_remaining(text: str) -> bool:
-    if not text:
-        return True
-    remaining = _float_or_none(text)
-    return remaining is not None and remaining <= 0
+    return bool(entries) and all(entry.time_remaining is not None and entry.time_remaining <= 0 for entry in entries)
 
 
 def _is_double_up(name: Any) -> bool:
