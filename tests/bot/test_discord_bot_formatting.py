@@ -1,38 +1,11 @@
 """Tests for the bot's time and uptime formatting helpers."""
 
-import datetime
+import time
 
 import pytest
 
-from dk_results import clock
 from dk_results.bot import discord_bot
-
-NOW = datetime.datetime(2026, 12, 14, 12, 0, 0, tzinfo=datetime.UTC)
-
-
-def _local(moment: datetime.datetime) -> str:
-    """``moment`` as the naive local-time string the contest DB stores."""
-    return clock.wall(moment).isoformat(sep=" ")
-
-
-def test_format_time_until_future():
-    future = NOW + datetime.timedelta(minutes=13, seconds=30)
-    past = NOW - datetime.timedelta(minutes=1)
-
-    assert discord_bot._format_time_until(_local(future), NOW) == "⏳ 13m"
-    assert discord_bot._format_time_until(_local(past), NOW) is None
-
-
-def test_format_time_since_past():
-    past = NOW - datetime.timedelta(hours=2, minutes=13)
-    future = NOW + datetime.timedelta(minutes=1)
-
-    assert discord_bot._format_time_since(_local(past), NOW) == "started 2h13m ago"
-    assert discord_bot._format_time_since(_local(future), NOW) is None
-
-
-def test_format_time_since_invalid():
-    assert discord_bot._format_time_since("not-a-date", NOW) is None
+from tests.bot.conftest import BOT_NOW, stored
 
 
 def test_format_uptime_long():
@@ -58,19 +31,6 @@ def test_system_uptime_seconds_parses(monkeypatch):
     assert discord_bot._system_uptime_seconds() == pytest.approx(123.45)
 
 
-def test_format_time_until_seconds_only():
-    assert discord_bot._format_time_until(_local(NOW + datetime.timedelta(seconds=5)), NOW) == "⏳ 5s"
-
-
-def test_format_time_until_days_hours():
-    start = _local(NOW + datetime.timedelta(days=1, hours=2, minutes=3))
-    assert discord_bot._format_time_until(start, NOW) == "⏳ 1d2h3m"
-
-
-def test_format_time_until_invalid():
-    assert discord_bot._format_time_until("not a date", NOW) is None
-
-
 @pytest.mark.parametrize("content", ["", "   \n", "not-a-number 0.00"])
 def test_system_uptime_seconds_unreadable_content_is_none(monkeypatch, tmp_path, content):
     uptime = tmp_path / "uptime"
@@ -87,3 +47,24 @@ def test_system_uptime_seconds_missing_file(monkeypatch):
 
     monkeypatch.setattr("builtins.open", boom)
     assert discord_bot._system_uptime_seconds() is None
+
+
+def test_eastern_start_reads_a_stored_start_as_system_local_time():
+    assert discord_bot._eastern_start(stored(BOT_NOW)) == BOT_NOW
+    assert str(discord_bot._eastern_start(stored(BOT_NOW))) == "2026-12-14 07:00:00-05:00"
+
+
+def test_eastern_start_converts_when_the_system_is_not_eastern(monkeypatch):
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    time.tzset()
+    try:
+        assert str(discord_bot._eastern_start("2026-12-25 17:15:00")) == "2026-12-25 20:15:00-05:00"
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_eastern_start_unreadable_is_none_and_logged(caplog, monkeypatch):
+    monkeypatch.setattr(discord_bot.logger, "propagate", True)
+    assert discord_bot._eastern_start("not a date") is None
+    assert caplog.messages == ["Unreadable contest start date: 'not a date'"]

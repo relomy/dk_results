@@ -1,10 +1,17 @@
 """Tests for the !health, !help, !sports, !upcoming and !sankayadead commands."""
 
+import datetime
 from types import SimpleNamespace
 
+import discord
 import pytest
+from persistence.builders import insert_contest
 
 from dk_results.bot import discord_bot
+from dk_results.discord_announcements import UPCOMING_COLOUR
+from tests.bot.conftest import BOT_NOW, stored
+
+ONE_HOUR = datetime.timedelta(hours=1)
 
 
 @pytest.mark.asyncio
@@ -42,41 +49,6 @@ async def test_sports_lists_supported(monkeypatch, ctx, as_context, dummy_sport,
 
 
 @pytest.mark.asyncio
-async def test_upcoming_lists_next_per_sport(monkeypatch, ctx, as_context, dummy_sport, dummy_sport_two):
-    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport, "nfl": dummy_sport_two})
-
-    class FakeContestDatabase:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def get_next_upcoming_contest_any(self, sport: str, *, now):
-            if sport == "NBA":
-                return (11, "AnyNBA", None, None, "2000-01-03")
-            if sport == "NFL":
-                return (21, "AnyNFL", None, None, "2000-01-04")
-            return None
-
-        def get_next_upcoming_contest(self, sport: str, entry_fee=25, keyword="%", *, now):
-            if sport == "NBA":
-                return (10, "MatchNBA", None, None, "2000-01-02")
-            return None
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(discord_bot, "ContestDatabase", FakeContestDatabase)
-
-    await discord_bot.upcoming(as_context(ctx))
-
-    assert ctx.sent == [
-        (
-            "NBA: name=MatchNBA, start_date=2000-01-02, url=<https://www.draftkings.com/contest/gamecenter/10#/>\n"
-            "NFL: name=AnyNFL, start_date=2000-01-04 (failed criteria), url=<https://www.draftkings.com/contest/gamecenter/21#/>"
-        )
-    ]
-
-
-@pytest.mark.asyncio
 async def test_sankayadead_sends(ctx, as_context):
 
     await discord_bot.sankayadead(as_context(ctx))
@@ -84,22 +56,41 @@ async def test_sankayadead_sends(ctx, as_context):
 
 
 @pytest.mark.asyncio
-async def test_upcoming_returns_without_lines(monkeypatch, ctx, as_context, dummy_sport):
-    class FakeDB:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def get_next_upcoming_contest_any(self, _sport, *, now):
-            return None
-
-        def get_next_upcoming_contest(self, _sport, entry_fee=25, keyword="%", *, now):
-            return None
-
-        def close(self):
-            return None
-
-    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
-    monkeypatch.setattr(discord_bot, "ContestDatabase", FakeDB)
+async def test_upcoming_separates_a_sport_with_no_qualifying_contest(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport, dummy_sport_two
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport, "nfl": dummy_sport_two})
+    tonight = BOT_NOW + datetime.timedelta(hours=13, minutes=15)
+    tomorrow = BOT_NOW + datetime.timedelta(days=1)
+    insert_contest(contest_db, dk_id=11, name="Cheap NBA", start_date=stored(BOT_NOW + ONE_HOUR), entry_fee=1)
+    insert_contest(contest_db, dk_id=10, name="NBA [Single Entry]", start_date=stored(tonight))
+    insert_contest(contest_db, dk_id=21, sport="NFL", name="Cheap NFL", start_date=stored(tomorrow), entry_fee=1)
 
     await discord_bot.upcoming(as_context(ctx))
+
     assert ctx.sent == []
+    assert ctx.cards() == [
+        (
+            "Upcoming contests",
+            (
+                "**Today, Mon Dec 14**\n"
+                f"🏀 **NBA** · 8:15 PM ET · <t:{int(tonight.timestamp())}:R>\n"
+                "[NBA [Single Entry]](https://www.draftkings.com/contest/gamecenter/10#/)\n\n"
+                "**No qualifying contest yet**\n"
+                "-# Next one listed for each sport:\n"
+                "-# 🏈 NFL · Tue 7:00 AM ET · [Cheap NFL](https://www.draftkings.com/contest/gamecenter/21#/)"
+            ),
+        )
+    ]
+    assert ctx.embeds[0].colour == discord.Colour(UPCOMING_COLOUR)
+
+
+@pytest.mark.asyncio
+async def test_upcoming_says_so_when_nothing_is_upcoming(monkeypatch, ctx, as_context, contest_db, dummy_sport):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    insert_contest(contest_db, dk_id=1, start_date=stored(BOT_NOW - ONE_HOUR))
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert ctx.sent == ["No upcoming contests."]
+    assert ctx.embeds == []

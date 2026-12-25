@@ -172,9 +172,9 @@ Snapshot operations:
 The Discord bot responds to the following commands (see handler functions in
 `bot/discord_bot.py`):
 
-- `!contests <sport>` -> show a live contest for that sport (`bot/discord_bot.py:contests`)
-- `!live` -> list live contests across supported sports (`bot/discord_bot.py:live`)
-- `!upcoming` -> show next upcoming contest per sport (`bot/discord_bot.py:upcoming`)
+- `!contests <sport>` -> show a live contest for that sport, with its cash line and VIP scores (`bot/discord_bot.py:contests`)
+- `!live` -> the same for every live contest across supported sports, in one card (`bot/discord_bot.py:live`)
+- `!upcoming` -> show next upcoming contest per sport, by day (`bot/discord_bot.py:upcoming`)
 - `!sports` -> list supported sports (`bot/discord_bot.py:sports`)
 - `!health` -> bot and host uptime (`bot/discord_bot.py:health`)
 

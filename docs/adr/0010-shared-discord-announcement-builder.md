@@ -41,3 +41,15 @@ The user approved a new layout for the pushed contest alerts. It amends the deci
 - **Names.** `escape_name` neutralizes markdown and mentions in VIP and contest names in every pushed kind. `DiscordRest`, which carries only the milestones, also sends `allowed_mentions: {"parse": []}`. The double-up alert goes through `WebhookSender` and keeps its role ping.
 
 This partly undoes the issue #133 update: `!contests` keeps the previous text through its own `build_live_reply`, and `!live` is unchanged, because the approval covered pushed alerts only. `build_milestone_announcement` no longer takes `vip_presence`.
+
+## Update: bot reply cards (2026-12-25, issue #454)
+
+The user approved a card layout for the `!upcoming`, `!live` and `!contests` replies. It replaces the text those three kept under the original decision, the issue #133 update and the update above: `!upcoming` is no longer terse text, and `!live` and `!contests` share one builder again.
+
+- **Where.** `build_upcoming_cards` and `build_live_cards` return `Card` values (title, text, colour). `bot/discord_bot.py` only turns each `Card` into a regular embed in its own message, so the scheduled jobs that import this module do not load `discord.py`. `build_live_reply` and `dk_and_links_parts` are gone. The pushed alerts stay plain text, unchanged.
+- **One card.** `!live` puts every live contest in one "Live contests" card. This replaces the one card per contest in the issue, after a test on a phone. `!contests` uses the same card for its one contest.
+- **Times.** Starts are converted from naive system-local time to Eastern, and the countdown is a Discord relative timestamp, so it stays correct when read later.
+- **Criteria.** `!upcoming` lists a sport with no contest meeting its criteria under "No qualifying contest yet" instead of marking it "(failed criteria)". It replies "No upcoming contests." instead of staying silent.
+- **Facts.** The cash line and places paid appear once per contest. VIP presence shares that line, and shows only while no VIP has a score. A fact or link the data lacks is left out.
+- **Limits.** A full card continues in another one, so nothing is dropped. `!live` splits between contests, and inside one only when it alone is too long.
+- **Names.** VIP names go through `escape_name`. Contest names are link text, where Discord shows a backslash literally, so they get none: balanced square brackets stay, and brackets that could break the link become round ones. Mentions are broken in both, and the bot sends every reply with no mentions allowed.
