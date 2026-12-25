@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import datetime
-import json
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
-from persistence.builders import insert_contest
 
 from dk_results.domain.sport import get_sport_choices
 from dk_results.feed.object_store import ObjectStoreError
@@ -18,105 +14,10 @@ from dk_results.feed.recent_results import (
     StandingsEntry,
     is_final,
     resolve_payouts,
-    standings_path,
     update_recent_results,
 )
 from dk_results.persistence.contestdatabase import ContestDatabase
-
-NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
-HEADER = ["Rank", "EntryId", "EntryName", "TimeRemaining", "Points", "Lineup"]
-
-
-class FakeStore:
-    def __init__(self, recent: dict[str, Any] | None = None) -> None:
-        self.objects: dict[str, dict[str, Any]] = {} if recent is None else {RECENT_KEY: recent}
-        self.puts: list[str] = []
-
-    def get_json(self, key: str) -> dict[str, Any] | None:
-        value = self.objects.get(key)
-        return None if value is None else json.loads(json.dumps(value))
-
-    def put_json(self, key: str, body: dict[str, Any], content_type: str = "application/json") -> None:
-        self.objects[key] = json.loads(json.dumps(body))
-        self.puts.append(key)
-
-
-class FakeDk:
-    def __init__(self, rows: dict[int, list[list[str]]] | None = None) -> None:
-        self.rows = rows or {}
-        self.leaderboards: dict[int, dict[str, Any]] = {}
-        self.calls: list[tuple[str, int]] = []
-        self.failing: set[int] = set()
-
-    def download_contest_rows(
-        self,
-        contest_id: int,
-        /,
-        *,
-        timeout: int = 30,
-        cookies_dump_file: str | None = None,
-        contest_dir: str | None = None,
-    ) -> list[list[str]] | None:
-        self.calls.append(("rows", contest_id))
-        return self.rows.get(contest_id)
-
-    def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]:
-        self.calls.append(("leaderboard", contest_id))
-        if contest_id in self.failing:
-            raise RuntimeError("leaderboard down")
-        return self.leaderboards.get(contest_id, {"leaderBoard": []})
-
-
-def standings(count: int, *, remaining: str = "0", tie_at: int | None = None) -> list[list[str]]:
-    """A standings CSV: ``count`` entries ranked 1..count with falling points (or all tied at rank ``tie_at``)."""
-    rows = [HEADER]
-    for index in range(1, count + 1):
-        rank = tie_at if tie_at is not None and index >= tie_at else index
-        rows.append([str(rank), f"e{index}", f"user{index}", remaining, str(1000 - index), "NBA lineup"])
-    rows.append(["", "", "", "", "", "", "Player", "10%"])
-    return rows
-
-
-def save(contest_dir: Path, dk_id: int, rows: list[list[str]]) -> None:
-    contest_dir.mkdir(exist_ok=True)
-    standings_path(contest_dir, dk_id).write_text("\n".join(",".join(row) for row in rows), encoding="utf-8")
-
-
-@pytest.fixture
-def db() -> Iterator[ContestDatabase]:
-    database = ContestDatabase(":memory:")
-    database.ensure_schema()
-    yield database
-    database.close()
-
-
-def add_completed(
-    db: ContestDatabase,
-    dk_id: int,
-    *,
-    completed_at: str = "2026-12-13T05:00:00Z",
-    name: str = "NBA $25 Double Up",
-    sport: str = "NBA",
-    positions_paid: int | None = 5,
-    total_prizes: int = 250,
-    draft_group: int | None = None,
-) -> None:
-    insert_contest(
-        db,
-        dk_id=dk_id,
-        sport=sport,
-        name=name,
-        start_date="2026-12-12 19:00:00",
-        draft_group=draft_group or dk_id,
-        total_prizes=total_prizes,
-        entries=10,
-        positions_paid=positions_paid,
-        entry_fee=25,
-        completed=1,
-        status="COMPLETED",
-    )
-    db.conn.execute("UPDATE contests SET completed_at=? WHERE dk_id=?", (completed_at, dk_id))
-    db.conn.commit()
+from tests.feed.conftest import NOW, FakeDk, FakeStore, add_completed, save, standings
 
 
 def run(store: FakeStore, dk: FakeDk, db: ContestDatabase, contest_dir: Path, **kwargs: Any) -> bool:
