@@ -39,14 +39,15 @@ A started game leaves the upcoming lobby, so at 16:06 on a Sunday the 16:25 game
 - **Stored rows alone** were rejected: a game that was skipped (TEN @ LV) has no row, and it is exactly the one that matters.
 - **Saving every decision in a new table** was rejected as more state than the problem needs.
 
-The live lobby is a list of contests with no draft groups. Each contest gives its draft group, game type and start; the suffix is the last parenthesised part of its name. Nothing there gives the `Featured` tag, nor does DraftKings' draft group endpoint. The tag matters in one case: a Featured night game still upcoming when a night game it overlaps has started. It stays tracked if its draft group has a stored contest, and is skipped otherwise.
+The live lobby is a list of contests with no draft groups. Each contest gives its draft group, game type and start; the suffix is the last parenthesised part of its name. Nothing there gives the `Featured` tag, nor does DraftKings' draft group endpoint. The tag matters in one case: a Featured night game still upcoming when a night game it overlaps has started. Stored rows decide it, since only a tracked game has one: the upcoming game is skipped only when the started game's draft group has a stored `NFLShowdown` contest and its own does not. If neither or both are stored, it is kept.
 
 ## Consequences
 
 - Rule 3 compares each game only with the games it overlaps itself, not with a chain of them: of three night games 2 hours apart with the first and last Featured, both are kept, since they don't overlap each other.
 - A night game that overlaps a game starting before 18:00 is skipped, Featured or not. No NFL schedule seen so far has such a pair.
 - If the live lobby read fails, the run fails, as it already does when the upcoming read fails. The next run retries.
-- `dkcontests --sport-class NFLShowdown` follows rules 1-3 but doesn't read stored rows, so in that one night case it leaves the later game out.
+- `dkcontests --sport-class NFLShowdown` follows rules 1-3 but doesn't read stored rows, so in that one night case it lists the later game even if the earlier one is tracked.
+- If the earlier of two overlapping Featured night games never had a qualifying contest stored, the later one is skipped before the earlier starts and tracked after. Accepted: nothing records that the earlier one was Featured, and it has no contest to compete with.
 - A started game counts only while DraftKings lists it as live. One that finished and left within 3:15 of its start would stop counting.
 - A contest can stay live for about 4¼ hours after its start, so back-to-back games can briefly both be live; `get_live_contest` then picks by fee, entries, then later start (#225). Accepted for now.
 - `Sport.start_windows` stays available, but no sport sets it.

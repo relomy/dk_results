@@ -64,13 +64,14 @@ def get_dk_lobby(
 ) -> tuple[list[dict[str, Any]], list[int], dict[str, Any] | list[Any]]:
     """Get contests + filtered draft groups from DK lobby endpoint.
 
+    ``cookies`` go to ``url`` only; the live lobby read is anonymous (ADR-0009).
     ``stored_draft_groups`` are the sport's draft groups with a stored contest (ADR-0023).
     """
     active_headers = headers or DEFAULT_HEADERS
     response = fetch_json(url, active_headers, cookies)
     contests = get_contests_from_response(response)
     live_url = LIVE_LOBBY_URL_TEMPLATE.format(sport=sport.get_primary_sport())
-    started = _load_started_games(sport, lambda: fetch_json(live_url, active_headers, cookies))
+    started = _load_started_games(sport, lambda: fetch_json(live_url, active_headers, None))
     draft_groups = filter_draft_groups(
         response["DraftGroups"], sport, started=started, stored_draft_groups=stored_draft_groups
     )

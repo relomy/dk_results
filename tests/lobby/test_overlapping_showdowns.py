@@ -124,7 +124,8 @@ def test_0405_game_leaving_the_upcoming_lobby_does_not_free_the_0425_game(tracke
     [
         pytest.param(True, {1}, [], id="early-game-was-tracked"),
         pytest.param(True, {2}, [2], id="late-game-was-tracked"),
-        pytest.param(True, set(), [], id="unknown-is-skipped"),
+        pytest.param(True, {1, 2}, [2], id="both-stored-keeps-late"),
+        pytest.param(True, set(), [2], id="neither-stored-keeps-late"),
         pytest.param(False, {1}, [], id="late-not-featured"),
     ],
 )
@@ -133,6 +134,15 @@ def test_night_game_after_the_one_it_overlaps_has_started(tracked, late_featured
     assert (
         tracked([(2, LATE, "CC @ DD", late_featured)], started=[(1, EARLY, "AA @ BB", None)], stored=stored) == expected
     )
+
+
+def test_featured_night_game_stays_tracked_when_the_unfeatured_one_it_overlaps_starts(tracked):
+    """Nothing is stored yet: the later game has had no qualifying contest."""
+    early = (1, "2026-12-28 19:15", "AA @ BB", False)
+    late = (2, "2026-12-28 20:15", "CC @ DD", True)
+
+    assert tracked([early, late]) == [2]
+    assert tracked([late], started=[early]) == [2]
 
 
 def test_a_game_in_both_lobbies_keeps_its_featured_tag(tracked):
@@ -199,11 +209,11 @@ def test_skip_log_says_why_a_night_game_lost(tracked, caplog):
 
     with caplog.at_level(logging.DEBUG):
         tracked(rows)
-        tracked([rows[1]], started=[rows[0]])
+        tracked([rows[1]], started=[rows[0]], stored={1})
 
     early = "overlaps (AA @ BB) dg 1 at 2026-12-28 19:15"
     assert _overlap_reasons(caplog) == [
         f"{early}; Featured and not later",
         f"{early}, (CC @ DD) dg 2 at 2026-12-28 21:15; not Featured",
-        f"{early}; started, may be Featured",
+        f"{early}; started and already tracked",
     ]

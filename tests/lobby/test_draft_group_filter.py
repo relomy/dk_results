@@ -142,21 +142,15 @@ def test_get_featured_draft_group_ids_uses_exact_tag_without_sport_filters():
     assert get_featured_draft_group_ids(groups) == {1}
 
 
-def test_filter_draft_groups_sport_without_start_windows_accepts_any_start():
+def test_filter_draft_groups_sport_without_start_windows_accepts_any_start(showdown_group):
     class OpenSport(Sport):
         name = "TEST"
         contest_restraint_game_type_id = 96
 
     groups = [
-        {
-            "DraftGroupTag": "Featured",
-            "ContestStartTimeSuffix": "(DAL @ GB)",
-            "DraftGroupId": draft_group_id,
-            "StartDateEst": f"2026-10-18T{start}:00.000-04:00",
-            "ContestTypeId": 96,
-            "GameTypeId": 96,
-        }
-        for draft_group_id, start in ((1, "00:05"), (2, "09:30"), (3, "23:59"))
+        showdown_group(1, "2026-10-18 00:05"),
+        showdown_group(2, "2026-10-18 09:30"),
+        showdown_group(3, "2026-10-18 23:59"),
     ]
 
     assert filter_draft_groups(groups, OpenSport) == [1, 2, 3]

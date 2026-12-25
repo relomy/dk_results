@@ -92,11 +92,19 @@ def _night_skip_reason(
     winners = [rival for rival in rivals if rival.featured and rival.start <= game.start]
     if winners:
         return f"{_overlap_reason(winners)}; Featured and not later"
-    # A started game's tag is unknown. This game was tracked before that start only if the other
-    # one wasn't Featured, and then its own contests are normally stored already.
-    unknown = [rival for rival in rivals if rival.featured is None]
-    if unknown and game.draft_group_id not in stored_draft_groups:
-        return f"{_overlap_reason(unknown)}; started, may be Featured"
+    return _tracked_before_start_reason(game, rivals, stored_draft_groups)
+
+
+def _tracked_before_start_reason(
+    game: ShowdownGame, rivals: list[ShowdownGame], stored_draft_groups: Collection[int]
+) -> str | None:
+    """Why Featured night ``game`` loses to a started game; ``None`` when no started game was tracked instead."""
+    if game.draft_group_id in stored_draft_groups:
+        return None
+    # A started game's tag is unknown, but only a tracked game has a stored contest.
+    tracked = [rival for rival in rivals if rival.featured is None and rival.draft_group_id in stored_draft_groups]
+    if tracked:
+        return f"{_overlap_reason(tracked)}; started and already tracked"
     return None
 
 

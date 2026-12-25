@@ -2,6 +2,7 @@
 
 import pytest
 import requests
+from requests.cookies import RequestsCookieJar
 
 from dk_results.cli.find_new_double_ups import process_sport
 from dk_results.domain.sport import NFLShowdownSport, NFLSport
@@ -29,9 +30,11 @@ def lobby(monkeypatch):
             self.upcoming = {"Contests": [], "DraftGroups": []}
             self.live = []
             self.urls = []
+            self.cookies = []
 
-        def get(self, url, **_kwargs):
+        def get(self, url, *, cookies=None, **_kwargs):
             self.urls.append(url)
+            self.cookies.append(cookies)
             response = requests.Response()
             response.status_code = 200
             payload = self.live if "getlivecontests" in url else self.upcoming
@@ -163,3 +166,16 @@ def test_live_lobby_is_read_after_the_upcoming_one_and_only_for_showdowns(db, lo
         "https://www.draftkings.com/lobby/getcontests?sport=NFL",
         "https://www.draftkings.com/lobby/getlivecontests?sport=NFL",
     ]
+
+
+def test_live_lobby_read_sends_no_cookies(db, lobby):
+    cookies = RequestsCookieJar()
+    cookies.set("session", "abc")
+
+    process_sport("NFLShowdown", {"NFLShowdown": NFLShowdownSport}, db, None, lobby_cookies=cookies)
+
+    assert [url.partition("lobby/")[2] for url in lobby.urls] == [
+        "getcontests?sport=NFL",
+        "getlivecontests?sport=NFL",
+    ]
+    assert lobby.cookies == [cookies, None]
