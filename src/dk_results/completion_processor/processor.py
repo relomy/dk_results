@@ -48,15 +48,15 @@ class CompletionProcessor:
         contest_db: ContestDatabase,
         results: ContestResultsPort,
         presence: PresenceOracle | None,
-        bonus_sender: MilestoneSenderPort | None,
+        sender: MilestoneSenderPort | None,
         config: CompletionProcessorConfig,
         now: datetime.datetime,
     ) -> None:
         self._results = results
         self._presence = presence
-        self._sender = bonus_sender
+        self._sender = sender
         self._config = config
-        self._announcer = MilestoneAnnouncer(sender=bonus_sender, presence=presence, config=config, now=now)
+        self._announcer = MilestoneAnnouncer(sender=sender, presence=presence, config=config, now=now)
         self._warnings = WarningScheduler(contest_db=contest_db, config=config, announcer=self._announcer, now=now)
         contest_end = ContestEndAnnouncer(
             contest_db=contest_db, results=results, config=config, announcer=self._announcer

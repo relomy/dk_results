@@ -8,6 +8,15 @@ SOFT = "⏳ Contest soft-finished"
 ENDED = "🏁 Contest ended"
 DK_LINK = "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/42#/>)"
 LINKS_ONLY = f"{ENDED}: 🏀 NBA — Main Slate\n{DK_LINK}"
+# The log lines of a sync that finds the one contest finished, then of the links-only send.
+SYNCED = [
+    "found 1 incomplete contests",
+    "contest_update contest_id=42 positions_paid=10 status='COMPLETED' completed=1 rows=1",
+]
+LINKS_ONLY_SENT = [
+    "sending completed notification for NBA dk_id=42",
+    "completed notification stored for NBA dk_id=42",
+]
 
 
 def _results_text(heading, *, top="229.00", cashing="185.50", paid="10 of 90", margin="+43.50"):
@@ -61,11 +70,15 @@ def contest(conn, sender, scenario, insert_contest, record, detail, final_board,
 # ── Unchanged results: the soft-finish message is edited ─────────────────────
 
 
-def test_unchanged_results_edit_the_soft_finish_message(contest, sender, scenario, stored_events):
+def test_unchanged_results_edit_the_soft_finish_message(contest, sender, scenario, stored_events, caplog):
     contest.announced_live()
     contest.soft_finish()
+    caplog.clear()
 
-    contest.end(entries=95)
+    with caplog.at_level(logging.INFO):
+        contest.end(entries=95)
+
+    assert caplog.messages == [*SYNCED, "soft-finish message edited to completed for NBA dk_id=42"]
 
     assert sender.messages == [_results_text(SOFT)]
     assert sender.edits == [("1", _results_text(ENDED, paid="10 of 95"))]
@@ -79,8 +92,8 @@ def test_an_ended_contest_is_edited_once(contest, sender):
 
     contest.end()
 
-    assert len(sender.messages) == 1
-    assert len(sender.edits) == 1
+    assert sender.messages == [_results_text(SOFT)]
+    assert sender.edits == [("1", _results_text(ENDED))]
 
 
 def test_only_the_latest_soft_finish_message_is_edited(contest, sender, final_board):
@@ -90,7 +103,7 @@ def test_only_the_latest_soft_finish_message_is_edited(contest, sender, final_bo
 
     contest.end(final_board(top=230))
 
-    assert sender.messages[1].startswith(f"{SOFT} (updated):")
+    assert sender.messages == [_results_text(SOFT), _results_text(f"{SOFT} (updated)", top="230.00")]
     assert sender.edits == [("2", _results_text(ENDED, top="230.00"))]
 
 
@@ -102,11 +115,17 @@ def test_only_the_latest_soft_finish_message_is_edited(contest, sender, final_bo
     [({"top": 231}, {"top": "231.00"}), ({"cashing": 190}, {"cashing": "190.00", "margin": "+39.00"})],
     ids=["top-score", "cash-line"],
 )
-def test_changed_scores_post_the_final_results(contest, sender, final_board, scenario, stored_events, board, shown):
+def test_changed_scores_post_the_final_results(
+    contest, sender, final_board, scenario, stored_events, caplog, board, shown
+):
     contest.announced_live()
     contest.soft_finish()
+    caplog.clear()
 
-    contest.end(final_board(**board))
+    with caplog.at_level(logging.INFO):
+        contest.end(final_board(**board))
+
+    assert caplog.messages == [*SYNCED, "sending completed results for NBA dk_id=42"]
 
     assert sender.messages == [_results_text(SOFT), _results_text(ENDED, **shown)]
     assert sender.edits == []
@@ -119,7 +138,15 @@ def test_payouts_to_others_only_still_count_as_changed_results(contest, sender, 
 
     contest.end(final_board(users=("stranger",)))
 
-    assert "VIPs cashed (visible rows): none" in sender.messages[1]
+    nobody = "\n".join(
+        [
+            f"{ENDED}: 🏀 NBA — Main Slate",
+            "• 🏆 Top 229.00 | 💵 Cash line 185.50 | 10 of 90 paid",
+            "• ⭐ VIPs cashed (visible rows): none",
+            DK_LINK,
+        ]
+    )
+    assert sender.messages == [_results_text(SOFT), nobody]
     assert sender.edits == []
 
 
@@ -129,8 +156,17 @@ def test_changed_cashed_vips_post_the_final_results(contest, sender, final_board
 
     contest.end(final_board(users=("FooBar", "Other")))
 
-    assert sender.messages[1].startswith(f"{ENDED}:")
-    assert "Other: 229.00" in sender.messages[1]
+    both = "\n".join(
+        [
+            f"{ENDED}: 🏀 NBA — Main Slate",
+            "• 🏆 Top 229.00 | 💵 Cash line 185.50 | 10 of 90 paid",
+            "• ⭐ VIPs cashed (visible rows)",
+            "   FooBar: 229.00 (+43.50), $100",
+            "   Other: 229.00 (+43.50), $100",
+            DK_LINK,
+        ]
+    )
+    assert sender.messages == [_results_text(SOFT), both]
     assert sender.edits == []
 
 
@@ -140,16 +176,20 @@ def test_a_failed_results_post_gets_the_links_only_message(
     contest.announced_live()
     contest.soft_finish()
     sender.post_errors = [TimeoutError("slow")]
+    caplog.clear()
 
-    with caplog.at_level(logging.WARNING):
+    with caplog.at_level(logging.INFO):
         contest.end(final_board(top=231))
 
     assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
     assert sender.edits == []
     assert stored_events(scenario.dk_id)[-1] == "completed"
     # A failed post is reported as one, apart from the edit's fallback.
-    assert [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING] == [
-        "could not post the final results for NBA dk_id=42"
+    assert caplog.messages == [
+        *SYNCED,
+        "sending completed results for NBA dk_id=42",
+        "could not post the final results for NBA dk_id=42",
+        *LINKS_ONLY_SENT,
     ]
 
 
@@ -161,7 +201,7 @@ def test_a_failed_results_post_without_a_live_notification_sends_nothing(
 
     contest.end(final_board(top=231))
 
-    assert len(sender.messages) == 1
+    assert sender.messages == [_results_text(SOFT)]
     assert "completed" not in stored_events(scenario.dk_id)
 
 
@@ -203,11 +243,17 @@ def test_a_failed_updated_send_leaves_the_older_message_to_be_edited(contest, se
     ],
     ids=["fetch-fails", "empty", "unfinished", "no-scores", "no-payouts"],
 )
-def test_unusable_standings_change_only_the_heading(contest, sender, board, scenario, stored_events):
+def test_unusable_standings_change_only_the_heading(contest, sender, board, scenario, stored_events, caplog):
     contest.announced_live()
     contest.soft_finish()
+    caplog.clear()
 
-    contest.end(board)
+    with caplog.at_level(logging.INFO):
+        contest.end(board)
+
+    # Only a failed read is warned about; a board that is merely unusable is not.
+    failed = ["final standings unavailable for NBA dk_id=42"] if isinstance(board, Exception) else []
+    assert caplog.messages == [*SYNCED, *failed, "soft-finish message edited to completed for NBA dk_id=42"]
 
     assert sender.messages == [_results_text(SOFT)]
     assert sender.edits == [("1", _results_text(ENDED))]
@@ -243,12 +289,19 @@ def test_a_cancelled_contest_gets_the_links_only_message(contest, sender):
 
     contest.end(status="CANCELLED")
 
-    assert sender.messages[1:] == [LINKS_ONLY]
+    assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
     assert sender.edits == []
 
 
-@pytest.mark.parametrize("earlier", [False, True], ids=["only-message", "after-a-single-message"])
-def test_a_split_soft_finish_gets_the_links_only_message(contest, sender, earlier):
+@pytest.mark.parametrize(
+    ("earlier", "soft_finishes"),
+    [
+        (False, [_results_text(SOFT, top="230.00")]),
+        (True, [_results_text(SOFT), _results_text(f"{SOFT} (updated)", top="230.00")]),
+    ],
+    ids=["only-message", "after-a-single-message"],
+)
+def test_a_split_soft_finish_gets_the_links_only_message(contest, sender, earlier, soft_finishes):
     contest.announced_live()
     if earlier:
         contest.soft_finish()
@@ -257,19 +310,22 @@ def test_a_split_soft_finish_gets_the_links_only_message(contest, sender, earlie
 
     contest.end()
 
-    assert sender.messages[-1] == LINKS_ONLY
+    assert sender.messages == [*soft_finishes, LINKS_ONLY]
     assert sender.edits == []
 
 
 @pytest.mark.parametrize("board", [None, {}], ids=["full-results", "heading-only"])
-def test_a_failed_edit_gets_the_links_only_message(contest, sender, board, scenario, stored_events):
+def test_a_failed_edit_gets_the_links_only_message(contest, sender, board, scenario, stored_events, caplog):
     contest.announced_live()
     contest.soft_finish()
     sender.edit_error = RuntimeError("Unknown Message")
+    caplog.clear()
 
-    contest.end(board)
+    with caplog.at_level(logging.INFO):
+        contest.end(board)
 
-    assert sender.messages[1:] == [LINKS_ONLY]
+    assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
+    assert caplog.messages == [*SYNCED, "could not edit the soft-finish message for NBA dk_id=42", *LINKS_ONLY_SENT]
     assert stored_events(scenario.dk_id)[-1] == "completed"
 
 
@@ -290,7 +346,7 @@ def test_changed_results_are_posted_without_a_live_notification(contest, sender,
 
     contest.end(final_board(top=231))
 
-    assert sender.messages[1:] == [_results_text(ENDED, top="231.00")]
+    assert sender.messages == [_results_text(SOFT), _results_text(ENDED, top="231.00")]
 
 
 @pytest.mark.parametrize("status", ["COMPLETED", "CANCELLED"])
@@ -300,19 +356,22 @@ def test_no_links_only_message_without_a_live_notification(contest, sender, stat
 
     contest.end(status=status)
 
-    assert len(sender.messages) == 1
+    assert sender.messages == [_results_text(SOFT)]
     assert "completed" not in stored_events(scenario.dk_id)
 
 
 # ── Presence ─────────────────────────────────────────────────────────────────
 
 
-def test_absent_vips_skip_the_edit(contest, sender, make_presence, scenario, stored_events):
+def test_absent_vips_skip_the_edit(contest, sender, make_presence, scenario, stored_events, caplog):
     contest.announced_live()
     contest.soft_finish()
+    caplog.clear()
 
-    contest.end(presence=make_presence("absent"))
+    with caplog.at_level(logging.INFO):
+        contest.end(presence=make_presence("absent"))
 
-    assert len(sender.messages) == 1
+    assert caplog.messages == [*SYNCED, "skipping completed notification for NBA dk_id=42; vip_presence suppressed"]
+    assert sender.messages == [_results_text(SOFT)]
     assert sender.edits == []
     assert "completed" not in stored_events(scenario.dk_id)

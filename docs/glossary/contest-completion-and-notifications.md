@@ -9,7 +9,7 @@ The workflow that advances each tracked contest and announces its milestones (wa
 The identity of a single announcement about a contest, used to keep announcing idempotent. One per milestone: starting-soon warning, live, completed, soft-finish.
 
 **NotificationStore**:
-Persistence that keeps a milestone from being announced twice, and caches VIP presence. Module: `persistence/notification_store.py`.
+Persistence that keeps a milestone from being announced twice, keeps each contest's latest soft-finish message, and caches VIP presence. Module: `persistence/notification_store.py`.
 _Avoid_: ContestDatabase (owns contest rows, not notifications).
 
 **Warning schedule**:
@@ -17,7 +17,7 @@ The per-sport list of "minutes before start" at which a starting-soon warning fi
 _Avoid_: cron interval (schedules the run itself, not the warning).
 
 **Soft-finish**:
-The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary, which the contest's completion later edits (ADR-0010).
+The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary. The contest's completion edits that message, or follows it with a new one if the results changed (ADR-0010).
 _Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
 
 **Missed**:

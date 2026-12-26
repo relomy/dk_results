@@ -355,7 +355,7 @@ def make_processor(conn):
             contest_db=ContestDatabase.from_connection(conn),
             results=results,
             presence=presence,
-            bonus_sender=sender,
+            sender=sender,
             config=config,
             now=now or DEFAULT_MOMENT,
         )

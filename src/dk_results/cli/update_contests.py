@@ -116,7 +116,7 @@ def _build_completion_processor(conn, settings: RuntimeSettings, now: datetime.d
         contest_db=ContestDatabase.from_connection(conn),
         results=results,
         presence=presence,
-        bonus_sender=sender,
+        sender=sender,
         config=config,
     )
 
