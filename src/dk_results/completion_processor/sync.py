@@ -14,6 +14,8 @@ import datetime
 import logging
 from typing import TYPE_CHECKING, Any
 
+from dk_results.persistence.notification_store import PendingContestEnd
+
 if TYPE_CHECKING:
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
     from dk_results.completion_processor.contest_end import ContestEndAnnouncer
@@ -26,6 +28,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__package__)
 
 COMPLETED_STATUSES = ("COMPLETED", "CANCELLED")
+
+# How long after a contest was first seen as ended its announcement is retried.
+END_RETRY_WINDOW = datetime.timedelta(hours=2)
 
 
 def _places_paid(payout_summary: Any) -> int | None:
@@ -105,6 +110,8 @@ class ContestSync:
 
         A contest whose sync or announcement fails is logged and does not stop the rest.
         """
+        self._retry_pending_ends(store, announce=announce)
+
         incomplete_contests = self._db.get_incomplete_contests(now=self._now)
 
         if not incomplete_contests:
@@ -261,11 +268,48 @@ class ContestSync:
         if store.has_notification(dk_id, "completed"):
             logger.info("completed notification already sent for %s dk_id=%s", sport_name, dk_id)
             return
-        self._contest_end.announce(
+        pending = PendingContestEnd(dk_id, self._now, name, str(start_date), sport_name)
+        store.mark_end_pending(pending)
+        self._end_or_keep_pending(store, pending, contest_data)
+
+    def _end_or_keep_pending(self, store, pending: PendingContestEnd, contest_data) -> None:
+        """Announce the end; the contest stays pending for a later run only when the send failed."""
+        settled = self._contest_end.announce(
             store,
-            dk_id=dk_id,
-            name=name,
-            start_date=str(start_date),
-            sport_name=sport_name,
+            dk_id=pending.dk_id,
+            name=pending.name,
+            start_date=pending.start_date,
+            sport_name=pending.sport_name,
             contest_data=contest_data,
         )
+        if settled:
+            store.clear_end_pending(pending.dk_id)
+
+    def _retry_pending_ends(self, store: NotificationStore, *, announce: bool) -> None:
+        """Try again the "Contest ended" announcements that failed on an earlier run, until the window closes."""
+        if not announce:
+            return
+        for pending in store.get_end_pending():
+            try:
+                self._retry_end(store, pending)
+            except Exception:
+                logger.exception("Failed to retry the ended announcement for dk_id=%s", pending.dk_id)
+
+    def _retry_end(self, store: NotificationStore, pending: PendingContestEnd) -> None:
+        if store.has_notification(pending.dk_id, "completed"):
+            store.clear_end_pending(pending.dk_id)
+            return
+        if self._now - pending.first_seen_at > END_RETRY_WINDOW:
+            logger.warning(
+                "giving up on the ended announcement for %s dk_id=%s; first seen ended at %s",
+                pending.sport_name,
+                pending.dk_id,
+                pending.first_seen_at.isoformat(),
+            )
+            store.clear_end_pending(pending.dk_id)
+            return
+        contest_data = fetch_contest_state(self._results, pending.dk_id)
+        if contest_data is None or contest_data["status"] not in COMPLETED_STATUSES:
+            return
+        logger.info("retrying the ended announcement for %s dk_id=%s", pending.sport_name, pending.dk_id)
+        self._end_or_keep_pending(store, pending, contest_data)

@@ -20,6 +20,17 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
+class PendingContestEnd:
+    """A contest seen as ended whose "Contest ended" announcement is not yet sent."""
+
+    dk_id: int
+    first_seen_at: datetime.datetime
+    name: str
+    start_date: str
+    sport_name: str
+
+
+@dataclass(frozen=True)
 class SoftFinishMessage:
     """A contest's latest soft-finish send. ``message_id`` is ``None`` when it cannot be edited."""
 
@@ -65,6 +76,17 @@ class NotificationStore:
             );
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS contest_end_pending (
+                dk_id INTEGER PRIMARY KEY,
+                first_seen_at TEXT NOT NULL,
+                name TEXT NOT NULL,
+                start_date TEXT NOT NULL,
+                sport_name TEXT NOT NULL
+            );
+            """
+        )
         self._conn.commit()
 
     # ── Notification bookkeeping ───────────────────────────────────────────────
@@ -95,6 +117,44 @@ class NotificationStore:
             self._conn.commit()
         except (sqlite3.Error, AttributeError):
             logger.exception("sqlite error inserting notification")
+
+    # ── Contest-end announcements still to send ────────────────────────────────
+
+    def mark_end_pending(self, pending: PendingContestEnd) -> None:
+        """Remember that ``pending``'s announcement is due; the first sighting's time is kept."""
+        try:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO contest_end_pending (dk_id, first_seen_at, name, start_date, sport_name) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    pending.dk_id,
+                    pending.first_seen_at.isoformat(),
+                    pending.name,
+                    pending.start_date,
+                    pending.sport_name,
+                ),
+            )
+            self._conn.commit()
+        except sqlite3.Error:
+            logger.exception("sqlite error marking contest end pending")
+
+    def clear_end_pending(self, dk_id: int) -> None:
+        """Forget ``dk_id``'s pending announcement (sent, skipped on purpose or given up)."""
+        try:
+            self._conn.execute("DELETE FROM contest_end_pending WHERE dk_id=?", (dk_id,))
+            self._conn.commit()
+        except sqlite3.Error:
+            logger.exception("sqlite error clearing contest end pending")
+
+    def get_end_pending(self) -> list[PendingContestEnd]:
+        """Every contest whose "Contest ended" announcement is still to send."""
+        cur = self._conn.execute(
+            "SELECT dk_id, first_seen_at, name, start_date, sport_name FROM contest_end_pending ORDER BY dk_id"
+        )
+        return [
+            PendingContestEnd(dk_id, datetime.datetime.fromisoformat(first_seen), name, start_date, sport_name)
+            for dk_id, first_seen, name, start_date, sport_name in cur.fetchall()
+        ]
 
     # ── Latest soft-finish message ─────────────────────────────────────────────
 
