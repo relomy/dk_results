@@ -202,6 +202,9 @@ The remaining sections live in `docs/snapshot-schema/`:
 - [Live golf](snapshot-schema/live-golf.md): `players[].live_golf`, a golfer's
   DataGolf leaderboard state and chances, how golfers are matched and when it is
   left out, and `live_cut`, the tournament's Cut distribution.
+- [Recent results](snapshot-schema/recent-results.md): `results/recent.json`, the
+  last 30 days of finished contests with every entry and its payout. Not an
+  envelope: it has no entry in the exported schema.
 
 ## `games`
 

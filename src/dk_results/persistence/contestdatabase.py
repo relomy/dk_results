@@ -6,31 +6,17 @@ from typing import Any
 
 from dk_results import clock
 from dk_results.domain.contest import Contest
+from dk_results.persistence.completed_contests import COMPLETED_STATUS, completed_after, format_utc
 from dk_results.persistence.sqlite_guard import _sqlite_guard
-
-COMPLETED_STATUS = "COMPLETED"
 
 # How long after its completed-at a COMPLETED contest stays in the snapshot
 # feed for a sport with no live contest (ADR-0015).
 COMPLETION_WINDOW = datetime.timedelta(hours=18)
 
-_UTC_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-
-
-def _format_utc(moment: datetime.datetime) -> str:
-    """Render a tz-aware moment as the fixed-width UTC text used for ``completed_at``.
-
-    Raises ``ValueError`` for a naive moment: ``astimezone()`` would silently read it as
-    host-local time and shift both the stamp and the window cutoff by the UTC offset.
-    """
-    if moment.tzinfo is None:
-        raise ValueError("completed_at moments must be timezone-aware")
-    return moment.astimezone(datetime.UTC).strftime(_UTC_FORMAT)
-
 
 def completion_cutoff(now: datetime.datetime) -> str:
     """The ``completed_at`` text at ``now``'s window edge: a contest stamped after it is inside the window."""
-    return _format_utc(now - COMPLETION_WINDOW)
+    return completed_after(now, COMPLETION_WINDOW)
 
 
 @dataclass(frozen=True)
@@ -560,7 +546,7 @@ class ContestDatabase:
             "completed_at=CASE WHEN ?=1 THEN COALESCE(completed_at, ?) ELSE completed_at END "
             "WHERE dk_id=?"
         )
-        stamp = _format_utc(now)
+        stamp = format_utc(now)
         try:
             cur.execute(sql, (positions_paid, status, completed, int(status == COMPLETED_STATUS), stamp, dk_id))
             self.conn.commit()
