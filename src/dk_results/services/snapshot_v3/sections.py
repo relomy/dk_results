@@ -191,8 +191,8 @@ def _scorecard_pool_facts(
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None,
     named_facts: Mapping[str, Mapping[str, Any]],
 ) -> Mapping[str, Any]:
-    """The Scorecard facts for the draftable ID the salary file lists; by name only when that ID has none."""
-    return (scorecard_facts or {}).get(player.draftable_id or "") or named_facts.get(player.name, {})
+    """The Scorecard facts by name, each field overridden by the draftable ID the salary file lists when it has one."""
+    return {**named_facts.get(player.name, {}), **(scorecard_facts or {}).get(player.draftable_id or "", {})}
 
 
 def _pool_enrichment(

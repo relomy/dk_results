@@ -402,7 +402,7 @@ def test_build_players_ignores_name_facts_for_showdown(showdown_slot_listings) -
     assert "rt_projection" not in row
 
 
-def test_build_players_prefers_draftable_id_facts_over_name_facts() -> None:
+def test_build_players_fills_draftable_id_facts_from_name_facts_field_by_field() -> None:
     results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
     by_name = {"Player A": {"stats_text": "by name", "rt_projection": 30.0}}
 
@@ -411,7 +411,7 @@ def test_build_players_prefers_draftable_id_facts_over_name_facts() -> None:
     )
 
     assert row["stats_text"] == "by id"
-    assert "rt_projection" not in row
+    assert row["rt_projection"] == 30.0
 
 
 def test_build_players_omits_name_facts_for_a_name_the_salary_file_lists_twice() -> None:
