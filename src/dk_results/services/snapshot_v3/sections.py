@@ -165,6 +165,15 @@ def _captain_facts_by_name(
     return by_name
 
 
+def _has_captain_listing(results: ContestStandings) -> bool:
+    """True when any pool player has a Captain listing, which only a Showdown salary file carries."""
+    for name in results.players:
+        listing = results.slot_listings.listing(name, "CPT")
+        if listing is not None and listing.is_captain:
+            return True
+    return False
+
+
 def _classic_named_facts(
     results: ContestStandings, facts_by_name: Mapping[str, Mapping[str, Any]] | None
 ) -> Mapping[str, Mapping[str, Any]]:
@@ -172,10 +181,7 @@ def _classic_named_facts(
 
     A name the salary file lists under two draftable IDs is two players, so it is left out.
     """
-    if not facts_by_name or any(
-        (listing := results.slot_listings.listing(name, "CPT")) is not None and listing.is_captain
-        for name in results.players
-    ):
+    if not facts_by_name or _has_captain_listing(results):
         return {}
     return {name: facts for name, facts in facts_by_name.items() if len(results.slot_listings.draftable_ids(name)) <= 1}
 
