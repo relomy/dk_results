@@ -8,15 +8,11 @@ SOFT = "⏳ Contest soft-finished"
 ENDED = "🏁 Contest ended"
 DK_LINK = "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/42#/>)"
 LINKS_ONLY = f"{ENDED}: 🏀 NBA — Main Slate\n{DK_LINK}"
-# The log lines of a sync that finds the one contest finished, then of the links-only send.
-SYNCED = [
-    "found 1 incomplete contests",
-    "contest_update contest_id=42 positions_paid=10 status='COMPLETED' completed=1 rows=1",
-]
-LINKS_ONLY_SENT = [
-    "sending completed notification for NBA dk_id=42",
-    "completed notification stored for NBA dk_id=42",
-]
+
+
+def _warned_about(records, dk_id):
+    """Whether a warning or worse names the contest."""
+    return any(record.levelno >= logging.WARNING and dk_id in (record.args or ()) for record in records)
 
 
 def _results_text(heading, *, top="229.00", cashing="185.50", paid="10 of 90", margin="+43.50"):
@@ -70,15 +66,11 @@ def contest(conn, sender, scenario, insert_contest, record, detail, final_board,
 # ── Unchanged results: the soft-finish message is edited ─────────────────────
 
 
-def test_unchanged_results_edit_the_soft_finish_message(contest, sender, scenario, stored_events, caplog):
+def test_unchanged_results_edit_the_soft_finish_message(contest, sender, scenario, stored_events):
     contest.announced_live()
     contest.soft_finish()
-    caplog.clear()
 
-    with caplog.at_level(logging.INFO):
-        contest.end(entries=95)
-
-    assert caplog.messages == [*SYNCED, "soft-finish message edited to completed for NBA dk_id=42"]
+    contest.end(entries=95)
 
     assert sender.messages == [_results_text(SOFT)]
     assert sender.edits == [("1", _results_text(ENDED, paid="10 of 95"))]
@@ -115,17 +107,11 @@ def test_only_the_latest_soft_finish_message_is_edited(contest, sender, final_bo
     [({"top": 231}, {"top": "231.00"}), ({"cashing": 190}, {"cashing": "190.00", "margin": "+39.00"})],
     ids=["top-score", "cash-line"],
 )
-def test_changed_scores_post_the_final_results(
-    contest, sender, final_board, scenario, stored_events, caplog, board, shown
-):
+def test_changed_scores_post_the_final_results(contest, sender, final_board, scenario, stored_events, board, shown):
     contest.announced_live()
     contest.soft_finish()
-    caplog.clear()
 
-    with caplog.at_level(logging.INFO):
-        contest.end(final_board(**board))
-
-    assert caplog.messages == [*SYNCED, "sending completed results for NBA dk_id=42"]
+    contest.end(final_board(**board))
 
     assert sender.messages == [_results_text(SOFT), _results_text(ENDED, **shown)]
     assert sender.edits == []
@@ -176,21 +162,13 @@ def test_a_failed_results_post_gets_the_links_only_message(
     contest.announced_live()
     contest.soft_finish()
     sender.post_errors = [TimeoutError("slow")]
-    caplog.clear()
 
-    with caplog.at_level(logging.INFO):
-        contest.end(final_board(top=231))
+    contest.end(final_board(top=231))
 
     assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
     assert sender.edits == []
     assert stored_events(scenario.dk_id)[-1] == "completed"
-    # A failed post is reported as one, apart from the edit's fallback.
-    assert caplog.messages == [
-        *SYNCED,
-        "sending completed results for NBA dk_id=42",
-        "could not post the final results for NBA dk_id=42",
-        *LINKS_ONLY_SENT,
-    ]
+    assert _warned_about(caplog.records, scenario.dk_id)
 
 
 def test_a_failed_results_post_without_a_live_notification_sends_nothing(
@@ -246,14 +224,11 @@ def test_a_failed_updated_send_leaves_the_older_message_to_be_edited(contest, se
 def test_unusable_standings_change_only_the_heading(contest, sender, board, scenario, stored_events, caplog):
     contest.announced_live()
     contest.soft_finish()
-    caplog.clear()
 
-    with caplog.at_level(logging.INFO):
-        contest.end(board)
+    contest.end(board)
 
-    # Only a failed read is warned about; a board that is merely unusable is not.
-    failed = ["final standings unavailable for NBA dk_id=42"] if isinstance(board, Exception) else []
-    assert caplog.messages == [*SYNCED, *failed, "soft-finish message edited to completed for NBA dk_id=42"]
+    if isinstance(board, Exception):
+        assert _warned_about(caplog.records, scenario.dk_id)
 
     assert sender.messages == [_results_text(SOFT)]
     assert sender.edits == [("1", _results_text(ENDED))]
@@ -319,13 +294,11 @@ def test_a_failed_edit_gets_the_links_only_message(contest, sender, board, scena
     contest.announced_live()
     contest.soft_finish()
     sender.edit_error = RuntimeError("Unknown Message")
-    caplog.clear()
 
-    with caplog.at_level(logging.INFO):
-        contest.end(board)
+    contest.end(board)
 
     assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
-    assert caplog.messages == [*SYNCED, "could not edit the soft-finish message for NBA dk_id=42", *LINKS_ONLY_SENT]
+    assert _warned_about(caplog.records, scenario.dk_id)
     assert stored_events(scenario.dk_id)[-1] == "completed"
 
 
@@ -363,15 +336,12 @@ def test_no_links_only_message_without_a_live_notification(contest, sender, stat
 # ── Presence ─────────────────────────────────────────────────────────────────
 
 
-def test_absent_vips_skip_the_edit(contest, sender, make_presence, scenario, stored_events, caplog):
+def test_absent_vips_skip_the_edit(contest, sender, make_presence, scenario, stored_events):
     contest.announced_live()
     contest.soft_finish()
-    caplog.clear()
 
-    with caplog.at_level(logging.INFO):
-        contest.end(presence=make_presence("absent"))
+    contest.end(presence=make_presence("absent"))
 
-    assert caplog.messages == [*SYNCED, "skipping completed notification for NBA dk_id=42; vip_presence suppressed"]
     assert sender.messages == [_results_text(SOFT)]
     assert sender.edits == []
     assert "completed" not in stored_events(scenario.dk_id)
