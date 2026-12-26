@@ -25,7 +25,7 @@ The clock (a `now` callable) and every other side-effecting dependency are const
 
 ## Assert exact outputs
 
-Assert message text, stored values and exact log lines (`caplog.messages`). A truthiness check (`assert sender.messages`) is a finding.
+Assert message text and stored values exactly. A truthiness check (`assert sender.messages`) is a finding. Where a log line is a failure's only trace, assert its level and the ID it names.
 
 ## Change scope
 
