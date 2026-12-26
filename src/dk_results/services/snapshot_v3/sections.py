@@ -165,16 +165,30 @@ def _captain_facts_by_name(
     return by_name
 
 
+def _classic_named_facts(
+    results: ContestStandings, facts_by_name: Mapping[str, Mapping[str, Any]] | None
+) -> Mapping[str, Mapping[str, Any]]:
+    """Name-keyed facts for the pool's classic players; empty when any listing is a Captain's (Showdown)."""
+    if not facts_by_name or any(
+        (listing := results.slot_listings.listing(name, "CPT")) is not None and listing.is_captain
+        for name in results.players
+    ):
+        return {}
+    return facts_by_name
+
+
 def _pool_enrichment(
     player: Player,
     matchups: Mapping[str, str | None] | None,
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None,
     captain_facts: Mapping[str, Mapping[str, Any]],
+    named_facts: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Fields joined onto a pool row by the player's draftable ID (and by name for Captain-only facts)."""
+    """Fields joined onto a pool row by draftable ID, and by name for Captain-only and other-slot facts."""
     draftable_id = player.draftable_id or ""
     extra: dict[str, Any] = dict(captain_facts.get(player.name, {}))
     extra.update((scorecard_facts or {}).get(draftable_id, {}))
+    extra.update(named_facts.get(player.name, {}))
     matchup = (matchups or {}).get(draftable_id)
     if matchup:
         extra["matchup"] = matchup
@@ -186,6 +200,7 @@ def _player_row(
     matchups: Mapping[str, str | None] | None,
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None,
     captain_facts: Mapping[str, Mapping[str, Any]],
+    named_facts: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
     return {
         "name": player.name,
@@ -197,7 +212,7 @@ def _player_row(
         "ownership_pct": float(player.ownership) * 100,
         "fantasy_points": player.fpts,
         "value": player.value,
-        **_pool_enrichment(player, matchups, scorecard_facts, captain_facts),
+        **_pool_enrichment(player, matchups, scorecard_facts, captain_facts, named_facts),
     }
 
 
@@ -206,6 +221,7 @@ def build_players(
     *,
     matchups: Mapping[str, str | None] | None = None,
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None = None,
+    scorecard_facts_by_name: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Build the sorted player rows for the snapshot.
 
@@ -215,10 +231,18 @@ def build_players(
     Scorecards carry for that player; they are merged onto the matching row. A
     Showdown Captain's Scorecard facts that are not multiplied (stats text, time
     remaining) are merged onto the person's row too, the UTIL/FLEX listing's facts
-    winning.
+    winning. ``scorecard_facts_by_name`` carries the same facts by player name: a
+    classic Scorecard lists each roster slot under its own draftable ID, so a
+    player held only in a secondary slot (FLEX, UTIL) is matched by name. It
+    applies only to a classic player, one salary-file listing whose name is not a
+    Captain's; Showdown keeps its draftable ID join.
     """
     captain_facts = _captain_facts_by_name(results.slot_listings, scorecard_facts)
-    players = [_player_row(player, matchups, scorecard_facts, captain_facts) for player in results.players.values()]
+    named_facts = _classic_named_facts(results, scorecard_facts_by_name)
+    players = [
+        _player_row(player, matchups, scorecard_facts, captain_facts, named_facts)
+        for player in results.players.values()
+    ]
     players.sort(
         key=lambda item: (
             item["position"] or "",

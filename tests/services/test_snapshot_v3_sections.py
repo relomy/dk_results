@@ -368,3 +368,30 @@ def test_build_train_clusters_gives_same_lineup_clusters_distinct_stable_ids() -
     assert clusters_for(high + low) == ids
     swapped = [_user(rank=9, pts=100, pmr=5, player_id="e1", name="a", salary=30000), low[1]]
     assert clusters_for(swapped + high) == ids
+
+
+def test_build_players_joins_a_classic_secondary_slot_players_facts_by_name() -> None:
+    results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
+    by_name = {"Player A": {"stats_text": "30 pts", "rt_projection": 30.0, "value_icon": "fire"}}
+
+    (row,) = sections.build_players(
+        results, scorecard_facts={"999": {"stats_text": "x"}}, scorecard_facts_by_name=by_name
+    )
+
+    assert (row["stats_text"], row["rt_projection"], row["value_icon"]) == ("30 pts", 30.0, "fire")
+
+
+def test_build_players_omits_name_facts_for_an_unheld_classic_player() -> None:
+    results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
+
+    (row,) = sections.build_players(results, scorecard_facts_by_name={"Someone Else": {"stats_text": "x"}})
+
+    assert "stats_text" not in row
+
+
+def test_build_players_ignores_name_facts_for_showdown(showdown_slot_listings) -> None:
+    results = _showdown_results(showdown_slot_listings)
+
+    (row,) = sections.build_players(results, scorecard_facts_by_name={"Player A": {"rt_projection": 55.0}})
+
+    assert "rt_projection" not in row

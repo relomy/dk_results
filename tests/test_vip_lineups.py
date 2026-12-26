@@ -476,3 +476,20 @@ def test_vip_captain_slot_publishes_multiplied_points_while_the_slot_player_hold
 
     assert slot.fpts == pytest.approx(25.75)
     assert published.players[0].pts == 38.62
+
+
+def test_scorecard_facts_by_name_joins_each_slots_draftable_id_to_one_player_and_skips_locked_rows():
+    def vip_player(name, draftable_id, stats):
+        return VipPlayer("FLEX", name, "0", 5000, "", "", "", "", "", "", stats, draftable_id=draftable_id)
+
+    lineup = VipLineup(
+        "Alice",
+        "1",
+        "0",
+        "0",
+        "ek1",
+        0,
+        [vip_player("Player A", "201", "30 pts"), vip_player("LOCKED 🔒", None, "hidden")],
+    )
+
+    assert vip_mod.scorecard_facts_by_name([lineup]) == {"Player A": {"stats_text": "30 pts"}}

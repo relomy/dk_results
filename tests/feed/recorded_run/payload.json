@@ -3521,46 +3521,46 @@
       "draftkings_sport":"NBA",
       "games":[
         {
-          "competition_id":6214877,
           "away":"CHA",
+          "competition_id":6214877,
           "home":"WAS",
-          "state":"final",
-          "start_time":"2026-12-13T00:00:00Z"
+          "start_time":"2026-12-13T00:00:00Z",
+          "state":"final"
         },
         {
-          "competition_id":6217373,
           "away":"ORL",
+          "competition_id":6217373,
           "home":"PHI",
-          "state":"final",
-          "start_time":"2026-12-13T00:30:00Z"
+          "start_time":"2026-12-13T00:30:00Z",
+          "state":"final"
         },
         {
-          "competition_id":6212939,
           "away":"GSW",
+          "competition_id":6212939,
           "home":"CLE",
-          "state":"final",
-          "start_time":"2026-12-13T01:00:00Z"
+          "start_time":"2026-12-13T01:00:00Z",
+          "state":"final"
         },
         {
-          "competition_id":6215219,
           "away":"NYK",
+          "competition_id":6215219,
           "home":"MIA",
-          "state":"final",
-          "start_time":"2026-12-13T01:30:00Z"
+          "start_time":"2026-12-13T01:30:00Z",
+          "state":"final"
         },
         {
-          "competition_id":6217895,
           "away":"MIN",
+          "competition_id":6217895,
           "home":"PHX",
-          "state":"final",
-          "start_time":"2026-12-13T02:00:00Z"
+          "start_time":"2026-12-13T02:00:00Z",
+          "state":"final"
         },
         {
-          "competition_id":6215891,
           "away":"DEN",
+          "competition_id":6215891,
           "home":"UTA",
-          "state":"final",
-          "start_time":"2026-12-13T02:30:00Z"
+          "start_time":"2026-12-13T02:30:00Z",
+          "state":"final"
         }
       ],
       "players":[
@@ -3689,7 +3689,9 @@
             "UTIL"
           ],
           "salary":5000,
+          "stats_text":"8 REB, 3 AST, 1 BLK, 1 STL, 2 TO, 12 PTS",
           "team":"GSW",
+          "time_remaining_minutes":0,
           "value":5.9
         },
         {
@@ -4435,8 +4437,11 @@
             "UTIL"
           ],
           "salary":7500,
+          "stats_text":"4 REB, 3 3PM, 5 AST, 1 BLK, 2 TO, 16 PTS",
           "team":"PHI",
-          "value":4.133333333333334
+          "time_remaining_minutes":0,
+          "value":4.133333333333334,
+          "value_icon":"ice"
         },
         {
           "fantasy_points":0.0,
@@ -5448,8 +5453,11 @@
             "UTIL"
           ],
           "salary":5900,
+          "stats_text":"5 REB, 7 3PM, 6 AST, 1 STL, 4 TO, 28 PTS",
           "team":"MIN",
-          "value":7.923728813559322
+          "time_remaining_minutes":0,
+          "value":7.923728813559322,
+          "value_icon":"fire"
         },
         {
           "fantasy_points":44.0,
@@ -7079,7 +7087,9 @@
             "UTIL"
           ],
           "salary":3100,
+          "stats_text":"7 REB, 3 AST, 1 BLK",
           "team":"MIA",
+          "time_remaining_minutes":0,
           "value":4.919354838709677
         },
         {
@@ -14696,88 +14706,88 @@
       "draftkings_sport":"NFL",
       "games":[
         {
-          "competition_id":6176976,
           "away":"TB",
+          "competition_id":6176976,
           "home":"BAL",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6176988,
           "away":"NO",
+          "competition_id":6176988,
           "home":"CAR",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177012,
           "away":"ATL",
+          "competition_id":6177012,
           "home":"CLE",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177030,
           "away":"TEN",
+          "competition_id":6177030,
           "home":"DET",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177054,
           "away":"CHI",
+          "competition_id":6177054,
           "home":"MIA",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177066,
           "away":"DEN",
+          "competition_id":6177066,
           "home":"NYJ",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177078,
           "away":"IND",
+          "competition_id":6177078,
           "home":"PHI",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177108,
           "away":"HOU",
+          "competition_id":6177108,
           "home":"WAS",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177132,
           "away":"KC",
+          "competition_id":6177132,
           "home":"CIN",
-          "state":"live",
-          "start_time":"2026-12-13T18:00:00Z"
+          "start_time":"2026-12-13T18:00:00Z",
+          "state":"live"
         },
         {
-          "competition_id":6177120,
           "away":"LAC",
+          "competition_id":6177120,
           "home":"LV",
-          "state":"upcoming",
-          "start_time":"2026-12-13T21:05:00Z"
+          "start_time":"2026-12-13T21:05:00Z",
+          "state":"upcoming"
         },
         {
-          "competition_id":6177138,
           "away":"NYG",
+          "competition_id":6177138,
           "home":"SEA",
-          "state":"upcoming",
-          "start_time":"2026-12-13T21:25:00Z"
+          "start_time":"2026-12-13T21:25:00Z",
+          "state":"upcoming"
         },
         {
-          "competition_id":6177150,
           "away":"LAR",
+          "competition_id":6177150,
           "home":"SF",
-          "state":"upcoming",
-          "start_time":"2026-12-13T21:25:00Z"
+          "start_time":"2026-12-13T21:25:00Z",
+          "state":"upcoming"
         }
       ],
       "players":[

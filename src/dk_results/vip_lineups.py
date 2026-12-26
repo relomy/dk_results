@@ -457,3 +457,19 @@ def scorecard_facts_by_draftable_id(lineups: list[VipLineup]) -> dict[str, dict[
             for field_name, value in _player_facts(player).items():
                 merged.setdefault(field_name, value)
     return {draftable_id: facts for draftable_id, facts in facts_by_id.items() if facts}
+
+
+def scorecard_facts_by_name(lineups: list[VipLineup]) -> dict[str, dict[str, Any]]:
+    """Map player name to the pool facts, whichever roster slot (draftable id) a Scorecard holds them in.
+
+    Same merge rule as ``scorecard_facts_by_draftable_id``; locked slots and rows without an id are skipped.
+    """
+    facts_by_name: dict[str, dict[str, Any]] = {}
+    for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key):
+        for player in lineup.players:
+            if player.draftable_id is None:
+                continue
+            merged = facts_by_name.setdefault(player.name, {})
+            for field_name, value in _player_facts(player).items():
+                merged.setdefault(field_name, value)
+    return {name: facts for name, facts in facts_by_name.items() if facts}
