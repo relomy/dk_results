@@ -31,11 +31,14 @@ scored has no stats to show (ADR-0016).
 **Matching rule (classic).** A classic Scorecard lists each roster slot under its
 own draftable id, while the salary file lists one id per player, so a player held
 only in a secondary slot (FLEX, UTIL) never matches by id. A classic pool row
-therefore takes the Scorecard facts by player name, from the Scorecard row's
-`displayName`, whichever slot holds the player; a player held in both a primary
-and a secondary slot gets one set of facts, merged by the rule below. A locked slot
-has no name and contributes nothing. The pool is keyed by name, so the name
-identifies the one pool row; a name no Scorecard row carries gets no fields.
+therefore takes the Scorecard facts matched by its draftable id when that id has
+any, and otherwise by player name: the Scorecard row's `displayName`, accent-stripped
+as the salary file's names are, whichever slot holds the player. A player held in
+both a primary and a secondary slot gets one set of facts, merged by the rule
+below. A locked slot has no name and contributes nothing. A name that identifies
+two people gets no fields from the name match: a name two rows of one Scorecard
+share, or one the salary file lists under two draftable ids. A name no Scorecard
+row carries gets no fields.
 
 When several VIPs hold the same player, Scorecards are read in ascending VIP
 entry key order and the first non-empty value per field wins, independent of
