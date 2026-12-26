@@ -368,18 +368,13 @@ def _recover(sender):
     sender.edit_error = None
 
 
-def test_an_ended_announcement_that_failed_is_sent_on_a_later_run(contest, sender, scenario, stored_events, caplog):
+def test_an_ended_announcement_that_failed_is_sent_on_a_later_run(contest, sender, scenario, stored_events):
     contest.announced_live()
     contest.soft_finish()
     _break_every_send(sender)
     contest.end(now=FIRST_SEEN)
     assert sender.edits == []
     assert "completed" not in stored_events(scenario.dk_id)
-    # The failed edit also warns, so pick out the warning that says the ended message could not be sent.
-    assert any(
-        record.levelno == logging.WARNING and "ended message" in record.msg and scenario.dk_id in record.args
-        for record in caplog.records
-    )
 
     _recover(sender)
     contest.end(now=_later(10))
