@@ -493,3 +493,10 @@ def test_scorecard_facts_by_name_joins_each_slots_draftable_id_to_one_player_and
     )
 
     assert vip_mod.scorecard_facts_by_name([lineup]) == {"Player A": {"stats_text": "30 pts"}}
+
+
+def test_scorecard_facts_by_name_keys_an_accented_name_as_the_salary_file_pool_does():
+    player = VipPlayer("FLEX", "Luka Dončić", "0", 5000, "", "", "", "", "", "", "30 pts", draftable_id="201")
+    lineup = VipLineup("Alice", "1", "0", "0", "ek1", 0, [player])
+
+    assert vip_mod.scorecard_facts_by_name([lineup]) == {"Luka Doncic": {"stats_text": "30 pts"}}
