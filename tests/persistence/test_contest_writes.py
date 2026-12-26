@@ -1,4 +1,4 @@
-"""Inserting, comparing, rescheduling and updating contest rows."""
+"""Writing contest rows, and listing the ones still to sync."""
 
 import datetime
 
