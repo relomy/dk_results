@@ -500,3 +500,15 @@ def test_scorecard_facts_by_name_keys_an_accented_name_as_the_salary_file_pool_d
     lineup = VipLineup("Alice", "1", "0", "0", "ek1", 0, [player])
 
     assert vip_mod.scorecard_facts_by_name([lineup]) == {"Luka Doncic": {"stats_text": "30 pts"}}
+
+
+def test_scorecard_facts_by_name_omits_a_name_two_players_of_one_lineup_share():
+    def vip_player(position, draftable_id, stats):
+        return VipPlayer(position, "Josh Allen", "0", 5000, "", "", "", "", "", "", stats, draftable_id=draftable_id)
+
+    same_name_twice = VipLineup(
+        "Alice", "1", "0", "0", "ek1", 0, [vip_player("QB", "5", "QB"), vip_player("FLEX", "9", "LB")]
+    )
+    other_lineup = VipLineup("Bob", "2", "0", "0", "ek2", 0, [vip_player("FLEX", "9", "LB")])
+
+    assert vip_mod.scorecard_facts_by_name([same_name_twice, other_lineup]) == {}

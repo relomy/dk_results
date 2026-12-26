@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from dk_results.domain.contest_standings import parse_contest_standings
+from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import NBAShowdownSport
 from dk_results.services.snapshot_v3 import sections
@@ -33,6 +34,10 @@ def _player(**kwargs):
     }
     base.update(kwargs)
     return SimpleNamespace(**base)
+
+
+def _salary_player(*, draftable_id: str, roster_pos: str) -> Player:
+    return Player("Player A", roster_pos, roster_pos, 6000, "SAS@BOS", "SAS", draftable_id=draftable_id)
 
 
 def _results(**kwargs):
@@ -395,3 +400,29 @@ def test_build_players_ignores_name_facts_for_showdown(showdown_slot_listings) -
     (row,) = sections.build_players(results, scorecard_facts_by_name={"Player A": {"rt_projection": 55.0}})
 
     assert "rt_projection" not in row
+
+
+def test_build_players_prefers_draftable_id_facts_over_name_facts() -> None:
+    results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
+    by_name = {"Player A": {"stats_text": "by name", "rt_projection": 30.0}}
+
+    (row,) = sections.build_players(
+        results, scorecard_facts={"200": {"stats_text": "by id"}}, scorecard_facts_by_name=by_name
+    )
+
+    assert row["stats_text"] == "by id"
+    assert "rt_projection" not in row
+
+
+def test_build_players_omits_name_facts_for_a_name_the_salary_file_lists_twice() -> None:
+    listings = SlotListings.from_players(
+        _salary_player(draftable_id=draftable_id, roster_pos="QB") for draftable_id in ("200", "300")
+    )
+    results = _results(
+        players={"Player A": _player(name="Player A", pos="QB", salary=6000, draftable_id="300")},
+        slot_listings=listings,
+    )
+
+    (row,) = sections.build_players(results, scorecard_facts_by_name={"Player A": {"stats_text": "x"}})
+
+    assert "stats_text" not in row

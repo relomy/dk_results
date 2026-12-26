@@ -168,13 +168,25 @@ def _captain_facts_by_name(
 def _classic_named_facts(
     results: ContestStandings, facts_by_name: Mapping[str, Mapping[str, Any]] | None
 ) -> Mapping[str, Mapping[str, Any]]:
-    """Name-keyed facts for the pool's classic players; empty when any listing is a Captain's (Showdown)."""
+    """Name-keyed facts for the pool's classic players; empty when any listing is a Captain's (Showdown).
+
+    A name the salary file lists under two draftable IDs is two players, so it is left out.
+    """
     if not facts_by_name or any(
         (listing := results.slot_listings.listing(name, "CPT")) is not None and listing.is_captain
         for name in results.players
     ):
         return {}
-    return facts_by_name
+    return {name: facts for name, facts in facts_by_name.items() if len(results.slot_listings.draftable_ids(name)) <= 1}
+
+
+def _scorecard_pool_facts(
+    player: Player,
+    scorecard_facts: Mapping[str, Mapping[str, Any]] | None,
+    named_facts: Mapping[str, Mapping[str, Any]],
+) -> Mapping[str, Any]:
+    """The Scorecard facts for the draftable ID the salary file lists; by name only when that ID has none."""
+    return (scorecard_facts or {}).get(player.draftable_id or "") or named_facts.get(player.name, {})
 
 
 def _pool_enrichment(
@@ -187,8 +199,7 @@ def _pool_enrichment(
     """Fields joined onto a pool row by draftable ID, and by name for Captain-only and other-slot facts."""
     draftable_id = player.draftable_id or ""
     extra: dict[str, Any] = dict(captain_facts.get(player.name, {}))
-    extra.update((scorecard_facts or {}).get(draftable_id, {}))
-    extra.update(named_facts.get(player.name, {}))
+    extra.update(_scorecard_pool_facts(player, scorecard_facts, named_facts))
     matchup = (matchups or {}).get(draftable_id)
     if matchup:
         extra["matchup"] = matchup

@@ -459,13 +459,23 @@ def scorecard_facts_by_draftable_id(lineups: list[VipLineup]) -> dict[str, dict[
     return {draftable_id: facts for draftable_id, facts in facts_by_id.items() if facts}
 
 
+def _names_shared_within_a_lineup(lineups: list[VipLineup]) -> set[str]:
+    shared: set[str] = set()
+    for lineup in lineups:
+        names = [normalize_name(player.name) for player in lineup.players if player.draftable_id is not None]
+        shared.update(name for name in names if names.count(name) > 1)
+    return shared
+
+
 def scorecard_facts_by_name(lineups: list[VipLineup]) -> dict[str, dict[str, Any]]:
     """Map player name to the pool facts, whichever roster slot (draftable id) a Scorecard holds them in.
 
     Same merge rule as ``scorecard_facts_by_draftable_id``; locked slots and rows without an id are skipped.
-    The name is accent-stripped, as the salary file's pool names are.
+    The name is accent-stripped, as the salary file's pool names are. A lineup holds
+    a person once, so a name two of its rows share is two people: it is omitted.
     """
     facts_by_name: dict[str, dict[str, Any]] = {}
+    ambiguous = _names_shared_within_a_lineup(lineups)
     for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key):
         for player in lineup.players:
             if player.draftable_id is None:
@@ -473,4 +483,4 @@ def scorecard_facts_by_name(lineups: list[VipLineup]) -> dict[str, dict[str, Any
             merged = facts_by_name.setdefault(normalize_name(player.name), {})
             for field_name, value in _player_facts(player).items():
                 merged.setdefault(field_name, value)
-    return {name: facts for name, facts in facts_by_name.items() if facts}
+    return {name: facts for name, facts in facts_by_name.items() if facts and name not in ambiguous}
