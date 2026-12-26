@@ -132,13 +132,12 @@ continues. `--dry-run` prints the commands without running them.
 
 ### After a dk_results merge that changes the snapshot
 
-1. Run the "Producer contract bump" workflow in relomy/dk_dashboard with
-   `gh workflow run producer-bump.yml -R relomy/dk_dashboard`, then merge the
-   PR it opens or updates before deploying. The workflow runs once a day, so
-   after a same-day merge its PR may not exist yet; if none is open after the
-   run, the pin is already up to date. Confirm the dashboard PR that pins the
-   new producer has been merged and deployed first. Otherwise the dashboard
-   prod check can fail on unread fields. Deploy order is in the parent spec,
+1. Run the "Producer contract bump" workflow
+   (`gh workflow run producer-bump.yml -R relomy/dk_dashboard`); its daily run
+   may not have picked up this merge yet. A PR that changes only the pin merges
+   itself; review and merge any other. If no PR opens, the pin is already up to
+   date. Wait until the dashboard has deployed. Otherwise the dashboard prod
+   check can fail on unread fields. Deploy order is in the parent spec,
    relomy/dk_results#359, "Rollout and integration".
 2. Run `sync_repos.sh`. In `dk_results`, `uv sync` fetches `read_datagolf` at
    the release tag pinned in `uv.lock`, not from the `<read_datagolf>` checkout.
