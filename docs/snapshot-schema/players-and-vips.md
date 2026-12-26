@@ -47,9 +47,9 @@ fetch order.
 **Provenance of a pool row.** Name, position, roster positions, salary, team and
 `game_status` come from the salary data; `ownership_pct`, `fantasy_points` and
 `value` from standings; `matchup` from draftables (matched by draftable id);
-the Scorecard fields from the VIP Scorecards, matched by draftable id (Showdown) or by player name (classic); golf
-[`live_golf`](live-golf.md) from DataGolf, matched by golfer name. The
-draftable id is a join key only and is not emitted.
+the Scorecard fields from the VIP Scorecards, matched by draftable id (Showdown)
+or by player name (classic); golf [`live_golf`](live-golf.md) from DataGolf,
+matched by golfer name. The draftable id is a join key only and is not emitted.
 
 **Showdown.** DraftKings lists each Showdown player twice, once priced for the
 Captain slot and once for UTIL/FLEX, each with its own draftable id. A pool row
