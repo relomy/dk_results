@@ -263,7 +263,11 @@ helpers in `notifications/`.
 - **Contest persistence:** `ContestDatabase` is the deep SQLite boundary for
   contest rows and is injected into workflows. It owns reads for live, upcoming,
   incomplete, and completion state, plus contest synchronization and standings
-  cash snapshot writes. `get_contest_by_id` returns the full `ContestRow` and
+  cash snapshot writes. The reads that pick contests (live, candidates, upcoming,
+  recently completed) live in `persistence/contest_selection_reads.py` as
+  `ContestSelectionReads`, a collaborator `ContestDatabase` owns and forwards to;
+  callers still use `ContestDatabase`, which passes it the connection, logger and
+  path as callables. `get_contest_by_id` returns the full `ContestRow` and
   `get_live_contest_candidates` returns `LiveContestCandidate` rows in selection
   order (ADR-0006); other queries return tuples. The cash line and VIP rows are written as one
   **Standings cash snapshot** and consumed through one consistent read

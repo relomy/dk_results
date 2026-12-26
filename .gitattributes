@@ -36,13 +36,6 @@ uv.lock                     linguist-generated
 contract/snapshot.schema.json linguist-generated
 contract/goldens/*.json     linguist-generated
 
-# Token budget grandfathering
-# ===========================
-# Files that were over the 5000-token budget when the check was added, each
-# held at its size then (tokens = bytes / 4, rounded up). They may shrink but
-# never grow; once a file is split under 5000 tokens, delete its line.
-src/dk_results/persistence/contestdatabase.py token-budget=6347
-
 # The recorded feed run the replay test pins (tests/feed/recorded_run/); written by the recorder and
 # scripts/prepare-recording.py, not by hand.
 tests/feed/recorded_run/*   linguist-generated
