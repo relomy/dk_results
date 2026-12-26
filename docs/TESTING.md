@@ -163,13 +163,13 @@ fails on any other. That stops casual reading and search, not a determined looku
 and scores are real, and DraftKings shows a contest's leaderboard to any logged-in user. To replace
 it, record on
 the Pi while 2-3 sports are live, in the dk_results checkout, the way the cron job runs the feed
-(`docs/OPERATIONS.md`):
+(`docs/OPERATIONS.md` in the private repo `relomy/dfs_ops`):
 
 ```bash
 .venv/bin/python snapshot_feed.py --record-dk /tmp/dk_recording
 ```
 
-The cron job runs the feed every 5 minutes (`docs/OPERATIONS.md`). Start this right
+The cron job runs the feed every 5 minutes (same guide). Start this right
 after a cron tick, once that run has finished (`pgrep -f "[p]ython snapshot_feed"` prints
 nothing; the brackets stop it matching its own shell), so it does not overlap the cron's run on
 either side. `--record-dk DIR` is the normal feed run (it uploads and writes sheets and Discord

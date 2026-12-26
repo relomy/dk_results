@@ -1,40 +1,21 @@
 # Operations: the Raspberry Pi
 
-What runs on the Pi, how often, where each job logs, and how a merged change
-gets there. The design of the snapshot feed is in
-[ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md).
+What the dk_results jobs on the Pi do and what they log. The design of the
+snapshot feed is in [ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md).
 
-Host names, users and secrets are deliberately not in this repo. Paths below
-are relative to the checkouts on the Pi; `<dk_results>` and `<read_datagolf>`
-stand for the two checkout directories.
+Job schedules, cron log paths, deploying a change and rebuilding the Pi are in
+the private repo `relomy/dfs_ops`, `docs/OPERATIONS.md`.
 
 ## Scheduled jobs
 
-All jobs are cron entries on the one Pi. Each entry exports `DISPLAY=:0`,
-changes into its checkout and runs the script with that checkout's virtualenv
-interpreter, `.venv/bin/python`. The Schedule column gives the crontab minute
-field; the hour, day, month and weekday fields are `*`. `<desktop>` is the
-directory that holds both checkouts, and `YYYY-MM` is the current month.
-
-| Job | Checkout | Schedule | Minute field | Log |
-|---|---|---|---|---|
-| `snapshot_feed.py` | `<dk_results>` | every 5 min | `1-59/5` | `<dk_results>/logs/snapshot_feed.log` |
-| `read_datagolf.py` | `<read_datagolf>` | every 20 min | `4-59/20` | `<desktop>/YYYY-MM_datagolf.log` |
-| `update_contests.py` | `<dk_results>` | every 10 min | `2-59/10` | `<desktop>/YYYY-MM_update_contests.log` |
-| `find_new_double_ups.py` | `<dk_results>` | every 10 min | `3-59/10` | `<desktop>/YYYY-MM_dubs.log` |
-| `refresh_cookies.py` | `<dk_results>` | every 20 min | `8,28,48` | `<dk_results>/logs/refresh_cookies.log` |
-
-`db_main.py` is commented out in the crontab and does not run.
-
-What each job does:
+The jobs are cron entries on the one Pi. What each one does:
 
 - **`snapshot_feed.py`** builds the multi-sport snapshot, publishes
   `latest.json` and the day manifest, and loads them into the R2 bucket. A run
-  with no live contests leaves the existing pointer unchanged. See
+  with no live contests leaves the existing pointer unchanged. A run that
+  uploads logs `feed uploaded keys=...`. See
   [ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md) and the README's
   Snapshot Feed section.
-- **`read_datagolf.py`** is the sheet cron in the `read_datagolf` checkout. It
-  updates the `GOLF` sheet and keeps its own dependencies.
 - **`update_contests.py`** and **`find_new_double_ups.py`** are the contest
   update and new double-up jobs in dk_results.
 - **`refresh_cookies.py`** exports the DraftKings cookies from Chromium with
@@ -44,17 +25,7 @@ What each job does:
   WARNING and is still used. With no pickle, DraftKings calls fail with an
   error naming `refresh_cookies.py`. The feed also sends one Discord message
   per day (Eastern) when the pickle is older than 2 hours or missing, unless
-  `DISCORD_NOTIFICATIONS_ENABLED` is false. Crontab line, niced so it stays out
-  of the way of NBA Sheet's Chromium:
-
-  ```cron
-  8,28,48 * * * * export DISPLAY=:0 && cd <dk_results> && nice -n 19 ionice -c3 .venv/bin/python refresh_cookies.py >> logs/refresh_cookies.log 2>&1
-  ```
-
-  Minutes `8,28,48` start no other job: they miss the feed (`1-59/5`: minutes
-  1, 6, 11, …), `update_contests.py` (`2-59/10`), `find_new_double_ups.py`
-  (`3-59/10`) and `read_datagolf.py` (`4-59/20`), so the export (about 30 s on
-  the Pi) never starts alongside them.
+  `DISCORD_NOTIFICATIONS_ENABLED` is false.
 
   **A fresh machine, or a dev machine, has no pickle.** Run
   `.venv/bin/python refresh_cookies.py` once in the checkout before any other
@@ -91,13 +62,12 @@ first run shows `served=0` and `saved=True`; later runs show `fetched=0` and
 `saved=False`. The `salary_download` line from `contest_fetch` is logged either
 way, so it does not mean DraftKings was called.
 
-## Where logs go
+## Logging
 
 On the Pi the default log level is `INFO` (the same as elsewhere), and
 `LOG_LEVEL=DEBUG` or `--verbose` raises it for one run. The discord bot uses the
 same setup, so its `logs/discord_bot.log` records INFO unless the bot is
-started with `LOG_LEVEL=DEBUG`. Each cron entry appends stdout and stderr to the log
-in the table above.
+started with `LOG_LEVEL=DEBUG`.
 
 The discord bot writes its own file, `logs/discord_bot.log` under the checkout,
 unless `DISCORD_LOG_FILE` is set.
@@ -120,40 +90,3 @@ A fetch failure is logged once per snapshot build, with its traceback. A low
 match rate is logged once per golf sport payload, and that payload's unmatched
 golfers are then not logged one by one. Otherwise each unmatched golfer is
 logged once per golf sport payload.
-
-## Deploying a change to the Pi
-
-The Pi runs code from checkouts. Merging to `main` does nothing on the Pi by
-itself. To deploy, run `<desktop>/sync_repos.sh` on the Pi. For `dfs_common`,
-then `read_datagolf`, `dk_results` and `nba_sheet`, it runs
-`git pull --ff-only`, `uv sync` and `uv run pytest`, and it stops at the first
-failure. A dirty working tree also stops it; `--stash` stashes the changes and
-continues. `--dry-run` prints the commands without running them.
-
-### After a dk_results merge that changes the snapshot
-
-1. Run the "Producer contract bump" workflow
-   (`gh workflow run producer-bump.yml -R relomy/dk_dashboard`); its daily run
-   may not have picked up this merge yet. A PR that changes only the pin merges
-   itself; review and merge any other. If no PR opens, the pin is already up to
-   date. Wait until the dashboard has deployed. Otherwise the dashboard prod
-   check can fail on unread fields. Deploy order is in the parent spec,
-   relomy/dk_results#359, "Rollout and integration".
-2. Run `sync_repos.sh`. In `dk_results`, `uv sync` fetches `read_datagolf` at
-   the release tag pinned in `uv.lock`, not from the `<read_datagolf>` checkout.
-
-### After a read_datagolf merge
-
-Run `sync_repos.sh`. The `app` group is one of read_datagolf's default groups,
-so `uv sync` keeps the cron's dependencies. A read_datagolf merge reaches
-`snapshot_feed.py` only after dk_results bumps its pinned tag.
-
-### Git access on the Pi
-
-- `read_datagolf` and `dfs-common` are public repositories, fetched over HTTPS
-  by `uv sync`. No git access setup is needed for them.
-
-## Verifying a deploy
-
-After the Pi pulls a change that touches the snapshot, the next
-`snapshot_feed.py` run should log `feed uploaded keys=...` in its log.

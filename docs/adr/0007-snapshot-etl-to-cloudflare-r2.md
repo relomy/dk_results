@@ -13,8 +13,9 @@ derive the latest pointer and day manifest, and load `snapshots/*`,
 reads. It runs on the existing Raspberry Pi scheduler, keeps no local state,
 and orders uploads so the latest pointer is always valid.
 
-The Pi's cron jobs, their logs and the deploy steps are in
-[`docs/OPERATIONS.md`](../OPERATIONS.md).
+What the Pi's cron jobs do is in [`docs/OPERATIONS.md`](../OPERATIONS.md); their
+schedules, log paths and the deploy steps are in the private repo
+`relomy/dfs_ops`.
 
 ## The `feed` module owns only the load step and orchestration
 
