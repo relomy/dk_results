@@ -328,7 +328,7 @@ wheels = [
 [[package]]
 name = "dfs-common"
 version = "0.4.0"
-source = { git = "https://github.com/relomy/dfs-common?tag=v0.4.0#9dd351c6062e0b858a174a8b33f7d03281109fe0" }
+source = { git = "https://github.com/relomy/dfs-common?tag=v0.4.0#04aac0ac1bb6f955a983750df2ba74a0889c3fa4" }
 dependencies = [
     { name = "cryptography" },
     { name = "google-auth" },

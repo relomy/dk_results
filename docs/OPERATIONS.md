@@ -147,10 +147,8 @@ so `uv sync` keeps the cron's dependencies. A read_datagolf merge reaches
 
 ### Git access on the Pi
 
-- `read_datagolf` is a public repository. No new git access is needed for it.
-- `dfs-common` is a private git dependency, fetched over HTTPS by `uv sync`.
-  Access is already set up on the Pi. If `uv sync` fails with a git
-  authentication error, follow [`TESTING.md`](TESTING.md#dfs-common-is-a-git-dependency).
+- `read_datagolf` and `dfs-common` are public repositories, fetched over HTTPS
+  by `uv sync`. No git access setup is needed for them.
 
 ## Verifying a deploy
 

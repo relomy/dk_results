@@ -200,24 +200,11 @@ requested (`-s` the other sports), or the replay lacks its `live_golf` fields.
 
 ## dfs-common is a git dependency
 
-`dfs-common` is sourced from the private `relomy/dfs-common` GitHub repo, pinned
+`dfs-common` is sourced from the public `relomy/dfs-common` GitHub repo, pinned
 to a release tag in `[tool.uv.sources]`.
 
-No sibling `../dfs-common` checkout is required — `uv sync` clones the
-dependency directly over HTTPS. This requires non-interactive GitHub read
-access to the private repo:
-
-- **Local dev**: a git credential helper (e.g. `gh auth login`, macOS Keychain)
-  that already authenticates `https://github.com` requests.
-- **Claude/Codex cloud sessions**: add `relomy/dfs-common` to the session's
-  repo scope; the session's GitHub App credentials authenticate the clone
-  automatically. No manual sibling clone is needed anymore.
-- **CI**: the `DFS_COMMON_CHECKOUT_TOKEN` secret is rewritten into a git
-  `insteadOf` URL before `uv sync` runs (see `.github/workflows/ci.yml`).
-
-If dependency installation fails with a git authentication error, the fix is
-to make sure one of the above credential sources is in place — not to clone a
-sibling directory.
+No sibling `../dfs-common` checkout or GitHub credential is required: `uv sync`
+clones the dependency anonymously over HTTPS.
 
 ## Explicit dependency refreshes
 

@@ -24,7 +24,7 @@ jobs:
       - name: Setup uv
         uses: astral-sh/setup-uv@v5
 
-      # The dev group alone: py-standard is public, so no dfs-common token.
+      # The dev group alone: the check needs only py-standard.
       - name: Install py-standard
         run: uv sync --locked --only-dev
 

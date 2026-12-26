@@ -9,7 +9,7 @@ updates, and Discord notifications.
 - Source in `src/`, tests in `tests/`.
 - Dependency groups: `test` and `dev` (py-standard) are installed by default; `quality` (Ruff, Ty, Xenon,
   complexity-ratchet) needs `--group quality`.
-- `dfs-common` is a private git dependency; read `docs/TESTING.md` when a `uv`
+- `dfs-common` is a git dependency; read `docs/TESTING.md` when a `uv`
   command fails while building the venv.
 - Changes under `src/dk_results/services/snapshot_v3/` update `docs/SNAPSHOT_SCHEMA.md` (and the per-metric pages in `docs/snapshot-schema/`), the exported `contract/snapshot.schema.json` and the goldens in `contract/goldens/` in the same PR; relomy/dk_dashboard checks itself against the feed.
 

@@ -48,21 +48,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Require dfs-common checkout token
-        env:
-          DFS_COMMON_CHECKOUT_TOKEN: ${{ secrets.DFS_COMMON_CHECKOUT_TOKEN }}
-        run: |
-          if [ -z "$DFS_COMMON_CHECKOUT_TOKEN" ]; then
-            echo "::error::Missing secret DFS_COMMON_CHECKOUT_TOKEN (read access to ${{ github.repository_owner }}/dfs-common)."
-            exit 1
-          fi
-
-      - name: Configure git auth for dfs-common
-        env:
-          DFS_COMMON_CHECKOUT_TOKEN: ${{ secrets.DFS_COMMON_CHECKOUT_TOKEN }}
-        run: |
-          git config --global url."https://x-access-token:${DFS_COMMON_CHECKOUT_TOKEN}@github.com/${{ github.repository_owner }}/".insteadOf "https://github.com/${{ github.repository_owner }}/"
-
       - name: Setup Python
         uses: actions/setup-python@v5
         with:

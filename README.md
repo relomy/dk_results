@@ -14,7 +14,7 @@ notifications (see `db_main.py:main`, `completion_processor/processor.py:Complet
 ## Shared Infrastructure
 
 - Google Sheets + Discord primitives are provided by `dfs_common`.
-- `dfs-common` is installed as a git dependency tracking `main` (see
+- `dfs-common` is installed as a git dependency pinned to a release tag (see
   `pyproject.toml:[tool.uv.sources]` and `docs/TESTING.md`); no sibling
   checkout is required.
 
