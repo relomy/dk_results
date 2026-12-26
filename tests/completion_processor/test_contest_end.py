@@ -5,6 +5,8 @@ import logging
 
 import pytest
 
+from dk_results.persistence.notification_store import NotificationStore
+
 SOFT = "⏳ Contest soft-finished"
 ENDED = "🏁 Contest ended"
 DK_LINK = "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/42#/>)"
@@ -475,3 +477,18 @@ def test_a_contest_that_ended_before_retries_existed_is_not_announced(
 
     assert sender.messages == []
     assert sender.edits == []
+
+
+def test_an_unreadable_pending_row_does_not_stop_the_contest_sync(
+    conn, sender, scenario, insert_contest, detail, make_results, make_processor, leaderboard
+):
+    insert_contest(dk_id=scenario.dk_id, name=scenario.name, start_date=scenario.started, status="LIVE")
+    NotificationStore(conn)
+    conn.execute("INSERT INTO contest_end_pending VALUES (999, 'garbage', 'n', 's', 'NBA')")
+    conn.commit()
+    results = make_results(detail=detail(status="COMPLETED"), leaderboard=leaderboard())
+
+    make_processor(results=results, sender=sender, now=FIRST_SEEN).run(conn)
+
+    status = conn.execute("SELECT status FROM contests WHERE dk_id=?", (scenario.dk_id,)).fetchone()[0]
+    assert status == "COMPLETED"

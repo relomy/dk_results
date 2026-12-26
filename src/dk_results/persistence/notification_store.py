@@ -147,14 +147,23 @@ class NotificationStore:
             logger.exception("sqlite error clearing contest end pending")
 
     def get_end_pending(self) -> list[PendingContestEnd]:
-        """Every contest whose "Contest ended" announcement is still to send."""
-        cur = self._conn.execute(
-            "SELECT dk_id, first_seen_at, name, start_date, sport_name FROM contest_end_pending ORDER BY dk_id"
-        )
-        return [
-            PendingContestEnd(dk_id, datetime.datetime.fromisoformat(first_seen), name, start_date, sport_name)
-            for dk_id, first_seen, name, start_date, sport_name in cur.fetchall()
-        ]
+        """Every contest whose "Contest ended" announcement is still to send; unreadable rows are skipped."""
+        try:
+            rows = self._conn.execute(
+                "SELECT dk_id, first_seen_at, name, start_date, sport_name FROM contest_end_pending ORDER BY dk_id"
+            ).fetchall()
+        except sqlite3.Error:
+            logger.exception("sqlite error reading contest end pending")
+            return []
+        pending = []
+        for dk_id, first_seen, name, start_date, sport_name in rows:
+            try:
+                first_seen_at = datetime.datetime.fromisoformat(first_seen)
+            except ValueError:
+                logger.exception("skipping contest end pending dk_id=%s; unreadable first_seen_at", dk_id)
+                continue
+            pending.append(PendingContestEnd(dk_id, first_seen_at, name, start_date, sport_name))
+        return pending
 
     # ── Latest soft-finish message ─────────────────────────────────────────────
 
