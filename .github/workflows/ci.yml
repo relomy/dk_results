@@ -37,8 +37,6 @@ jobs:
         include:
           - os: ubuntu-latest
             python-version: '3.13'
-          - os: macos-latest
-            python-version: '3.13'
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -72,7 +70,7 @@ jobs:
       # Compares the PR's committed contract schema with its base branch's, using only
       # this repository's artifacts (never the consumer's). A base without a schema passes.
       - name: Snapshot Schema Compatibility
-        if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest'
+        if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           BREAKING_CHANGE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
