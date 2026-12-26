@@ -73,7 +73,13 @@ class StandingsCashSnapshot:
     vip_statuses: list[VipCashStatus]
 
 
-class ContestDatabase(ContestSelectionReads):
+class ContestDatabase:
+    """The SQLite boundary for contest rows: schema, writes, reads and standings cash snapshots.
+
+    The reads that pick contests (live, upcoming, recently completed) are forwarded
+    to a :class:`ContestSelectionReads` collaborator that shares this connection.
+    """
+
     def __init__(self, sqlite3_database: str, logger: logging.Logger | None = None) -> None:
         """
         Initialize ContestDatabase with SQLite database file.
@@ -85,6 +91,7 @@ class ContestDatabase(ContestSelectionReads):
         self.logger = logger or logging.getLogger(__name__)
         self.sqlite_path = sqlite3_database
         self.conn: sqlite3.Connection = sqlite3.connect(sqlite3_database)
+        self._selection = self._build_selection_reads()
 
     @classmethod
     def from_connection(cls, conn: sqlite3.Connection, logger: logging.Logger | None = None) -> "ContestDatabase":
@@ -105,7 +112,11 @@ class ContestDatabase(ContestSelectionReads):
         instance.logger = logger or logging.getLogger(__name__)
         instance.sqlite_path = "<connection>"
         instance.conn = conn
+        instance._selection = instance._build_selection_reads()
         return instance
+
+    def _build_selection_reads(self) -> ContestSelectionReads:
+        return ContestSelectionReads(lambda: self.conn, lambda: self.logger, lambda: self.sqlite_path)
 
     def ensure_schema(self) -> None:
         """
@@ -283,6 +294,63 @@ class ContestDatabase(ContestSelectionReads):
                 updates += 1
         self.conn.commit()
         return updates
+
+    def get_live_contest(
+        self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
+    ) -> tuple | None:
+        """
+        The live contest for a sport, preferring ``entry_fee`` or more, as
+        (dk_id, name, draft_group, positions_paid, start_date); None if none or on SQLite error.
+        """
+        return self._selection.get_live_contest(sport, entry_fee, keyword, now=now)
+
+    def get_live_contests(
+        self, sports: list[str] | None = None, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
+    ) -> list[tuple]:
+        """
+        One live contest per sport (all sports if ``sports`` is None), as
+        (dk_id, name, draft_group, positions_paid, start_date, sport); empty on SQLite error.
+        """
+        return self._selection.get_live_contests(sports, entry_fee, keyword, now=now)
+
+    def get_recently_completed_contest(
+        self,
+        sport: str,
+        entry_fee: int = 25,
+        keyword: str = "%",
+        *,
+        now: datetime.datetime,
+    ) -> tuple | None:
+        """
+        The primary ``COMPLETED`` contest inside the completion window, as
+        (dk_id, name, draft_group, positions_paid, start_date); None if none or on SQLite error.
+        """
+        return self._selection.get_recently_completed_contest(sport, entry_fee, keyword, now=now)
+
+    def get_next_upcoming_contest(
+        self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
+    ) -> tuple | None:
+        """
+        The next contest to start with at least ``entry_fee``, as
+        (dk_id, name, draft_group, positions_paid, start_date); None if none or on SQLite error.
+        """
+        return self._selection.get_next_upcoming_contest(sport, entry_fee, keyword, now=now)
+
+    def get_next_upcoming_contest_any(self, sport: str, *, now: datetime.datetime) -> tuple | None:
+        """
+        The next contest to start at any entry fee, as
+        (dk_id, name, draft_group, positions_paid, start_date); None if none or on SQLite error.
+        """
+        return self._selection.get_next_upcoming_contest_any(sport, now=now)
+
+    def get_live_contest_candidates(
+        self, sport: str, entry_fee: int = 25, keyword: str = "%", limit: int = 5, *, now: datetime.datetime
+    ) -> list[LiveContestCandidate]:
+        """
+        Up to ``limit`` live contests in selection order, the first being
+        ``get_live_contest``'s; empty when none match or on SQLite error.
+        """
+        return self._selection.get_live_contest_candidates(sport, entry_fee, keyword, limit, now=now)
 
     def get_incomplete_contests(self, *, now: datetime.datetime) -> list[tuple] | None:
         """

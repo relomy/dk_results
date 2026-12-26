@@ -1,8 +1,9 @@
-"""The :class:`ContestDatabase` reads that pick contests: live, upcoming and recently completed."""
+"""The reads that pick contests (live, upcoming, recently completed), a collaborator of ``ContestDatabase``."""
 
 import datetime
 import logging
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,11 +27,33 @@ class LiveContestCandidate:
 
 
 class ContestSelectionReads:
-    """The contest selection half of :class:`ContestDatabase`, which owns the connection and logger."""
+    """The queries that pick contests, for :class:`ContestDatabase`.
 
-    conn: sqlite3.Connection
-    logger: logging.Logger
-    sqlite_path: str
+    The owner keeps the connection, logger and database path. Each arrives as a
+    callable and is read on every use, so reassigning it on the owner takes effect here.
+    """
+
+    def __init__(
+        self,
+        connection: Callable[[], sqlite3.Connection],
+        logger: Callable[[], logging.Logger],
+        sqlite_path: Callable[[], str],
+    ) -> None:
+        self._connection = connection
+        self._logger = logger
+        self._sqlite_path = sqlite_path
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        return self._connection()
+
+    @property
+    def logger(self) -> logging.Logger:
+        return self._logger()
+
+    @property
+    def sqlite_path(self) -> str:
+        return self._sqlite_path()
 
     def get_live_contest(
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
