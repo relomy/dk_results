@@ -106,7 +106,7 @@ _Avoid_: reading it as unspent money mid-slate, or as all salary still to play (
 An entry has a positive realized payout; having payout data alone does not make it cashing. Payout is decoded in one place. Module: `draftkings/leaderboard.py`.
 
 **Equal share**:
-The payout **Recent results** gives a paid place in a double-up when the DraftKings leaderboard has none for it: total prizes divided by paid places, but only when no tie crosses the last paid place. Otherwise the payout is null, never a guess. An entry ranked below the last paid place with no leaderboard payout gets 0; that is a payout claim made by **Recent results**, unlike **Non-cashing**, which is a positional fact and no payout claim.
+What one paid place of a double-up is worth in **Recent results**: total prizes divided by paid places. Entries tied at a rank split the shares of the paid places they cover. An entry ranked below the last paid place gets 0; that is a payout claim made by **Recent results**, unlike **Non-cashing**, which is a positional fact and no payout claim.
 
 **Cash line**:
 The last paid position and its score in a contest's standings. A positional/scoring cutoff, not a realized-payout fact. Owned by `ContestStandings`; see ADR-0011.

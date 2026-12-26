@@ -63,9 +63,7 @@ saved file is used when it is final, meaning no entry has time remaining.
 Otherwise the standings are downloaded again; if they are still not final the
 contest is not published and the next run tries it again. A contest that fails
 is logged and tried again on the next run. Both stop two days after the contest
-completed: standings that are still not final are then left out, and a contest
-whose leaderboard still fails is published with the payouts the rules below
-settle, and is not updated later. A run adds at most 5 contests, newest
+completed: standings that are still not final are then left out. A run adds at most 5 contests, newest
 first, and makes at most 20 tries to find them: a contest that fails or is not
 final costs a try, not an add, so a few stuck contests never keep the older ones
 out. The first run therefore backfills the 30 days over a few runs without
@@ -76,13 +74,18 @@ nothing new makes no DraftKings call for results.
 
 ## Payouts
 
-`payout_cents` is the DraftKings leaderboard's cash for the entry (matched by
-entry key), `0` included. When the leaderboard has none for the entry:
+`payout_cents` is worked out from the final standings. DraftKings is not asked:
+it drops a contest's leaderboard within weeks.
 
 1. `0` when the entry's rank is below the last paid place (`paid_places`).
-2. The equal share, prize pool / `paid_places` rounded to the cent, for a paid
-   place in a double-up (a name containing "Double Up"), when no tie crosses the
-   last paid place (more entries ranked at or above it than there are paid places).
-3. Otherwise `null`. A payout is never guessed.
+2. In a double-up (a name containing "Double Up") each paid place is worth the
+   same share, prize pool / `paid_places`. Entries tied at a rank split the shares
+   of the paid places they cover, rounded to the cent.
+3. Otherwise `null`.
+
+DraftKings hands out the leftover cents of a split, so a tied payout can be one
+cent off. On 2026-12-25 these rules matched DraftKings' own payouts, to the cent
+that rounding allows, in 32 finished contests, 19 of them with a tie across the
+last paid place.
 
 Later DraftKings score corrections are not republished.

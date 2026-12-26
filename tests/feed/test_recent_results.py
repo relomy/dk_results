@@ -51,7 +51,7 @@ def test_an_entry_ranked_below_500_is_published(db: ContestDatabase, tmp_path: P
         "paid_places": 300,
         "is_primary": True,
     }
-    assert dk.calls == [("leaderboard", 1)]
+    assert dk.calls == []
 
 
 def test_a_second_run_with_nothing_new_calls_draftkings_for_nothing_and_uploads_nothing(
@@ -119,9 +119,9 @@ def test_a_failing_contest_is_logged_and_tried_again_without_blocking_the_others
 ) -> None:
     add_completed(db, 1, completed_at="2026-12-13T06:00:00Z", start_date="2026-12-12 19:00:00")
     add_completed(db, 2, completed_at="2026-12-13T05:00:00Z", start_date="2026-12-11 19:00:00")
-    save(tmp_path, 1, standings(10))
+    save(tmp_path, 1, standings(10, remaining="5"))
     save(tmp_path, 2, standings(10))
-    store, dk = FakeStore(), FakeDk()
+    store, dk = FakeStore(), FakeDk({1: standings(10)})
     dk.failing.add(1)
 
     run(store, dk, db, tmp_path)
@@ -214,7 +214,7 @@ def test_a_failing_contest_does_not_use_up_the_adds_so_older_ones_are_still_publ
     db: ContestDatabase, tmp_path: Path
 ) -> None:
     for dk_id in (13, 12):
-        _add_saved(db, tmp_path, dk_id, RETRIED[dk_id])
+        _add_saved(db, tmp_path, dk_id, RETRIED[dk_id], remaining="5")
     _add_saved(db, tmp_path, 1, "2026-12-01T05:00:00Z")
     store, dk = FakeStore(), FakeDk()
     dk.failing.update({13, 12})
@@ -257,7 +257,7 @@ def test_past_the_retry_window_a_contest_that_is_not_final_costs_no_call_and_no_
     run(store, dk, db, tmp_path, max_attempts=1)
 
     assert _published(store) == ["1"]
-    assert dk.calls == [("leaderboard", 1)]
+    assert dk.calls == []
 
 
 def test_just_inside_the_retry_window_a_contest_that_is_not_final_is_downloaded_again(
@@ -269,23 +269,6 @@ def test_just_inside_the_retry_window_a_contest_that_is_not_final_is_downloaded_
     run(store, dk, db, tmp_path)
 
     assert _published(store) == ["2"]
-
-
-def test_past_the_retry_window_a_failing_leaderboard_no_longer_holds_the_contest_back(
-    db: ContestDatabase, tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    _add_saved(db, tmp_path, 1, "2026-12-12T12:00:00Z")
-    store, dk = FakeStore(), FakeDk()
-    dk.failing.add(1)
-
-    run(store, dk, db, tmp_path)
-
-    (contest,) = store.objects[RECENT_KEY]["contests"]
-    assert [entry["payout_cents"] for entry in contest["entries"]] == [5000] * 5 + [0] * 5
-    assert "recent_results contest_id=1 published without leaderboard payouts" in caplog.messages
-    dk.calls.clear()
-    assert run(store, dk, db, tmp_path) is False
-    assert dk.calls == []
 
 
 def test_a_sport_publishes_one_primary_contest_a_day_whatever_its_draft_groups(
@@ -346,57 +329,69 @@ def test_a_failed_upload_raises_to_the_caller(db: ContestDatabase, tmp_path: Pat
 
 
 def _entries(ranks: list[int]) -> list[StandingsEntry]:
-    return [StandingsEntry(f"e{i}", f"u{i}", rank, 1.0, 0.0) for i, rank in enumerate(ranks, start=1)]
+    return [StandingsEntry(f"u{i}", rank, 1.0, 0.0) for i, rank in enumerate(ranks, start=1)]
 
 
-def test_the_leaderboards_payout_wins() -> None:
-    payouts = resolve_payouts(
-        _entries([1, 2, 3]), {"e1": 1234, "e3": 0}, paid_places=2, prize_pool_cents=1000, double_up=True
-    )
-
-    assert payouts[0] == 1234
-    assert payouts[2] == 0
-
-
-def test_an_entry_below_the_last_paid_place_with_no_leaderboard_payout_is_paid_0() -> None:
-    payouts = resolve_payouts(_entries([1, 2, 3]), {}, paid_places=2, prize_pool_cents=None, double_up=False)
+def test_an_entry_below_the_last_paid_place_is_paid_0_in_any_contest() -> None:
+    payouts = resolve_payouts(_entries([1, 2, 3]), paid_places=2, prize_pool_cents=None, double_up=False)
 
     assert payouts == [None, None, 0]
 
 
-def test_a_paid_place_in_a_double_up_gets_the_equal_share() -> None:
-    payouts = resolve_payouts(_entries([1, 2, 3, 4]), {}, paid_places=2, prize_pool_cents=5000, double_up=True)
+def test_a_paid_place_in_a_double_up_gets_an_equal_share() -> None:
+    payouts = resolve_payouts(_entries([1, 2, 3, 4]), paid_places=2, prize_pool_cents=5000, double_up=True)
 
     assert payouts == [2500, 2500, 0, 0]
 
 
-def test_a_paid_place_outside_a_double_up_with_no_leaderboard_payout_is_null() -> None:
-    payouts = resolve_payouts(_entries([1, 2, 3]), {}, paid_places=2, prize_pool_cents=5000, double_up=False)
+def test_a_paid_place_outside_a_double_up_is_null() -> None:
+    payouts = resolve_payouts(_entries([1, 2, 3]), paid_places=2, prize_pool_cents=5000, double_up=False)
 
     assert payouts == [None, None, 0]
 
 
-def test_a_tie_across_the_last_paid_place_makes_every_paid_place_null_not_a_share() -> None:
-    payouts = resolve_payouts(_entries([1, 2, 2, 2, 5]), {}, paid_places=3, prize_pool_cents=6000, double_up=True)
+def test_a_tie_across_the_last_paid_place_splits_only_the_shares_it_covers() -> None:
+    payouts = resolve_payouts(_entries([1, 2, 2, 2, 5]), paid_places=3, prize_pool_cents=6000, double_up=True)
 
-    assert payouts == [None, None, None, None, 0]
+    assert payouts == [2000, 1333, 1333, 1333, 0]
+
+
+@pytest.mark.parametrize(
+    ("rank", "tied", "paid_places", "prize_pool_cents", "paid"),
+    [
+        (100, 54, 100, 500000, {92, 93}),
+        (99, 24, 100, 100000, {83, 84}),
+        (100, 2, 100, 500000, {2500}),
+    ],
+)
+def test_a_split_is_within_a_cent_of_what_draftkings_paid(
+    rank: int, tied: int, paid_places: int, prize_pool_cents: int, paid: set[int]
+) -> None:
+    """Ties across the last paid place in finished contests, November and December 2026."""
+    entries = _entries([*range(1, rank), *[rank] * tied, rank + tied])
+
+    payouts = resolve_payouts(entries, paid_places=paid_places, prize_pool_cents=prize_pool_cents, double_up=True)
+
+    assert payouts[0] == prize_pool_cents // paid_places
+    assert set(payouts[rank - 1 : -1]) <= paid
+    assert payouts[-1] == 0
 
 
 def test_a_tie_wholly_inside_the_paid_places_still_gets_the_share() -> None:
-    payouts = resolve_payouts(_entries([1, 1, 3, 4]), {}, paid_places=3, prize_pool_cents=6000, double_up=True)
+    payouts = resolve_payouts(_entries([1, 1, 3, 4]), paid_places=3, prize_pool_cents=6000, double_up=True)
 
     assert payouts == [2000, 2000, 2000, 0]
 
 
-def test_without_paid_places_nothing_is_guessed() -> None:
-    payouts = resolve_payouts(_entries([1, 2]), {"e1": 500}, paid_places=None, prize_pool_cents=5000, double_up=True)
+def test_without_paid_places_every_payout_is_null() -> None:
+    payouts = resolve_payouts(_entries([1, 2]), paid_places=None, prize_pool_cents=5000, double_up=True)
 
-    assert payouts == [500, None]
+    assert payouts == [None, None]
 
 
 def test_standings_are_final_only_when_no_entry_has_time_remaining() -> None:
     assert is_final(_entries([1, 2]))
-    assert not is_final([*_entries([1]), StandingsEntry("x", "x", 2, 1.0, 4.5)])
+    assert not is_final([*_entries([1]), StandingsEntry("x", 2, 1.0, 4.5)])
     assert not is_final([])
 
 

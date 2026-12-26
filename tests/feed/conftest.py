@@ -336,7 +336,6 @@ class FakeStore:
 class FakeDk:
     def __init__(self, rows: dict[int, list[list[str]]] | None = None) -> None:
         self.rows = rows or {}
-        self.leaderboards: dict[int, dict[str, Any]] = {}
         self.calls: list[tuple[str, int]] = []
         self.failing: set[int] = set()
 
@@ -350,13 +349,12 @@ class FakeDk:
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
         self.calls.append(("rows", contest_id))
+        if contest_id in self.failing:
+            raise RuntimeError("DraftKings down")
         return self.rows.get(contest_id)
 
     def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]:
-        self.calls.append(("leaderboard", contest_id))
-        if contest_id in self.failing:
-            raise RuntimeError("leaderboard down")
-        return self.leaderboards.get(contest_id, {"leaderBoard": []})
+        raise AssertionError("results do not request payouts")
 
     # The rest of ``ContestFetchPort``: results never read the salary file or an entry's lineup.
     def download_salary_csv(self, sport: str, draft_group: int, filename: str, /) -> None:

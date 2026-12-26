@@ -12,10 +12,9 @@ results. ``update_recent_results`` keeps one object that does, after the feed's 
    something changed.
 
 A contest that fails, or whose standings are still not final, is logged and tried again next run, for
-``RETRY_WINDOW`` after it completed. After that, standings that are not final are left alone, and a
-leaderboard that fails no longer holds the contest back: it is published with the payouts the rules settle.
-Payouts come from the DraftKings leaderboard; ``resolve_payouts`` decides what an entry the
-leaderboard does not pay is worth. Nothing is guessed: a payout it cannot settle is null.
+``RETRY_WINDOW`` after it completed. After that, standings that are not final are left alone.
+Payouts are worked out from the final standings by ``resolve_payouts``, not requested: DraftKings drops a
+contest's leaderboard within weeks. A payout the rules do not cover is null.
 """
 
 from __future__ import annotations
@@ -24,6 +23,7 @@ import csv
 import datetime
 import logging
 import re
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +31,6 @@ from typing import Any
 
 from dk_results.contest_fetch import CONTEST_DIR, COOKIES_FILE, ContestFetchPort
 from dk_results.domain.sport import Sport
-from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.feed.object_store import ObjectStore
 from dk_results.persistence.completed_contests import completed_after, completed_primary_contest_ids
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
@@ -42,7 +41,7 @@ logger = logging.getLogger(__name__)
 RECENT_KEY = "results/recent.json"
 SCHEMA_VERSION = 1
 WINDOW = datetime.timedelta(days=30)
-# How long after completing a contest is worth asking DraftKings about again.
+# How long after a contest completes its standings are downloaded again while they are not final.
 RETRY_WINDOW = datetime.timedelta(days=2)
 MAX_CONTESTS_PER_RUN = 5
 # A contest that fails or is not final stays a candidate, so a run counts its tries apart from its adds: a few
@@ -54,12 +53,11 @@ _DOUBLE_UP = re.compile(r"double[\s-]?up", re.IGNORECASE)
 
 @dataclass(frozen=True)
 class StandingsEntry:
-    """One standings row: the entry key DraftKings pays by, name, rank and points (None when blank).
+    """One standings row: the entry's name, rank and points (None when blank).
 
     ``time_remaining`` is 0 when the column is blank and None when it is not a number.
     """
 
-    entry_key: str
     name: str
     rank: int
     points: float | None
@@ -100,12 +98,12 @@ def parse_entries(rows: Iterable[Sequence[str]]) -> list[StandingsEntry]:
     for row in list(rows)[1:]:
         if len(row) < 6 or all(not str(col).strip() for col in row[:6]):
             continue
-        rank_text, entry_key, name, time_remaining, points_text = (str(col).strip() for col in row[:5])
+        rank_text, _entry_key, name, time_remaining, points_text = (str(col).strip() for col in row[:5])
         rank = _int_or_none(rank_text)
         if rank is None:
             continue
         remaining = _float_or_none(time_remaining) if time_remaining else 0.0
-        entries.append(StandingsEntry(entry_key, name, rank, _float_or_none(points_text), remaining))
+        entries.append(StandingsEntry(name, rank, _float_or_none(points_text), remaining))
     return entries
 
 
@@ -118,22 +116,8 @@ def _is_double_up(name: Any) -> bool:
     return bool(_DOUBLE_UP.search(str(name or "")))
 
 
-def leaderboard_payouts(payload: Mapping[str, Any]) -> dict[str, int]:
-    """Cents the leaderboard pays, by entry key; rows that carry no payout are left out."""
-    payouts: dict[str, int] = {}
-    for row in payload.get("leaderBoard") or []:
-        if not isinstance(row, dict):
-            continue
-        key = str(row.get("entryKey") or "")
-        cents = leaderboard_cash_cents(row)
-        if key and cents is not None:
-            payouts[key] = cents
-    return payouts
-
-
 def resolve_payouts(
     entries: Sequence[StandingsEntry],
-    leaderboard: Mapping[str, int],
     *,
     paid_places: int | None,
     prize_pool_cents: int | None,
@@ -141,31 +125,27 @@ def resolve_payouts(
 ) -> list[int | None]:
     """Each entry's payout in cents, in ``entries`` order.
 
-    The leaderboard's payout wins. Without one: 0 below the last paid place; the equal share
-    (prize pool / paid places) for a paid place in a double-up with no tie across the last paid place;
-    otherwise None.
+    0 below the last paid place. In a double-up each paid place is worth the same share of the prize pool, and
+    entries tied at a rank split the shares of the paid places they cover; DraftKings hands out a split's
+    leftover cents, so a tied payout can be one cent off. A paid place in any other contest is None.
     """
-    tied_across_last_paid = (
-        paid_places is not None and sum(entry.rank <= paid_places for entry in entries) > paid_places
-    )
-    share = _equal_share(prize_pool_cents, paid_places) if double_up and not tied_across_last_paid else None
-    payouts: list[int | None] = []
-    for entry in entries:
-        if entry.entry_key in leaderboard:
-            payouts.append(leaderboard[entry.entry_key])
-        elif paid_places is None:
-            payouts.append(None)
-        elif entry.rank > paid_places:
-            payouts.append(0)
-        else:
-            payouts.append(share)
-    return payouts
+    if paid_places is None:
+        return [None] * len(entries)
+    tied = Counter(entry.rank for entry in entries)
+
+    def payout(rank: int) -> int | None:
+        if rank > paid_places:
+            return 0
+        if not double_up or prize_pool_cents is None:
+            return None
+        covered = min(tied[rank], paid_places - rank + 1)
+        return _divide_half_up(prize_pool_cents * covered, paid_places * tied[rank])
+
+    return [payout(entry.rank) for entry in entries]
 
 
-def _equal_share(prize_pool_cents: int | None, paid_places: int | None) -> int | None:
-    if prize_pool_cents is None or not paid_places:
-        return None
-    return (prize_pool_cents * 2 + paid_places) // (paid_places * 2)
+def _divide_half_up(amount: int, by: int) -> int:
+    return (amount * 2 + by) // (by * 2)
 
 
 @dataclass(frozen=True)
@@ -239,14 +219,11 @@ class RecentContest:
             return None
 
 
-def build_result(
-    sport: type[Sport], row: ContestRow, entries: Sequence[StandingsEntry], leaderboard: Mapping[str, int]
-) -> RecentContest:
+def build_result(sport: type[Sport], row: ContestRow, entries: Sequence[StandingsEntry]) -> RecentContest:
     """The object's record of one finished contest."""
     paid_places = to_positions_paid(row.positions_paid)
     payouts = resolve_payouts(
         entries,
-        leaderboard,
         paid_places=paid_places,
         prize_pool_cents=money_to_cents(row.prize_pool),
         double_up=_is_double_up(row.name),
@@ -270,33 +247,16 @@ def build_result(
 
 @dataclass(frozen=True)
 class _Candidate:
-    """A contest to publish. ``saved`` is its saved standings when final, else None: they must be downloaded.
-
-    ``wait`` is whether DraftKings is still worth waiting for: true for ``RETRY_WINDOW`` after it completed.
-    """
+    """A contest to publish. ``saved`` is its saved standings when final, else None: they must be downloaded."""
 
     sport: type[Sport]
     row: ContestRow
     saved: list[StandingsEntry] | None
-    wait: bool
 
 
 def _final_or_none(rows: list[list[str]] | None) -> list[StandingsEntry] | None:
     entries = parse_entries(rows) if rows else []
     return entries if is_final(entries) else None
-
-
-def _payouts(candidate: _Candidate, dk: ContestFetchPort) -> dict[str, int]:
-    """The leaderboard's payouts. A failed request raises while the contest can wait, else counts as no payouts."""
-    dk_id = int(candidate.row.dk_id)
-    try:
-        payload = dk.get_leaderboard(dk_id)
-    except Exception:
-        if candidate.wait:
-            raise
-        logger.warning("recent_results contest_id=%s published without leaderboard payouts", dk_id, exc_info=True)
-        return {}
-    return leaderboard_payouts(payload)
 
 
 def _result_for(candidate: _Candidate, dk: ContestFetchPort, contest_dir: str) -> RecentContest | None:
@@ -309,7 +269,7 @@ def _result_for(candidate: _Candidate, dk: ContestFetchPort, contest_dir: str) -
     if entries is None:
         logger.info("recent_results contest_id=%s skipped: standings not final", dk_id)
         return None
-    return build_result(candidate.sport, candidate.row, entries, _payouts(candidate, dk))
+    return build_result(candidate.sport, candidate.row, entries)
 
 
 def _stored_contests(store: ObjectStore) -> tuple[list[RecentContest], int]:
@@ -345,11 +305,9 @@ def _candidates(
             row = contest_db.get_contest_by_id(dk_id)
             if row is None:
                 continue
-            candidate = _Candidate(
-                sport, row, saved=_final_or_none(read_saved_rows(path)), wait=str(row.completed_at) > wait_cutoff
-            )
-            if candidate.saved is not None or candidate.wait:
-                found[dk_id] = candidate
+            saved = _final_or_none(read_saved_rows(path))
+            if saved is not None or str(row.completed_at) > wait_cutoff:
+                found[dk_id] = _Candidate(sport, row, saved)
     return sorted(found.values(), key=lambda c: (str(c.row.completed_at), int(c.row.dk_id)), reverse=True)
 
 
