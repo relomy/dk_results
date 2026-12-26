@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from dk_results.completion_processor.leaderboard_summary import summarize_leaderboard, to_decimal, to_score
 from dk_results.completion_processor.sync import fetch_contest_state
+from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.notifications.vip_presence import vip_key
 
 if TYPE_CHECKING:
@@ -59,6 +60,10 @@ def _soft_finish_eligible(payload: dict[str, Any]) -> bool:
         if not _is_zero_time_remaining(row.get("timeRemaining")):
             return False
     return True
+
+
+def _has_payouts(payload: dict[str, Any]) -> bool:
+    return any((leaderboard_cash_cents(row) or 0) > 0 for row in payload["leaderBoard"])
 
 
 def _canonical_score_text(value: Any) -> str | None:
@@ -124,10 +129,17 @@ def read_soft_finish(
     sport_name: str,
     dk_id: int,
     contest_state: dict[str, Any],
+    require_payouts: bool = False,
 ) -> SoftFinishResult | None:
-    """Fetch and summarize a final leaderboard; ``None`` while it is unfinished or lacks a score."""
+    """Fetch and summarize a final leaderboard; ``None`` while it is unfinished or lacks a score.
+
+    ``require_payouts`` also rejects a board on which no row was paid cash, which would read as
+    no VIP cashing.
+    """
     leaderboard_payload = results.get_leaderboard(dk_id)
     if not _soft_finish_eligible(leaderboard_payload):
+        return None
+    if require_payouts and not _has_payouts(leaderboard_payload):
         return None
 
     scores = _resolve_soft_finish_scores(leaderboard_payload)

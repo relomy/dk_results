@@ -1,5 +1,7 @@
 """CompletionProcessor contest end: the soft-finish message is edited, or a new "ended" message sent."""
 
+import logging
+
 import pytest
 
 SOFT = "⏳ Contest soft-finished"
@@ -111,6 +113,16 @@ def test_changed_scores_post_the_final_results(contest, sender, final_board, sce
     assert stored_events(scenario.dk_id)[-1] == "completed"
 
 
+def test_payouts_to_others_only_still_count_as_changed_results(contest, sender, final_board):
+    contest.announced_live()
+    contest.soft_finish()
+
+    contest.end(final_board(users=("stranger",)))
+
+    assert "VIPs cashed (visible rows): none" in sender.messages[1]
+    assert sender.edits == []
+
+
 def test_changed_cashed_vips_post_the_final_results(contest, sender, final_board):
     contest.announced_live()
     contest.soft_finish()
@@ -120,6 +132,49 @@ def test_changed_cashed_vips_post_the_final_results(contest, sender, final_board
     assert sender.messages[1].startswith(f"{ENDED}:")
     assert "Other: 229.00" in sender.messages[1]
     assert sender.edits == []
+
+
+def test_a_failed_results_post_gets_the_links_only_message(
+    contest, sender, final_board, scenario, stored_events, caplog
+):
+    contest.announced_live()
+    contest.soft_finish()
+    sender.post_errors = [TimeoutError("slow")]
+
+    with caplog.at_level(logging.WARNING):
+        contest.end(final_board(top=231))
+
+    assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
+    assert sender.edits == []
+    assert stored_events(scenario.dk_id)[-1] == "completed"
+    # A failed post is reported as one, apart from the edit's fallback.
+    assert [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING] == [
+        "could not post the final results for NBA dk_id=42"
+    ]
+
+
+def test_a_failed_results_post_without_a_live_notification_sends_nothing(
+    contest, sender, final_board, scenario, stored_events
+):
+    contest.soft_finish()
+    sender.post_errors = [TimeoutError("slow")]
+
+    contest.end(final_board(top=231))
+
+    assert len(sender.messages) == 1
+    assert "completed" not in stored_events(scenario.dk_id)
+
+
+def test_a_failed_updated_send_leaves_the_older_message_to_be_edited(contest, sender):
+    contest.announced_live()
+    contest.soft_finish()
+    sender.post_errors = [TimeoutError("slow")]
+    contest.soft_finish(top=230)
+
+    contest.end()
+
+    assert sender.messages == [_results_text(SOFT)]
+    assert sender.edits == [("1", _results_text(ENDED))]
 
 
 # ── Unusable standings: only the heading changes ─────────────────────────────
@@ -140,8 +195,13 @@ def test_changed_cashed_vips_post_the_final_results(contest, sender, final_board
             "lastWinningEntry": {"timeRemaining": 0},
             "leaderBoard": [{"timeRemaining": 0}],
         },
+        {
+            "leader": {"timeRemaining": 0, "fantasyPoints": 229},
+            "lastWinningEntry": {"timeRemaining": 0, "fantasyPoints": 185.5},
+            "leaderBoard": [{"userName": "FooBar", "timeRemaining": 0, "fantasyPoints": 229, "winningValue": 0}],
+        },
     ],
-    ids=["fetch-fails", "empty", "unfinished", "no-scores"],
+    ids=["fetch-fails", "empty", "unfinished", "no-scores", "no-payouts"],
 )
 def test_unusable_standings_change_only_the_heading(contest, sender, board, scenario, stored_events):
     contest.announced_live()

@@ -69,5 +69,5 @@ The user approved a change to what a finished contest sends. It amends the decis
 - **Headings.** `⏳ Contest soft-finished` (with `(updated)` as before) and `🏁 Contest ended`.
 - **Unchanged results.** A completed contest whose top score, cash line and cashed VIPs match its latest soft-finish has that message edited: the ended heading, the same layout and links, the final figures. An edit alerts no one, which the user accepted.
 - **Changed results.** A new "Contest ended" message carries the full final results, so there is an alert. The soft-finish message stays as it was.
-- **Unusable standings.** Only the heading is edited. A "Final standings unavailable" line was rejected.
-- **Links only.** The milestone "Contest ended" message is sent for a cancelled contest, a soft-finish with no stored message ID or split over several messages, and a failed edit. It still needs an earlier "live" notification; editing a soft-finish message does not.
+- **Unusable standings.** Standings that cannot be fetched, are unfinished, lack a score or show no cash payouts are unusable. Only the heading is edited. A "Final standings unavailable" line was rejected.
+- **Links only.** The milestone "Contest ended" message is sent for a cancelled contest, a soft-finish with no stored message ID or split over several messages, a failed edit, and a failed results post (a timed-out post that was delivered can then appear twice). It still needs an earlier "live" notification; editing a soft-finish message does not.

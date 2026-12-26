@@ -30,7 +30,7 @@ class HttpResponse(Protocol):
     def json(self) -> Any: ...
 
 
-class HttpPost(Protocol):
+class HttpRequest(Protocol):
     """``requests.post`` / ``requests.patch`` as `DiscordRest` calls them."""
 
     def __call__(self, url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse: ...
@@ -104,8 +104,8 @@ class DiscordRest:
         token: str,
         channel_id: int,
         *,
-        post: HttpPost = _requests_post,
-        patch: HttpPost = _requests_patch,
+        post: HttpRequest = _requests_post,
+        patch: HttpRequest = _requests_patch,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.token = token
@@ -140,7 +140,7 @@ class DiscordRest:
     def _messages_url(self) -> str:
         return f"https://discord.com/api/v10/channels/{self.channel_id}/messages"
 
-    def _request(self, request: HttpPost, url: str, content: str, action: str) -> HttpResponse:
+    def _request(self, request: HttpRequest, url: str, content: str, action: str) -> HttpResponse:
         headers = {"Authorization": f"Bot {self.token}"}
         # Contest and VIP names are other people's text, so nothing in a message may ping.
         payload = {"content": content, "allowed_mentions": {"parse": []}}

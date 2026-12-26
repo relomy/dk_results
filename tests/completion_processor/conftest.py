@@ -36,6 +36,7 @@ class RecordingSender:
 
     ``messages`` is every new message, ``edits`` every ``(message_id, text)``. A posted message's id is
     its position in ``messages``, from ``"1"``; ``split=True`` posts as several messages, which have none.
+    Each exception queued in ``post_errors`` fails one post.
     """
 
     def __init__(
@@ -46,6 +47,7 @@ class RecordingSender:
         self._fail_with = fail_with
         self.edit_error = edit_error
         self.split = split
+        self.post_errors: list[Exception] = []
 
     def send_message(self, message: str) -> None:
         self.post_message(message)
@@ -53,6 +55,8 @@ class RecordingSender:
     def post_message(self, message: str) -> str | None:
         if self._fail_with is not None:
             raise self._fail_with
+        if self.post_errors:
+            raise self.post_errors.pop(0)
         self.messages.append(message)
         return None if self.split else str(len(self.messages))
 

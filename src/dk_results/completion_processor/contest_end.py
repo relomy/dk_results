@@ -3,7 +3,7 @@
 `ContestEndAnnouncer.announce` runs once a contest is COMPLETED or CANCELLED. A completed contest
 with an editable soft-finish message has that message edited when its results are unchanged, or gets a
 new message with the final results when the top score, cash line or cashed VIPs changed. Everything
-else, including a failed edit, gets the links-only "ended" message, and only for a contest announced
+else, including a failed edit or results post, gets the links-only "ended" message, and only for a contest announced
 as live: a failed announcement is not retried, so the fallback happens in the same run.
 """
 
@@ -111,8 +111,14 @@ class ContestEndAnnouncer:
         except Exception:
             logger.warning("could not edit the soft-finish message for %s dk_id=%s", sport_name, dk_id, exc_info=True)
             return False
-        # Outside the fallback: a new message that fails to send is not an edit failure.
-        self._announcer.post_ended_results(store, final.summary, sport_name=sport_name, contest_name=name, dk_id=dk_id)
+        try:
+            self._announcer.post_ended_results(
+                store, final.summary, sport_name=sport_name, contest_name=name, dk_id=dk_id
+            )
+        except Exception:
+            # A timed-out post may have been delivered; a duplicate beats no announcement.
+            logger.warning("could not post the final results for %s dk_id=%s", sport_name, dk_id, exc_info=True)
+            return False
         return True
 
     def _read_final(self, sport_name: str, dk_id: int, contest_data: dict[str, Any]) -> SoftFinishResult | None:
@@ -125,6 +131,7 @@ class ContestEndAnnouncer:
                 sport_name=self._config.sport_choices[sport_name].name,
                 dk_id=dk_id,
                 contest_state=contest_data,
+                require_payouts=True,
             )
         except Exception:
             logger.warning("final standings unavailable for %s dk_id=%s", sport_name, dk_id, exc_info=True)
