@@ -15,13 +15,15 @@ builds from its own dependencies:
 
 - `processor`: `CompletionProcessor`, which runs warnings, contest-state sync
   and soft-finish in order.
-- `ports`: `PresenceOracle` and `CompletionProcessorConfig`.
-- `announcer`: `MilestoneAnnouncer`, the suppression policy plus send + record.
+- `ports`: `PresenceOracle`, `MilestoneSenderPort` and `CompletionProcessorConfig`.
+- `announcer`: `MilestoneAnnouncer`, the suppression policy plus send (or edit) + record.
 - `messages`: the message text (pure functions).
 - `warnings`: `WarningScheduler`, starting-soon warnings.
 - `sync`: `ContestSync`, each incomplete contest's DraftKings state written
   back, and its live / completed transition.
 - `soft_finish`: `SoftFinishAnnouncer`, eligibility and the summary's dedup key.
+- `contest_end`: `ContestEndAnnouncer`, a finished contest's soft-finish edit or
+  "ended" message.
 - `leaderboard_summary`: the VIP facts a final leaderboard and the last standings
   poll support (pure).
 

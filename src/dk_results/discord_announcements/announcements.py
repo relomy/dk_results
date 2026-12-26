@@ -38,6 +38,10 @@ DISCORD_ROLE_MAP: dict[str, tuple[str, str]] = {
 }
 
 
+SOFT_FINISHED_PREFIX = "⏳ Contest soft-finished"
+CONTEST_ENDED_PREFIX = "🏁 Contest ended"
+
+
 def _header(prefix: str, sport_name: str, contest_name: str, emoji_map: Mapping[str, str] | None = None) -> str:
     return f"{prefix}: {sport_emoji(sport_name, emoji_map)} {sport_name} — {contest_name}"
 
@@ -160,17 +164,29 @@ def build_soft_finish_announcement(
     contest_name: str,
     dk_id: int,
     is_update: bool = False,
+    ended: bool = False,
     sheet_link_url: str | None = None,
     dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
     emoji_map: Mapping[str, str] | None = None,
 ) -> str:
-    """Build the soft-finish announcement: scores, VIPs who cashed, VIPs who missed, links."""
-    prefix = "🏁 Contest soft-finished (updated)" if is_update else "🏁 Contest soft-finished"
+    """Build the soft-finish announcement: scores, VIPs who cashed, VIPs who missed, links.
+
+    ``ended`` heads the same layout as the finished contest's results.
+    """
+    prefix = f"{SOFT_FINISHED_PREFIX} (updated)" if is_update else SOFT_FINISHED_PREFIX
+    if ended:
+        prefix = CONTEST_ENDED_PREFIX
     detail_lines = [_scores_part(summary), _cashed_part(summary)]
     if summary.missed:
         detail_lines.append(f"❌ Missed: {', '.join(map(_missed_part, summary.missed))}")
     detail_lines.append(_links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url))
     return _assemble(_header(prefix, sport_name, escape_name(contest_name), emoji_map), detail_lines)
+
+
+def mark_ended(soft_finish: str) -> str:
+    """A sent soft-finish announcement with only its heading changed to "Contest ended"."""
+    header, newline, details = soft_finish.partition("\n")
+    return f"{CONTEST_ENDED_PREFIX}: {header.partition(': ')[2]}{newline}{details}"
 
 
 def build_bonus_achievement_announcement(sport_name: str, headline: str) -> str:

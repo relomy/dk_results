@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from dk_results import discord_announcements
+from dk_results.sport_processor import BonusSenderPort
 
 if TYPE_CHECKING:
     from dk_results.domain.sport import Sport
@@ -16,6 +17,18 @@ class PresenceOracle(Protocol):
     """The presence-verdict provider the processor consults for suppression."""
 
     def verdict(self, dk_id: int, start_date: str, vip_names: list[str]) -> str: ...
+
+
+class MilestoneSenderPort(BonusSenderPort, Protocol):
+    """A sender whose messages can be edited later (the bot-token client; a webhook sender is not one)."""
+
+    def post_message(self, message: str) -> str | None:
+        """Send, returning the new message's id; ``None`` when it was split or Discord named none."""
+        ...
+
+    def edit_message(self, message_id: str, message: str) -> None:
+        """Replace a sent message's text without pinging anyone; raises when it did not take effect."""
+        ...
 
 
 @dataclass(frozen=True)

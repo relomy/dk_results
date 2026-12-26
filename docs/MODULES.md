@@ -80,8 +80,8 @@ DraftKings.
 - **Injected collaborators:** `ContestDatabase` (work list and state writes),
   `ContestResultsPort` (the external DraftKings edge), the `VipPresence` oracle
   (consistent standings snapshot first, ADR-0018),
-  and `BonusSenderPort` (Discord); `NotificationStore` is built from the run's
-  connection for idempotency.
+  and `MilestoneSenderPort` (Discord send and edit); `NotificationStore` is
+  built from the run's connection for idempotency and the soft-finish message.
 - **Suppression policy** (ADR-0008): warning/live require a confirmed VIP
   (`present` or `unknown_capped`); completed/soft-finish suppress only on
   `absent`.
@@ -91,10 +91,10 @@ DraftKings.
   and syncs contest state, then short-circuits every send.
 - **Collaborator ownership:** `processor.py` builds collaborators from its
   dependencies and runs warnings → sync → soft-finish. `ports.py` holds
-  `PresenceOracle`, config, and the `Now` clock (`now(tz)`, default
+  the ports, config, and the `Now` clock (`now(tz)`, default
   `datetime.datetime.now`). `MilestoneAnnouncer` owns suppression, sending, and
-  recording; message text is pure. `warnings.py`, `sync.py`, and
-  `soft_finish.py` each own one milestone. `leaderboard_summary.py` (pure)
+  recording; message text is pure. `warnings.py`, `sync.py`, `soft_finish.py`
+  and `contest_end.py` (ADR-0010) each own one milestone. `leaderboard_summary.py` (pure)
   decides which VIP facts a soft-finish can support.
 
 ### Snapshot v3 — `services/snapshot_v3/`

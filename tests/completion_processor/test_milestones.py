@@ -40,7 +40,7 @@ def test_completed_milestone_announced_once_after_live(
     processor.run(conn)
     processor.run(conn)
 
-    assert sender.messages == [bare_text("Contest ended")]
+    assert sender.messages == [bare_text("🏁 Contest ended")]
 
 
 def test_warning_announced_once_within_window_then_silent(

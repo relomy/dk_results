@@ -17,7 +17,7 @@ The per-sport list of "minutes before start" at which a starting-soon warning fi
 _Avoid_: cron interval (schedules the run itself, not the warning).
 
 **Soft-finish**:
-The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary.
+The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary, which the contest's completion later edits (ADR-0010).
 _Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
 
 **Missed**:

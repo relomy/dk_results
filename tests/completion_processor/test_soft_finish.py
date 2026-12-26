@@ -16,7 +16,7 @@ LINKED = {
     "sheet_gid_map": {"NBA": 7},
     "dashboard_base_url": "https://dash.example/",
 }
-HEADER = "🏁 Contest soft-finished: 🔥 NBA — Main Slate"
+HEADER = "⏳ Contest soft-finished: 🔥 NBA — Main Slate"
 DK_LINK = "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/{dk_id}#/>)"
 TAIL = (
     DK_LINK.format(dk_id=42) + " | 📈 [Dashboard](<https://dash.example/live/nba>)"
@@ -147,7 +147,7 @@ def test_soft_finish_ignores_a_leaderboard_part_that_is_not_an_object_without_er
 
 
 def _bare_summary(name, top, cashing, *, updated=False):
-    header = f"🏁 Contest soft-finished{' (updated)' if updated else ''}: 🏀 NBA — {name}"
+    header = f"⏳ Contest soft-finished{' (updated)' if updated else ''}: 🏀 NBA — {name}"
     return _summary(top, cashing, header=header, tail=DK_LINK.format(dk_id=1))
 
 
@@ -251,4 +251,4 @@ def test_soft_finish_targets_the_live_contest_matching_the_sports_fee_and_keywor
     insert_contest(dk_id=2, draft_group=2, name="Other", entry_fee=100, status="LIVE", positions_paid=10)
     results = make_results(detail=detail(status="LIVE"), leaderboard=leaderboard())
     messages = run_sync(results=results, sport_choices={"NBA": make_sport("NBA", fee=50, keyword="%Main%")})
-    assert [m.splitlines()[0] for m in messages] == ["🏁 Contest soft-finished: 🏀 NBA — Main A"]
+    assert [m.splitlines()[0] for m in messages] == ["⏳ Contest soft-finished: 🏀 NBA — Main A"]

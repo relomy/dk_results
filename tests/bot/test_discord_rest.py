@@ -123,3 +123,56 @@ def test_send_message_stops_at_failed_piece(make_post, make_response, sleeps):
 
     assert str(excinfo.value) == "Discord message post failed (status=500): server error"
     assert _contents(post) == ["a" * 1800, "b" * 1800]
+
+
+def test_post_message_returns_the_new_message_id(make_post, make_response, sleeps):
+    post = make_post(make_response(200, {"id": "987"}))
+
+    assert _client(post, sleeps).post_message("hello") == "987"
+    assert post.requests == [{"url": URL, "json": HELLO, "headers": HEADERS, "timeout": 15}]
+
+
+def test_post_message_returns_no_id_for_a_split_message(make_post, make_response, sleeps):
+    post = make_post(make_response(200, {"id": "987"}))
+
+    assert _client(post, sleeps).post_message("a" * 1800 + "\n\n" + "b" * 1800) is None
+    assert len(post.requests) == 2
+
+
+@pytest.mark.parametrize("body", [{}, {"id": "../1"}, {"id": 5}, []], ids=["missing", "not-digits", "int", "list"])
+def test_post_message_returns_no_id_when_the_answer_names_none(make_post, make_response, sleeps, body):
+    assert _client(make_post(make_response(200, body)), sleeps).post_message("hello") is None
+
+
+def test_post_message_returns_no_id_when_the_answer_is_not_json(make_post, make_response, sleeps):
+    post = make_post(make_response(200, text="<html>"))
+
+    assert _client(post, sleeps).post_message("hello") is None
+
+
+def test_edit_message_patches_the_message_without_pinging(make_post, make_response, sleeps):
+    patch = make_post(make_response(429, {"retry_after": 2}), make_response(200))
+
+    DiscordRest("tok", 123, patch=patch, sleep=sleeps.append).edit_message("987", "hello")
+
+    sent = {"url": f"{URL}/987", "json": HELLO, "headers": HEADERS, "timeout": 15}
+    assert patch.requests == [sent, sent]
+    assert sleeps == [2.0]
+
+
+def test_edit_message_raises_on_http_error(make_post, make_response, sleeps):
+    patch = make_post(make_response(404, text="Unknown Message"))
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        DiscordRest("tok", 123, patch=patch, sleep=sleeps.append).edit_message("987", "hello")
+
+    assert str(excinfo.value) == "Discord message edit failed (status=404): Unknown Message"
+
+
+def test_edit_message_refuses_text_over_one_message(make_post, sleeps):
+    patch = make_post()
+
+    with pytest.raises(ValueError, match="1901 characters"):
+        DiscordRest("tok", 123, patch=patch, sleep=sleeps.append).edit_message("987", "x" * 1901)
+
+    assert patch.requests == []

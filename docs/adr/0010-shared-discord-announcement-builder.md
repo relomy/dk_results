@@ -61,3 +61,13 @@ Just after a contest starts everyone is tied at 0, so every rank is a paid one a
 ## Update: module split into a package (2026-12-25)
 
 `discord_announcements.py` reached the token budget and is now the package `discord_announcements/`: `announcements` (pushed kinds), `reply_cards` (bot replies) and `chrome` (what both share). Callers still import from `dk_results.discord_announcements`, and no text changed. The reason above for not naming it `discord` still applies.
+
+## Update: contest end edits the soft-finish message (2026-12-26)
+
+The user approved a change to what a finished contest sends. It amends the decisions above:
+
+- **Headings.** `⏳ Contest soft-finished` (with `(updated)` as before) and `🏁 Contest ended`.
+- **Unchanged results.** A completed contest whose top score, cash line and cashed VIPs match its latest soft-finish has that message edited: the ended heading, the same layout and links, the final figures. An edit alerts no one, which the user accepted.
+- **Changed results.** A new "Contest ended" message carries the full final results, so there is an alert. The soft-finish message stays as it was.
+- **Unusable standings.** Only the heading is edited. A "Final standings unavailable" line was rejected.
+- **Links only.** The milestone "Contest ended" message is sent for a cancelled contest, a soft-finish with no stored message ID or split over several messages, and a failed edit. It still needs an earlier "live" notification; editing a soft-finish message does not.

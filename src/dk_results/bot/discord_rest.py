@@ -12,10 +12,10 @@ CHUNK_LIMIT = 1900
 
 
 class DiscordSendError(Exception):
-    """Discord answered a message post with a non-2xx status; the message was not delivered."""
+    """Discord answered a message post or edit with a non-2xx status; it did not take effect."""
 
-    def __init__(self, status_code: int, body: str) -> None:
-        super().__init__(f"Discord message post failed (status={status_code}): {body}")
+    def __init__(self, status_code: int, body: str, action: str = "post") -> None:
+        super().__init__(f"Discord message {action} failed (status={status_code}): {body}")
         self.status_code = status_code
 
 
@@ -31,13 +31,17 @@ class HttpResponse(Protocol):
 
 
 class HttpPost(Protocol):
-    """``requests.post`` as `DiscordRest` calls it."""
+    """``requests.post`` / ``requests.patch`` as `DiscordRest` calls them."""
 
     def __call__(self, url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse: ...
 
 
 def _requests_post(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse:
     return requests.post(url, json=json, headers=headers, timeout=timeout)
+
+
+def _requests_patch(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse:
+    return requests.patch(url, json=json, headers=headers, timeout=timeout)
 
 
 def _pack(pieces: list[str], separator: str, limit: int) -> list[str]:
@@ -82,8 +86,18 @@ def _retry_after(response: HttpResponse) -> float:
         return DEFAULT_RETRY_AFTER
 
 
+def _message_id(response: HttpResponse) -> str | None:
+    """The posted message's id, or ``None`` when the answer names none: the message was delivered all the same."""
+    try:
+        message_id = response.json()["id"]
+    except (ValueError, TypeError, KeyError):
+        return None
+    # It becomes part of an address, so only Discord's digits are kept.
+    return message_id if isinstance(message_id, str) and message_id.isdigit() else None
+
+
 class DiscordRest:
-    """Minimal REST client for posting messages to a Discord channel."""
+    """Minimal REST client for posting and editing messages in a Discord channel."""
 
     def __init__(
         self,
@@ -91,11 +105,13 @@ class DiscordRest:
         channel_id: int,
         *,
         post: HttpPost = _requests_post,
+        patch: HttpPost = _requests_patch,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.token = token
         self.channel_id = channel_id
         self._post = post
+        self._patch = patch
         self._sleep = sleep
 
     def send_message(self, message: str) -> None:
@@ -104,19 +120,36 @@ class DiscordRest:
         Raises `DiscordSendError` on a non-2xx response, including a 429 that persists for
         `MAX_ATTEMPTS` posts; pieces after the failed one are not sent.
         """
-        for piece in _split_message(message):
-            self._post_piece(piece)
+        self.post_message(message)
 
-    def _post_piece(self, content: str) -> None:
-        url = f"https://discord.com/api/v10/channels/{self.channel_id}/messages"
+    def post_message(self, message: str) -> str | None:
+        """`send_message`, returning the new message's id; ``None`` when split into several messages."""
+        url = self._messages_url()
+        responses = [self._request(self._post, url, piece, "post") for piece in _split_message(message)]
+        return _message_id(responses[0]) if len(responses) == 1 else None
+
+    def edit_message(self, message_id: str, message: str) -> None:
+        """Replace one message's text; editing notifies no one.
+
+        Raises `ValueError` for text too long for one message, `DiscordSendError` as a send does.
+        """
+        if len(message) > CHUNK_LIMIT:
+            raise ValueError(f"cannot edit a message to {len(message)} characters (limit {CHUNK_LIMIT})")
+        self._request(self._patch, f"{self._messages_url()}/{message_id}", message, "edit")
+
+    def _messages_url(self) -> str:
+        return f"https://discord.com/api/v10/channels/{self.channel_id}/messages"
+
+    def _request(self, request: HttpPost, url: str, content: str, action: str) -> HttpResponse:
         headers = {"Authorization": f"Bot {self.token}"}
         # Contest and VIP names are other people's text, so nothing in a message may ping.
         payload = {"content": content, "allowed_mentions": {"parse": []}}
-        response = self._post(url, json=payload, headers=headers, timeout=15)
+        response = request(url, json=payload, headers=headers, timeout=15)
         for _ in range(MAX_ATTEMPTS - 1):
             if response.status_code != 429:
                 break
             self._sleep(_retry_after(response))
-            response = self._post(url, json=payload, headers=headers, timeout=15)
+            response = request(url, json=payload, headers=headers, timeout=15)
         if not 200 <= response.status_code < 300:
-            raise DiscordSendError(response.status_code, response.text[:500])
+            raise DiscordSendError(response.status_code, response.text[:500], action)
+        return response

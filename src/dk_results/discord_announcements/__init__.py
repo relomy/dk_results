@@ -12,6 +12,7 @@ and a same-named ``discord`` package there would shadow the real, pip-installed
 ``discord.py`` library that ``bot/discord_bot.py`` imports.
 """
 
+from dk_results.discord_announcements.announcements import CONTEST_ENDED_PREFIX as CONTEST_ENDED_PREFIX
 from dk_results.discord_announcements.announcements import DISCORD_ROLE_MAP as DISCORD_ROLE_MAP
 from dk_results.discord_announcements.announcements import CashedVip as CashedVip
 from dk_results.discord_announcements.announcements import MissedVip as MissedVip
@@ -26,6 +27,7 @@ from dk_results.discord_announcements.announcements import build_milestone_annou
 from dk_results.discord_announcements.announcements import (
     build_soft_finish_announcement as build_soft_finish_announcement,
 )
+from dk_results.discord_announcements.announcements import mark_ended as mark_ended
 from dk_results.discord_announcements.chrome import DEFAULT_DASHBOARD_BASE_URL as DEFAULT_DASHBOARD_BASE_URL
 from dk_results.discord_announcements.chrome import DEFAULT_SPORT_EMOJI as DEFAULT_SPORT_EMOJI
 from dk_results.discord_announcements.chrome import SPORT_EMOJI as SPORT_EMOJI

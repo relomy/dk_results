@@ -11,16 +11,21 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from dk_results import discord_announcements
 from dk_results.completion_processor import messages
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT, VIP_UNKNOWN_CAPPED
+from dk_results.persistence.notification_store import SoftFinishMessage
 
 if TYPE_CHECKING:
     import datetime
 
-    from dk_results.completion_processor.ports import CompletionProcessorConfig, PresenceOracle
+    from dk_results.completion_processor.ports import (
+        CompletionProcessorConfig,
+        MilestoneSenderPort,
+        PresenceOracle,
+    )
     from dk_results.discord_announcements import SoftFinishSummary
     from dk_results.persistence.notification_store import NotificationStore
-    from dk_results.sport_processor import BonusSenderPort
 
 # The package name: log lines keep the `dk_results.completion_processor` logger.
 logger = logging.getLogger(__package__)
@@ -37,7 +42,7 @@ class MilestoneAnnouncer:
     def __init__(
         self,
         *,
-        sender: BonusSenderPort | None,
+        sender: MilestoneSenderPort | None,
         presence: PresenceOracle | None,
         config: CompletionProcessorConfig,
         now: datetime.datetime,
@@ -121,7 +126,7 @@ class MilestoneAnnouncer:
         contest_name: str,
         dk_id: int,
     ) -> None:
-        """Send + record one soft-finish summary, marked "(updated)" after the first."""
+        """Send + record one soft-finish summary, marked "(updated)" after the first, and keep it to edit."""
         assert self._sender is not None
         message = messages.format_soft_finish(
             self._config,
@@ -131,8 +136,54 @@ class MilestoneAnnouncer:
             dk_id=dk_id,
             is_update=store.has_any_soft_finish_notification(dk_id),
         )
-        self._sender.send_message(message)
+        message_id = self._sender.post_message(message)
         store.record_notification(dk_id, event_key, self._now)
+        store.save_soft_finish_message(dk_id, SoftFinishMessage(message_id, event_key, message))
+
+    def post_ended_results(
+        self,
+        store: NotificationStore,
+        summary: SoftFinishSummary,
+        *,
+        sport_name: str,
+        contest_name: str,
+        dk_id: int,
+    ) -> None:
+        """Send the final results as a new "ended" message, then record the contest as completed."""
+        assert self._sender is not None
+        message = messages.format_soft_finish(
+            self._config, summary, sport_name=sport_name, contest_name=contest_name, dk_id=dk_id, ended=True
+        )
+        logger.info("sending completed results for %s dk_id=%s", sport_name, dk_id)
+        self._sender.send_message(message)
+        store.record_notification(dk_id, "completed", self._now)
+
+    def edit_to_ended(
+        self,
+        store: NotificationStore,
+        summary: SoftFinishSummary | None,
+        soft_finish: SoftFinishMessage,
+        *,
+        sport_name: str,
+        contest_name: str,
+        dk_id: int,
+    ) -> None:
+        """Turn the soft-finish message into the "ended" one, then record the contest as completed.
+
+        ``summary`` holds the final figures; with ``None`` only the heading changes. Raises when the
+        edit did not take effect, recording nothing.
+        """
+        assert self._sender is not None
+        assert soft_finish.message_id is not None
+        if summary is None:
+            message = discord_announcements.mark_ended(soft_finish.content)
+        else:
+            message = messages.format_soft_finish(
+                self._config, summary, sport_name=sport_name, contest_name=contest_name, dk_id=dk_id, ended=True
+            )
+        self._sender.edit_message(soft_finish.message_id, message)
+        store.record_notification(dk_id, "completed", self._now)
+        logger.info("soft-finish message edited to completed for %s dk_id=%s", sport_name, dk_id)
 
     def format_milestone(self, prefix: str, sport_name: str, contest_name: str, start_date: str, dk_id: int) -> str:
         return messages.format_milestone(

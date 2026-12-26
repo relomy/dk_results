@@ -32,16 +32,34 @@ class DummySport(Sport):
 
 
 class RecordingSender:
-    """A BonusSenderPort that records everything sent, or raises ``fail_with`` instead."""
+    """A MilestoneSenderPort that records everything sent and edited, or raises instead.
 
-    def __init__(self, fail_with: Exception | None = None) -> None:
+    ``messages`` is every new message, ``edits`` every ``(message_id, text)``. A posted message's id is
+    its position in ``messages``, from ``"1"``; ``split=True`` posts as several messages, which have none.
+    """
+
+    def __init__(
+        self, fail_with: Exception | None = None, *, edit_error: Exception | None = None, split: bool = False
+    ) -> None:
         self.messages: list[str] = []
+        self.edits: list[tuple[str, str]] = []
         self._fail_with = fail_with
+        self.edit_error = edit_error
+        self.split = split
 
     def send_message(self, message: str) -> None:
+        self.post_message(message)
+
+    def post_message(self, message: str) -> str | None:
         if self._fail_with is not None:
             raise self._fail_with
         self.messages.append(message)
+        return None if self.split else str(len(self.messages))
+
+    def edit_message(self, message_id: str, message: str) -> None:
+        if self.edit_error is not None:
+            raise self.edit_error
+        self.edits.append((message_id, message))
 
 
 class FixedPresence:

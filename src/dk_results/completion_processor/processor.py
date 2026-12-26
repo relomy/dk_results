@@ -6,16 +6,20 @@ import datetime
 from typing import TYPE_CHECKING
 
 from dk_results.completion_processor.announcer import MilestoneAnnouncer
+from dk_results.completion_processor.contest_end import ContestEndAnnouncer
 from dk_results.completion_processor.soft_finish import SoftFinishAnnouncer
 from dk_results.completion_processor.sync import ContestSync
 from dk_results.completion_processor.warnings import WarningScheduler
 from dk_results.persistence.notification_store import NotificationStore
 
 if TYPE_CHECKING:
-    from dk_results.completion_processor.ports import CompletionProcessorConfig, PresenceOracle
+    from dk_results.completion_processor.ports import (
+        CompletionProcessorConfig,
+        MilestoneSenderPort,
+        PresenceOracle,
+    )
     from dk_results.notifications.vip_presence import ContestResultsPort
     from dk_results.persistence.contestdatabase import ContestDatabase
-    from dk_results.sport_processor import BonusSenderPort
 
 
 class CompletionProcessor:
@@ -44,7 +48,7 @@ class CompletionProcessor:
         contest_db: ContestDatabase,
         results: ContestResultsPort,
         presence: PresenceOracle | None,
-        bonus_sender: BonusSenderPort | None,
+        bonus_sender: MilestoneSenderPort | None,
         config: CompletionProcessorConfig,
         now: datetime.datetime,
     ) -> None:
@@ -54,8 +58,16 @@ class CompletionProcessor:
         self._config = config
         self._announcer = MilestoneAnnouncer(sender=bonus_sender, presence=presence, config=config, now=now)
         self._warnings = WarningScheduler(contest_db=contest_db, config=config, announcer=self._announcer, now=now)
+        contest_end = ContestEndAnnouncer(
+            contest_db=contest_db, results=results, config=config, announcer=self._announcer
+        )
         self._contest_sync = ContestSync(
-            contest_db=contest_db, results=results, config=config, announcer=self._announcer, now=now
+            contest_db=contest_db,
+            results=results,
+            config=config,
+            announcer=self._announcer,
+            contest_end=contest_end,
+            now=now,
         )
         self._soft_finish = SoftFinishAnnouncer(
             contest_db=contest_db, results=results, config=config, announcer=self._announcer, now=now
