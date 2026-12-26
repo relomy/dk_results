@@ -4,6 +4,7 @@
 every leaderboard row shows zero time remaining, it sends one summary (top
 score, cash line, cashed VIPs) keyed by a hash of that summary, so a changed
 summary is sent again marked "(updated)" and an unchanged one never is.
+`read_soft_finish` is also how `contest_end` reads a finished contest.
 """
 
 from __future__ import annotations
@@ -11,10 +12,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from dk_results.completion_processor.leaderboard_summary import summarize_leaderboard, to_decimal, to_score
 from dk_results.completion_processor.sync import fetch_contest_state
+from dk_results.draftkings.leaderboard import leaderboard_cash_cents
 from dk_results.notifications.vip_presence import vip_key
 
 if TYPE_CHECKING:
@@ -22,6 +25,7 @@ if TYPE_CHECKING:
 
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
     from dk_results.completion_processor.ports import CompletionProcessorConfig
+    from dk_results.discord_announcements import SoftFinishSummary
     from dk_results.notifications.vip_presence import ContestResultsPort
     from dk_results.persistence.contestdatabase import ContestDatabase
     from dk_results.persistence.notification_store import NotificationStore
@@ -56,6 +60,10 @@ def _soft_finish_eligible(payload: dict[str, Any]) -> bool:
         if not _is_zero_time_remaining(row.get("timeRemaining")):
             return False
     return True
+
+
+def _has_payouts(payload: dict[str, Any]) -> bool:
+    return any((leaderboard_cash_cents(row) or 0) > 0 for row in payload["leaderBoard"])
 
 
 def _canonical_score_text(value: Any) -> str | None:
@@ -100,6 +108,63 @@ def _soft_finish_event_key(
     serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     digest = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
     return f"soft_finish:{digest}"
+
+
+# ── Reading one contest's results ────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class SoftFinishResult:
+    """One contest's final results and the key that says whether they changed."""
+
+    summary: SoftFinishSummary
+    event_key: str
+
+
+def read_soft_finish(
+    results: ContestResultsPort,
+    contest_db: ContestDatabase,
+    config: CompletionProcessorConfig,
+    *,
+    sport_name: str,
+    dk_id: int,
+    contest_state: dict[str, Any],
+    require_payouts: bool = False,
+) -> SoftFinishResult | None:
+    """Fetch and summarize a final leaderboard; ``None`` while it is unfinished or lacks a score.
+
+    ``require_payouts`` also rejects a board on which no row was paid cash, which would read as
+    no VIP cashing.
+    """
+    leaderboard_payload = results.get_leaderboard(dk_id)
+    if not _soft_finish_eligible(leaderboard_payload):
+        return None
+    if require_payouts and not _has_payouts(leaderboard_payload):
+        return None
+
+    scores = _resolve_soft_finish_scores(leaderboard_payload)
+    if scores is None:
+        return None
+    top_score, cashing_score = scores
+
+    summary = summarize_leaderboard(
+        leaderboard_payload,
+        top_score=top_score,
+        cashing_score=cashing_score,
+        vips=config.vips,
+        places_paid=_int_or_none(contest_state.get("places_paid")),
+        entries=_int_or_none(contest_state.get("field_entries")),
+        poll=contest_db.get_standings_cash_snapshot(dk_id),
+    )
+
+    event_key = _soft_finish_event_key(
+        sport_name=sport_name,
+        dk_id=dk_id,
+        top_score=top_score,
+        cashing_score=cashing_score,
+        vips_cashed=[vip.name for vip in summary.cashed],
+    )
+    return SoftFinishResult(summary, event_key)
 
 
 # ── Module ───────────────────────────────────────────────────────────────────
@@ -179,39 +244,21 @@ class SoftFinishAnnouncer:
         dk_id: int,
         contest_state: dict[str, Any],
     ) -> None:
-        leaderboard_payload = self._results.get_leaderboard(dk_id)
-        if not _soft_finish_eligible(leaderboard_payload):
-            return
-
-        scores = _resolve_soft_finish_scores(leaderboard_payload)
-        if scores is None:
-            return
-        top_score, cashing_score = scores
-
-        summary = summarize_leaderboard(
-            leaderboard_payload,
-            top_score=top_score,
-            cashing_score=cashing_score,
-            vips=self._config.vips,
-            places_paid=_int_or_none(contest_state.get("places_paid")),
-            entries=_int_or_none(contest_state.get("field_entries")),
-            poll=self._db.get_standings_cash_snapshot(dk_id),
-        )
-
-        event_key = _soft_finish_event_key(
+        result = read_soft_finish(
+            self._results,
+            self._db,
+            self._config,
             sport_name=sport_name,
             dk_id=dk_id,
-            top_score=top_score,
-            cashing_score=cashing_score,
-            vips_cashed=[vip.name for vip in summary.cashed],
+            contest_state=contest_state,
         )
-        if store.has_notification(dk_id, event_key):
+        if result is None or store.has_notification(dk_id, result.event_key):
             return
 
         self._announcer.announce_soft_finish(
             store,
-            summary,
-            event_key=event_key,
+            result.summary,
+            event_key=result.event_key,
             sport_name=sport_name,
             contest_name=contest_name,
             dk_id=dk_id,

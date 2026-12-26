@@ -47,7 +47,7 @@ def test_live_announcement_text_kind_and_presence_query(run_live, make_presence,
 def test_completed_announcement_text_kind_and_presence_query(run_completed, make_presence, scenario, stored_events):
     presence = make_presence("unknown")
     sender = run_completed(presence=presence, **LINKED)
-    assert sender.messages == [f"Contest ended: 🔥 NBA — Main Slate\n{LINK_LINE}"]
+    assert sender.messages == [f"🏁 Contest ended: 🔥 NBA — Main Slate\n{LINK_LINE}"]
     assert stored_events(scenario.dk_id) == ["live", "completed"]
     assert presence.calls == [(scenario.dk_id, scenario.started, ["FooBar"])]
 

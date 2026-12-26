@@ -23,7 +23,7 @@ def test_completed_is_announced_when_status_or_flag_newly_turns_completed(
     insert_contest(status=status, completed=completed, positions_paid=positions_paid)
     record(1, "live")
     messages = run_sync(reported)
-    assert [m.split(":")[0] for m in messages] == (["Contest ended"] if announced else [])
+    assert [m.split(":")[0] for m in messages] == (["🏁 Contest ended"] if announced else [])
     assert stored_events() == (["live", "completed"] if announced else ["live"])
 
 

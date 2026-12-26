@@ -54,7 +54,7 @@ def soft_finish_pair(
 @pytest.mark.parametrize("skip", SOFT_FINISH_SKIPS.values(), ids=SOFT_FINISH_SKIPS.keys())
 def test_soft_finish_moves_on_to_the_next_sport(soft_finish_pair, skip):
     messages = soft_finish_pair(**skip)
-    assert [m.splitlines()[0] for m in messages] == ["🏁 Contest soft-finished: 🏟️ MLB — Second"]
+    assert [m.splitlines()[0] for m in messages] == ["⏳ Contest soft-finished: 🏟️ MLB — Second"]
 
 
 def test_soft_finish_logs_a_vip_absent_skip(soft_finish_pair, caplog):

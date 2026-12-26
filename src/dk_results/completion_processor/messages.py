@@ -93,15 +93,17 @@ def format_soft_finish(
     sport_name: str,
     contest_name: str,
     dk_id: int,
-    is_update: bool,
+    is_update: bool = False,
+    ended: bool = False,
 ) -> str:
-    """The soft-finish summary, marked "(updated)" when ``is_update``."""
+    """The soft-finish summary, marked "(updated)" when ``is_update``, headed "ended" when ``ended``."""
     return discord_announcements.build_soft_finish_announcement(
         summary,
         sport_name=sport_name,
         contest_name=contest_name,
         dk_id=dk_id,
         is_update=is_update,
+        ended=ended,
         sheet_link_url=sheet_link(config, sport_name),
         dashboard_base_url=config.dashboard_base_url,
         emoji_map=config.sport_emoji,

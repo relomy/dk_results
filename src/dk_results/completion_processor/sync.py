@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
+    from dk_results.completion_processor.contest_end import ContestEndAnnouncer
     from dk_results.completion_processor.ports import CompletionProcessorConfig
     from dk_results.notifications.vip_presence import ContestResultsPort
     from dk_results.persistence.contestdatabase import ContestDatabase
@@ -89,12 +90,14 @@ class ContestSync:
         results: ContestResultsPort,
         config: CompletionProcessorConfig,
         announcer: MilestoneAnnouncer,
+        contest_end: ContestEndAnnouncer,
         now: datetime.datetime,
     ) -> None:
         self._db = contest_db
         self._results = results
         self._config = config
         self._announcer = announcer
+        self._contest_end = contest_end
         self._now = now
 
     def run(self, store: NotificationStore, *, announce: bool) -> None:
@@ -223,7 +226,7 @@ class ContestSync:
         if self._is_new_primary_live(sport_choices[sport_name], dk_id, status, new_status):
             self._announce_live(store, dk_id, name, start_date, sport_name)
         if self._is_new_completed(status, new_status, completed, new_completed):
-            self._announce_completed(store, dk_id, name, start_date, sport_name)
+            self._announce_completed(store, dk_id, name, start_date, sport_name, contest_data)
 
     def _is_new_primary_live(self, sport_cls, dk_id, status, new_status) -> bool:
         live_row = self._db.get_live_contest(
@@ -254,24 +257,15 @@ class ContestSync:
             log_label="live",
         )
 
-    def _announce_completed(self, store, dk_id, name, start_date, sport_name) -> None:
+    def _announce_completed(self, store, dk_id, name, start_date, sport_name, contest_data) -> None:
         if store.has_notification(dk_id, "completed"):
             logger.info("completed notification already sent for %s dk_id=%s", sport_name, dk_id)
-        elif not store.has_notification(dk_id, "live"):
-            logger.info(
-                "skipping completed notification for %s dk_id=%s; live notification missing",
-                sport_name,
-                dk_id,
-            )
-        else:
-            self._announcer.announce(
-                store,
-                require_confirmed_vip=False,
-                kind="completed",
-                prefix="Contest ended",
-                sport_name=sport_name,
-                contest_name=name,
-                start_date=str(start_date),
-                dk_id=dk_id,
-                log_label="completed",
-            )
+            return
+        self._contest_end.announce(
+            store,
+            dk_id=dk_id,
+            name=name,
+            start_date=str(start_date),
+            sport_name=sport_name,
+            contest_data=contest_data,
+        )

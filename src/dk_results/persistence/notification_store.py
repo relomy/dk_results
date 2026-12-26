@@ -1,8 +1,9 @@
 """Persistence for contest-notification idempotency and VIP-presence caching.
 
-`NotificationStore` is the single writer of the ``contest_notifications`` and
-``contest_vip_presence`` tables. It keeps a milestone from being announced twice
-and caches VIP-presence verdicts. It shares one sqlite file with
+`NotificationStore` is the single writer of the ``contest_notifications``,
+``contest_vip_presence`` and ``contest_soft_finish_messages`` tables. It keeps a
+milestone from being announced twice, caches VIP-presence verdicts and remembers
+each contest's latest soft-finish message. It shares one sqlite file with
 ``ContestDatabase`` but owns a disjoint set of tables (see ADR 0002).
 """
 
@@ -11,10 +12,20 @@ from __future__ import annotations
 import datetime
 import logging
 import sqlite3
+from dataclasses import dataclass
 
 from dk_results import clock
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SoftFinishMessage:
+    """A contest's latest soft-finish send. ``message_id`` is ``None`` when it cannot be edited."""
+
+    message_id: str | None
+    event_key: str
+    content: str
 
 
 class NotificationStore:
@@ -41,6 +52,16 @@ class NotificationStore:
                 dk_id INTEGER PRIMARY KEY,
                 status TEXT NOT NULL,
                 checked_at datetime NOT NULL DEFAULT (datetime('now', 'localtime'))
+            );
+            """
+        )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS contest_soft_finish_messages (
+                dk_id INTEGER PRIMARY KEY,
+                message_id TEXT,
+                event_key TEXT NOT NULL,
+                content TEXT NOT NULL
             );
             """
         )
@@ -74,6 +95,29 @@ class NotificationStore:
             self._conn.commit()
         except (sqlite3.Error, AttributeError):
             logger.exception("sqlite error inserting notification")
+
+    # ── Latest soft-finish message ─────────────────────────────────────────────
+
+    def save_soft_finish_message(self, dk_id: int, message: SoftFinishMessage) -> None:
+        """Replace ``dk_id``'s latest soft-finish message."""
+        try:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO contest_soft_finish_messages (dk_id, message_id, event_key, content) "
+                "VALUES (?, ?, ?, ?)",
+                (dk_id, message.message_id, message.event_key, message.content),
+            )
+            self._conn.commit()
+        except sqlite3.Error:
+            logger.exception("sqlite error saving soft-finish message")
+
+    def get_soft_finish_message(self, dk_id: int) -> SoftFinishMessage | None:
+        """``dk_id``'s latest soft-finish message, or ``None``."""
+        cur = self._conn.execute(
+            "SELECT message_id, event_key, content FROM contest_soft_finish_messages WHERE dk_id=?",
+            (dk_id,),
+        )
+        row = cur.fetchone()
+        return None if row is None else SoftFinishMessage(*row)
 
     # ── VIP-presence cache ─────────────────────────────────────────────────────
 

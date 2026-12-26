@@ -138,7 +138,7 @@ def test_build_soft_finish_announcement_full_layout():
     assert _soft_finish(
         summary, sheet_link_url="<https://sheet.example/1>", dashboard_base_url="https://dashboard.example"
     ) == [
-        r"🏁 Contest soft-finished: 🏈 NFLShowdown — Double\_Up (HOU @ PHI)",
+        r"⏳ Contest soft-finished: 🏈 NFLShowdown — Double\_Up (HOU @ PHI)",
         "• 🏆 Top 76.21 | 💵 Cash line 56.01 | 1,300 of 2,681 paid",
         "• ⭐ VIPs cashed (2 of 5)",
         r"   12\. Aj\_cray: 71.40 (+15.39), $50",
@@ -164,7 +164,7 @@ def test_build_soft_finish_announcement_full_layout():
 def test_build_soft_finish_announcement_leaves_out_what_is_not_known(facts, scores, vips):
     lines = _soft_finish(SoftFinishSummary(top_score="9.00", cashing_score="5.00", **facts), is_update=True)
     assert lines == [
-        r"🏁 Contest soft-finished (updated): 🏈 NFLShowdown — Double\_Up (HOU @ PHI)",
+        r"⏳ Contest soft-finished (updated): 🏈 NFLShowdown — Double\_Up (HOU @ PHI)",
         f"• 🏆 Top 9.00 | 💵 Cash line 5.00{scores}",
         vips,
         "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/1#/>)",
