@@ -367,7 +367,7 @@ wheels = [
 name = "dk-results"
 version = "0.1.0"
 source = { editable = "." }
-default-groups = ["test"]
+default-groups = ["dev", "test"]
 dependencies = [
     { name = "aiohttp" },
     { name = "boto3" },
@@ -387,6 +387,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+dev = [
+    { name = "py-standard" },
+]
 quality = [
     { name = "complexity-ratchet" },
     { name = "mutmut" },
@@ -421,6 +424,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+dev = [{ name = "py-standard", git = "https://github.com/relomy/py-standard?tag=v0.4.0" }]
 quality = [
     { name = "complexity-ratchet", git = "https://github.com/relomy/complexity-ratchet?tag=v0.1.1" },
     { name = "mutmut" },
@@ -812,6 +816,11 @@ highs = [
     { name = "highspy" },
     { name = "numpy" },
 ]
+
+[[package]]
+name = "py-standard"
+version = "0.4.0"
+source = { git = "https://github.com/relomy/py-standard?tag=v0.4.0#c43889114ea92a09b42e2bd7080607d1af2ca2a4" }
 
 [[package]]
 name = "pyasn1"

@@ -17,18 +17,23 @@ script on a PR's changed files, as the standalone `token-budget` job in
 bypass the check. For the limit and conditional file-splitting procedure, see
 [`docs/WORKFLOW.md`](WORKFLOW.md#token-budget).
 
+The `commit-msg` hook rejects a subject that breaks the
+[commit message format](WORKFLOW.md#commit-messages). It runs
+`py-standard-commit-subject` with `uv run --frozen`, so it needs `uv sync` first.
+
 ## py-standard
 
-The repo follows [py-standard](https://github.com/relomy/py-standard) v0.3.1.
+The repo follows [py-standard](https://github.com/relomy/py-standard), pinned by
+tag as a `dev` group dependency (installed by default).
 `scripts/check-quality.sh` runs `py-standard-check` first.
 
 - The base families come first in `[tool.ruff.lint] extend-select`; never use
   `select`. The repo's own rules follow, under a comment saying so.
 - Local mode, after `uv sync --locked --all-groups`:
-  `uvx --from git+https://github.com/relomy/py-standard@v0.3.1 py-standard-check --local`.
+  `uv run --locked py-standard-check --local`.
   Fix a mismatch with `uv sync`.
-- Upgrades are manual tag bumps: the base list, the ruff/ty/xenon pins,
-  `uv.lock`, and the tag in the script and this doc, together.
+- Upgrades are manual tag bumps: the tag in `[tool.uv.sources]`, the base
+  list, the ruff/ty/xenon pins and `uv.lock`, together.
 
 ## Completion checks
 
