@@ -85,6 +85,10 @@ delete its `token-budget` line in the same change.
   prefixes pass.
 - The rule is py-standard's `py-standard-commit-subject`, run by the
   [`commit-msg` hook](TESTING.md#git-hooks).
+- `main` is squash-merged with the PR title as its subject, so the `pr-title`
+  job (`.github/workflows/pr-title.yml`) applies the same rule to the title.
+  It is not a required status check (`main` has no branch protection), but do not
+  merge while it fails: retitle the PR, which re-runs it.
 
 ## Branches, pull requests, and review
 
