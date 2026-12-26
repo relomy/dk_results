@@ -38,14 +38,18 @@ quality = [
     "ty==1.4.0",
     "xenon==0.9.3",
 ]
+dev = [
+    "py-standard",
+]
 
 [tool.uv]
 package = true
-default-groups = ["test"]
+default-groups = ["test", "dev"]
 [tool.uv.sources]
 dfs-common = { git = "https://github.com/relomy/dfs-common", tag = "v0.4.0" }
 complexity-ratchet = { git = "https://github.com/relomy/complexity-ratchet", tag = "v0.1.1" }
 read-datagolf = { git = "https://github.com/relomy/read_datagolf", tag = "v0.1.0" }
+py-standard = { git = "https://github.com/relomy/py-standard", tag = "v0.4.0" }
 
 [build-system]
 requires = ["setuptools>=68"]

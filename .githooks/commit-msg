@@ -1,0 +1,3 @@
+#!/bin/sh
+# Enable with: git config core.hooksPath .githooks
+exec uv run --frozen py-standard-commit-subject --file "$1"

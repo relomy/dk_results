@@ -76,9 +76,15 @@ delete its `token-budget` line in the same change.
 
 ## Commit messages
 
-- Format: `type(scope): short summary`.
-- Keep `type` lowercase (`feat`, `fix`, `test`, `docs`, `chore`, etc.); make
-  the summary imperative and concise.
+- Format: `type(scope): short summary`. The scope is optional.
+- Allowed types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`,
+  `chore`.
+- Start the summary in lowercase with no trailing period; make it imperative and
+  concise. ` (#N)` suffixes are allowed.
+- `Merge …` and `Revert …` subjects and `fixup!`, `squash!` and `amend!`
+  prefixes pass.
+- The rule is py-standard's `py-standard-commit-subject`, run by the
+  [`commit-msg` hook](TESTING.md#git-hooks).
 
 ## Branches, pull requests, and review
 

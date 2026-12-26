@@ -7,7 +7,7 @@ updates, and Discord notifications.
 
 - Run everything through `uv`; `uv sync` builds the venv.
 - Source in `src/`, tests in `tests/`.
-- Dependency groups: `test` is installed by default; `quality` (Ruff, Ty, Xenon,
+- Dependency groups: `test` and `dev` (py-standard) are installed by default; `quality` (Ruff, Ty, Xenon,
   complexity-ratchet) needs `--group quality`.
 - `dfs-common` is a private git dependency; read `docs/TESTING.md` when a `uv`
   command fails while building the venv.
