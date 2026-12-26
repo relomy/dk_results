@@ -108,10 +108,15 @@ class ContestSync:
     def run(self, store: NotificationStore, *, announce: bool) -> None:
         """Sync every incomplete contest, announcing transitions when ``announce`` (needs a sender).
 
-        A contest whose sync or announcement fails is logged and does not stop the rest.
+        A contest whose sync or announcement fails is logged and does not stop the rest. Ended
+        announcements left over from earlier runs are retried last, so a slow one delays nothing.
         """
-        self._retry_pending_ends(store, announce=announce)
+        # Read before the sync, so a contest that fails in this run waits for the next one.
+        pending = store.get_end_pending() if announce else []
+        self._sync_incomplete_contests(store, announce=announce)
+        self._retry_pending_ends(store, pending)
 
+    def _sync_incomplete_contests(self, store: NotificationStore, *, announce: bool) -> None:
         incomplete_contests = self._db.get_incomplete_contests(now=self._now)
 
         if not incomplete_contests:
@@ -285,11 +290,9 @@ class ContestSync:
         if settled:
             store.clear_end_pending(pending.dk_id)
 
-    def _retry_pending_ends(self, store: NotificationStore, *, announce: bool) -> None:
+    def _retry_pending_ends(self, store: NotificationStore, pending_ends: list[PendingContestEnd]) -> None:
         """Try again the "Contest ended" announcements that failed on an earlier run, until the window closes."""
-        if not announce:
-            return
-        for pending in store.get_end_pending():
+        for pending in pending_ends:
             try:
                 self._retry_end(store, pending)
             except Exception:

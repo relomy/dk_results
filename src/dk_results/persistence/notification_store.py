@@ -1,9 +1,10 @@
 """Persistence for contest-notification idempotency and VIP-presence caching.
 
 `NotificationStore` is the single writer of the ``contest_notifications``,
-``contest_vip_presence`` and ``contest_soft_finish_messages`` tables. It keeps a
-milestone from being announced twice, caches VIP-presence verdicts and remembers
-each contest's latest soft-finish message. It shares one sqlite file with
+``contest_vip_presence``, ``contest_soft_finish_messages`` and ``contest_end_pending``
+tables. It keeps a milestone from being announced twice, caches VIP-presence verdicts,
+remembers each contest's latest soft-finish message and which "Contest ended"
+announcements are still to send. It shares one sqlite file with
 ``ContestDatabase`` but owns a disjoint set of tables (see ADR 0002).
 """
 

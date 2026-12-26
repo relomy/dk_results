@@ -5,7 +5,7 @@ import logging
 
 import pytest
 
-from dk_results.persistence.notification_store import NotificationStore
+from dk_results.persistence.notification_store import NotificationStore, PendingContestEnd
 
 SOFT = "⏳ Contest soft-finished"
 ENDED = "🏁 Contest ended"
@@ -421,11 +421,12 @@ def test_retries_stop_two_hours_after_the_contest_was_first_seen_ended(contest, 
     _break_every_send(sender)
     contest.end(now=FIRST_SEEN)
     _recover(sender)
+    caplog.clear()
 
     contest.end(now=_later(121))
 
     assert sender.edits == []
-    assert _warned_about(caplog.records, scenario.dk_id)
+    assert any(record.levelno == logging.WARNING and scenario.dk_id in record.args for record in caplog.records)
     contest.end(now=_later(131))
     assert sender.edits == []
 
@@ -439,7 +440,7 @@ def test_a_retry_still_runs_at_the_two_hour_mark(contest, sender):
 
     contest.end(now=_later(120))
 
-    assert len(sender.edits) == 1
+    assert sender.edits == [("1", _results_text(ENDED))]
 
 
 def test_a_skipped_announcement_is_not_retried(contest, sender, make_presence, scenario, stored_events):
@@ -453,16 +454,84 @@ def test_a_skipped_announcement_is_not_retried(contest, sender, make_presence, s
     assert "completed" not in stored_events(scenario.dk_id)
 
 
-def test_no_retry_without_a_live_notification(contest, sender, scenario, stored_events):
+@pytest.mark.parametrize(
+    ("board", "messages", "edits"),
+    [
+        ({}, [_results_text(SOFT)], [("1", _results_text(ENDED))]),
+        ({"top": 231}, [_results_text(SOFT), _results_text(ENDED, top="231.00")], []),
+    ],
+    ids=["edit", "changed-results-post"],
+)
+def test_a_failed_send_is_retried_without_a_live_notification(
+    contest, sender, final_board, scenario, stored_events, board, messages, edits
+):
     contest.soft_finish()
-    sender.edit_error = RuntimeError("Unknown Message")
-    contest.end(now=FIRST_SEEN)
+    _break_every_send(sender)
+    contest.end(final_board(**board), now=FIRST_SEEN)
+    assert sender.messages == [_results_text(SOFT)]
+    assert "completed" not in stored_events(scenario.dk_id)
 
     _recover(sender)
+    sender.post_errors = []
+    contest.end(final_board(**board), now=_later(10))
+
+    assert sender.messages == messages
+    assert sender.edits == edits
+    assert stored_events(scenario.dk_id)[-1] == "completed"
+
+
+def test_a_contest_with_no_soft_finish_or_live_notification_stays_silent(contest, sender):
+    contest.end(now=FIRST_SEEN)
+    # Had it stayed pending, this would let the retry send the links-only message.
+    contest.announced_live()
+
     contest.end(now=_later(10))
 
+    assert sender.messages == []
     assert sender.edits == []
-    assert "completed" not in stored_events(scenario.dk_id)
+
+
+def test_a_contest_without_a_soft_finish_message_is_retried(contest, sender):
+    contest.announced_live()
+    sender.post_errors = [RuntimeError("Discord outage")]
+    contest.end(now=FIRST_SEEN)
+    assert sender.messages == []
+
+    contest.end(now=_later(10))
+
+    assert sender.messages == [LINKS_ONLY]
+
+
+def test_a_cancelled_contest_is_retried_with_the_links_only_message(contest, sender):
+    contest.announced_live()
+    contest.soft_finish()
+    sender.post_errors = [RuntimeError("Discord outage")]
+    contest.end(status="CANCELLED", now=FIRST_SEEN)
+    assert sender.messages == [_results_text(SOFT)]
+
+    contest.end(status="CANCELLED", now=_later(10))
+
+    assert sender.messages == [_results_text(SOFT), LINKS_ONLY]
+    assert sender.edits == []
+
+
+def test_pending_ends_are_retried_after_this_runs_contests(
+    conn, sender, scenario, insert_contest, record, bare_text, detail, make_results, make_processor
+):
+    insert_contest(
+        dk_id=scenario.dk_id, name=scenario.name, start_date=scenario.started, status="COMPLETED", completed=1
+    )
+    insert_contest(dk_id=7, name="Later", start_date=scenario.started, status="LIVE")
+    record(scenario.dk_id, "live")
+    record(7, "live")
+    NotificationStore(conn).mark_end_pending(
+        PendingContestEnd(scenario.dk_id, FIRST_SEEN, scenario.name, scenario.started, "NBA")
+    )
+    results = make_results(detail=detail(status="COMPLETED"))
+
+    make_processor(results=results, sender=sender, now=_later(10)).run(conn)
+
+    assert sender.messages == [bare_text(ENDED, name="Later", dk_id=7), LINKS_ONLY]
 
 
 def test_a_contest_that_ended_before_retries_existed_is_not_announced(
@@ -480,7 +549,7 @@ def test_a_contest_that_ended_before_retries_existed_is_not_announced(
 
 
 def test_an_unreadable_pending_row_does_not_stop_the_contest_sync(
-    conn, sender, scenario, insert_contest, detail, make_results, make_processor, leaderboard
+    conn, sender, scenario, insert_contest, detail, make_results, make_processor, leaderboard, caplog
 ):
     insert_contest(dk_id=scenario.dk_id, name=scenario.name, start_date=scenario.started, status="LIVE")
     NotificationStore(conn)
@@ -492,3 +561,4 @@ def test_an_unreadable_pending_row_does_not_stop_the_contest_sync(
 
     status = conn.execute("SELECT status FROM contests WHERE dk_id=?", (scenario.dk_id,)).fetchone()[0]
     assert status == "COMPLETED"
+    assert any(record.levelno == logging.ERROR and 999 in record.args for record in caplog.records)

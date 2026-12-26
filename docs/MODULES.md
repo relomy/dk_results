@@ -81,7 +81,8 @@ DraftKings.
   `ContestResultsPort` (the external DraftKings edge), the `VipPresence` oracle
   (consistent standings snapshot first, ADR-0018),
   and `MilestoneSenderPort` (Discord send and edit); `NotificationStore` is
-  built from the run's connection for idempotency and the soft-finish message.
+  built from the run's connection for idempotency, the soft-finish message and
+  the contest-end announcements still to send.
 - **Suppression policy** (ADR-0008): warning/live require a confirmed VIP
   (`present` or `unknown_capped`); completed/soft-finish suppress only on
   `absent`.

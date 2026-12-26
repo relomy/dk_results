@@ -9,7 +9,7 @@ The workflow that advances each tracked contest and announces its milestones (wa
 The identity of a single announcement about a contest, used to keep announcing idempotent. One per milestone: starting-soon warning, live, completed, soft-finish.
 
 **NotificationStore**:
-Persistence that keeps a milestone from being announced twice, keeps each contest's latest soft-finish message, and caches VIP presence. Module: `persistence/notification_store.py`.
+Persistence that keeps a milestone from being announced twice, keeps each contest's latest soft-finish message, tracks "Contest ended" announcements still to send, and caches VIP presence. Module: `persistence/notification_store.py`.
 _Avoid_: ContestDatabase (owns contest rows, not notifications).
 
 **Warning schedule**:

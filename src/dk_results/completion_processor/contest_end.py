@@ -4,7 +4,7 @@
 with an editable soft-finish message has that message edited when its results are unchanged, or gets a
 new message with the final results when the top score, cash line or cashed VIPs changed. Everything
 else, including a failed edit or results post, gets the links-only "ended" message, and only for a contest announced
-as live. `announce` returns whether the contest is settled: ``False`` when the send failed, so the caller retries.
+as live. `announce` returns whether the contest is settled: ``False`` when a send failed, so the caller retries.
 """
 
 from __future__ import annotations
@@ -55,11 +55,16 @@ class ContestEndAnnouncer:
     ) -> bool:
         """Announce that ``dk_id`` finished, in the state ``contest_data`` reports.
 
-        ``True`` when it is settled: announced, or skipped on purpose. ``False`` when the send failed.
+        ``True`` when it is settled: announced, or skipped on purpose (VIPs absent on a soft-finish edit, or
+        only the links-only message left and no "live" notification). ``False`` when a send failed, including an
+        edit or results post with no "live" notification to allow the links-only fallback.
         """
-        if contest_data["status"] == "COMPLETED" and self._end_soft_finish(
-            store, dk_id=dk_id, name=name, start_date=start_date, sport_name=sport_name, contest_data=contest_data
-        ):
+        ended = None
+        if contest_data["status"] == "COMPLETED":
+            ended = self._end_soft_finish(
+                store, dk_id=dk_id, name=name, start_date=start_date, sport_name=sport_name, contest_data=contest_data
+            )
+        if ended:
             return True
         if not store.has_notification(dk_id, "live"):
             logger.info(
@@ -67,7 +72,7 @@ class ContestEndAnnouncer:
                 sport_name,
                 dk_id,
             )
-            return True
+            return ended is None
         try:
             self._announcer.announce(
                 store,
@@ -94,12 +99,16 @@ class ContestEndAnnouncer:
         start_date: str,
         sport_name: str,
         contest_data: dict[str, Any],
-    ) -> bool:
-        """End through the soft-finish message; ``False`` leaves the contest to the links-only message."""
+    ) -> bool | None:
+        """End through the soft-finish message.
+
+        ``True`` when settled; ``False`` when it failed; ``None`` when there is no message to end through.
+        Both ``False`` and ``None`` leave the contest to the links-only message.
+        """
         try:
             soft_finish = store.get_soft_finish_message(dk_id)
             if soft_finish is None or soft_finish.message_id is None:
-                return False
+                return None
             if self._announcer.presence_absent(dk_id, start_date):
                 logger.info(
                     "skipping completed notification for %s dk_id=%s; vip_presence suppressed", sport_name, dk_id
