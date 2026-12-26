@@ -7,6 +7,9 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
 """The time the persistence tests run at: after every 2024 start date here, before every 2099 one."""
 
+T0 = datetime.datetime(2026, 10, 10, 12, 0, tzinfo=datetime.UTC)
+"""The time the completion tests stamp ``completed_at`` with."""
+
 
 def insert_contest(
     db: ContestDatabase,
@@ -46,3 +49,7 @@ def insert_contest(
         ),
     )
     db.conn.commit()
+
+
+def complete_contest(db: ContestDatabase, dk_id: int, at: datetime.datetime, status: str = "COMPLETED") -> None:
+    db.update_contest(dk_id, positions_paid=10, status=status, completed=1, now=at)
