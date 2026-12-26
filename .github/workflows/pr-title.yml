@@ -1,0 +1,35 @@
+name: PR title
+
+# Squash merges use the PR title as the commit subject on main, which the
+# commit-msg hook never sees. Its own workflow so `edited` (a retitle) re-runs
+# this check without re-running CI.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+# A retitle supersedes the run that is checking the old title.
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      # The dev group alone: py-standard is public, so no dfs-common token.
+      - name: Install py-standard
+        run: uv sync --locked --only-dev
+
+      # The title is untrusted input: pass it as data, never into the script text.
+      - name: Check PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: uv run --locked --only-dev py-standard-commit-subject "$PR_TITLE"
