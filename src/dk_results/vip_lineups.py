@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -442,21 +443,29 @@ def _player_facts(player: VipPlayer) -> dict[str, Any]:
     return facts
 
 
+def _merged_player_facts(lineups: list[VipLineup], key_of: Callable[[VipPlayer], str]) -> dict[str, dict[str, Any]]:
+    """Pool facts per ``key_of`` key, read in ascending entry key order with the first non-empty value per field.
+
+    Locked slots and rows without a draftable id are skipped, so the result does not depend on the fetch order.
+    """
+    facts_by_key: dict[str, dict[str, Any]] = {}
+    for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key):
+        for player in lineup.players:
+            if player.draftable_id is None:
+                continue
+            merged = facts_by_key.setdefault(key_of(player), {})
+            for field_name, value in _player_facts(player).items():
+                merged.setdefault(field_name, value)
+    return {key: facts for key, facts in facts_by_key.items() if facts}
+
+
 def scorecard_facts_by_draftable_id(lineups: list[VipLineup]) -> dict[str, dict[str, Any]]:
     """Map draftable id to the pool facts its held player carries on the VIP Scorecards.
 
     Lineups are read in ascending entry key order and the first non-empty value per
     field wins, so the result does not depend on the concurrent fetch order.
     """
-    facts_by_id: dict[str, dict[str, Any]] = {}
-    for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key):
-        for player in lineup.players:
-            if player.draftable_id is None:
-                continue
-            merged = facts_by_id.setdefault(player.draftable_id, {})
-            for field_name, value in _player_facts(player).items():
-                merged.setdefault(field_name, value)
-    return {draftable_id: facts for draftable_id, facts in facts_by_id.items() if facts}
+    return _merged_player_facts(lineups, lambda player: str(player.draftable_id))
 
 
 def _names_shared_within_a_lineup(lineups: list[VipLineup]) -> set[str]:
@@ -474,13 +483,6 @@ def scorecard_facts_by_name(lineups: list[VipLineup]) -> dict[str, dict[str, Any
     The name is accent-stripped, as the salary file's pool names are. A lineup holds
     a person once, so a name two of its rows share is two people: it is omitted.
     """
-    facts_by_name: dict[str, dict[str, Any]] = {}
     ambiguous = _names_shared_within_a_lineup(lineups)
-    for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key):
-        for player in lineup.players:
-            if player.draftable_id is None:
-                continue
-            merged = facts_by_name.setdefault(normalize_name(player.name), {})
-            for field_name, value in _player_facts(player).items():
-                merged.setdefault(field_name, value)
-    return {name: facts for name, facts in facts_by_name.items() if facts and name not in ambiguous}
+    facts_by_name = _merged_player_facts(lineups, lambda player: normalize_name(player.name))
+    return {name: facts for name, facts in facts_by_name.items() if name not in ambiguous}
