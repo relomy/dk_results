@@ -1,6 +1,6 @@
 """The next-upcoming-contest reads: a contest that has not started at ``NOW``."""
 
-from persistence.builders import NOW
+from persistence.builders import NOW, insert_contest
 
 from dk_results.persistence.contestdatabase import ContestDatabase
 
@@ -23,6 +23,15 @@ def test_get_next_upcoming_contest_returns_row(contest_db):
 
     row = contest_db.get_next_upcoming_contest("NBA", now=NOW)
     assert row[0] == 1
+
+
+def test_get_next_upcoming_contest_skips_an_earlier_contest_outside_the_keyword(contest_db):
+    insert_contest(contest_db, dk_id=3, name="Main", start_date=_FAR_FUTURE)
+    insert_contest(contest_db, dk_id=4, name="Double Up", start_date="2099-01-02 00:00:00")
+
+    row = contest_db.get_next_upcoming_contest("NBA", keyword="Double%", now=NOW)
+
+    assert row == (4, "Double Up", 1, None, "2099-01-02 00:00:00")
 
 
 def test_get_next_upcoming_contest_any_returns_row(contest_db):
