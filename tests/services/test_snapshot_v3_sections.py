@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from dk_results.domain.contest_standings import parse_contest_standings
+from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.domain.sport import NBAShowdownSport
 from dk_results.services.snapshot_v3 import sections
@@ -33,6 +34,10 @@ def _player(**kwargs):
     }
     base.update(kwargs)
     return SimpleNamespace(**base)
+
+
+def _salary_player(*, draftable_id: str, roster_pos: str) -> Player:
+    return Player("Player A", roster_pos, roster_pos, 6000, "SAS@BOS", "SAS", draftable_id=draftable_id)
 
 
 def _results(**kwargs):
@@ -368,3 +373,56 @@ def test_build_train_clusters_gives_same_lineup_clusters_distinct_stable_ids() -
     assert clusters_for(high + low) == ids
     swapped = [_user(rank=9, pts=100, pmr=5, player_id="e1", name="a", salary=30000), low[1]]
     assert clusters_for(swapped + high) == ids
+
+
+def test_build_players_joins_a_classic_secondary_slot_players_facts_by_name() -> None:
+    results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
+    by_name = {"Player A": {"stats_text": "30 pts", "rt_projection": 30.0, "value_icon": "fire"}}
+
+    (row,) = sections.build_players(
+        results, scorecard_facts={"999": {"stats_text": "x"}}, scorecard_facts_by_name=by_name
+    )
+
+    assert (row["stats_text"], row["rt_projection"], row["value_icon"]) == ("30 pts", 30.0, "fire")
+
+
+def test_build_players_omits_name_facts_for_an_unheld_classic_player() -> None:
+    results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
+
+    (row,) = sections.build_players(results, scorecard_facts_by_name={"Someone Else": {"stats_text": "x"}})
+
+    assert "stats_text" not in row
+
+
+def test_build_players_ignores_name_facts_for_showdown(showdown_slot_listings) -> None:
+    results = _showdown_results(showdown_slot_listings)
+
+    (row,) = sections.build_players(results, scorecard_facts_by_name={"Player A": {"rt_projection": 55.0}})
+
+    assert "rt_projection" not in row
+
+
+def test_build_players_fills_draftable_id_facts_from_name_facts_field_by_field() -> None:
+    results = _results(players={"Player A": _player(name="Player A", pos="RB", salary=6000, draftable_id="200")})
+    by_name = {"Player A": {"stats_text": "by name", "rt_projection": 30.0}}
+
+    (row,) = sections.build_players(
+        results, scorecard_facts={"200": {"stats_text": "by id"}}, scorecard_facts_by_name=by_name
+    )
+
+    assert row["stats_text"] == "by id"
+    assert row["rt_projection"] == 30.0
+
+
+def test_build_players_omits_name_facts_for_a_name_the_salary_file_lists_twice() -> None:
+    listings = SlotListings.from_players(
+        _salary_player(draftable_id=draftable_id, roster_pos="QB") for draftable_id in ("200", "300")
+    )
+    results = _results(
+        players={"Player A": _player(name="Player A", pos="QB", salary=6000, draftable_id="300")},
+        slot_listings=listings,
+    )
+
+    (row,) = sections.build_players(results, scorecard_facts_by_name={"Player A": {"stats_text": "x"}})
+
+    assert "stats_text" not in row

@@ -33,7 +33,7 @@ from dk_results.services.snapshot_v3.vip_normalize import (
     normalize_top_remaining_players,
     normalize_vip_lineup_rows,
 )
-from dk_results.vip_lineups import VipLineup, scorecard_facts_by_draftable_id
+from dk_results.vip_lineups import VipLineup, scorecard_facts_by_draftable_id, scorecard_facts_by_name
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +163,7 @@ def assemble_source_bundle(
         vip_points_by_entry=_build_vip_points_by_entry(vip_lineups, results.vip_list),
         matchups=matchups,
         scorecard_facts=scorecard_facts_by_draftable_id(vip_lineups),
+        scorecard_facts_by_name=scorecard_facts_by_name(vip_lineups),
         standings_limit=standings_limit,
     )
     players, live_cut = _add_live_golf(metrics.players, sport_cls, live_golf)
@@ -219,6 +220,7 @@ def _build_source_metrics(
     vip_points_by_entry: dict[str, float | None],
     matchups: dict[str, str | None],
     scorecard_facts: dict[str, dict[str, Any]],
+    scorecard_facts_by_name: dict[str, dict[str, Any]],
     standings_limit: int,
 ) -> SourceMetrics:
     full_standings = sections.build_standings_rows(
@@ -230,7 +232,12 @@ def _build_source_metrics(
     standings = _apply_truncation(full_standings, standings_limit)
     vip_remaining_by_entry_key = _compute_vip_remaining_by_entry_key(full_standings)
     return SourceMetrics(
-        players=sections.build_players(results, matchups=matchups, scorecard_facts=scorecard_facts),
+        players=sections.build_players(
+            results,
+            matchups=matchups,
+            scorecard_facts=scorecard_facts,
+            scorecard_facts_by_name=scorecard_facts_by_name,
+        ),
         field_remaining=_compute_field_remaining(full_standings, results.users),
         vip_remaining_by_entry_key=vip_remaining_by_entry_key,
         vip_remaining_is_partial_by_entry_key={

@@ -36,6 +36,7 @@ class SlotListings:
         self._util_flex: dict[str, SlotListing] = {}
         self._owners: dict[str, SlotListing] = {}
         self._slots: dict[str, list[str]] = {}
+        self._ids: dict[str, set[str]] = {}
 
     @classmethod
     def from_players(cls, players: Iterable[Player]) -> "SlotListings":
@@ -55,6 +56,7 @@ class SlotListings:
         self._remember_slots(listing)
         if listing.draftable_id:
             self._owners[listing.draftable_id] = listing
+            self._ids.setdefault(listing.name, set()).add(listing.draftable_id)
 
     def _remember_slots(self, listing: SlotListing) -> None:
         known = self._slots.setdefault(listing.name, [])
@@ -82,3 +84,7 @@ class SlotListings:
     def owner(self, draftable_id: str) -> SlotListing | None:
         """The listing a draftable ID belongs to, or None."""
         return self._owners.get(draftable_id)
+
+    def draftable_ids(self, name: str) -> frozenset[str]:
+        """Every draftable ID the salary file lists ``name`` under; more than one when two players share the name."""
+        return frozenset(self._ids.get(name, ()))
