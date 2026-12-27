@@ -72,6 +72,41 @@ started with `LOG_LEVEL=DEBUG`.
 The discord bot writes its own file, `logs/discord_bot.log` under the checkout,
 unless `DISCORD_LOG_FILE` is set.
 
+### Log rotation
+
+An hourly cron entry runs `logrotate` as the checkout's user. The size limit and
+the number of archives kept are in its config.
+
+| Log | Rotated? |
+|---|---|
+| `logs/snapshot_feed.log`, `logs/refresh_cookies.log` | Yes. Each cron run reopens its log with `>>`, so the run after a rotation writes to the new file. |
+| `logs/discord_bot.log` | **No.** The bot holds the file open and would keep writing to the renamed file. The config names its files one by one; don't replace them with `*.log`. |
+| `~/Desktop/YYYY-MM_dubs.log`, `~/Desktop/YYYY-MM_update_contests.log` | No. Each month starts a new file. |
+
+The config is `~/.dk-results-logrotate.conf`, and its text is in `relomy/dfs_ops`,
+`docs/REBUILD.md`, "Log rotation". The cron line is in that repo's `crontab`. On a
+new card, follow `docs/REBUILD.md` from the start. To reinstall on a running Pi:
+
+1. Write the config from the "Log rotation" step.
+2. If `crontab -l` lacks the line, run `crontab -e` as the checkout's user and
+   copy it from the repo's `crontab` to the same place in the file.
+3. Run dfs_ops' `scripts/install-crontab.sh`. If it says the live crontab was
+   edited, the line is not exactly as in the repo, or something else differs:
+   the diff it prints shows where. Fix that and run it again.
+
+To check it, run these in the dk_results checkout on the Pi. They change nothing:
+
+```bash
+crontab -l | grep logrotate
+cat ~/.dk-results-logrotate.conf
+/usr/sbin/logrotate -d --state ~/.dk-results-logrotate.status ~/.dk-results-logrotate.conf
+ls -l logs/
+```
+
+The dry run (`-d`) must consider only the two rotated logs. After a rotation, the
+old log is `<name>.log.1` and the job's next run writes to a new `<name>.log`.
+`.1` stays uncompressed until that log's next rotation, which makes it `.2.gz`.
+
 ## Live golf skip reasons
 
 A golf snapshot still publishes when [Live golf](snapshot-schema/live-golf.md)
