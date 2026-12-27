@@ -1,0 +1,117 @@
+"""Contract for ``results/replay/<contest_id>.json``, version 1."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
+
+from dk_results.services.snapshot_v3.models.base import ContractModel
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr
+
+MAX_STEPS = 200
+MAX_TURNING_POINTS = 7
+
+PlayerStatus = Literal["upcoming", "live", "final"]
+
+
+class ReplayStep(ContractModel):
+    """One stored snapshot of the contest."""
+
+    at: StrictStr = Field(description="The snapshot's snapshot_at, ISO 8601 UTC.")
+    cash_points: FiniteFloat | None = Field(description="The cash line in points; null when the snapshot had none.")
+    gap_before: StrictBool = Field(
+        description="True when more than 12 minutes passed between two stored snapshots just before this step, "
+        "judged before thinning."
+    )
+
+
+class ReplayPlayer(ContractModel):
+    """A player some VIP rostered. Arrays hold one value per step."""
+
+    name: StrictStr
+    position: StrictStr | None
+    team: StrictStr | None
+    ownership_pct: FiniteFloat | None
+    game_start: StrictStr | None
+    points: list[FiniteFloat | None] = Field(description="Per step, without the Captain multiplier.")
+    status: list[PlayerStatus | None] = Field(description="Per step.")
+
+
+class ReplaySlot(ContractModel):
+    """One roster slot; `player_key` is null while the player is hidden."""
+
+    slot: NonEmptyStr
+    player_key: StrictStr | None
+    multiplier: FiniteFloat
+
+
+class ReplayLineup(ContractModel):
+    """A VIP's lineup from `from_step` until the next item: a new item only on a reveal or a late swap."""
+
+    from_step: StrictInt = Field(ge=0)
+    slots: list[ReplaySlot]
+
+
+class TurningPointPlayer(ContractModel):
+    """The player who best explains a turning point. `player_key` may be missing from `players`."""
+
+    player_key: StrictStr
+    name: StrictStr
+    gained: FiniteFloat = Field(description="The player's own points, without the Captain multiplier.")
+    rostered: StrictBool
+    ownership_pct: FiniteFloat | None
+
+
+class TurningPoint(ContractModel):
+    """A step where the VIP's margin over the cash line crossed it or moved sharply."""
+
+    step: StrictInt = Field(ge=0)
+    kind: Literal["into_cash", "out_of_cash", "gain", "loss"]
+    margin: FiniteFloat = Field(description="VIP points minus the cash line at `step`.")
+    player: TurningPointPlayer | None
+
+
+class ReplayVip(ContractModel):
+    """One VIP entry. `points` and `rank` hold one value per step."""
+
+    entry_key: StrictStr
+    name: StrictStr
+    points: list[FiniteFloat | None]
+    rank: list[StrictInt | None]
+    lineups: list[ReplayLineup]
+    turning_points: list[TurningPoint] = Field(max_length=MAX_TURNING_POINTS)
+
+
+class Replay(ContractModel):
+    """One completed contest's replay."""
+
+    schema_version: Literal[1]
+    contest_id: StrictStr
+    sport: StrictStr
+    contest_name: StrictStr
+    start_time: StrictStr
+    completed_at: StrictStr | None
+    ends_final: StrictBool = Field(description="False when no snapshot of the completed contest exists.")
+    paid_places: StrictInt | None
+    entry_count: StrictInt | None
+    steps: list[ReplayStep] = Field(min_length=1, max_length=MAX_STEPS)
+    players: dict[str, ReplayPlayer]
+    vips: list[ReplayVip]
+
+    @model_validator(mode="after")
+    def _per_step_arrays_match_the_steps(self) -> Replay:
+        arrays: list[tuple[str, list[Any]]] = []
+        for key, player in self.players.items():
+            arrays += [(f"players.{key}.points", player.points), (f"players.{key}.status", player.status)]
+        for index, vip in enumerate(self.vips):
+            arrays += [(f"vips[{index}].points", vip.points), (f"vips[{index}].rank", vip.rank)]
+        for path, values in arrays:
+            if len(values) != len(self.steps):
+                raise ValueError(f"{path} has {len(values)} values for {len(self.steps)} steps")
+        return self
+
+
+def replay_json_schema() -> dict[str, Any]:
+    """The replay contract as a JSON Schema document."""
+    return {"$schema": "https://json-schema.org/draft/2020-12/schema", **Replay.model_json_schema()}

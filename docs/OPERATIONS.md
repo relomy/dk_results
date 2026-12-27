@@ -62,6 +62,44 @@ first run shows `served=0` and `saved=True`; later runs show `fetched=0` and
 `saved=False`. The `salary_download` line from `contest_fetch` is logged either
 way, so it does not mean DraftKings was called.
 
+### Contest replays
+
+`contest_replay.py` publishes `results/replay/<contest_id>.json`
+([format](snapshot-schema/replay.md)) for each contest completed in the last 30
+days that has none. It is not part of the snapshot feed and changes nothing the
+feed publishes. It reads the stored snapshots, `results/recent.json` and the
+contest database, needs the same R2 environment as the feed, and keeps no state:
+a contest is done when its file exists. To rebuild one, delete its object.
+
+```bash
+.venv/bin/python contest_replay.py --dry-run
+.venv/bin/python contest_replay.py
+```
+
+`--dry-run` builds every missing replay and reports it without uploading. A real
+run builds at most 5, newest first (`--limit` changes it), from at most 20
+tries, so a backfill takes several runs. One snapshot is held at a time.
+
+A contest is built once it is over: an hour after `completed_at` when
+`results/recent.json` lists it, a day after when it doesn't, and five days after
+its last snapshot when nothing says it completed. To find contests it reads
+every 24th snapshot and the ends of each sport's unbroken stretches, so a run
+downloads a few hundred snapshots even with nothing to publish: run it about
+daily, not every few minutes.
+
+Each replay logs one line, then a summary:
+
+```text
+contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> last_step_at=<time> completed_at=<time>
+contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> bytes=<n> seconds=<n>
+```
+
+`unfinished_pct` is the share of players not final at the last step, the slate a
+replay with `ends_final=False` misses; it is `None` where players carry no game
+status (golf). A contest any snapshot of which cannot be read publishes nothing,
+is listed in `failed_ids`, and is tried again next run; the command then exits 1.
+A manifest or `results/recent.json` that cannot be read stops the whole run.
+
 ## Logging
 
 On the Pi the default log level is `INFO` (the same as elsewhere), and

@@ -150,6 +150,10 @@ surface is `pipeline.build_snapshot_v3_envelope`.
 - **Depth:** high — external collection stays at the boundary and there is one
   schema-3 generation path.
 
+### Contest replay — `contest_replay/`
+
+Builds `results/replay/<contest_id>.json` from stored snapshots, apart from the feed: `discovery` finds contests, `timeline` collects one, `turning` and `assemble` shape the file, `publish` runs it.
+
 ### VIP Lineups — `vip_lineups.py`
 
 `fetch_vip_lineups(...)` gathers VIP entries and parses scorecards into

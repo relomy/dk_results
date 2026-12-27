@@ -92,3 +92,7 @@ jobs:
             args+=(--breaking-change-label)
           fi
           uv run python check_snapshot_schema_compat.py "${args[@]}"
+          git show "origin/$BASE_REF:contract/replay.schema.json" > "$base_dir/replay.schema.json" 2>/dev/null \
+            || rm -f "$base_dir/replay.schema.json"
+          args[1]="$base_dir/replay.schema.json"
+          uv run python check_snapshot_schema_compat.py "${args[@]}" --current contract/replay.schema.json
