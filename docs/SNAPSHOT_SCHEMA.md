@@ -205,6 +205,9 @@ The remaining sections live in `docs/snapshot-schema/`:
 - [Recent results](snapshot-schema/recent-results.md): `results/recent.json`, the
   last 30 days of finished contests with every entry and its payout. Not an
   envelope: it has no entry in the exported schema.
+- [Contest replay](snapshot-schema/replay.md): `results/replay/<contest_id>.json`,
+  how each VIP did against the cash line through a completed contest. Its own
+  schema, `contract/replay.schema.json`.
 
 ## `games`
 
@@ -256,8 +259,8 @@ These stay unruled because their blanks are legitimate: `vip_lineups`,
 
 ## Breaking changes
 
-Every deliberate breaking change to `contract/snapshot.schema.json`, newest
-first. Each entry is one top-level bullet: the date, the PR, each path and
+Every deliberate breaking change to `contract/snapshot.schema.json` or
+`contract/replay.schema.json`, newest first. Each entry is one top-level bullet: the date, the PR, each path and
 kind the gate reported, and the migration a consumer needs. A PR labeled
 `breaking-change` passes the compatibility gate only when entries it adds here
 name every path the gate reports.

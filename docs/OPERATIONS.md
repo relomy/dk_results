@@ -62,6 +62,63 @@ first run shows `served=0` and `saved=True`; later runs show `fetched=0` and
 `saved=False`. The `salary_download` line from `contest_fetch` is logged either
 way, so it does not mean DraftKings was called.
 
+### Contest replays
+
+`contest_replay.py` publishes `results/replay/<contest_id>.json`
+([format](snapshot-schema/replay.md)) for each contest completed in the last 30
+days that has none. It is not part of the snapshot feed and changes nothing the
+feed publishes. It reads the stored snapshots, `results/recent.json` and the
+contest database, needs the same R2 environment as the feed, and keeps no state:
+a contest is done when its file exists. To rebuild one, delete its object.
+
+```bash
+.venv/bin/python contest_replay.py --dry-run
+.venv/bin/python contest_replay.py
+```
+
+`--dry-run` builds every missing replay and reports it without uploading. A real
+run builds at most 5, newest first (`--limit` changes it), from at most 20
+tries, so a backfill takes several runs. One snapshot is held at a time.
+
+A contest is built once it is over: an hour after `completed_at` when
+`results/recent.json` lists it, two days after when it doesn't, and five days after
+its last snapshot when nothing says it completed. To find contests it reads
+every 24th snapshot and the ends of each sport's unbroken stretches, so a run
+downloads a few hundred snapshots even with nothing to publish: run it about
+daily, not every few minutes. A contest the feed followed for under two hours in
+the middle of a longer stretch can fall between samples and get no replay.
+
+A contest whose final snapshot is still missing waits until 18 hours after
+`completed_at`, while the completed-contest fill can still publish it.
+
+A contest with fewer than 12 stored snapshots (about an hour of them, counted
+before thinning) gets no replay, so the dashboard shows no link. The summary
+counts it in `too_short`, not as a failure, and it takes nothing from `--limit`
+or from the tries. It is read again each run until its snapshots expire.
+
+Each replay logs one line, then a summary:
+
+```text
+contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> start_delay_min=<n> last_step_at=<time> completed_at=<time>
+contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> start_expired=<n> too_short=<n> bytes=<n> seconds=<n>
+```
+
+`start_delay_min` is the minutes from the contest's `start_time` to the first
+step: a large number means the feed picked the contest up late.
+
+`unfinished_pct` is the share of players not final at the last step, the slate a
+replay with `ends_final=False` misses; it is `None` where players carry no game
+status (golf). A contest any snapshot of which cannot be read publishes nothing,
+is listed in `failed_ids`, and is tried again next run; the command then exits 1.
+A sampled snapshot that cannot be read is counted in `unread_samples` (it could
+hide a contest) and the command exits 1. A manifest or `results/recent.json`
+that cannot be read stops the whole run.
+
+The bucket deletes old snapshots while the manifests still list them. Those are
+skipped without an error, and a contest whose `start_time` is before the oldest
+stored snapshot gets no replay, since its start is gone; `start_expired` counts
+them.
+
 ## Logging
 
 On the Pi the default log level is `INFO` (the same as elsewhere), and

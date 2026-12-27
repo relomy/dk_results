@@ -88,7 +88,13 @@ jobs:
           git show "origin/$BASE_REF:docs/SNAPSHOT_SCHEMA.md" > "$base_dir/SNAPSHOT_SCHEMA.md" 2>/dev/null \
             || rm -f "$base_dir/SNAPSHOT_SCHEMA.md"
           args=(--base "$base_dir/snapshot.schema.json" --base-doc "$base_dir/SNAPSHOT_SCHEMA.md")
+          replay_args=(--base "$base_dir/replay.schema.json" --base-doc "$base_dir/SNAPSHOT_SCHEMA.md"
+            --current contract/replay.schema.json)
           if [ "$BREAKING_CHANGE_LABEL" = "true" ]; then
             args+=(--breaking-change-label)
+            replay_args+=(--breaking-change-label)
           fi
           uv run python check_snapshot_schema_compat.py "${args[@]}"
+          git show "origin/$BASE_REF:contract/replay.schema.json" > "$base_dir/replay.schema.json" 2>/dev/null \
+            || rm -f "$base_dir/replay.schema.json"
+          uv run python check_snapshot_schema_compat.py "${replay_args[@]}"

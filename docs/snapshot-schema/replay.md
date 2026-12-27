@@ -1,0 +1,83 @@
+# Snapshot schema 3: contest replay
+
+Split out of [`docs/SNAPSHOT_SCHEMA.md`](../SNAPSHOT_SCHEMA.md). This object is
+part of the producer-owned contract of
+[ADR-0014](../adr/0014-producer-owned-snapshot-contract.md) but is not an
+envelope. Its shape is **`contract/replay.schema.json`**, exported from
+`src/dk_results/contest_replay/models.py` with
+`uv run python export_snapshot_schema.py --replay`. CI runs the same
+[compatibility gate](../SNAPSHOT_SCHEMA.md#compatibility-gate) on it, and a
+breaking change is logged in the same Breaking changes log.
+`contract/replay-goldens/*.json` are synthetic examples the producer builds in
+its tests.
+
+## `results/replay/<contest_id>.json`
+
+How one completed contest went for each VIP, built from the stored snapshots by
+`contest_replay.py` ([operations](../OPERATIONS.md#contest-replays)). It is
+written without indentation and, once written, is not rebuilt.
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | `1`. |
+| `contest_id`, `sport`, `contest_name`, `start_time`, `paid_places` | As in the contest's last snapshot; `sport` is the snapshot's sport key. |
+| `completed_at` | From the snapshots, `results/recent.json` or the contest database; null when none says. |
+| `ends_final` | False when no snapshot of the completed contest exists, for example when the feed switched to another contest mid-slate. The replay then stops early. |
+| `entry_count` | From `results/recent.json`; null when the contest isn't there. |
+| `steps[]` | `at` (the snapshot's `snapshot_at`), `cash_points` (the cash line, or null) and `gap_before`. |
+| `players{}` | By `player_key`, every player a VIP rostered at any step. `points` (without the Captain multiplier) and `status` (`upcoming`, `live`, `final` or null) hold one value per step. |
+| `vips[]` | `entry_key`, `name`, per-step `points` and `rank` (null where the snapshot lacked the VIP), `lineups` and `turning_points`. Ordered by final rank. |
+
+## Steps
+
+One step per stored snapshot of the contest, up to and including the first
+snapshot that shows it completed with a cash line and, where it has VIPs, their
+points. A completed snapshot lacking those is used only if no later one has
+them. No step is invented. A contest with fewer than 12 such snapshots gets no
+file. The first step can be well after `start_time`, when the feed picked the
+contest up late. A file is not made for a contest whose start the bucket has
+already deleted. `gap_before` is true when
+more than 12 minutes passed between two stored snapshots just before the step.
+
+Above 200 snapshots, the steps are thinned to 200: the first, the last, every
+turning point and both sides of each gap are kept, and the rest are spread
+evenly. If the gaps alone would not fit, an even selection of their sides is
+kept. `gap_before` is judged before thinning, and a gap before a dropped step
+moves to the next kept one. With so many VIPs that their turning points alone
+pass 200, the smallest changes are dropped.
+
+## Lineups
+
+A new item only when the set of slots changes: a hidden player is revealed or a
+player is swapped. `from_step` is the first step showing it. A hidden slot has a
+null `player_key`. `multiplier` is 1.5 for `CPT`, else 1.
+
+## Turning points
+
+The margin is the VIP's points minus `cash_points`; it is unknown while the cash
+line is null or 0. A margin of 0 or more is in the cash.
+
+- **Crossing** (`into_cash`, `out_of_cash`): the margin changes side and every
+  of the next three known margins is on the new side. A crossing on one of
+  the last steps needs only the steps there are.
+- **Change** (`gain`, `loss`): otherwise, a change in margin from the previous
+  known one of at least 10 points in `mlb`, `mlbshowdown`, `cfb`,
+  `nflshowdown` and `nbashowdown`, and 8 in every other sport.
+- At most seven per VIP and at least four steps apart (proportionally further
+  when the steps are thinned, so the published spacing is approximate).
+  Crossings are taken first, then the largest changes.
+- `player`: on the way up, the rostered player whose gain since the previous
+  step, Captain multiplier counted, was largest. On the way down, the player the
+  VIP didn't have whose gain times ownership was largest. Null when no such
+  player scored. `gained` is the player's own points. A player no VIP rostered
+  is not in `players`.
+
+A turning point says points changed, not what happened in the game.
+
+## A VIP with several entries
+
+The replay follows what the snapshots do. A VIP is matched by the exact
+standings name, ignoring case, so a snapshot holds one entry per listed name. The
+replay has one `vips` item per `entry_key` the snapshots carried and merges
+none: if the entry followed under a name changes mid-slate, both appear, each
+null where it wasn't followed.

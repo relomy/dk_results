@@ -110,3 +110,12 @@ def test_config_from_env_reports_missing_settings():
     assert "R2_ACCOUNT_ID" in message
     assert "R2_ACCESS_KEY_ID" in message
     assert "R2_SECRET_ACCESS_KEY" in message
+
+
+def test_put_compact_json_writes_without_indentation() -> None:
+    client = FakeS3Client()
+
+    R2ObjectStore(client, bucket="dk-dashboard-data").put_compact_json("results/replay/1.json", {"b": 1, "a": [2]})
+
+    (put,) = client.puts
+    assert (put["Body"], put["ContentType"]) == (b'{"a":[2],"b":1}', "application/json")
