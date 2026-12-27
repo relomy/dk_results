@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import datetime
+import io
+import json
 import logging
 
 from dk_results.cli.contest_replay import main
 from dk_results.contest_replay import ContestRecord, publish_replays
+from dk_results.feed.r2 import R2ObjectStore
 from tests.contest_replay.replay_builders import FIVE, NOW, START, MemoryStore, iso, run, slots, sport, vip
 
 LINEUP = (("CPT", "qb"), ("FLEX", "rb"))
@@ -53,6 +56,36 @@ def test_a_dry_run_builds_and_publishes_nothing() -> None:
     assert [(b.contest_id, b.steps, b.ends_final, b.unfinished_pct) for b in report.built] == [("100", 30, True, 0.0)]
     assert report.built[0].size_bytes > 0
     assert store.uploaded == []
+
+
+class _ReadOnlyClient:
+    """A boto3 client stand-in that notes every call, so a write or delete of any kind shows up."""
+
+    def __init__(self, store: MemoryStore) -> None:
+        self.calls: set[str] = set()
+        self._store = store
+
+    def __getattr__(self, name: str):
+        def call(**kwargs):
+            self.calls.add(name)
+            body = self._store.objects[kwargs["Key"]] if kwargs["Key"] in self._store.objects else None
+            if body is None:
+                raise _MissingKey
+            return {"Body": io.BytesIO(json.dumps(body).encode())}
+
+        return call
+
+
+class _MissingKey(Exception):
+    response = {"Error": {"Code": "NoSuchKey"}}
+
+
+def test_a_dry_run_only_reads_from_the_bucket() -> None:
+    client = _ReadOnlyClient(_finished_store()[0])
+
+    code = main(["--dry-run"], store=R2ObjectStore(client, "bucket"), record_of=lambda _: ContestRecord(), now=NOW)
+
+    assert (code, client.calls) == (0, {"get_object"})
 
 
 def test_entry_count_comes_from_recent_results() -> None:
