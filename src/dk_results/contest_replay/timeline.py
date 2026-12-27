@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dk_results.domain.game_status import classify_game_status
+from dk_results.services.snapshot_v3.normalize import to_float, to_int
 
 CAPTAIN_SLOT = "CPT"
 CAPTAIN_MULTIPLIER = 1.5
@@ -81,7 +82,7 @@ def _cash_points(contest: Mapping[str, Any]) -> float | None:
     value = line.get("points_cutoff")
     if value is None:
         value = ((contest.get("metrics") or {}).get("distance_to_cash") or {}).get("cutoff_points")
-    return value
+    return to_float(value)
 
 
 def _slots(rows: list[Mapping[str, Any]]) -> tuple[Slot, ...]:
@@ -148,10 +149,10 @@ class Timeline:
             info = self.players.setdefault(key, PlayerInfo(row["name"]))
             info.position = row.get("position") or info.position
             info.team = row.get("team") or info.team
-            ownership = row.get("ownership_pct")
+            ownership = to_float(row.get("ownership_pct"))
             info.ownership_pct = info.ownership_pct if ownership is None else ownership
             info.game_start = starts.get(row.get("team"), info.game_start)
-            states[key] = PlayerState(row.get("fantasy_points"), status_of(row.get("game_status")))
+            states[key] = PlayerState(to_float(row.get("fantasy_points")), status_of(row.get("game_status")))
         return states
 
     def _vips(self, contest: Mapping[str, Any]) -> dict[str, VipState]:
@@ -165,5 +166,7 @@ class Timeline:
             for slot_row in slot_rows or []:
                 if player_key := slot_row.get("player_key"):
                     self.players.setdefault(player_key, PlayerInfo(slot_row["player_name"]))
-            vips[key] = VipState(row.get("points"), row.get("rank"), _slots(slot_rows) if slot_rows else None)
+            vips[key] = VipState(
+                to_float(row.get("points")), to_int(row.get("rank")), _slots(slot_rows) if slot_rows else None
+            )
         return vips

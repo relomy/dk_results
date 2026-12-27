@@ -165,3 +165,14 @@ def test_more_than_200_steps_are_thinned_keeping_the_ends_the_gap_and_the_crossi
     (point,) = replay["vips"][0]["turning_points"]
     assert at[point["step"]] == moments[123]
     assert len(replay["vips"][0]["points"]) == len(replay["players"]["qb"]["points"]) == 200
+
+
+def test_figures_stored_as_text_are_read_as_numbers() -> None:
+    """Older snapshots carry a VIP's rank and points as strings."""
+    store = MemoryStore()
+    row = vip("a", 60, slots(*LINEUP)) | {"rank": "72", "points": "60.5"}
+    store.add_snapshot(START, {"nflshowdown": sport(vips=[row], state="completed")})
+
+    (entry,) = _replay(store)["vips"]
+
+    assert (entry["rank"], entry["points"]) == ([72], [60.5])
