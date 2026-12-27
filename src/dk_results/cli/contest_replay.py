@@ -84,7 +84,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         )
     logger.info(
         "contest_replay done dry_run=%s found=%d already_published=%d waiting=%d built=%d not_final=%d "
-        "failed=%d failed_ids=%s unread_samples=%d bytes=%d seconds=%.1f",
+        "failed=%d failed_ids=%s unread_samples=%d start_expired=%d bytes=%d seconds=%.1f",
         dry_run,
         report.found,
         report.already_published,
@@ -94,6 +94,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         len(report.failed),
         ",".join(report.failed) or "-",
         report.unread_samples,
+        report.start_expired,
         sum(built.size_bytes for built in report.built),
         seconds,
     )

@@ -68,7 +68,7 @@ class _ReadOnlyClient:
     def __getattr__(self, name: str):
         def call(**kwargs):
             self.calls.add(name)
-            body = self._store.objects[kwargs["Key"]] if kwargs["Key"] in self._store.objects else None
+            body = self._store.objects.get(kwargs["Key"])
             if body is None:
                 raise _MissingKey
             return {"Body": io.BytesIO(json.dumps(body).encode())}
@@ -77,7 +77,9 @@ class _ReadOnlyClient:
 
 
 class _MissingKey(Exception):
-    response = {"Error": {"Code": "NoSuchKey"}}
+    def __init__(self) -> None:
+        super().__init__()
+        self.response = {"Error": {"Code": "NoSuchKey"}}
 
 
 def test_a_dry_run_only_reads_from_the_bucket() -> None:
@@ -157,6 +159,23 @@ def test_a_snapshot_the_manifest_lists_but_the_bucket_lacks_publishes_nothing() 
     del store.objects[keys[7]]
 
     assert (run(store).failed, store.uploaded) == (["100"], [])
+
+
+def test_snapshots_the_bucket_has_expired_are_no_error_and_cost_only_the_contest_they_cut() -> None:
+    """Contest 100 lost its start to expiry; contest 200, which began later, is whole."""
+    store = MemoryStore()
+    keys = []
+    for i in range(80):
+        contest_id = "100" if i < 40 else "200"
+        state = "completed" if i in (39, 79) else "live"
+        keys.append(store.add_snapshot(START + i * FIVE, {"nflshowdown": _payload(contest_id, state)}))
+    for key in keys[:10]:
+        del store.objects[key]
+
+    report = run(store, completed={"100": iso(START + 39 * FIVE), "200": iso(START + 79 * FIVE)})
+
+    assert (report.unread_samples, report.start_expired, report.failed) == (0, 1, [])
+    assert [built.contest_id for built in report.built] == ["200"]
 
 
 def test_a_failed_lookup_of_the_replay_file_skips_the_contest() -> None:

@@ -13,7 +13,15 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from dk_results.contest_replay.assemble import build_replay
-from dk_results.contest_replay.discovery import Entry, Found, discover, read_index, window
+from dk_results.contest_replay.discovery import (
+    Entry,
+    Found,
+    began_before,
+    discover,
+    drop_expired,
+    read_index,
+    window,
+)
 from dk_results.contest_replay.timeline import Timeline, parse_time
 from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.recent_results import RECENT_KEY
@@ -73,6 +81,7 @@ class Report:
     already_published: int = 0
     waiting: int = 0
     unread_samples: int = 0
+    start_expired: int = 0
     built: list[Built] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
 
@@ -245,6 +254,17 @@ def _pending(store: ObjectStore, candidates: list[_Candidate], report: Report) -
     return pending
 
 
+def _discover(store: ObjectStore, listed: list[Entry], report: Report) -> tuple[list[Entry], list[Found]]:
+    """The stored snapshots, and the contests in them whose start is still stored."""
+    index = drop_expired(store, listed)
+    found, report.unread_samples = discover(store, index)
+    if len(index) == len(listed):
+        return index, found
+    whole = [item for item in found if not began_before(index, item)]
+    report.start_expired = len(found) - len(whole)
+    return index, whole
+
+
 def publish_replays(
     store: ReplayStore,
     record_of: Callable[[str], ContestRecord],
@@ -260,8 +280,7 @@ def publish_replays(
     or ``results/recent.json`` read raises: the run cannot tell what is complete.
     """
     report = Report()
-    index = read_index(store, (now - WINDOW - LEAD).date(), now.date())
-    found, report.unread_samples = discover(store, index)
+    index, found = _discover(store, read_index(store, (now - WINDOW - LEAD).date(), now.date()), report)
     candidates = _candidates(found, index, _recent_contests(store), record_of, now, report)
     pending = _pending(store, candidates, report)[:max_attempts]
     while pending and (limit is None or len(report.built) < limit):

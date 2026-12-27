@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import datetime
 import logging
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from dk_results.contest_replay.timeline import GAP, parse_time
-from dk_results.feed.object_store import ObjectStore
+from dk_results.feed.object_store import ObjectStore, ObjectStoreError
 from dk_results.persistence.completed_contests import COMPLETION_WINDOW
 
 logger = logging.getLogger(__name__)
@@ -75,6 +75,30 @@ def read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> 
         for item in (manifest or {}).get("snapshots", []):
             entries[item["path"]] = Entry(item["snapshot_at"], item["path"], frozenset(item["sports_present"]))
     return sorted(entries.values(), key=lambda entry: (entry.at, entry.path))
+
+
+def _expired(store: ObjectStore, entry: Entry) -> bool:
+    """Whether the snapshot is gone. One that cannot be read counts as stored, so it is reported."""
+    try:
+        return store.get_json(entry.path) is None
+    except ObjectStoreError:
+        return False
+
+
+def drop_expired(store: ObjectStore, index: list[Entry]) -> list[Entry]:
+    """``index`` without the oldest snapshots, which the bucket has deleted but the manifests still list.
+
+    The bucket deletes by age, so the first stored one is found by bisection.
+    """
+    if not index or not _expired(store, index[0]):
+        return index
+    return index[bisect_left(range(len(index)), True, key=lambda i: not _expired(store, index[i])) :]
+
+
+def began_before(index: Sequence[Entry], found: Found) -> bool:
+    """Whether the contest is already there in the oldest of ``index``, so it may have begun earlier."""
+    first = next(i for i, entry in enumerate(index) if found.sighting.sport in entry.sports)
+    return found.sighting.probes[0] == first and parse_time(index[first].at) - parse_time(index[0].at) <= GAP
 
 
 def probe_indices(index: Sequence[Entry]) -> list[int]:

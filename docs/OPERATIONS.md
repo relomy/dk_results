@@ -95,7 +95,7 @@ Each replay logs one line, then a summary:
 
 ```text
 contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> last_step_at=<time> completed_at=<time>
-contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> bytes=<n> seconds=<n>
+contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> start_expired=<n> bytes=<n> seconds=<n>
 ```
 
 `unfinished_pct` is the share of players not final at the last step, the slate a
@@ -105,6 +105,10 @@ is listed in `failed_ids`, and is tried again next run; the command then exits 1
 A sampled snapshot that cannot be read is counted in `unread_samples` (it could
 hide a contest) and the command exits 1. A manifest or `results/recent.json`
 that cannot be read stops the whole run.
+
+The bucket deletes old snapshots while the manifests still list them. Those are
+skipped without an error, and a contest already under way in the oldest stored
+snapshot gets no replay, since its start is gone; `start_expired` counts them.
 
 ## Logging
 
