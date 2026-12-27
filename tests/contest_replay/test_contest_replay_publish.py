@@ -9,6 +9,7 @@ import logging
 
 from dk_results.cli.contest_replay import main
 from dk_results.contest_replay import ContestRecord, publish_replays
+from dk_results.contest_replay.publish import MIN_STEPS
 from dk_results.feed.r2 import R2ObjectStore
 from tests.contest_replay.replay_builders import FIVE, NOW, START, MemoryStore, iso, run, slots, sport, vip
 
@@ -194,6 +195,38 @@ def test_the_limit_takes_the_newest_contests_first() -> None:
     report = run(store, completed={i: iso(START + datetime.timedelta(hours=int(i) * 6)) for i in "123"}, limit=2)
 
     assert [built.contest_id for built in report.built] == ["3", "2"]
+
+
+def test_a_contest_under_the_minimum_is_not_published_and_uses_up_no_limit(caplog) -> None:
+    """The newer contest has 11 snapshots, one short of the minimum; the older one has 12."""
+    store = MemoryStore()
+    for contest_id, first, count in (("100", 0, 12), ("200", 40, 11)):
+        for i in range(first, first + count):
+            state = "completed" if i == first + count - 1 else "live"
+            store.add_snapshot(START + i * FIVE, {"nflshowdown": _payload(contest_id, state)})
+    completed = {"100": iso(START + 11 * FIVE), "200": iso(START + 50 * FIVE)}
+
+    report = run(store, completed=completed, limit=1, max_attempts=1, min_steps=MIN_STEPS)
+
+    assert (report.too_short, report.failed) == (1, [])
+    assert [built.contest_id for built in report.built] == ["100"]
+    assert store.uploaded == [KEY]
+    with caplog.at_level("INFO"):
+        code = main(["--dry-run"], store=store, record_of=lambda i: ContestRecord(completed[i]), now=NOW)
+    assert (code, "too_short=1" in caplog.text) == (0, True)
+
+
+def test_the_log_says_how_late_a_replay_starts(caplog) -> None:
+    store, _ = _finished_store()
+    start = START - datetime.timedelta(minutes=45)
+    for body in store.objects.values():
+        for payload in body.get("sports", {}).values():
+            payload["contests"][0]["start_time"] = iso(start)
+
+    with caplog.at_level("INFO"):
+        main(["--dry-run"], store=store, record_of=lambda _id: ContestRecord(), now=NOW)
+
+    assert "start_delay_min=45 " in caplog.text
 
 
 def test_the_command_reports_success(caplog) -> None:

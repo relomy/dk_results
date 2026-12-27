@@ -71,7 +71,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
     for built in report.built:
         logger.info(
             "contest_replay contest_id=%s sport=%s ends_final=%s steps=%d snapshots=%d bytes=%d "
-            "unfinished_pct=%s last_step_at=%s completed_at=%s",
+            "unfinished_pct=%s start_delay_min=%d last_step_at=%s completed_at=%s",
             built.contest_id,
             built.sport,
             built.ends_final,
@@ -79,12 +79,13 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
             built.snapshots,
             built.size_bytes,
             built.unfinished_pct,
+            built.start_delay_min,
             built.last_step_at,
             built.completed_at,
         )
     logger.info(
         "contest_replay done dry_run=%s found=%d already_published=%d waiting=%d built=%d not_final=%d "
-        "failed=%d failed_ids=%s unread_samples=%d start_expired=%d bytes=%d seconds=%.1f",
+        "failed=%d failed_ids=%s unread_samples=%d start_expired=%d too_short=%d bytes=%d seconds=%.1f",
         dry_run,
         report.found,
         report.already_published,
@@ -95,6 +96,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         ",".join(report.failed) or "-",
         report.unread_samples,
         report.start_expired,
+        report.too_short,
         sum(built.size_bytes for built in report.built),
         seconds,
     )

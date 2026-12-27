@@ -126,4 +126,6 @@ def run(
     def record_of(contest_id: str) -> ContestRecord:
         return ContestRecord((completed or {}).get(contest_id))
 
+    # Most tests use a few snapshots; the minimum has its own test.
+    kwargs.setdefault("min_steps", 1)
     return publish_replays(store, record_of, now, **kwargs)

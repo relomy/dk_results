@@ -42,6 +42,8 @@ UNSEEN = datetime.timedelta(days=5)
 MAX_CONTESTS_PER_RUN = 5
 MAX_ATTEMPTS_PER_RUN = 20
 BATCH = 5
+# Stored snapshots, about an hour of them, below which a contest gets no replay.
+MIN_STEPS = 12
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class Built:
     size_bytes: int
     unfinished_pct: float | None
     last_step_at: str
+    start_delay_min: int
     completed_at: str | None
 
 
@@ -82,6 +85,7 @@ class Report:
     waiting: int = 0
     unread_samples: int = 0
     start_expired: int = 0
+    too_short: int = 0
     built: list[Built] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
 
@@ -203,6 +207,9 @@ def _built(timeline: Timeline, document: dict[str, Any]) -> Built:
         unfinished_pct=round(100 * sum(s != "final" for s in statuses) / len(statuses), 1) if statuses else None,
         last_step_at=timeline.steps[-1].at,
         completed_at=document["completed_at"],
+        start_delay_min=round(
+            (parse_time(document["steps"][0]["at"]) - parse_time(document["start_time"])).total_seconds() / 60
+        ),
     )
 
 
@@ -219,14 +226,18 @@ def _publish_one(
     timeline: Timeline | None,
     now: datetime.datetime,
     dry_run: bool,
+    min_steps: int,
     report: Report,
 ) -> None:
-    """Build and publish one replay, noting in ``report`` whether it was built, must wait or failed."""
+    """Build and publish one replay, noting in ``report`` what became of the contest."""
     try:
         if timeline is None or not timeline.steps:
             report.failed.append(candidate.contest_id)
         elif _may_still_end_final(candidate, timeline, now):
             report.waiting += 1
+        elif len(timeline.steps) < min_steps:
+            logger.info("contest_replay contest_id=%s too_short steps=%d", candidate.contest_id, len(timeline.steps))
+            report.too_short += 1
         else:
             document = build_replay(timeline, completed_at=candidate.completed_at, entry_count=candidate.entry_count)
             if not dry_run:
@@ -273,8 +284,11 @@ def publish_replays(
     dry_run: bool = False,
     limit: int | None = MAX_CONTESTS_PER_RUN,
     max_attempts: int | None = MAX_ATTEMPTS_PER_RUN,
+    min_steps: int = MIN_STEPS,
 ) -> Report:
     """Build, and unless ``dry_run`` upload, up to ``limit`` missing replays from at most ``max_attempts`` tries.
+
+    A contest with fewer than ``min_steps`` snapshots gets no replay and counts against neither limit.
 
     ``record_of`` gives what the contest database says about a contest. A failed manifest
     or ``results/recent.json`` read raises: the run cannot tell what is complete.
@@ -282,11 +296,18 @@ def publish_replays(
     report = Report()
     index, found = _discover(store, read_index(store, (now - WINDOW - LEAD).date(), now.date()), report)
     candidates = _candidates(found, index, _recent_contests(store), record_of, now, report)
-    pending = _pending(store, candidates, report)[:max_attempts]
-    while pending and (limit is None or len(report.built) < limit):
-        size = BATCH if limit is None else min(BATCH, limit - len(report.built))
+    pending = _pending(store, candidates, report)
+    tried = 0
+    while pending and (limit is None or len(report.built) < limit) and (max_attempts is None or tried < max_attempts):
+        size = min(
+            BATCH,
+            BATCH if limit is None else limit - len(report.built),
+            BATCH if max_attempts is None else max_attempts - tried,
+        )
         batch, pending = pending[:size], pending[size:]
         timelines = _timelines(store, batch)
+        short_before = report.too_short
         for candidate in batch:
-            _publish_one(store, candidate, timelines.get(candidate.contest_id), now, dry_run, report)
+            _publish_one(store, candidate, timelines.get(candidate.contest_id), now, dry_run, min_steps, report)
+        tried += len(batch) - (report.too_short - short_before)
     return report

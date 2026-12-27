@@ -33,7 +33,9 @@ written without indentation and, once written, is not rebuilt.
 One step per stored snapshot of the contest, up to and including the first
 snapshot that shows it completed with a cash line and, where it has VIPs, their
 points. A completed snapshot lacking those is used only if no later one has
-them. No step is invented. `gap_before` is true when
+them. No step is invented. A contest with fewer than 12 such snapshots gets no
+file. The first step can be well after `start_time`, when the feed picked the
+contest up late. `gap_before` is true when
 more than 12 minutes passed between two stored snapshots just before the step.
 
 Above 200 snapshots, the steps are thinned to 200: the first, the last, every

@@ -91,12 +91,20 @@ the middle of a longer stretch can fall between samples and get no replay.
 A contest whose final snapshot is still missing waits until 18 hours after
 `completed_at`, while the completed-contest fill can still publish it.
 
+A contest with fewer than 12 stored snapshots (about an hour of them, counted
+before thinning) gets no replay, so the dashboard shows no link. The summary
+counts it in `too_short`, not as a failure, and it takes nothing from `--limit`
+or from the tries. It is read again each run until its snapshots expire.
+
 Each replay logs one line, then a summary:
 
 ```text
-contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> last_step_at=<time> completed_at=<time>
-contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> start_expired=<n> bytes=<n> seconds=<n>
+contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> start_delay_min=<n> last_step_at=<time> completed_at=<time>
+contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> start_expired=<n> too_short=<n> bytes=<n> seconds=<n>
 ```
+
+`start_delay_min` is the minutes from the contest's `start_time` to the first
+step: a large number means the feed picked the contest up late.
 
 `unfinished_pct` is the share of players not final at the last step, the slate a
 replay with `ends_final=False` misses; it is `None` where players carry no game
