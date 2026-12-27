@@ -1,10 +1,10 @@
-"""Gate a PR's snapshot contract schema against its base branch's.
+"""Gate a PR's exported contract schema (the snapshot's, or with ``--current`` another) against its base's.
 
     uv run python check_snapshot_schema_compat.py --base BASE_SCHEMA \
         [--breaking-change-label --base-doc BASE_SCHEMA_DOC]
 
-Prints each breaking change from the base schema to the committed
-``contract/snapshot.schema.json`` and exits non-zero when there is one, unless
+Prints each breaking change from the base schema to the committed one
+(``contract/snapshot.schema.json`` by default) and exits non-zero when there is one, unless
 the PR carries the ``breaking-change`` label and every reported path is named
 by an entry ``docs/SNAPSHOT_SCHEMA.md``'s Breaking changes log gained over the
 base branch's copy. A base with
@@ -55,13 +55,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(list(argv) if argv is not None else None)
     if not args.base.is_file():
-        print(f"Schema compatibility: no snapshot schema on the base branch ({args.base}); nothing to compare.")
+        print(f"Schema compatibility: no {args.current.name} on the base branch ({args.base}); nothing to compare.")
         return 0
     changes = breaking_changes(_load(args.base), _load(args.current))
     if not changes:
-        print("Schema compatibility: no breaking changes.")
+        print(f"Schema compatibility: no breaking changes in {args.current.name}.")
         return 0
-    _print_changes(changes)
+    _print_changes(changes, args.current.name)
     if not args.breaking_change_label:
         print(
             f"\nA breaking change fails by default. To ship it deliberately, label the PR `{LABEL}` "
@@ -134,8 +134,8 @@ def _load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _print_changes(changes: list[BreakingChange]) -> None:
-    print(f"Schema compatibility: {len(changes)} breaking change(s):")
+def _print_changes(changes: list[BreakingChange], schema: str) -> None:
+    print(f"Schema compatibility: {len(changes)} breaking change(s) in {schema}:")
     for change in changes:
         detail = f" ({change.detail})" if change.detail else ""
         print(f"  {change.kind}: {change.path}{detail}")

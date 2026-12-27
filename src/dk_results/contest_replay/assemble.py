@@ -18,8 +18,14 @@ def _evenly(items: Sequence[int], count: int) -> list[int]:
 
 
 def _capped(steps: int, swings: dict[str, list[Swing]]) -> dict[str, list[Swing]]:
-    """``swings`` with the smallest changes dropped until their steps, with the first and last, fit."""
-    largest = sorted((s for points in swings.values() for s in points), key=lambda s: (-abs(s.delta), s.step))
+    """``swings`` with the smallest changes dropped until their steps, with the first and last, fit.
+
+    Crossings are kept ahead of every other change.
+    """
+    largest = sorted(
+        (s for points in swings.values() for s in points),
+        key=lambda s: (s.kind in {"gain", "loss"}, -abs(s.delta), s.step),
+    )
     allowed = {0, steps - 1}
     for swing in largest:
         if len(allowed) < MAX_STEPS:
@@ -165,7 +171,7 @@ def build_replay(timeline: Timeline, *, completed_at: str | None, entry_count: i
     entry_keys = sorted(timeline.vip_names, key=lambda key: _final_order(timeline, key))
     swings = _capped(
         len(timeline.steps),
-        {key: turning_points(margins(timeline.steps, key), timeline.sport) for key in entry_keys},
+        {key: turning_points(margins(timeline.steps, key), timeline.sport, timeline.ends_final) for key in entry_keys},
     )
     kept = kept_steps(timeline.steps, {swing.step for points in swings.values() for swing in points})
     document = {

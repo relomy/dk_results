@@ -30,7 +30,7 @@ def test_passes_with_a_message_when_the_base_has_no_schema_yet(
     exit_code = main(["--base", str(tmp_path / "missing.json"), "--current", str(current)])
 
     assert exit_code == 0
-    assert "no snapshot schema on the base branch" in capsys.readouterr().out
+    assert "on the base branch" in capsys.readouterr().out
 
 
 def test_fails_and_prints_each_breaking_change(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

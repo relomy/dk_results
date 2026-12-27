@@ -86,13 +86,14 @@ def sport(
     points: Mapping[str, float] | None = None,
     state: str = "live",
     game_status: str = "In Progress",
+    start: datetime.datetime = START,
 ) -> dict[str, Any]:
     """One sport payload of a snapshot with one contest."""
     scored = points or {}
     contest: dict[str, Any] = {
         "contest_id": contest_id,
         "name": "Synthetic Showdown",
-        "start_time": iso(START),
+        "start_time": iso(start),
         "state": state,
         "positions_paid": 10,
         "vip_lineups": list(vips),

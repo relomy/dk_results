@@ -81,7 +81,7 @@ run builds at most 5, newest first (`--limit` changes it), from at most 20
 tries, so a backfill takes several runs. One snapshot is held at a time.
 
 A contest is built once it is over: an hour after `completed_at` when
-`results/recent.json` lists it, a day after when it doesn't, and five days after
+`results/recent.json` lists it, two days after when it doesn't, and five days after
 its last snapshot when nothing says it completed. To find contests it reads
 every 24th snapshot and the ends of each sport's unbroken stretches, so a run
 downloads a few hundred snapshots even with nothing to publish: run it about
@@ -115,8 +115,9 @@ hide a contest) and the command exits 1. A manifest or `results/recent.json`
 that cannot be read stops the whole run.
 
 The bucket deletes old snapshots while the manifests still list them. Those are
-skipped without an error, and a contest already under way in the oldest stored
-snapshot gets no replay, since its start is gone; `start_expired` counts them.
+skipped without an error, and a contest whose `start_time` is before the oldest
+stored snapshot gets no replay, since its start is gone; `start_expired` counts
+them.
 
 ## Logging
 

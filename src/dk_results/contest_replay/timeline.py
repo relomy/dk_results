@@ -7,11 +7,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from dk_results.contest_replay.models import PlayerStatus
 from dk_results.domain.game_status import classify_game_status
+from dk_results.domain.sport import Sport, get_sport
 from dk_results.services.snapshot_v3.normalize import is_locked_snapshot_slot, to_float, to_int
 
-CAPTAIN_SLOT = "CPT"
-CAPTAIN_MULTIPLIER = 1.5
 GAP = datetime.timedelta(minutes=12)
 
 
@@ -32,7 +32,7 @@ class VipState:
 @dataclass(frozen=True)
 class PlayerState:
     points: float | None
-    status: str | None
+    status: PlayerStatus | None
 
 
 @dataclass
@@ -58,7 +58,7 @@ def parse_time(value: str) -> datetime.datetime:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.UTC)
 
 
-def status_of(game_status: Any) -> str | None:
+def status_of(game_status: Any) -> PlayerStatus | None:
     """ "upcoming", "live", "final" or None for a player's Game status text."""
     status = classify_game_status(game_status)
     if status.remaining is None:
@@ -85,12 +85,17 @@ def _cash_points(contest: Mapping[str, Any]) -> float | None:
     return to_float(value)
 
 
-def _slots(rows: list[Mapping[str, Any]]) -> tuple[Slot, ...]:
+def _multiplier(sport: type[Sport], slot: str) -> float:
+    value = float(sport.slot_multiplier(slot))
+    return int(value) if value.is_integer() else value
+
+
+def _slots(rows: list[Mapping[str, Any]], sport: type[Sport]) -> tuple[Slot, ...]:
     return tuple(
         Slot(
             row["slot"],
             None if is_locked_snapshot_slot(row) else row.get("player_key"),
-            CAPTAIN_MULTIPLIER if row["slot"] == CAPTAIN_SLOT else 1,
+            _multiplier(sport, row["slot"]),
         )
         for row in rows
     )
@@ -119,6 +124,9 @@ class Timeline:
     ends_final: bool = False
     complete: bool = False
     partial: Step | None = None
+    # The contest's previous stored snapshot, whether or not it became a step, and a gap still to be marked.
+    last_at: str | None = None
+    gap_pending: bool = False
     steps: list[Step] = field(default_factory=list)
     players: dict[str, PlayerInfo] = field(default_factory=dict)
     vip_names: dict[str, str] = field(default_factory=dict)
@@ -131,8 +139,10 @@ class Timeline:
             return
         sport, payload, contest = found
         at = snapshot["snapshot_at"]
-        if self.steps and parse_time(at) <= parse_time(self.steps[-1].at):
+        if self.last_at is not None and parse_time(at) <= parse_time(self.last_at):
             return
+        gap = self.gap_pending or (self.last_at is not None and parse_time(at) - parse_time(self.last_at) > GAP)
+        self.last_at = at
         self.sport = sport
         self.name = contest["name"]
         self.start_time = contest["start_time"]
@@ -141,20 +151,21 @@ class Timeline:
         step = Step(
             at=at,
             cash_points=_cash_points(contest),
-            gap_before=bool(self.steps) and parse_time(at) - parse_time(self.steps[-1].at) > GAP,
+            gap_before=bool(self.steps) and gap,
             players=self._pool(payload),
-            vips=self._vips(contest),
+            vips=self._vips(contest, get_sport(sport) or Sport),
         )
         self._take(step, contest.get("state") == "completed")
 
     def _take(self, step: Step, completed: bool) -> None:
-        if not completed:
-            self.steps.append(step)
-        elif _is_full(step):
-            self.steps.append(step)
-            self.complete = self.ends_final = True
-        else:
+        if completed and not _is_full(step):
             self.partial = self.partial or step
+            self.gap_pending = step.gap_before
+            return
+        self.steps.append(step)
+        self.gap_pending = False
+        if completed:
+            self.complete = self.ends_final = True
 
     def finish(self) -> None:
         """Take the held-back completed snapshot when no full one followed it."""
@@ -181,7 +192,7 @@ class Timeline:
             states[key] = PlayerState(to_float(row.get("fantasy_points")), status_of(row.get("game_status")))
         return states
 
-    def _vips(self, contest: Mapping[str, Any]) -> dict[str, VipState]:
+    def _vips(self, contest: Mapping[str, Any], sport: type[Sport]) -> dict[str, VipState]:
         vips: dict[str, VipState] = {}
         for row in contest.get("vip_lineups", []):
             key = row.get("entry_key") or row.get("vip_entry_key") or row.get("display_name")
@@ -193,6 +204,6 @@ class Timeline:
                 if player_key := slot_row.get("player_key"):
                     self.players.setdefault(player_key, PlayerInfo(slot_row["player_name"]))
             vips[key] = VipState(
-                to_float(row.get("points")), to_int(row.get("rank")), _slots(slot_rows) if slot_rows else None
+                to_float(row.get("points")), to_int(row.get("rank")), _slots(slot_rows, sport) if slot_rows else None
             )
         return vips

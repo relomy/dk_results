@@ -8,17 +8,30 @@ import json
 import logging
 
 from dk_results.cli.contest_replay import main
-from dk_results.contest_replay import ContestRecord, publish_replays
-from dk_results.contest_replay.publish import MIN_STEPS
+from dk_results.contest_replay import MIN_STEPS, ContestRecord, publish_replays
 from dk_results.feed.r2 import R2ObjectStore
+from dk_results.services.json_stable import to_compact_json
 from tests.contest_replay.replay_builders import FIVE, NOW, START, MemoryStore, iso, run, slots, sport, vip
 
 LINEUP = (("CPT", "qb"), ("FLEX", "rb"))
 KEY = "results/replay/100.json"
 
 
-def _payload(contest_id="100", state="live"):
-    return sport(contest_id=contest_id, vips=[vip("a", 50, slots(*LINEUP))], state=state)
+def _payload(contest_id="100", state="live", start=START):
+    return sport(contest_id=contest_id, vips=[vip("a", 50, slots(*LINEUP))], state=state, start=start)
+
+
+def _records(caplog, level=None):
+    """The command's and the replay package's log messages, of ``level`` only when given."""
+    return [
+        r.message
+        for r in caplog.records
+        if r.message.startswith("contest_replay") and (level is None or r.levelno == level)
+    ]
+
+
+def _published_size(store, contest_id="100"):
+    return len(to_compact_json(store.objects[f"results/replay/{contest_id}.json"]).encode())
 
 
 def _finished_store(steps=30):
@@ -53,10 +66,12 @@ def test_a_dry_run_builds_and_publishes_nothing() -> None:
     store, _ = _finished_store()
 
     report = run(store, dry_run=True)
+    uploaded_by_the_dry_run = list(store.uploaded)
+    run(store)
 
     assert [(b.contest_id, b.steps, b.ends_final, b.unfinished_pct) for b in report.built] == [("100", 30, True, 0.0)]
-    assert report.built[0].size_bytes > 0
-    assert store.uploaded == []
+    assert report.built[0].size_bytes == _published_size(store)
+    assert uploaded_by_the_dry_run == []
 
 
 class _ReadOnlyClient:
@@ -149,9 +164,7 @@ def test_a_failed_snapshot_read_publishes_nothing_and_the_next_run_tries_again(c
     retried = run(store)
 
     assert (failed.failed, failed.built) == (["100"], [])
-    assert (logging.WARNING, f"contest_replay could not read {keys[7]}") in [
-        (r.levelno, r.message) for r in caplog.records
-    ]
+    assert _records(caplog, logging.WARNING) == [f"contest_replay could not read {keys[7]}"]
     assert [built.steps for built in retried.built] == [30]
 
 
@@ -169,7 +182,8 @@ def test_snapshots_the_bucket_has_expired_are_no_error_and_cost_only_the_contest
     for i in range(80):
         contest_id = "100" if i < 40 else "200"
         state = "completed" if i in (39, 79) else "live"
-        keys.append(store.add_snapshot(START + i * FIVE, {"nflshowdown": _payload(contest_id, state)}))
+        payload = _payload(contest_id, state, START if i < 40 else START + 40 * FIVE)
+        keys.append(store.add_snapshot(START + i * FIVE, {"nflshowdown": payload}))
     for key in keys[:10]:
         del store.objects[key]
 
@@ -179,11 +193,55 @@ def test_snapshots_the_bucket_has_expired_are_no_error_and_cost_only_the_contest
     assert [built.contest_id for built in report.built] == ["200"]
 
 
-def test_a_failed_lookup_of_the_replay_file_skips_the_contest() -> None:
+def test_a_cut_contest_is_left_out_when_its_sport_was_paused_where_the_stored_snapshots_begin() -> None:
+    """The first 25 snapshots are gone; the NFL contest paused from the 20th to the 30th while NBA ran on."""
+    store = MemoryStore()
+    keys = []
+    for i in range(80):
+        sports = {"nba": _payload("300", start=START + 25 * FIVE)}
+        if i < 20 or i >= 30:
+            sports["nflshowdown"] = _payload(state="completed" if i == 79 else "live")
+        keys.append(store.add_snapshot(START + i * FIVE, sports))
+    for key in keys[:25]:
+        del store.objects[key]
+
+    report = run(store, completed={"100": iso(START + 79 * FIVE), "300": iso(START + 79 * FIVE)})
+
+    assert (report.start_expired, report.failed) == (1, [])
+    assert [built.contest_id for built in report.built] == ["300"]
+
+
+def test_a_first_stretch_that_no_sample_saw_is_still_in_the_replay() -> None:
+    """Contest 100 at snapshots 5 to 19 and from the 60th on; 200 before and between. No sample is in 5 to 19."""
+    store = MemoryStore()
+    for i in range(120):
+        contest_id = "100" if 5 <= i < 20 or i >= 60 else "200"
+        state = "completed" if i == 119 else "live"
+        store.add_snapshot(START + i * FIVE, {"nflshowdown": _payload(contest_id, state)})
+
+    run(store, completed={"100": iso(START + 119 * FIVE), "200": iso(START + 59 * FIVE)})
+
+    steps = store.objects[KEY]["steps"]
+    assert (steps[0]["at"], len(steps)) == (iso(START + 5 * FIVE), 75)
+
+
+def test_a_contest_recent_results_does_not_list_waits_two_days() -> None:
+    store, _ = _finished_store()
+    completed_at = START + datetime.timedelta(hours=4)
+
+    early = run(store, now=completed_at + datetime.timedelta(hours=47))
+    late = run(store, now=completed_at + datetime.timedelta(hours=49))
+
+    assert (early.waiting, early.built) == (1, [])
+    assert [built.contest_id for built in late.built] == ["100"]
+
+
+def test_a_failed_lookup_of_the_replay_file_skips_the_contest(caplog) -> None:
     store, _ = _finished_store()
     store.broken = {KEY}
 
     assert (run(store).failed, store.uploaded) == (["100"], [])
+    assert _records(caplog, logging.WARNING) == ["contest_replay contest_id=100 lookup failed"]
 
 
 def test_the_limit_takes_the_newest_contests_first() -> None:
@@ -213,7 +271,8 @@ def test_a_contest_under_the_minimum_is_not_published_and_uses_up_no_limit(caplo
     assert store.uploaded == [KEY]
     with caplog.at_level("INFO"):
         code = main(["--dry-run"], store=store, record_of=lambda i: ContestRecord(completed[i]), now=NOW)
-    assert (code, "too_short=1" in caplog.text) == (0, True)
+    assert code == 0
+    assert "contest_replay contest_id=200 too_short steps=11" in _records(caplog)
 
 
 def test_the_log_says_how_late_a_replay_starts(caplog) -> None:
@@ -226,7 +285,8 @@ def test_the_log_says_how_late_a_replay_starts(caplog) -> None:
     with caplog.at_level("INFO"):
         main(["--dry-run"], store=store, record_of=lambda _id: ContestRecord(), now=NOW)
 
-    assert "start_delay_min=45 " in caplog.text
+    (line,) = [m for m in _records(caplog) if m.startswith("contest_replay contest_id=100 ")]
+    assert line.split(" start_delay_min=")[1].split()[0] == "45"
 
 
 def test_the_command_reports_success(caplog) -> None:
@@ -235,9 +295,13 @@ def test_the_command_reports_success(caplog) -> None:
     with caplog.at_level("INFO"):
         code = main(["--dry-run"], store=store, record_of=lambda _id: ContestRecord(), now=NOW)
 
-    assert code == 0
-    assert "dry_run=True found=1 already_published=0 waiting=0 built=1 not_final=0 failed=0" in caplog.text
-    assert store.uploaded == []
+    assert (code, store.uploaded) == (0, [])
+    (summary,) = [m for m in _records(caplog) if m.startswith("contest_replay done ")]
+    run(store)
+    assert summary.rsplit(" seconds=", 1)[0] == (
+        "contest_replay done dry_run=True found=1 already_published=0 waiting=0 built=1 not_final=0 failed=0 "
+        f"failed_ids=- unread_samples=0 start_expired=0 too_short=0 bytes={_published_size(store)}"
+    )
 
 
 def test_the_command_fails_when_a_manifest_cannot_be_read() -> None:
@@ -256,13 +320,15 @@ def test_a_contest_the_database_cancelled_has_no_replay() -> None:
     assert (report.found, store.uploaded) == (0, [])
 
 
-def test_samples_that_cannot_be_read_are_counted_and_fail_the_command() -> None:
+def test_samples_that_cannot_be_read_are_counted_and_fail_the_command(caplog) -> None:
+    """Of 30 snapshots the samples are the 1st, the 25th and the last."""
     store, keys = _finished_store()
     store.broken = set(keys)
 
     report = run(store)
 
-    assert (report.found, report.unread_samples > 0, store.uploaded) == (0, True, [])
+    assert (report.found, report.unread_samples, store.uploaded) == (0, 3, [])
+    assert _records(caplog, logging.WARNING) == [f"contest_replay could not read {keys[i]}" for i in (0, 24, 29)]
     assert main([], store=store, record_of=lambda _id: ContestRecord(), now=NOW) == 1
 
 
@@ -294,7 +360,7 @@ def test_a_contest_without_its_final_snapshot_waits_while_the_fill_can_still_pub
     assert [(b.contest_id, b.ends_final) for b in late.built] == [("100", False)]
 
 
-def test_failures_do_not_make_later_contests_be_skipped() -> None:
+def test_failures_do_not_make_later_contests_be_skipped(caplog) -> None:
     store = MemoryStore()
     completed = {}
     keys = {}
@@ -309,3 +375,6 @@ def test_failures_do_not_make_later_contests_be_skipped() -> None:
 
     assert [b.contest_id for b in report.built] == ["9", "8", "6", "5", "4"]
     assert report.failed == ["12", "11", "10", "7"]
+    assert _records(caplog, logging.WARNING) == [
+        f"contest_replay contest_id={n} bad snapshot {keys[n]}" for n in (10, 11, 12, 7)
+    ]

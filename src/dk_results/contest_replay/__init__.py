@@ -4,6 +4,7 @@ from dk_results.contest_replay.models import Replay, replay_json_schema
 from dk_results.contest_replay.publish import (
     MAX_ATTEMPTS_PER_RUN,
     MAX_CONTESTS_PER_RUN,
+    MIN_STEPS,
     Built,
     ContestRecord,
     ReplayStore,
@@ -15,6 +16,7 @@ from dk_results.contest_replay.publish import (
 __all__ = [
     "MAX_ATTEMPTS_PER_RUN",
     "MAX_CONTESTS_PER_RUN",
+    "MIN_STEPS",
     "Built",
     "ContestRecord",
     "Replay",

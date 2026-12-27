@@ -13,15 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from dk_results.contest_replay.assemble import build_replay
-from dk_results.contest_replay.discovery import (
-    Entry,
-    Found,
-    began_before,
-    discover,
-    drop_expired,
-    read_index,
-    window,
-)
+from dk_results.contest_replay.discovery import Contest, discover, read_snapshot
 from dk_results.contest_replay.timeline import Timeline, parse_time
 from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.recent_results import RECENT_KEY
@@ -36,7 +28,7 @@ LEAD = datetime.timedelta(days=7)
 # How long a contest waits after completing: for its final snapshot, and for one not in results/recent.json, for
 # that file to list it.
 SETTLE = datetime.timedelta(hours=1)
-SETTLE_UNLISTED = datetime.timedelta(hours=24)
+SETTLE_UNLISTED = datetime.timedelta(hours=48)
 # A contest nothing reports completed (the feed switched away from it) is taken as over once unseen this long.
 UNSEEN = datetime.timedelta(days=5)
 MAX_CONTESTS_PER_RUN = 5
@@ -92,14 +84,12 @@ class Report:
 
 @dataclass(frozen=True)
 class _Candidate:
-    found: Found
-    completed_at: str | None
+    contest: Contest
     entry_count: int | None
-    window: tuple[Entry, ...] = ()
 
     @property
     def contest_id(self) -> str:
-        return self.found.sighting.contest_id
+        return self.contest.contest_id
 
 
 def _recent_contests(store: ObjectStore) -> dict[str, dict[str, Any]]:
@@ -107,27 +97,15 @@ def _recent_contests(store: ObjectStore) -> dict[str, dict[str, Any]]:
     return {str(contest["contest_id"]): contest for contest in body.get("contests", [])}
 
 
-def _candidate(
-    item: Found, index: list[Entry], recent: dict[str, dict[str, Any]], record_of: Callable[[str], ContestRecord]
-) -> tuple[datetime.datetime, datetime.timedelta, _Candidate] | None:
-    """(when the contest ended, how long after that it waits, the candidate), None for a cancelled contest."""
-    sighting = item.sighting
-    record = record_of(sighting.contest_id)
-    if sighting.cancelled or record.cancelled:
-        return None
-    listed = recent.get(sighting.contest_id)
-    completed_at = sighting.completed_at or (listed or {}).get("completed_at") or record.completed_at
-    if completed_at is None:
-        wait = UNSEEN
-    else:
-        wait = SETTLE if listed else SETTLE_UNLISTED
-    candidate = _Candidate(item, completed_at, (listed or {}).get("entry_count"), window(index, item, completed_at))
-    return parse_time(completed_at or item.last_seen), wait, candidate
+def _settle(contest: Contest, listed: bool) -> datetime.timedelta:
+    """How long after it ends a contest waits."""
+    if contest.completed_at is None:
+        return UNSEEN
+    return SETTLE if listed else SETTLE_UNLISTED
 
 
 def _candidates(
-    found: list[Found],
-    index: list[Entry],
+    contests: list[Contest],
     recent: dict[str, dict[str, Any]],
     record_of: Callable[[str], ContestRecord],
     now: datetime.datetime,
@@ -135,29 +113,17 @@ def _candidates(
 ) -> list[_Candidate]:
     """The contests in the window that are over, newest first; counts the ones still waiting."""
     ready: list[tuple[datetime.datetime, str, _Candidate]] = []
-    for item in found:
-        timed = _candidate(item, index, recent, record_of)
-        if timed is None or timed[0] <= now - WINDOW:
+    for contest in contests:
+        ended = parse_time(contest.completed_at or contest.last_seen)
+        if contest.cancelled or record_of(contest.contest_id).cancelled or ended <= now - WINDOW:
             continue
-        ended, wait, candidate = timed
+        listed = recent.get(contest.contest_id)
         report.found += 1
-        if ended > now - wait:
+        if ended > now - _settle(contest, listed is not None):
             report.waiting += 1
         else:
-            ready.append((ended, candidate.contest_id, candidate))
+            ready.append((ended, contest.contest_id, _Candidate(contest, (listed or {}).get("entry_count"))))
     return [candidate for _, _, candidate in sorted(ready, key=lambda r: r[:2], reverse=True)]
-
-
-def _read(store: ObjectStore, path: str) -> dict[str, Any] | None:
-    """The snapshot at ``path``; None, with a warning, when it cannot be read or is absent."""
-    try:
-        snapshot = store.get_json(path)
-        if snapshot is None:
-            raise ValueError("listed in its manifest but absent")
-    except Exception:
-        logger.warning("contest_replay could not read %s", path, exc_info=True)
-        return None
-    return snapshot
 
 
 def _add(timelines: dict[str, Timeline], contest_id: str, snapshot: dict[str, Any] | None, path: str) -> None:
@@ -176,7 +142,7 @@ def _wanted(batch: list[_Candidate]) -> list[tuple[str, list[str]]]:
     """(snapshot path, the contests it may show), oldest first."""
     wanted: dict[tuple[str, str], list[str]] = {}
     for candidate in batch:
-        for entry in candidate.window:
+        for entry in candidate.contest.entries:
             wanted.setdefault((entry.at, entry.path), []).append(candidate.contest_id)
     return [(path, contest_ids) for (_, path), contest_ids in sorted(wanted.items())]
 
@@ -187,7 +153,7 @@ def _timelines(store: ObjectStore, batch: list[_Candidate]) -> dict[str, Timelin
     for path, contest_ids in _wanted(batch):
         live = [i for i in contest_ids if i in timelines and not timelines[i].complete]
         if live:
-            snapshot = _read(store, path)
+            snapshot = read_snapshot(store, path)
             for contest_id in live:
                 _add(timelines, contest_id, snapshot, path)
     for timeline in timelines.values():
@@ -215,9 +181,10 @@ def _built(timeline: Timeline, document: dict[str, Any]) -> Built:
 
 def _may_still_end_final(candidate: _Candidate, timeline: Timeline, now: datetime.datetime) -> bool:
     """Whether the completed-contest fill can still publish the final snapshot this timeline lacks."""
-    if timeline.complete or candidate.completed_at is None:
+    completed_at = candidate.contest.completed_at
+    if timeline.complete or completed_at is None:
         return False
-    return now < parse_time(candidate.completed_at) + COMPLETION_WINDOW
+    return now < parse_time(completed_at) + COMPLETION_WINDOW
 
 
 def _publish_one(
@@ -239,7 +206,9 @@ def _publish_one(
             logger.info("contest_replay contest_id=%s too_short steps=%d", candidate.contest_id, len(timeline.steps))
             report.too_short += 1
         else:
-            document = build_replay(timeline, completed_at=candidate.completed_at, entry_count=candidate.entry_count)
+            document = build_replay(
+                timeline, completed_at=candidate.contest.completed_at, entry_count=candidate.entry_count
+            )
             if not dry_run:
                 store.put_compact_json(replay_key(candidate.contest_id), document)
             report.built.append(_built(timeline, document))
@@ -265,17 +234,6 @@ def _pending(store: ObjectStore, candidates: list[_Candidate], report: Report) -
     return pending
 
 
-def _discover(store: ObjectStore, listed: list[Entry], report: Report) -> tuple[list[Entry], list[Found]]:
-    """The stored snapshots, and the contests in them whose start is still stored."""
-    index = drop_expired(store, listed)
-    found, report.unread_samples = discover(store, index)
-    if len(index) == len(listed):
-        return index, found
-    whole = [item for item in found if not began_before(index, item)]
-    report.start_expired = len(found) - len(whole)
-    return index, whole
-
-
 def publish_replays(
     store: ReplayStore,
     record_of: Callable[[str], ContestRecord],
@@ -294,8 +252,14 @@ def publish_replays(
     or ``results/recent.json`` read raises: the run cannot tell what is complete.
     """
     report = Report()
-    index, found = _discover(store, read_index(store, (now - WINDOW - LEAD).date(), now.date()), report)
-    candidates = _candidates(found, index, _recent_contests(store), record_of, now, report)
+    recent = _recent_contests(store)
+
+    def completed_at_of(contest_id: str) -> str | None:
+        return recent.get(contest_id, {}).get("completed_at") or record_of(contest_id).completed_at
+
+    found = discover(store, (now - WINDOW - LEAD).date(), now.date(), completed_at_of)
+    report.unread_samples, report.start_expired = found.unread, found.start_expired
+    candidates = _candidates(found.contests, recent, record_of, now, report)
     pending = _pending(store, candidates, report)
     tried = 0
     while pending and (limit is None or len(report.built) < limit) and (max_attempts is None or tried < max_attempts):

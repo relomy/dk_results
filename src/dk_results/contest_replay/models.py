@@ -13,6 +13,7 @@ MAX_STEPS = 200
 MAX_TURNING_POINTS = 7
 
 PlayerStatus = Literal["upcoming", "live", "final"]
+SwingKind = Literal["into_cash", "out_of_cash", "gain", "loss"]
 
 
 class ReplayStep(ContractModel):
@@ -67,7 +68,7 @@ class TurningPoint(ContractModel):
     """A step where the VIP's margin over the cash line crossed it or moved sharply."""
 
     step: StrictInt = Field(ge=0)
-    kind: Literal["into_cash", "out_of_cash", "gain", "loss"]
+    kind: SwingKind
     margin: FiniteFloat = Field(description="VIP points minus the cash line at `step`.")
     player: TurningPointPlayer | None
 

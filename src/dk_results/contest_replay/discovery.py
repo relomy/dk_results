@@ -1,9 +1,9 @@
-"""Find the contests the stored snapshots hold, without reading every snapshot.
+"""Find the contests the stored snapshots hold, and each one's snapshots, without reading them all.
 
 The day manifests list every snapshot but not its contests, so a sample is read: every ``PROBE_STRIDE``-th
 one (two hours of a 5-minute feed) and the first and last of each sport's unbroken stretch. A contest the
-feed followed for two hours is in that sample. Its snapshots lie between the samples either side of the
-ones that show it.
+feed followed for two hours is in that sample. Its snapshots start at its ``start_time``, or at the sample
+before the first one that shows it if that is earlier, and end at the sample after the last one.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 import datetime
 import logging
 from bisect import bisect_left, bisect_right
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -33,41 +33,56 @@ class Entry:
     sports: frozenset[str]
 
 
+@dataclass(frozen=True)
+class Contest:
+    """A contest the sample shows; ``entries`` are the snapshots that may show it, oldest first."""
+
+    contest_id: str
+    sport: str
+    completed_at: str | None
+    cancelled: bool
+    last_seen: str
+    entries: tuple[Entry, ...]
+
+
+@dataclass(frozen=True)
+class Discovery:
+    """``unread`` samples could hide a contest; ``start_expired`` contests are left out, their start deleted."""
+
+    contests: list[Contest]
+    unread: int
+    start_expired: int
+
+
 @dataclass
-class Sighting:
+class _Sighting:
     """What the sampled snapshots say about one contest."""
 
     contest_id: str
     sport: str
+    start_time: str
     probes: list[int] = field(default_factory=list)
     completed_at: str | None = None
     cancelled: bool = False
 
 
-@dataclass(frozen=True)
-class Found:
-    """A sighted contest; ``index[low : high + 1]`` are the snapshots between the samples around it."""
-
-    sighting: Sighting
-    last_seen: str
-    low: int
-    high: int
+def _at(entry: Entry) -> datetime.datetime:
+    return parse_time(entry.at)
 
 
-def window(index: Sequence[Entry], found: Found, completed_at: str | None) -> tuple[Entry, ...]:
-    """The sport's snapshots that may show the contest.
+def read_snapshot(store: ObjectStore, path: str) -> dict[str, Any] | None:
+    """The snapshot at ``path``; None, with a warning, when it cannot be read or is absent."""
+    try:
+        snapshot = store.get_json(path)
+        if snapshot is None:
+            raise ValueError("listed in its manifest but absent")
+    except Exception:
+        logger.warning("contest_replay could not read %s", path, exc_info=True)
+        return None
+    return snapshot
 
-    A completed contest can return for its final snapshots after a switch that no sample saw, so with
-    ``completed_at`` known they run on until the completion window closes.
-    """
-    high = found.high
-    if completed_at is not None:
-        until = parse_time(completed_at) + COMPLETION_WINDOW
-        high = max(high, bisect_right(index, until, key=lambda entry: parse_time(entry.at)) - 1)
-    return tuple(entry for entry in index[found.low : high + 1] if found.sighting.sport in entry.sports)
 
-
-def read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
+def _read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
     """Every snapshot the manifests of ``start``..``end`` list, oldest first. A failed read raises."""
     entries: dict[str, Entry] = {}
     for offset in range((end - start).days + 1):
@@ -85,7 +100,7 @@ def _expired(store: ObjectStore, entry: Entry) -> bool:
         return False
 
 
-def drop_expired(store: ObjectStore, index: list[Entry]) -> list[Entry]:
+def _drop_expired(store: ObjectStore, index: list[Entry]) -> list[Entry]:
     """``index`` without the oldest snapshots, which the bucket has deleted but the manifests still list.
 
     The bucket deletes by age, so the first stored one is found by bisection.
@@ -95,20 +110,14 @@ def drop_expired(store: ObjectStore, index: list[Entry]) -> list[Entry]:
     return index[bisect_left(range(len(index)), True, key=lambda i: not _expired(store, index[i])) :]
 
 
-def began_before(index: Sequence[Entry], found: Found) -> bool:
-    """Whether the contest is already there in the oldest of ``index``, so it may have begun earlier."""
-    first = next(i for i, entry in enumerate(index) if found.sighting.sport in entry.sports)
-    return found.sighting.probes[0] == first and parse_time(index[first].at) - parse_time(index[0].at) <= GAP
-
-
-def probe_indices(index: Sequence[Entry]) -> list[int]:
+def _probe_indices(index: Sequence[Entry]) -> list[int]:
     chosen = set(range(0, len(index), PROBE_STRIDE))
     for sport in {sport for entry in index for sport in entry.sports}:
         previous: int | None = None
         for position, entry in enumerate(index):
             if sport not in entry.sports:
                 continue
-            if previous is None or parse_time(entry.at) - parse_time(index[previous].at) > GAP:
+            if previous is None or _at(entry) - _at(index[previous]) > GAP:
                 chosen.add(position)
                 if previous is not None:
                     chosen.add(previous)
@@ -118,41 +127,76 @@ def probe_indices(index: Sequence[Entry]) -> list[int]:
     return sorted(chosen)
 
 
-def _note(sightings: dict[str, Sighting], snapshot: dict[str, Any], position: int) -> None:
+def _note(sightings: dict[str, _Sighting], snapshot: dict[str, Any], position: int) -> None:
     for sport, payload in snapshot["sports"].items():
         for contest in payload.get("contests", []):
             contest_id = contest["contest_id"]
-            sighting = sightings.setdefault(contest_id, Sighting(contest_id, sport))
+            sighting = sightings.get(contest_id)
+            if sighting is None:
+                sighting = sightings[contest_id] = _Sighting(contest_id, sport, contest["start_time"])
             sighting.probes.append(position)
+            sighting.start_time = contest["start_time"]
             sighting.completed_at = contest.get("completed_at", sighting.completed_at)
             sighting.cancelled = sighting.cancelled or contest.get("state") == "cancelled"
 
 
-def _sample(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[Sighting], list[int], int]:
+def _sample(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[_Sighting], list[int], int]:
     """(the contests sighted, the positions read, the samples that could not be read)."""
-    sightings: dict[str, Sighting] = {}
+    sightings: dict[str, _Sighting] = {}
     read: list[int] = []
     unread = 0
-    for position in probe_indices(index):
+    for position in _probe_indices(index):
+        snapshot = read_snapshot(store, index[position].path)
+        if snapshot is None:
+            unread += 1
+            continue
         try:
-            snapshot = store.get_json(index[position].path)
-            if snapshot is None:
-                raise ValueError("listed in its manifest but absent")
             _note(sightings, snapshot, position)
             read.append(position)
         except Exception:
-            logger.warning("contest_replay could not read %s", index[position].path, exc_info=True)
+            logger.warning("contest_replay bad snapshot %s", index[position].path, exc_info=True)
             unread += 1
     return list(sightings.values()), read, unread
 
 
-def discover(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[Found], int]:
-    """The contests in the sampled snapshots, and how many samples could not be read."""
+def _contest(index: Sequence[Entry], read: Sequence[int], sighting: _Sighting, completed_at: str | None) -> Contest:
+    """The sighted contest with its snapshots.
+
+    A completed contest can return for its final snapshots after a switch that no sample saw, so with
+    ``completed_at`` known they run on until the completion window closes.
+    """
+    first, last = sighting.probes[0], sighting.probes[-1]
+    previous_sample = max((p for p in read if p < first), default=0)
+    low = min(previous_sample, bisect_left(index, parse_time(sighting.start_time), key=_at))
+    high = min((p for p in read if p > last), default=len(index) - 1)
+    if completed_at is not None:
+        high = max(high, bisect_right(index, parse_time(completed_at) + COMPLETION_WINDOW, key=_at) - 1)
+    return Contest(
+        contest_id=sighting.contest_id,
+        sport=sighting.sport,
+        completed_at=completed_at,
+        cancelled=sighting.cancelled,
+        last_seen=index[last].at,
+        entries=tuple(entry for entry in index[low : high + 1] if sighting.sport in entry.sports),
+    )
+
+
+def discover(
+    store: ObjectStore,
+    first_day: datetime.date,
+    last_day: datetime.date,
+    completed_at_of: Callable[[str], str | None],
+) -> Discovery:
+    """The contests in the snapshots stored for ``first_day``..``last_day``.
+
+    ``completed_at_of`` gives a completion time for a contest whose sampled snapshots carry none. When the
+    bucket has deleted snapshots, a contest that started before the oldest stored one is left out. A failed
+    manifest read raises.
+    """
+    listed = _read_index(store, first_day, last_day)
+    index = _drop_expired(store, listed)
     sightings, read, unread = _sample(store, index)
-    found = []
-    for sighting in sightings:
-        first, last = sighting.probes[0], sighting.probes[-1]
-        low = max((p for p in read if p < first), default=0)
-        high = min((p for p in read if p > last), default=len(index) - 1)
-        found.append(Found(sighting, index[last].at, low, high))
-    return found, unread
+    expired = len(index) < len(listed)
+    whole = [s for s in sightings if not (expired and parse_time(s.start_time) < _at(index[0]))]
+    contests = [_contest(index, read, s, s.completed_at or completed_at_of(s.contest_id)) for s in whole]
+    return Discovery(contests, unread, len(sightings) - len(whole))
