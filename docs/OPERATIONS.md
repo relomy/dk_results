@@ -74,19 +74,25 @@ unless `DISCORD_LOG_FILE` is set.
 
 ### Log rotation
 
-An hourly cron entry runs `logrotate` as the checkout's user. It rotates a log
-once it passes 10 MB and keeps 7 archives.
+An hourly cron entry runs `logrotate` as the checkout's user. The size limit and
+the number of archives kept are in its config.
 
 | Log | Rotated? |
 |---|---|
 | `logs/snapshot_feed.log`, `logs/refresh_cookies.log` | Yes. Each cron run reopens its log with `>>`, so the run after a rotation writes to the new file. |
 | `logs/discord_bot.log` | **No.** The bot holds the file open and would keep writing to the renamed file. The config names its files one by one; don't replace them with `*.log`. |
-| `YYYY-MM_dubs.log`, `YYYY-MM_update_contests.log` | No. Each month starts a new file. |
+| `~/Desktop/YYYY-MM_dubs.log`, `~/Desktop/YYYY-MM_update_contests.log` | No. Each month starts a new file. |
 
 The config is `~/.dk-results-logrotate.conf`, and its text is in `relomy/dfs_ops`,
-`docs/REBUILD.md`, "Log rotation". The cron line is in that repo's `crontab`. To
-reinstall, write the config from that step, then follow "Changing the crontab"
-in its `docs/OPERATIONS.md`.
+`docs/REBUILD.md`, "Log rotation". The cron line is in that repo's `crontab`. On a
+new card, follow `docs/REBUILD.md` from the start. To reinstall on a running Pi:
+
+1. Write the config from the "Log rotation" step.
+2. If `crontab -l` lacks the line, run `crontab -e` as the checkout's user and
+   copy it from the repo's `crontab` to the same place in the file.
+3. Run dfs_ops' `scripts/install-crontab.sh`. If it says the live crontab was
+   edited, the line is not exactly as in the repo, or something else differs:
+   the diff it prints shows where. Fix that and run it again.
 
 To check it, run these in the dk_results checkout on the Pi. They change nothing:
 
@@ -100,12 +106,6 @@ ls -l logs/
 The dry run (`-d`) must consider only the two rotated logs. After a rotation, the
 old log is `<name>.log.1` and the job's next run writes to a new `<name>.log`.
 `.1` stays uncompressed until that log's next rotation, which makes it `.2.gz`.
-
-Confirmed on the Pi on 2026-12-20: the dry run listed only the two logs, a forced
-rotation made both `.1` files, and the next feed run wrote to a new
-`snapshot_feed.log`. Not confirmed: that `refresh_cookies.log` is written after a
-rotation, and that `logrotate` compresses either archive (the first feed archive
-was compressed by hand).
 
 ## Live golf skip reasons
 
