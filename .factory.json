@@ -2,6 +2,7 @@
   "setup": ["uv sync --locked --all-groups"],
   "checks": [
     "base=${FACTORY_DIFF_BASE:?} && QUALITY_BASE_REF=$base scripts/check-quality.sh",
+    "base=${FACTORY_DIFF_BASE:?} && files=$(git diff --name-only --diff-filter=ACMR \"$base...HEAD\") && printf '%s' \"$files\" | tr '\\n' '\\0' | xargs -0 sh scripts/check-token-budget.sh --paths",
     "uv run --locked pytest"
   ]
 }
