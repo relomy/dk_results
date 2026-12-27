@@ -85,20 +85,26 @@ A contest is built once it is over: an hour after `completed_at` when
 its last snapshot when nothing says it completed. To find contests it reads
 every 24th snapshot and the ends of each sport's unbroken stretches, so a run
 downloads a few hundred snapshots even with nothing to publish: run it about
-daily, not every few minutes.
+daily, not every few minutes. A contest the feed followed for under two hours in
+the middle of a longer stretch can fall between samples and get no replay.
+
+A contest whose final snapshot is still missing waits until 18 hours after
+`completed_at`, while the completed-contest fill can still publish it.
 
 Each replay logs one line, then a summary:
 
 ```text
 contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> last_step_at=<time> completed_at=<time>
-contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> bytes=<n> seconds=<n>
+contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> bytes=<n> seconds=<n>
 ```
 
 `unfinished_pct` is the share of players not final at the last step, the slate a
 replay with `ends_final=False` misses; it is `None` where players carry no game
 status (golf). A contest any snapshot of which cannot be read publishes nothing,
 is listed in `failed_ids`, and is tried again next run; the command then exits 1.
-A manifest or `results/recent.json` that cannot be read stops the whole run.
+A sampled snapshot that cannot be read is counted in `unread_samples` (it could
+hide a contest) and the command exits 1. A manifest or `results/recent.json`
+that cannot be read stops the whole run.
 
 ## Logging
 

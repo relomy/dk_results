@@ -31,13 +31,17 @@ written without indentation and, once written, is not rebuilt.
 ## Steps
 
 One step per stored snapshot of the contest, up to and including the first
-snapshot that shows it completed. No step is invented. `gap_before` is true when
+snapshot that shows it completed with a cash line and, where it has VIPs, their
+points. A completed snapshot lacking those is used only if no later one has
+them. No step is invented. `gap_before` is true when
 more than 12 minutes passed between two stored snapshots just before the step.
 
 Above 200 snapshots, the steps are thinned to 200: the first, the last, every
 turning point and both sides of each gap are kept, and the rest are spread
 evenly. If the gaps alone would not fit, an even selection of their sides is
-kept. `gap_before` is judged before thinning.
+kept. `gap_before` is judged before thinning, and a gap before a dropped step
+moves to the next kept one. With so many VIPs that their turning points alone
+pass 200, the smallest changes are dropped.
 
 ## Lineups
 
@@ -51,14 +55,14 @@ The margin is the VIP's points minus `cash_points`; it is unknown while the cash
 line is null or 0. A margin of 0 or more is in the cash.
 
 - **Crossing** (`into_cash`, `out_of_cash`): the margin changes side and every
-  known margin in the next three steps is on the new side. A crossing on one of
+  of the next three known margins is on the new side. A crossing on one of
   the last steps needs only the steps there are.
 - **Change** (`gain`, `loss`): otherwise, a change in margin from the previous
   known one of at least 10 points in `mlb`, `mlbshowdown`, `cfb`,
   `nflshowdown` and `nbashowdown`, and 8 in every other sport.
 - At most seven per VIP and at least four steps apart (proportionally further
-  when the steps are thinned). Crossings are taken first, then the largest
-  changes.
+  when the steps are thinned, so the published spacing is approximate).
+  Crossings are taken first, then the largest changes.
 - `player`: on the way up, the rostered player whose gain since the previous
   step, Captain multiplier counted, was largest. On the way down, the player the
   VIP didn't have whose gain times ownership was largest. Null when no such

@@ -7,7 +7,7 @@ import datetime
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from dk_results.contest_replay import Report, publish_replays
+from dk_results.contest_replay import ContestRecord, Report, publish_replays
 from dk_results.feed.object_store import ObjectStoreError
 
 START = datetime.datetime(2026, 12, 13, 18, 0, tzinfo=datetime.UTC)
@@ -123,4 +123,7 @@ def sport(
 def run(
     store: MemoryStore, *, now: datetime.datetime = NOW, completed: dict[str, str] | None = None, **kwargs
 ) -> Report:
-    return publish_replays(store, (completed or {}).get, now, **kwargs)
+    def record_of(contest_id: str) -> ContestRecord:
+        return ContestRecord((completed or {}).get(contest_id))
+
+    return publish_replays(store, record_of, now, **kwargs)

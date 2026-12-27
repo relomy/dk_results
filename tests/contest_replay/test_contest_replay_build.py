@@ -176,3 +176,41 @@ def test_figures_stored_as_text_are_read_as_numbers() -> None:
     (entry,) = _replay(store)["vips"]
 
     assert (entry["rank"], entry["points"]) == ([72], [60.5])
+
+
+def test_a_completed_snapshot_without_a_cash_line_waits_for_a_full_one() -> None:
+    store = MemoryStore()
+    for i, cash in enumerate((None, 50.0)):
+        row = vip("a", 60 + i, slots(*LINEUP))
+        payload = sport(cash=cash, vips=[row], state="completed")
+        store.add_snapshot(START + i * FIVE, {"nflshowdown": payload})
+
+    replay = _replay(store)
+
+    assert ([step["cash_points"] for step in replay["steps"]], replay["ends_final"]) == ([50.0], True)
+
+
+def test_a_partial_completed_snapshot_is_used_when_no_full_one_follows() -> None:
+    store = MemoryStore()
+    for i, state in enumerate(("live", "completed")):
+        payload = sport(cash=50.0 if state == "live" else None, vips=[vip("a", 60, slots(*LINEUP))], state=state)
+        store.add_snapshot(START + i * FIVE, {"nflshowdown": payload})
+
+    replay = _replay(store)
+
+    assert ([step["cash_points"] for step in replay["steps"]], replay["ends_final"]) == ([50.0, None], True)
+
+
+def test_many_vips_drop_the_smallest_changes_to_stay_within_200_steps() -> None:
+    store = MemoryStore()
+    for i in range(500):
+        rows = [
+            vip(str(n), 100 + 20 * sum(i >= 10 + n + jump * 65 for jump in range(7)), slots(*LINEUP)) for n in range(40)
+        ]
+        payload = sport(vips=rows, state="completed" if i == 499 else "live")
+        store.add_snapshot(START + i * FIVE, {"nflshowdown": payload})
+
+    replay = _replay(store)
+
+    assert len(replay["steps"]) == 200
+    assert sum(len(entry["turning_points"]) for entry in replay["vips"]) >= 198

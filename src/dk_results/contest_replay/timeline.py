@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dk_results.domain.game_status import classify_game_status
-from dk_results.services.snapshot_v3.normalize import to_float, to_int
+from dk_results.services.snapshot_v3.normalize import is_locked_snapshot_slot, to_float, to_int
 
 CAPTAIN_SLOT = "CPT"
 CAPTAIN_MULTIPLIER = 1.5
@@ -89,16 +89,26 @@ def _slots(rows: list[Mapping[str, Any]]) -> tuple[Slot, ...]:
     return tuple(
         Slot(
             row["slot"],
-            None if row.get("is_locked") else row.get("player_key"),
+            None if is_locked_snapshot_slot(row) else row.get("player_key"),
             CAPTAIN_MULTIPLIER if row["slot"] == CAPTAIN_SLOT else 1,
         )
         for row in rows
     )
 
 
+def _is_full(step: Step) -> bool:
+    """Whether a completed snapshot's step has a cash line and, where it has VIPs, their points."""
+    has_points = not step.vips or any(vip.points is not None for vip in step.vips.values())
+    return step.cash_points is not None and has_points
+
+
 @dataclass
 class Timeline:
-    """The steps of one contest. Feed it snapshots oldest first; it stops at the first completed one."""
+    """The steps of one contest. Feed it snapshots oldest first, then call ``finish``.
+
+    It stops at the first completed snapshot that has a cash line and, where it has VIPs, their points. A
+    completed snapshot lacking them is held back, and used only if no later one has them.
+    """
 
     contest_id: str
     sport: str = ""
@@ -107,12 +117,14 @@ class Timeline:
     paid_places: int | None = None
     completed_at: str | None = None
     ends_final: bool = False
+    complete: bool = False
+    partial: Step | None = None
     steps: list[Step] = field(default_factory=list)
     players: dict[str, PlayerInfo] = field(default_factory=dict)
     vip_names: dict[str, str] = field(default_factory=dict)
 
     def add(self, snapshot: Mapping[str, Any]) -> None:
-        if self.ends_final:
+        if self.complete:
             return
         found = find_contest(snapshot, self.contest_id)
         if found is None:
@@ -126,16 +138,30 @@ class Timeline:
         self.start_time = contest["start_time"]
         self.paid_places = contest.get("positions_paid", self.paid_places)
         self.completed_at = contest.get("completed_at", self.completed_at)
-        self.ends_final = contest.get("state") == "completed"
-        self.steps.append(
-            Step(
-                at=at,
-                cash_points=_cash_points(contest),
-                gap_before=bool(self.steps) and parse_time(at) - parse_time(self.steps[-1].at) > GAP,
-                players=self._pool(payload),
-                vips=self._vips(contest),
-            )
+        step = Step(
+            at=at,
+            cash_points=_cash_points(contest),
+            gap_before=bool(self.steps) and parse_time(at) - parse_time(self.steps[-1].at) > GAP,
+            players=self._pool(payload),
+            vips=self._vips(contest),
         )
+        self._take(step, contest.get("state") == "completed")
+
+    def _take(self, step: Step, completed: bool) -> None:
+        if not completed:
+            self.steps.append(step)
+        elif _is_full(step):
+            self.steps.append(step)
+            self.complete = self.ends_final = True
+        else:
+            self.partial = self.partial or step
+
+    def finish(self) -> None:
+        """Take the held-back completed snapshot when no full one followed it."""
+        if not self.complete and self.partial is not None:
+            self.steps.append(self.partial)
+            self.partial = None
+            self.ends_final = True
 
     def _pool(self, payload: Mapping[str, Any]) -> dict[str, PlayerState]:
         starts = {

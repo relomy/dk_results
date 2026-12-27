@@ -17,6 +17,18 @@ def _evenly(items: Sequence[int], count: int) -> list[int]:
     return [items[(2 * i + 1) * len(items) // (2 * count)] for i in range(max(count, 0))]
 
 
+def _capped(steps: int, swings: dict[str, list[Swing]]) -> dict[str, list[Swing]]:
+    """``swings`` with the smallest changes dropped until their steps, with the first and last, fit."""
+    largest = sorted((s for points in swings.values() for s in points), key=lambda s: (-abs(s.delta), s.step))
+    allowed = {0, steps - 1}
+    for swing in largest:
+        if len(allowed) < MAX_STEPS:
+            allowed.add(swing.step)
+    if steps <= MAX_STEPS:
+        return swings
+    return {key: [s for s in points if s.step in allowed] for key, points in swings.items()}
+
+
 def kept_steps(steps: Sequence[Step], turning: set[int]) -> list[int]:
     """The step indices to publish: all, or first, last, turning points, both sides of each gap, then an even fill.
 
@@ -33,6 +45,10 @@ def kept_steps(steps: Sequence[Step], turning: set[int]) -> list[int]:
     return sorted(required)
 
 
+def _signature(slots: Sequence[Slot]) -> list[str]:
+    return sorted(repr(slot) for slot in slots)
+
+
 def _lineups(steps: Sequence[Step], entry_key: str) -> list[tuple[int, tuple[Slot, ...]]]:
     """(step, slots) each time the VIP's lineup changes, whatever order the slots come in."""
     changes: list[tuple[int, tuple[Slot, ...]]] = []
@@ -41,10 +57,9 @@ def _lineups(steps: Sequence[Step], entry_key: str) -> list[tuple[int, tuple[Slo
         vip = step.vips.get(entry_key)
         if vip is None or vip.slots is None:
             continue
-        signature = sorted(repr(slot) for slot in vip.slots)
-        if signature != previous:
+        if _signature(vip.slots) != previous:
             changes.append((index, vip.slots))
-            previous = signature
+            previous = _signature(vip.slots)
     return changes
 
 
@@ -71,9 +86,15 @@ def _turning_point(timeline: Timeline, swing: Swing, slots: Sequence[Slot], step
 
 def _published_lineups(lineups: list[tuple[int, tuple[Slot, ...]]], kept: list[int]) -> list[dict[str, Any]]:
     """``lineups`` on the published step numbers; of two changes landing on one step the later wins."""
-    published: dict[int, tuple[Slot, ...]] = {}
+    landed: dict[int, tuple[Slot, ...]] = {}
     for start, slots in lineups:
-        published[bisect_left(kept, start)] = slots
+        landed[bisect_left(kept, start)] = slots
+    published: dict[int, tuple[Slot, ...]] = {}
+    previous: list[str] | None = None
+    for position, slots in landed.items():
+        if _signature(slots) != previous:
+            published[position] = slots
+            previous = _signature(slots)
     return [
         {
             "from_step": position,
@@ -127,14 +148,25 @@ def _rostered(steps: Sequence[Step]) -> list[str]:
     return sorted({slot.player_key for slots in lineups for slot in slots if slot.player_key})
 
 
-def _step(step: Step) -> dict[str, Any]:
-    return {"at": step.at, "cash_points": step.cash_points, "gap_before": step.gap_before}
+def _published_steps(steps: Sequence[Step], kept: list[int]) -> list[dict[str, Any]]:
+    """The kept steps; a gap before a dropped step is carried to the next kept one."""
+    return [
+        {
+            "at": steps[index].at,
+            "cash_points": steps[index].cash_points,
+            "gap_before": any(step.gap_before for step in steps[previous + 1 : index + 1]),
+        }
+        for previous, index in zip([-1, *kept], kept, strict=False)
+    ]
 
 
 def build_replay(timeline: Timeline, *, completed_at: str | None, entry_count: int | None) -> dict[str, Any]:
     """The validated replay document of ``timeline``, which must have at least one step."""
     entry_keys = sorted(timeline.vip_names, key=lambda key: _final_order(timeline, key))
-    swings = {key: turning_points(margins(timeline.steps, key), timeline.sport) for key in entry_keys}
+    swings = _capped(
+        len(timeline.steps),
+        {key: turning_points(margins(timeline.steps, key), timeline.sport) for key in entry_keys},
+    )
     kept = kept_steps(timeline.steps, {swing.step for points in swings.values() for swing in points})
     document = {
         "schema_version": 1,
@@ -146,7 +178,7 @@ def build_replay(timeline: Timeline, *, completed_at: str | None, entry_count: i
         "ends_final": timeline.ends_final,
         "paid_places": timeline.paid_places,
         "entry_count": entry_count,
-        "steps": [_step(timeline.steps[i]) for i in kept],
+        "steps": _published_steps(timeline.steps, kept),
         "players": {key: _player(timeline, key, kept) for key in _rostered(timeline.steps)},
         "vips": [_vip(timeline, key, swings[key], kept) for key in entry_keys],
     }

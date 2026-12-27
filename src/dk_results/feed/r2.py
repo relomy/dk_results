@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from dk_results.feed.object_store import ObjectStoreError
-from dk_results.services.json_stable import to_stable_json
+from dk_results.services.json_stable import to_compact_json, to_stable_json
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +104,7 @@ class R2ObjectStore:
 
     def put_compact_json(self, key: str, body: dict[str, Any]) -> None:
         """Store ``body`` without indentation, for an object the dashboard loads on demand."""
-        self._put(key, json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+        self._put(key, to_compact_json(body).encode("utf-8"))
 
     def _put(self, key: str, payload: bytes, content_type: str = "application/json") -> None:
         try:

@@ -40,7 +40,8 @@ def margins(steps: Sequence[Step], entry_key: str) -> list[float | None]:
 
 
 def _holds(values: Sequence[float | None], step: int, in_cash: bool) -> bool:
-    return all((m >= 0) == in_cash for m in values[step + 1 : step + 1 + HOLD_STEPS] if m is not None)
+    known = [m for m in values[step + 1 :] if m is not None]
+    return all((m >= 0) == in_cash for m in known[:HOLD_STEPS])
 
 
 def _swings(values: Sequence[float | None], min_swing: float) -> tuple[list[Swing], list[Swing]]:

@@ -19,8 +19,14 @@ from dfs_common import state
 
 from dk_results import clock
 from dk_results.config import load_and_apply_settings
-from dk_results.contest_replay import ReplayStore, Report, publish_replays
-from dk_results.contest_replay.publish import MAX_ATTEMPTS_PER_RUN, MAX_CONTESTS_PER_RUN
+from dk_results.contest_replay import (
+    MAX_ATTEMPTS_PER_RUN,
+    MAX_CONTESTS_PER_RUN,
+    ContestRecord,
+    ReplayStore,
+    Report,
+    publish_replays,
+)
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.logging import configure_logging
 from dk_results.persistence.contestdatabase import ContestDatabase
@@ -40,8 +46,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _completed_at_lookup() -> Callable[[str], str | None]:
-    """``completed_at`` by contest id from the contest database; always None where there is no database."""
+def contest_records() -> Callable[[str], ContestRecord]:
+    """Records by contest id from the contest database; empty ones where there is no database."""
     try:
         path = state.contests_db_path()
         if not path.is_file():
@@ -49,11 +55,14 @@ def _completed_at_lookup() -> Callable[[str], str | None]:
         database = ContestDatabase(str(path))
     except Exception:
         logger.warning("contest_replay has no contest database; using the snapshots alone", exc_info=True)
-        return lambda _contest_id: None
+        return lambda _contest_id: ContestRecord()
 
-    def lookup(contest_id: str) -> str | None:
+    def lookup(contest_id: str) -> ContestRecord:
         row = database.get_contest_by_id(int(contest_id))
-        return row.completed_at if row is not None else None
+        if row is None:
+            return ContestRecord()
+        cancelled = str(row.contest_state or "").strip().lower() in {"cancelled", "canceled"}
+        return ContestRecord(row.completed_at, cancelled)
 
     return lookup
 
@@ -75,7 +84,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         )
     logger.info(
         "contest_replay done dry_run=%s found=%d already_published=%d waiting=%d built=%d not_final=%d "
-        "failed=%d failed_ids=%s bytes=%d seconds=%.1f",
+        "failed=%d failed_ids=%s unread_samples=%d bytes=%d seconds=%.1f",
         dry_run,
         report.found,
         report.already_published,
@@ -84,6 +93,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         sum(not built.ends_final for built in report.built),
         len(report.failed),
         ",".join(report.failed) or "-",
+        report.unread_samples,
         sum(built.size_bytes for built in report.built),
         seconds,
     )
@@ -101,12 +111,12 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     store: ReplayStore | None = None,
-    completed_at_of: Callable[[str], str | None] | None = None,
+    record_of: Callable[[str], ContestRecord] | None = None,
     now: datetime.datetime | None = None,
 ) -> int:
-    """Run once; 1 when any contest failed or the run could not start.
+    """Run once; 1 when a contest failed, a sampled snapshot could not be read or the run could not start.
 
-    ``store``, ``completed_at_of`` and ``now`` replace R2, the contest database and the clock (tests).
+    ``store``, ``record_of`` and ``now`` replace R2, the contest database and the clock (tests).
     """
     load_and_apply_settings()
     args = build_parser().parse_args(list(argv) if argv is not None else None)
@@ -117,7 +127,7 @@ def main(
     try:
         report = publish_replays(
             store or R2ObjectStore.from_env(),
-            completed_at_of or _completed_at_lookup(),
+            record_of or contest_records(),
             now or clock.now(datetime.UTC),
             dry_run=args.dry_run,
             limit=limit,
@@ -127,7 +137,7 @@ def main(
         logger.exception("contest_replay run failed; nothing more is published")
         return 1
     _log_report(report, time.monotonic() - started, args.dry_run)
-    return 1 if report.failed else 0
+    return 1 if report.failed or report.unread_samples else 0
 
 
 if __name__ == "__main__":

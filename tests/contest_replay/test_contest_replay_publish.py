@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import datetime
+import logging
 
 from dk_results.cli.contest_replay import main
+from dk_results.contest_replay import ContestRecord, publish_replays
 from tests.contest_replay.replay_builders import FIVE, NOW, START, MemoryStore, iso, run, slots, sport, vip
 
 LINEUP = (("CPT", "qb"), ("FLEX", "rb"))
@@ -111,7 +113,9 @@ def test_a_failed_snapshot_read_publishes_nothing_and_the_next_run_tries_again(c
     retried = run(store)
 
     assert (failed.failed, failed.built) == (["100"], [])
-    assert f"could not read {keys[7]}" in caplog.text
+    assert (logging.WARNING, f"contest_replay could not read {keys[7]}") in [
+        (r.levelno, r.message) for r in caplog.records
+    ]
     assert [built.steps for built in retried.built] == [30]
 
 
@@ -144,7 +148,7 @@ def test_the_command_reports_success(caplog) -> None:
     store, _ = _finished_store()
 
     with caplog.at_level("INFO"):
-        code = main(["--dry-run"], store=store, completed_at_of=lambda _id: None, now=NOW)
+        code = main(["--dry-run"], store=store, record_of=lambda _id: ContestRecord(), now=NOW)
 
     assert code == 0
     assert "dry_run=True found=1 already_published=0 waiting=0 built=1 not_final=0 failed=0" in caplog.text
@@ -155,5 +159,68 @@ def test_the_command_fails_when_a_manifest_cannot_be_read() -> None:
     store, _ = _finished_store()
     store.broken = {"manifest/2026-12-13.json"}
 
-    assert main([], store=store, completed_at_of=lambda _id: None, now=NOW) == 1
+    assert main([], store=store, record_of=lambda _id: ContestRecord(), now=NOW) == 1
     assert store.uploaded == []
+
+
+def test_a_contest_the_database_cancelled_has_no_replay() -> None:
+    store, _ = _finished_store()
+
+    report = publish_replays(store, lambda _id: ContestRecord(cancelled=True), NOW)
+
+    assert (report.found, store.uploaded) == (0, [])
+
+
+def test_samples_that_cannot_be_read_are_counted_and_fail_the_command() -> None:
+    store, keys = _finished_store()
+    store.broken = set(keys)
+
+    report = run(store)
+
+    assert (report.found, report.unread_samples > 0, store.uploaded) == (0, True, [])
+    assert main([], store=store, record_of=lambda _id: ContestRecord(), now=NOW) == 1
+
+
+def test_a_return_to_a_contest_that_no_sample_saw_still_gives_its_final_snapshot() -> None:
+    """Contest 100, then 200, then 100 again only between two samples (the 72nd and 96th), where it completes."""
+    store = MemoryStore()
+    for i in range(100):
+        contest_id = "100" if i < 20 or 73 <= i <= 76 else "200"
+        state = "completed" if i == 76 else "live"
+        store.add_snapshot(START + i * FIVE, {"nflshowdown": _payload(contest_id, state)})
+
+    run(store, completed={"100": iso(START + 76 * FIVE)})
+
+    assert (store.objects[KEY]["ends_final"], len(store.objects[KEY]["steps"])) == (True, 24)
+
+
+def test_a_contest_without_its_final_snapshot_waits_while_the_fill_can_still_publish_it() -> None:
+    store = MemoryStore()
+    store.add_snapshot(START, {"nflshowdown": _payload()})
+    done = START + datetime.timedelta(hours=1)
+    store.objects["results/recent.json"] = {
+        "contests": [{"contest_id": "100", "entry_count": 20, "completed_at": iso(done)}]
+    }
+
+    early = run(store, now=done + datetime.timedelta(hours=2))
+    late = run(store, now=done + datetime.timedelta(hours=19))
+
+    assert (early.waiting, early.built) == (1, [])
+    assert [(b.contest_id, b.ends_final) for b in late.built] == [("100", False)]
+
+
+def test_failures_do_not_make_later_contests_be_skipped() -> None:
+    store = MemoryStore()
+    completed = {}
+    keys = {}
+    for n in range(1, 13):
+        at = START + datetime.timedelta(hours=n)
+        keys[n] = store.add_snapshot(at, {"nflshowdown": _payload(str(n))})
+        completed[str(n)] = iso(at)
+    for n in (12, 11, 10, 7):
+        store.objects[keys[n]]["sports"]["nflshowdown"]["contests"][0].pop("name")
+
+    report = run(store, completed=completed, limit=5)
+
+    assert [b.contest_id for b in report.built] == ["9", "8", "6", "5", "4"]
+    assert report.failed == ["12", "11", "10", "7"]

@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import datetime
 import logging
+from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from dk_results.contest_replay.timeline import GAP, parse_time
 from dk_results.feed.object_store import ObjectStore
+from dk_results.persistence.completed_contests import COMPLETION_WINDOW
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +46,25 @@ class Sighting:
 
 @dataclass(frozen=True)
 class Found:
+    """A sighted contest; ``index[low : high + 1]`` are the snapshots between the samples around it."""
+
     sighting: Sighting
     last_seen: str
-    window: tuple[Entry, ...]
+    low: int
+    high: int
+
+
+def window(index: Sequence[Entry], found: Found, completed_at: str | None) -> tuple[Entry, ...]:
+    """The sport's snapshots that may show the contest.
+
+    A completed contest can return for its final snapshots after a switch that no sample saw, so with
+    ``completed_at`` known they run on until the completion window closes.
+    """
+    high = found.high
+    if completed_at is not None:
+        until = parse_time(completed_at) + COMPLETION_WINDOW
+        high = max(high, bisect_right(index, until, key=lambda entry: parse_time(entry.at)) - 1)
+    return tuple(entry for entry in index[found.low : high + 1] if found.sighting.sport in entry.sports)
 
 
 def read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
@@ -86,10 +104,11 @@ def _note(sightings: dict[str, Sighting], snapshot: dict[str, Any], position: in
             sighting.cancelled = sighting.cancelled or contest.get("state") == "cancelled"
 
 
-def _sample(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[Sighting], list[int]]:
-    """(the contests sighted, the positions read). A sample that cannot be read is logged and skipped."""
+def _sample(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[Sighting], list[int], int]:
+    """(the contests sighted, the positions read, the samples that could not be read)."""
     sightings: dict[str, Sighting] = {}
     read: list[int] = []
+    unread = 0
     for position in probe_indices(index):
         try:
             snapshot = store.get_json(index[position].path)
@@ -99,17 +118,17 @@ def _sample(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[Sighting],
             read.append(position)
         except Exception:
             logger.warning("contest_replay could not read %s", index[position].path, exc_info=True)
-    return list(sightings.values()), read
+            unread += 1
+    return list(sightings.values()), read, unread
 
 
-def discover(store: ObjectStore, index: Sequence[Entry]) -> list[Found]:
-    """The contests in the sampled snapshots, each with the snapshots that can show it."""
-    sightings, read = _sample(store, index)
+def discover(store: ObjectStore, index: Sequence[Entry]) -> tuple[list[Found], int]:
+    """The contests in the sampled snapshots, and how many samples could not be read."""
+    sightings, read, unread = _sample(store, index)
     found = []
     for sighting in sightings:
         first, last = sighting.probes[0], sighting.probes[-1]
         low = max((p for p in read if p < first), default=0)
         high = min((p for p in read if p > last), default=len(index) - 1)
-        window = tuple(entry for entry in index[low : high + 1] if sighting.sport in entry.sports)
-        found.append(Found(sighting, index[last].at, window))
-    return found
+        found.append(Found(sighting, index[last].at, low, high))
+    return found, unread
