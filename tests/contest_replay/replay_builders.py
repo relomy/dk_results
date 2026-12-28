@@ -29,14 +29,20 @@ def iso(moment: datetime.datetime) -> str:
 
 
 class MemoryStore:
-    """An in-memory object store; a key in ``broken`` fails to read."""
+    """An in-memory object store; a key in ``broken`` fails to read, or to upload. ``reads`` lists every read.
+
+    With ``crash_after_upload`` set the process dies once a compact upload is stored.
+    """
 
     def __init__(self) -> None:
         self.objects: dict[str, dict[str, Any]] = {}
         self.broken: set[str] = set()
         self.uploaded: list[str] = []
+        self.reads: list[str] = []
+        self.crash_after_upload = False
 
     def get_json(self, key: str) -> dict[str, Any] | None:
+        self.reads.append(key)
         if key in self.broken:
             raise ObjectStoreError(f"Failed to read object {key}")
         return copy.deepcopy(self.objects.get(key))
@@ -45,8 +51,12 @@ class MemoryStore:
         self.objects[key] = copy.deepcopy(body)
 
     def put_compact_json(self, key: str, body: dict[str, Any]) -> None:
+        if key in self.broken:
+            raise ObjectStoreError(f"Failed to write object {key}")
         self.uploaded.append(key)
         self.put_json(key, body)
+        if self.crash_after_upload:
+            raise KeyboardInterrupt
 
     def add_snapshot(self, at: datetime.datetime, sports: dict[str, dict[str, Any]]) -> str:
         """Store a snapshot and list it in its day's manifest; returns its key."""
@@ -87,6 +97,7 @@ def sport(
     state: str = "live",
     game_status: str = "In Progress",
     start: datetime.datetime = START,
+    max_entries: int | None = None,
 ) -> dict[str, Any]:
     """One sport payload of a snapshot with one contest."""
     scored = points or {}
@@ -96,6 +107,7 @@ def sport(
         "start_time": iso(start),
         "state": state,
         "positions_paid": 10,
+        "max_entries": max_entries,
         "vip_lineups": list(vips),
     }
     if cash is not None:

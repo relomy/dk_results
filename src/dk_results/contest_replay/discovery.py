@@ -70,19 +70,19 @@ def _at(entry: Entry) -> datetime.datetime:
     return parse_time(entry.at)
 
 
-def read_snapshot(store: ObjectStore, path: str) -> dict[str, Any] | None:
+def read_snapshot(store: ObjectStore, path: str, *, job: str = "contest_replay") -> dict[str, Any] | None:
     """The snapshot at ``path``; None, with a warning, when it cannot be read or is absent."""
     try:
         snapshot = store.get_json(path)
         if snapshot is None:
             raise ValueError("listed in its manifest but absent")
     except Exception:
-        logger.warning("contest_replay could not read %s", path, exc_info=True)
+        logger.warning("%s could not read %s", job, path, exc_info=True)
         return None
     return snapshot
 
 
-def _read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
+def read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
     """Every snapshot the manifests of ``start``..``end`` list, oldest first. A failed read raises."""
     entries: dict[str, Entry] = {}
     for offset in range((end - start).days + 1):
@@ -193,7 +193,7 @@ def discover(
     bucket has deleted snapshots, a contest that started before the oldest stored one is left out. A failed
     manifest read raises.
     """
-    listed = _read_index(store, first_day, last_day)
+    listed = read_index(store, first_day, last_day)
     index = _drop_expired(store, listed)
     sightings, read, unread = _sample(store, index)
     expired = len(index) < len(listed)

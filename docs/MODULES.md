@@ -152,7 +152,7 @@ surface is `pipeline.build_snapshot_v3_envelope`.
 
 ### Contest replay — `contest_replay/`
 
-Builds `results/replay/<contest_id>.json` from stored snapshots, apart from the feed: `discovery` finds contests, `timeline` collects one, `turning` and `assemble` shape the file, `publish` runs it.
+Builds `results/replay/<contest_id>.json` from stored snapshots, apart from the feed: `discovery` finds contests, `timeline` collects one, `turning` and `assemble` shape the file, `publish` runs it. `live` publishes `results/live-replay/<contest_id>.json` while a contest runs, reusing `timeline` and `assemble`; `snapshot_reader` reads its snapshots and decides when to pass one over; `live_state` keeps its per-contest history, index and lock under `DFS_STATE_DIR`.
 
 ### VIP Lineups — `vip_lineups.py`
 

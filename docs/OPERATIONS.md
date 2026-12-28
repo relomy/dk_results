@@ -119,6 +119,52 @@ skipped without an error, and a contest whose `start_time` is before the oldest
 stored snapshot gets no replay, since its start is gone; `start_expired` counts
 them.
 
+### Live replays
+
+`live_replay.py` publishes `results/live-replay/<contest_id>.json`
+([format](snapshot-schema/replay.md)) for the contests the snapshots show. Run it
+just after each snapshot. It is not part of the snapshot feed, never writes to
+`results/replay/`, and needs `DFS_STATE_DIR` and the feed's R2 environment. It
+does not read the contest database.
+
+```bash
+.venv/bin/python live_replay.py --dry-run
+.venv/bin/python live_replay.py
+```
+
+`--dry-run` uploads nothing and leaves the state untouched.
+
+A normal run reads the day's manifest and the snapshots added since the last run
+(usually one), and uploads one file per contest that gained a step. After
+midnight UTC it reads yesterday's manifest too, once. A contest that has
+completed also has its finished replay looked up, at most hourly; one the feed
+left, every six hours.
+
+State is in `<DFS_STATE_DIR>/live_replay/`: `index.json`, a `lock` file and one
+`<contest_id>.jsonl` per contest with a line per snapshot. A contest's file is
+removed once its finished replay exists, or 14 days after it was last seen.
+Deleting the directory is safe: the contests in the newest snapshot are rebuilt
+from the stored ones.
+
+A contest whose state is missing, damaged or behind is rebuilt from the
+snapshots since its start, at most 24 a run, and published only once caught up:
+about 30 minutes for a full NFL Sunday and over 3 hours for a four-day golf
+contest, at one run per 5 minutes. A run that falls behind by more than 24
+snapshots publishes nothing until it has caught up, and neither does one where a
+snapshot failed to read.
+
+Only one run works at a time; a second one logs `skipped` and exits 0. The exit
+code is 1 when the manifest, a snapshot or an upload failed, or a contest's
+history file held nothing readable and was deleted. A snapshot that cannot be
+read is retried, and passed over after 3 runs, for every contest at once. A
+snapshot one contest cannot use puts only that contest behind.
+
+```text
+live_replay done dry_run=<bool> read=<n> published=<n> published_ids=<ids> backfilling=<ids> failed=<n> seconds=<n>
+```
+
+`read` counts snapshots and `backfilling` names the contests not yet caught up.
+
 ## Logging
 
 On the Pi the default log level is `INFO` (the same as elsewhere), and

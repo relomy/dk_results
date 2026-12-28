@@ -31,7 +31,7 @@ _Avoid_: `wrangler` (rejected in ADR-0007); the dashboard's HTTP API (a separate
 
 **Day manifest**:
 `manifest/<date>.json`, the list of one UTC day's snapshots, kept in the object store.
-_Avoid_: local snapshot state on the Pi (there is none; the object store is the source of truth).
+_Avoid_: local snapshot state on the Pi (the object store is the source of truth; the one exception is the live replay job's per-contest history, which is rebuilt from the object store when lost).
 
 **Producer commit**:
 The dk_results commit that built a snapshot artifact, or unknown when it cannot be told (such as a checkout with uncommitted changes).
