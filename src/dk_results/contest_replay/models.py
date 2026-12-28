@@ -1,4 +1,4 @@
-"""Contract for ``results/replay/<contest_id>.json``, version 1."""
+"""Contract for ``results/replay/<contest_id>.json`` and ``results/live-replay/<contest_id>.json``, version 1."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
 
-from dk_results.services.snapshot_v3.models.base import ContractModel
+from dk_results.services.snapshot_v3.models.base import ContractModel, omittable
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr
 
 MAX_STEPS = 200
@@ -85,9 +85,10 @@ class ReplayVip(ContractModel):
 
 
 class Replay(ContractModel):
-    """One completed contest's replay."""
+    """One contest's replay: a finished one, or with ``live`` one still being followed."""
 
     schema_version: Literal[1]
+    live: Literal[True] = omittable("Present only in results/live-replay/, the file written while the contest runs.")
     contest_id: StrictStr
     sport: StrictStr
     contest_name: StrictStr

@@ -29,14 +29,16 @@ def iso(moment: datetime.datetime) -> str:
 
 
 class MemoryStore:
-    """An in-memory object store; a key in ``broken`` fails to read."""
+    """An in-memory object store; a key in ``broken`` fails to read, or to upload. ``reads`` lists every read."""
 
     def __init__(self) -> None:
         self.objects: dict[str, dict[str, Any]] = {}
         self.broken: set[str] = set()
         self.uploaded: list[str] = []
+        self.reads: list[str] = []
 
     def get_json(self, key: str) -> dict[str, Any] | None:
+        self.reads.append(key)
         if key in self.broken:
             raise ObjectStoreError(f"Failed to read object {key}")
         return copy.deepcopy(self.objects.get(key))
@@ -45,6 +47,8 @@ class MemoryStore:
         self.objects[key] = copy.deepcopy(body)
 
     def put_compact_json(self, key: str, body: dict[str, Any]) -> None:
+        if key in self.broken:
+            raise ObjectStoreError(f"Failed to write object {key}")
         self.uploaded.append(key)
         self.put_json(key, body)
 

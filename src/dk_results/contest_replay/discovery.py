@@ -82,7 +82,7 @@ def read_snapshot(store: ObjectStore, path: str) -> dict[str, Any] | None:
     return snapshot
 
 
-def _read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
+def read_index(store: ObjectStore, start: datetime.date, end: datetime.date) -> list[Entry]:
     """Every snapshot the manifests of ``start``..``end`` list, oldest first. A failed read raises."""
     entries: dict[str, Entry] = {}
     for offset in range((end - start).days + 1):
@@ -193,7 +193,7 @@ def discover(
     bucket has deleted snapshots, a contest that started before the oldest stored one is left out. A failed
     manifest read raises.
     """
-    listed = _read_index(store, first_day, last_day)
+    listed = read_index(store, first_day, last_day)
     index = _drop_expired(store, listed)
     sightings, read, unread = _sample(store, index)
     expired = len(index) < len(listed)

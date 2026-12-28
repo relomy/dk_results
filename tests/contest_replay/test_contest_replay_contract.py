@@ -1,7 +1,8 @@
 """The replay file's exported schema and its synthetic golden.
 
-``contract/replay-goldens/showdown.json`` is built by the real command from the snapshots below. After an
-intentional change to the file, rewrite it with ``UPDATE_GOLDENS=1 uv run pytest tests/contest_replay``.
+``contract/replay-goldens/showdown.json`` and ``showdown-live.json`` are built by the real jobs from the
+snapshots below. After an intentional change to a file, rewrite it with
+``UPDATE_GOLDENS=1 uv run pytest tests/contest_replay``.
 """
 
 from __future__ import annotations
@@ -12,18 +13,18 @@ import os
 from pathlib import Path
 
 from dk_results.cli.export_snapshot_schema import main
-from dk_results.contest_replay import Replay
+from dk_results.contest_replay import Replay, publish_live_replays
 from dk_results.paths import repo_file
 from dk_results.services.json_stable import to_stable_json
 from tests.contest_replay.replay_builders import FIVE, START, MemoryStore, run, slots, sport, vip
 
 COMMITTED_SCHEMA = repo_file("contract", "replay.schema.json")
 GOLDEN = repo_file("contract", "replay-goldens", "showdown.json")
+LIVE_GOLDEN = repo_file("contract", "replay-goldens", "showdown-live.json")
 
 
-def _golden_replay() -> dict:
+def _golden_snapshots(store: MemoryStore, count: int | None = None) -> None:
     """A short showdown: a reveal, a late swap, a Captain, a gap, a fall and a crossing that holds."""
-    store = MemoryStore()
     hidden = slots(("CPT", "qb"), ("FLEX", None), ("FLEX", "k"))
     revealed = slots(("CPT", "qb"), ("FLEX", "rb"), ("FLEX", "k"))
     swapped = slots(("CPT", "qb"), ("FLEX", "rb"), ("FLEX", "te"))
@@ -40,7 +41,7 @@ def _golden_replay() -> dict:
         (76, 3, swapped, 69.0, {"qb": 38, "rb": 9, "k": 10, "wr": 23}),
         (76, 2, swapped, 69.0, {"qb": 38, "rb": 9, "k": 10, "wr": 23}),
     ]
-    for i, (points, rank, lineup, cash, scored) in enumerate(frames):
+    for i, (points, rank, lineup, cash, scored) in enumerate(frames[:count]):
         at = START + i * FIVE + (datetime.timedelta(minutes=15) if i >= 4 else datetime.timedelta())
         payload = sport(
             cash=cash,
@@ -49,6 +50,11 @@ def _golden_replay() -> dict:
             state="completed" if i == len(frames) - 1 else "live",
         )
         store.add_snapshot(at, {"nflshowdown": payload})
+
+
+def _golden_replay() -> dict:
+    store = MemoryStore()
+    _golden_snapshots(store)
     store.objects["results/recent.json"] = {
         "contests": [{"contest_id": "100", "entry_count": 367, "completed_at": "2026-12-13T22:00:00Z"}]
     }
@@ -63,6 +69,28 @@ def test_the_rebuilt_replay_matches_the_committed_golden() -> None:
         GOLDEN.write_text(rebuilt, encoding="utf-8")
 
     assert GOLDEN.read_text() == rebuilt
+
+
+def _golden_live_replay(directory: Path) -> dict:
+    """The same showdown after its eighth snapshot, as the live job publishes it."""
+    store = MemoryStore()
+    _golden_snapshots(store, 8)
+    now = START + datetime.timedelta(hours=1)
+    while publish_live_replays(store, directory, now).backfilling:
+        pass
+    return store.objects["results/live-replay/100.json"]
+
+
+def test_the_rebuilt_live_replay_matches_the_committed_golden(tmp_path: Path) -> None:
+    rebuilt = to_stable_json(_golden_live_replay(tmp_path))
+    if os.environ.get("UPDATE_GOLDENS") == "1":
+        LIVE_GOLDEN.write_text(rebuilt, encoding="utf-8")
+
+    golden = json.loads(LIVE_GOLDEN.read_text())
+    Replay.model_validate(golden)
+    assert LIVE_GOLDEN.read_text() == rebuilt
+    assert (golden["live"], golden["ends_final"], len(golden["steps"])) == (True, False, 8)
+    assert "live" not in json.loads(GOLDEN.read_text())
 
 
 def test_the_golden_passes_the_contract_and_shows_each_case() -> None:

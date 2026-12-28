@@ -9,7 +9,7 @@ envelope. Its shape is **`contract/replay.schema.json`**, exported from
 [compatibility gate](../SNAPSHOT_SCHEMA.md#compatibility-gate) on it, and a
 breaking change is logged in the same Breaking changes log.
 `contract/replay-goldens/*.json` are synthetic examples the producer builds in
-its tests.
+its tests (`showdown-live.json` is a live file).
 
 ## `results/replay/<contest_id>.json`
 
@@ -81,3 +81,26 @@ standings name, ignoring case, so a snapshot holds one entry per listed name. Th
 replay has one `vips` item per `entry_key` the snapshots carried and merges
 none: if the entry followed under a name changes mid-slate, both appear, each
 null where it wasn't followed.
+
+## `results/live-replay/<contest_id>.json`
+
+The same contest while it runs, built by `live_replay.py`
+([operations](../OPERATIONS.md#live-replays)) after each snapshot. The shape and
+the rules above apply, except:
+
+| Field | In a live file |
+|---|---|
+| `live` | `true`, in every live file including the last. A finished file never has it. |
+| `ends_final` | False while the contest runs. True once a snapshot shows it completed with a cash line and VIP points, or, when only a snapshot lacking them does, 18 hours after `completed_at`. |
+| `entry_count` | Always null. |
+
+- The first file is published at the second step; the 12-snapshot minimum is for
+  finished replays.
+- Steps are only added from stored snapshots, so a file that stops growing keeps
+  its last `steps[].at`. That happens when the feed leaves the contest, the
+  contest is cancelled or the job stops.
+- Thinning is redone from the whole history each time, so an update may drop
+  steps an earlier one had, and turning points can be replaced. `entry_key`
+  stays the same.
+- The finished file takes over when it exists. The live file is not deleted by
+  the job; some contests never get a finished one.

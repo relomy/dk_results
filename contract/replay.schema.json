@@ -349,7 +349,7 @@
   },
   "$schema":"https://json-schema.org/draft/2020-12/schema",
   "additionalProperties":false,
-  "description":"One completed contest's replay.",
+  "description":"One contest's replay: a finished one, or with ``live`` one still being followed.",
   "properties":{
     "completed_at":{
       "anyOf":[
@@ -385,6 +385,12 @@
         }
       ],
       "title":"Entry Count"
+    },
+    "live":{
+      "const":true,
+      "description":"Present only in results/live-replay/, the file written while the contest runs.",
+      "title":"Live",
+      "type":"boolean"
     },
     "paid_places":{
       "anyOf":[

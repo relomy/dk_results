@@ -1,0 +1,399 @@
+"""Publish ``results/live-replay/<contest_id>.json`` for the contests the newest snapshots show.
+
+Each run reads the day manifest and the snapshots added since the last run, appends them to each contest's saved
+history and uploads the files that changed. A contest whose history is missing or behind is first brought up to
+date from the stored snapshots, at most :data:`MAX_READS` a run, and published only then. A snapshot that cannot
+be read is not counted as handled; after :data:`MAX_FAILURES` runs it is passed over, so it cannot stop the rest.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime
+import logging
+import re
+import shutil
+import tempfile
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from dk_results.contest_replay.assemble import build_replay
+from dk_results.contest_replay.discovery import Entry, read_index, read_snapshot
+from dk_results.contest_replay.live_state import Index, StateDir, Tracked, reduce_snapshot, run_lock
+from dk_results.contest_replay.publish import ReplayStore, replay_key
+from dk_results.contest_replay.timeline import Timeline, find_contest, parse_time
+from dk_results.persistence.completed_contests import COMPLETION_WINDOW
+
+logger = logging.getLogger(__name__)
+
+# Snapshots read in one run, about two hours of a 5-minute feed.
+MAX_READS = 24
+# Runs that try a snapshot before it is passed over: about an hour of them.
+MAX_FAILURES = 12
+# The first file is published at the second step.
+MIN_STEPS = 2
+# How long after a contest was last seen its state is kept when no finished replay appears.
+KEEP = datetime.timedelta(days=14)
+# How far back manifests are read.
+LOOKBACK = datetime.timedelta(days=30)
+# How often the finished replay is looked for: once completed, and once merely gone from the feed.
+CHECK_COMPLETED = datetime.timedelta(hours=1)
+CHECK_UNSEEN = datetime.timedelta(hours=6)
+_CONTEST_ID = re.compile(r"[0-9]{1,20}")
+_SECOND = datetime.timedelta(seconds=1)
+
+
+def live_replay_key(contest_id: str) -> str:
+    return f"results/live-replay/{contest_id}.json"
+
+
+@dataclass
+class LiveReport:
+    """``read`` snapshots, the contests ``published``, those still ``backfilling`` and what ``failed``."""
+
+    read: int = 0
+    published: list[str] = field(default_factory=list)
+    backfilling: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    locked: bool = False
+
+
+def _before(start_time: str) -> str:
+    """A time just before ``start_time``, so backfilling after it takes a snapshot made at the start."""
+    return (parse_time(start_time) - _SECOND).isoformat()
+
+
+def _takes_snapshots(tracked: Tracked, contest: Mapping[str, Any]) -> bool:
+    """Whether the contest's history still grows; a snapshot showing it cancelled ends that."""
+    if tracked.status == "open" and contest.get("state") == "cancelled":
+        tracked.status = "cancelled"
+    return tracked.status == "open" and not (tracked.complete and tracked.backfill_after is None)
+
+
+def _is_new(timeline: Timeline, at: str) -> bool:
+    return not timeline.complete and (timeline.last_at is None or parse_time(at) > parse_time(timeline.last_at))
+
+
+def _between(entries: list[Entry], sport: str, after: str, until: str) -> list[Entry]:
+    """The entries with ``sport`` later than ``after`` and no later than ``until``."""
+    low, high = parse_time(after), parse_time(until)
+    return [entry for entry in entries if sport in entry.sports and low < parse_time(entry.at) <= high]
+
+
+class _Run:
+    def __init__(self, store: ReplayStore, state: StateDir, now: datetime.datetime) -> None:
+        self.store = store
+        self.state = state
+        self.now = now
+        self.report = LiveReport()
+        self.index: Index = state.load_index()
+        self.timelines: dict[str, Timeline] = {}
+        self.cached: tuple[str, dict[str, Any]] | None = None
+        self.caught_up = True
+        self.listed: tuple[datetime.date, list[Entry]] | None = None
+
+    # State.
+
+    def adopt_files(self) -> None:
+        """Track the contests that have a history file the index does not know, as after a lost index."""
+        for contest_id in self.state.contest_ids():
+            if contest_id in self.index.contests:
+                continue
+            timeline = self.state.load(contest_id)
+            if timeline.last_at is None:
+                self.state.delete(contest_id)
+                continue
+            tracked = Tracked(timeline.sport, timeline.start_time, timeline.last_at, backfill_after=timeline.last_at)
+            tracked.follow(timeline)
+            self.index.contests[contest_id] = tracked
+            self.timelines[contest_id] = timeline
+
+    def timeline(self, contest_id: str) -> Timeline:
+        """The contest's timeline; when its file holds less than the index says, it is set to be backfilled."""
+        if contest_id not in self.timelines:
+            tracked = self.index.contests[contest_id]
+            timeline = self.timelines[contest_id] = self.state.load(contest_id)
+            lost = tracked.last_at is not None and (
+                timeline.last_at is None or parse_time(timeline.last_at) < parse_time(tracked.last_at)
+            )
+            if lost:
+                tracked.backfill_after = timeline.last_at or _before(tracked.start_time)
+                tracked.published = None
+                tracked.follow(timeline)
+        return self.timelines[contest_id]
+
+    def forget_state(self, contest_id: str) -> None:
+        self.state.delete(contest_id)
+        self.timelines.pop(contest_id, None)
+
+    def has_finished_replay(self, contest_id: str) -> bool:
+        return self.store.get_json(replay_key(contest_id)) is not None
+
+    def track(self, contest_id: str, sport: str, contest: Mapping[str, Any], at: str) -> Tracked:
+        tracked = self.index.contests.get(contest_id)
+        if tracked is not None:
+            return tracked
+        start_time = contest["start_time"]
+        tracked = Tracked(sport, start_time, at)
+        if contest.get("state") == "completed" and self.has_finished_replay(contest_id):
+            tracked.status = "finished"
+        elif parse_time(start_time) < parse_time(self.index.since or at):
+            tracked.backfill_after = _before(start_time)
+        self.index.contests[contest_id] = tracked
+        return tracked
+
+    # Snapshots.
+
+    def apply(self, contest_id: str, snapshot: Mapping[str, Any], *, backfill: bool) -> None:
+        """Append ``snapshot`` to the contest's history, unless it is one for the backfill to add."""
+        found = find_contest(snapshot, contest_id)
+        if found is None:
+            return
+        sport, payload, contest = found
+        tracked = self.index.contests[contest_id]
+        at = snapshot["snapshot_at"]
+        if parse_time(at) > parse_time(tracked.last_seen):
+            tracked.last_seen = at
+        if not _takes_snapshots(tracked, contest):
+            return
+        timeline = self.timeline(contest_id)
+        if (tracked.backfill_after is None or backfill) and _is_new(timeline, at):
+            self.append(contest_id, tracked, reduce_snapshot(snapshot, sport, payload, contest))
+
+    def append(self, contest_id: str, tracked: Tracked, line: Mapping[str, Any]) -> None:
+        timeline = self.timeline(contest_id)
+        try:
+            timeline.add(line)
+            self.state.append(contest_id, line)
+        except Exception:
+            # The timeline may hold half of it, so it is read from the file again.
+            del self.timelines[contest_id]
+            raise
+        tracked.follow(timeline)
+
+    def fetch(self, entry: Entry) -> dict[str, Any] | None:
+        if self.cached is not None and self.cached[0] == entry.path:
+            return self.cached[1]
+        self.report.read += 1
+        snapshot = read_snapshot(self.store, entry.path)
+        if snapshot is not None:
+            self.cached = entry.path, snapshot
+        return snapshot
+
+    def gave_up(self, entry: Entry) -> bool:
+        """Count one more failed run for ``entry``; True when it is to be passed over."""
+        self.report.failed.append(entry.path)
+        failures = self.index.failures[entry.path] = self.index.failures.get(entry.path, 0) + 1
+        if failures < MAX_FAILURES:
+            return False
+        logger.warning("live_replay passing over %s after %d runs", entry.path, failures)
+        del self.index.failures[entry.path]
+        return True
+
+    def consume(self, entry: Entry, contest_id: str | None) -> bool:
+        """Take ``entry`` into ``contest_id``'s history, or into every current one; False to retry next run."""
+        snapshot = self.fetch(entry)
+        if snapshot is None:
+            return self.gave_up(entry)
+        try:
+            if contest_id is not None:
+                self.apply(contest_id, snapshot, backfill=True)
+            else:
+                self.take_all(snapshot)
+        except Exception:
+            logger.warning("live_replay could not use %s", entry.path, exc_info=True)
+            return self.gave_up(entry)
+        self.index.failures.pop(entry.path, None)
+        return True
+
+    def take_all(self, snapshot: Mapping[str, Any]) -> None:
+        for sport, payload in snapshot["sports"].items():
+            for contest in payload.get("contests", []):
+                contest_id = contest["contest_id"]
+                if not _CONTEST_ID.fullmatch(contest_id):
+                    logger.warning("live_replay skipping a contest whose id is not a number")
+                    continue
+                self.take_one(contest_id, sport, contest, snapshot)
+
+    def take_one(self, contest_id: str, sport: str, contest: Mapping[str, Any], snapshot: Mapping[str, Any]) -> None:
+        """Take ``snapshot`` for one contest. A failure puts that contest behind, to retry on its own, so it
+        holds up no other.
+        """
+        try:
+            self.track(contest_id, sport, contest, snapshot["snapshot_at"])
+            self.apply(contest_id, snapshot, backfill=False)
+        except Exception:
+            logger.warning("live_replay contest_id=%s could not use a snapshot", contest_id, exc_info=True)
+            self.report.failed.append(contest_id)
+            tracked = self.index.contests.get(contest_id)
+            if tracked is not None and tracked.backfill_after is None:
+                tracked.backfill_after = tracked.last_at or _before(tracked.start_time)
+
+    def entries(self) -> list[Entry]:
+        """The snapshots listed from the oldest day still needed to today; the manifests are read once, and again
+        only when a backfill turns out to start before them.
+        """
+        needed = [t.backfill_after for t in self.index.contests.values() if t.backfill_after is not None]
+        if self.index.cursor is not None:
+            needed.append(self.index.cursor)
+        oldest = min((parse_time(value) for value in needed), default=self.now - datetime.timedelta(days=1))
+        first_day = max(oldest, self.now - LOOKBACK).date()
+        if self.listed is None or first_day < self.listed[0]:
+            self.listed = first_day, read_index(self.store, first_day, self.now.date())
+        return self.listed[1]
+
+    def forward(self) -> None:
+        """Handle the snapshots added since the last run; the first run takes the newest alone."""
+        entries = self.entries()
+        cursor = self.index.cursor
+        new = [e for e in entries if cursor is None or parse_time(e.at) > parse_time(cursor)]
+        if cursor is None:
+            new = new[-1:]
+            self.index.since = new[0].at if new else None
+        self.caught_up = len(new) <= MAX_READS
+        for entry in new[:MAX_READS]:
+            if not self.consume(entry, None):
+                break
+            self.index.cursor = entry.at
+
+    def backfill(self) -> None:
+        """Bring the contests that are behind up to the cursor, the least far behind first."""
+        behind = [(i, t) for i, t in self.index.contests.items() if t.backfill_after and t.status == "open"]
+        if not behind:
+            return
+        entries = self.entries()
+        for contest_id, tracked in sorted(behind, key=lambda i: parse_time(i[1].backfill_after or ""), reverse=True):
+            self.backfill_one(contest_id, tracked, entries)
+
+    def backfill_one(self, contest_id: str, tracked: Tracked, entries: list[Entry]) -> None:
+        cursor = self.index.cursor
+        if cursor is None:
+            return
+        timeline = self.timeline(contest_id)
+        for entry in _between(entries, tracked.sport, tracked.backfill_after or "", cursor):
+            if timeline.complete or tracked.status != "open":
+                break
+            if self.report.read >= MAX_READS or not self.consume(entry, contest_id):
+                return
+            tracked.backfill_after = entry.at
+            timeline = self.timeline(contest_id)
+        tracked.backfill_after = None
+
+    # Publishing.
+
+    def ends_final(self, tracked: Tracked) -> bool:
+        """Whether the file is to say the contest is over: it has a full final step, or no more can come."""
+        if tracked.complete:
+            return True
+        if not tracked.held or tracked.completed_at is None:
+            return False
+        return self.now >= parse_time(tracked.completed_at) + COMPLETION_WINDOW
+
+    def publish_one(self, contest_id: str, tracked: Tracked) -> None:
+        final = self.ends_final(tracked)
+        if tracked.last_at is None or tracked.published == [tracked.last_at, final]:
+            return
+        timeline = self.timeline(contest_id)
+        if tracked.backfill_after is not None:
+            return
+        if final and not timeline.complete:
+            # finish() is for good, so it runs on a copy: the saved history can still gain a full final step.
+            timeline = dataclasses.replace(timeline, steps=list(timeline.steps))
+            timeline.finish()
+        if len(timeline.steps) < MIN_STEPS:
+            return
+        document = build_replay(timeline, completed_at=None, entry_count=None)
+        document["live"] = True
+        self.store.put_compact_json(live_replay_key(contest_id), document)
+        tracked.published = [tracked.last_at, final]
+        self.report.published.append(contest_id)
+        self.state.save_index(self.index)
+
+    def publish(self) -> None:
+        if not self.caught_up:
+            return
+        for contest_id, tracked in sorted(self.index.contests.items()):
+            if tracked.status != "open" or tracked.backfill_after is not None:
+                continue
+            try:
+                self.publish_one(contest_id, tracked)
+            except Exception:
+                logger.exception("live_replay contest_id=%s failed", contest_id)
+                self.report.failed.append(contest_id)
+
+    # Cleanup.
+
+    def clean_one(self, contest_id: str, tracked: Tracked) -> None:
+        """Drop the contest's state once its finished replay exists, or long after it was last seen."""
+        unseen = self.now - parse_time(tracked.last_seen)
+        if unseen > KEEP:
+            self.forget_state(contest_id)
+            del self.index.contests[contest_id]
+            return
+        completed = tracked.completed_at is not None
+        if tracked.status == "finished" or not (completed or unseen > CHECK_COMPLETED):
+            return
+        every = CHECK_COMPLETED if completed else CHECK_UNSEEN
+        if tracked.checked_at is not None and self.now - parse_time(tracked.checked_at) < every:
+            return
+        tracked.checked_at = self.now.isoformat()
+        if self.has_finished_replay(contest_id):
+            tracked.status = "finished"
+            tracked.backfill_after = None
+            self.forget_state(contest_id)
+
+    def clean(self) -> None:
+        for contest_id, tracked in list(self.index.contests.items()):
+            try:
+                self.clean_one(contest_id, tracked)
+            except Exception:
+                logger.warning("live_replay contest_id=%s cleanup failed", contest_id, exc_info=True)
+                self.report.failed.append(contest_id)
+
+    def run(self) -> LiveReport:
+        self.adopt_files()
+        self.forward()
+        self.backfill()
+        self.state.save_index(self.index)
+        self.publish()
+        self.clean()
+        self.state.save_index(self.index)
+        self.report.backfilling = sorted(i for i, t in self.index.contests.items() if t.backfill_after is not None)
+        return self.report
+
+
+class _NoUploads:
+    """``store`` for a dry run: reads pass through, uploads go nowhere."""
+
+    def __init__(self, store: ReplayStore) -> None:
+        self._store = store
+
+    def get_json(self, key: str) -> dict[str, Any] | None:
+        return self._store.get_json(key)
+
+    def put_json(self, key: str, body: dict[str, Any], content_type: str = "application/json") -> None:
+        pass
+
+    def put_compact_json(self, key: str, body: dict[str, Any]) -> None:
+        pass
+
+
+def publish_live_replays(
+    store: ReplayStore, directory: Path, now: datetime.datetime, *, dry_run: bool = False
+) -> LiveReport:
+    """Run the job once with its state in ``directory``. A failed manifest read raises.
+
+    A dry run works on a throwaway copy of the state and uploads nothing; ``published`` then names the files a
+    real run would have uploaded.
+    """
+    if dry_run:
+        with tempfile.TemporaryDirectory() as temporary:
+            if directory.is_dir():
+                shutil.copytree(directory, temporary, dirs_exist_ok=True)
+            return _Run(_NoUploads(store), StateDir(Path(temporary)), now).run()
+    with run_lock(directory) as held:
+        if not held:
+            return LiveReport(locked=True)
+        return _Run(store, StateDir(directory), now).run()
