@@ -4,8 +4,8 @@
 
 Reads the day manifest and the new snapshots, and writes ``results/live-replay/<contest_id>.json``. Separate from
 the snapshot feed: nothing here changes what the feed publishes. Keeps its state in ``<DFS_STATE_DIR>/live_replay``
-and lets only one run at a time use it. R2 credentials and the bucket name come from the environment, as for
-``snapshot_feed.py``.
+and lets only one run at a time use it. A contest published as over also goes into ``results/replays.json``. R2
+credentials and the bucket name come from the environment, as for ``snapshot_feed.py``.
 """
 
 from __future__ import annotations
@@ -42,7 +42,8 @@ def _log_report(report: LiveReport, seconds: float, dry_run: bool) -> None:
         logger.info("live_replay skipped: another run holds the lock")
         return
     logger.info(
-        "live_replay done dry_run=%s read=%d published=%d published_ids=%s backfilling=%s failed=%d seconds=%.1f",
+        "live_replay done dry_run=%s read=%d published=%d published_ids=%s backfilling=%s failed=%d seconds=%.1f "
+        "list_failed=%s",
         dry_run,
         report.read,
         len(report.published),
@@ -50,7 +51,12 @@ def _log_report(report: LiveReport, seconds: float, dry_run: bool) -> None:
         ",".join(report.backfilling) or "-",
         len(report.failed),
         seconds,
+        report.list_failed,
     )
+
+
+def _exit_code(report: LiveReport) -> int:
+    return 1 if report.failed or report.list_failed else 0
 
 
 def main(
@@ -80,7 +86,7 @@ def main(
         logger.exception("live_replay run failed")
         return 1
     _log_report(report, time.monotonic() - started, args.dry_run)
-    return 1 if report.failed else 0
+    return _exit_code(report)
 
 
 if __name__ == "__main__":

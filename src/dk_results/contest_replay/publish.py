@@ -2,6 +2,9 @@
 
 No state is kept: a contest is done when its file exists. A contest is built only from snapshots that were all
 read, so a failed read publishes nothing and the next run tries again.
+
+Each run also offers the list of replays (:mod:`.replay_list`) an item for every file it published or found, so
+one a failed update left out is added by the next run.
 """
 
 from __future__ import annotations
@@ -10,10 +13,13 @@ import datetime
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from pathlib import Path
+from typing import Any
 
 from dk_results.contest_replay.assemble import build_replay
 from dk_results.contest_replay.discovery import Contest, discover, read_snapshot
+from dk_results.contest_replay.replay_list import Item, list_item, update_list
+from dk_results.contest_replay.store import ReplayStore, replay_key
 from dk_results.contest_replay.timeline import Timeline, parse_time
 from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.recent_results import RECENT_KEY
@@ -46,14 +52,6 @@ class ContestRecord:
     cancelled: bool = False
 
 
-class ReplayStore(ObjectStore, Protocol):
-    def put_compact_json(self, key: str, body: dict[str, Any]) -> None: ...
-
-
-def replay_key(contest_id: str) -> str:
-    return f"results/replay/{contest_id}.json"
-
-
 @dataclass(frozen=True)
 class Built:
     """One replay built this run. ``unfinished_pct`` is the share of players not final at the last step."""
@@ -80,6 +78,7 @@ class Report:
     too_short: int = 0
     built: list[Built] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    list_failed: bool = False
 
 
 @dataclass(frozen=True)
@@ -195,6 +194,7 @@ def _publish_one(
     dry_run: bool,
     min_steps: int,
     report: Report,
+    items: list[Item],
 ) -> None:
     """Build and publish one replay, noting in ``report`` what became of the contest."""
     try:
@@ -211,27 +211,56 @@ def _publish_one(
             )
             if not dry_run:
                 store.put_compact_json(replay_key(candidate.contest_id), document)
+                items.append(list_item(document))
             report.built.append(_built(timeline, document))
     except Exception:
         logger.exception("contest_replay contest_id=%s failed", candidate.contest_id)
         report.failed.append(candidate.contest_id)
 
 
-def _pending(store: ObjectStore, candidates: list[_Candidate], report: Report) -> list[_Candidate]:
+def _found_item(contest_id: str, document: dict[str, Any], items: list[Item], report: Report) -> None:
+    """Note the list's item for a file already published."""
+    try:
+        items.append(list_item(document))
+    except (ValueError, TypeError, KeyError, IndexError):
+        logger.warning("contest_replay contest_id=%s published file cannot be listed", contest_id, exc_info=True)
+        report.list_failed = True
+
+
+def _pending(store: ObjectStore, candidates: list[_Candidate], report: Report, items: list[Item]) -> list[_Candidate]:
     """The candidates with no file yet; one whose file cannot be looked up is reported as failed."""
     pending = []
     for candidate in candidates:
         try:
-            exists = store.get_json(replay_key(candidate.contest_id)) is not None
+            document = store.get_json(replay_key(candidate.contest_id))
         except Exception:
             logger.warning("contest_replay contest_id=%s lookup failed", candidate.contest_id, exc_info=True)
             report.failed.append(candidate.contest_id)
             continue
-        if exists:
+        if document is not None:
             report.already_published += 1
+            _found_item(candidate.contest_id, document, items, report)
         else:
             pending.append(candidate)
     return pending
+
+
+def _update_list(
+    store: ReplayStore,
+    lock: Path | None,
+    dry_run: bool,
+    items: list[Item],
+    now: datetime.datetime,
+    report: Report,
+) -> None:
+    """Offer ``items`` to the list of replays, noting a failure in ``report``. A dry run or no ``lock`` does nothing."""
+    if dry_run or lock is None:
+        return
+    try:
+        update_list(store, lock, items, now)
+    except Exception:
+        logger.exception("contest_replay could not update the list of replays; the next run tries again")
+        report.list_failed = True
 
 
 def publish_replays(
@@ -239,6 +268,7 @@ def publish_replays(
     record_of: Callable[[str], ContestRecord],
     now: datetime.datetime,
     *,
+    list_lock: Path | None,
     dry_run: bool = False,
     limit: int | None = MAX_CONTESTS_PER_RUN,
     max_attempts: int | None = MAX_ATTEMPTS_PER_RUN,
@@ -249,7 +279,9 @@ def publish_replays(
     A contest with fewer than ``min_steps`` snapshots gets no replay and counts against neither limit.
 
     ``record_of`` gives what the contest database says about a contest. A failed manifest
-    or ``results/recent.json`` read raises: the run cannot tell what is complete.
+    or ``results/recent.json`` read raises: the run cannot tell what is complete. A failed
+    update of the list of replays is only reported, in ``list_failed``. ``list_lock`` is the
+    file both replay jobs lock to update that list; a dry run has none.
     """
     report = Report()
     recent = _recent_contests(store)
@@ -260,7 +292,8 @@ def publish_replays(
     found = discover(store, (now - WINDOW - LEAD).date(), now.date(), completed_at_of)
     report.unread_samples, report.start_expired = found.unread, found.start_expired
     candidates = _candidates(found.contests, recent, record_of, now, report)
-    pending = _pending(store, candidates, report)
+    items: list[Item] = []
+    pending = _pending(store, candidates, report, items)
     tried = 0
     while pending and (limit is None or len(report.built) < limit) and (max_attempts is None or tried < max_attempts):
         size = min(
@@ -272,6 +305,8 @@ def publish_replays(
         timelines = _timelines(store, batch)
         short_before = report.too_short
         for candidate in batch:
-            _publish_one(store, candidate, timelines.get(candidate.contest_id), now, dry_run, min_steps, report)
+            timeline = timelines.get(candidate.contest_id)
+            _publish_one(store, candidate, timeline, now, dry_run, min_steps, report, items)
         tried += len(batch) - (report.too_short - short_before)
+    _update_list(store, list_lock, dry_run, items, now, report)
     return report

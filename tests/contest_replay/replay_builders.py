@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import copy
 import datetime
+import tempfile
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-from dk_results.contest_replay import ContestRecord, Report, publish_replays
+from dk_results.contest_replay import LIST_KEY, LOCK_NAME, ContestRecord, Report, publish_replays
 from dk_results.feed.object_store import ObjectStoreError
 
 START = datetime.datetime(2026, 12, 13, 18, 0, tzinfo=datetime.UTC)
 NOW = datetime.datetime(2026, 12, 16, 12, 0, tzinfo=datetime.UTC)
 FIVE = datetime.timedelta(minutes=5)
+# Where runs that don't care take the list's lock.
+LIST_LOCK = Path(tempfile.gettempdir()) / "replay_tests" / LOCK_NAME
 
 # key: (name, position, team, ownership_pct)
 PLAYERS = {
@@ -29,7 +33,8 @@ def iso(moment: datetime.datetime) -> str:
 
 
 class MemoryStore:
-    """An in-memory object store; a key in ``broken`` fails to read, or to upload. ``reads`` lists every read.
+    """An in-memory object store; a key in ``broken`` fails to read, or to upload, and one in ``unwritable`` only to
+    upload. ``reads`` lists every read.
 
     With ``crash_after_upload`` set the process dies once a compact upload is stored.
     """
@@ -37,8 +42,12 @@ class MemoryStore:
     def __init__(self) -> None:
         self.objects: dict[str, dict[str, Any]] = {}
         self.broken: set[str] = set()
+        self.unwritable: set[str] = set()
+        # Replay files uploaded, and how many times the list of replays was.
         self.uploaded: list[str] = []
+        self.list_uploads = 0
         self.reads: list[str] = []
+        self.listings: list[str] = []
         self.crash_after_upload = False
 
     def get_json(self, key: str) -> dict[str, Any] | None:
@@ -51,12 +60,21 @@ class MemoryStore:
         self.objects[key] = copy.deepcopy(body)
 
     def put_compact_json(self, key: str, body: dict[str, Any]) -> None:
-        if key in self.broken:
+        if key in self.broken | self.unwritable:
             raise ObjectStoreError(f"Failed to write object {key}")
-        self.uploaded.append(key)
+        if key == LIST_KEY:
+            self.list_uploads += 1
+        else:
+            self.uploaded.append(key)
         self.put_json(key, body)
-        if self.crash_after_upload:
+        if self.crash_after_upload and key != LIST_KEY:
             raise KeyboardInterrupt
+
+    def list_keys(self, prefix: str) -> list[str]:
+        self.listings.append(prefix)
+        if prefix in self.broken:
+            raise ObjectStoreError(f"Failed to list objects under {prefix}")
+        return sorted(key for key in self.objects if key.startswith(prefix))
 
     def add_snapshot(self, at: datetime.datetime, sports: dict[str, dict[str, Any]]) -> str:
         """Store a snapshot and list it in its day's manifest; returns its key."""
@@ -141,4 +159,5 @@ def run(
 
     # Most tests use a few snapshots; the minimum has its own test.
     kwargs.setdefault("min_steps", 1)
+    kwargs.setdefault("list_lock", LIST_LOCK)
     return publish_replays(store, record_of, now, **kwargs)

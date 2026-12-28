@@ -94,6 +94,20 @@ class R2ObjectStore:
         body = response["Body"].read()
         return dict(json.loads(body))
 
+    def list_keys(self, prefix: str) -> list[str]:
+        """Every key that starts with ``prefix``."""
+        keys: list[str] = []
+        page: dict[str, Any] = {}
+        try:
+            while True:
+                token = {"ContinuationToken": page["NextContinuationToken"]} if page else {}
+                page = self._client.list_objects_v2(Bucket=self._bucket, Prefix=prefix, **token)
+                keys.extend(item["Key"] for item in page.get("Contents", []))
+                if not page.get("IsTruncated"):
+                    return keys
+        except Exception as exc:  # surfaced as ObjectStoreError
+            raise ObjectStoreError(f"Failed to list objects under {prefix}") from exc
+
     def put_json(
         self,
         key: str,

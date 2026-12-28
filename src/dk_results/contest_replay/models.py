@@ -116,6 +116,43 @@ class Replay(ContractModel):
         return self
 
 
+class ListedVip(ContractModel):
+    """How one VIP entry stood at the replay's last step."""
+
+    entry_key: StrictStr
+    name: StrictStr
+    margin: FiniteFloat | None = Field(description="VIP points minus the cash line; null when unknown.")
+    rank: StrictInt | None
+
+
+class ListedReplay(ContractModel):
+    """One contest that has a replay file."""
+
+    contest_id: StrictStr
+    sport: StrictStr
+    contest_name: StrictStr
+    start_time: StrictStr
+    completed_at: StrictStr | None
+    ends_final: StrictBool = Field(description="False when the replay stops before the contest ended.")
+    paid_places: StrictInt | None
+    entry_count: StrictInt | None = Field(description="As in the replay file.")
+    live: Literal[True] = omittable("Present when the item is for the live file, not the finished one.")
+    expires_at: StrictStr = Field(description="ISO 8601 UTC; the item is removed once this has passed.")
+    vips: list[ListedVip] = Field(description="Ordered by final rank; empty when the contest has no VIPs.")
+
+
+class ReplayList(ContractModel):
+    """``results/replays.json``: every contest with a replay file, newest first."""
+
+    schema_version: Literal[1]
+    replays: list[ListedReplay]
+
+
+def replay_list_json_schema() -> dict[str, Any]:
+    """The replay list contract as a JSON Schema document."""
+    return {"$schema": "https://json-schema.org/draft/2020-12/schema", **ReplayList.model_json_schema()}
+
+
 def replay_json_schema() -> dict[str, Any]:
     """The replay contract as a JSON Schema document."""
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", **Replay.model_json_schema()}

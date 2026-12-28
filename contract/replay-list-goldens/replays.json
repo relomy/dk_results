@@ -1,0 +1,63 @@
+{
+  "replays":[
+    {
+      "completed_at":"2026-12-13T22:00:00Z",
+      "contest_id":"300",
+      "contest_name":"Synthetic Showdown",
+      "ends_final":true,
+      "entry_count":100,
+      "expires_at":"2027-01-11T22:00:00Z",
+      "live":true,
+      "paid_places":10,
+      "sport":"nfl",
+      "start_time":"2026-12-13T18:00:00Z",
+      "vips":[]
+    },
+    {
+      "completed_at":"2026-12-13T22:00:00Z",
+      "contest_id":"200",
+      "contest_name":"Synthetic Showdown",
+      "ends_final":true,
+      "entry_count":500,
+      "expires_at":"2027-01-11T22:00:00Z",
+      "live":true,
+      "paid_places":10,
+      "sport":"nba",
+      "start_time":"2026-12-13T18:00:00Z",
+      "vips":[
+        {
+          "entry_key":"9000000003",
+          "margin":16.25,
+          "name":"vip_9000000003",
+          "rank":7
+        },
+        {
+          "entry_key":"9000000002",
+          "margin":-8.5,
+          "name":"vip_9000000002",
+          "rank":120
+        }
+      ]
+    },
+    {
+      "completed_at":"2026-12-13T22:00:00Z",
+      "contest_id":"100",
+      "contest_name":"Synthetic Showdown",
+      "ends_final":true,
+      "entry_count":367,
+      "expires_at":"2027-12-12T22:00:00Z",
+      "paid_places":10,
+      "sport":"nflshowdown",
+      "start_time":"2026-12-13T18:00:00Z",
+      "vips":[
+        {
+          "entry_key":"9000000001",
+          "margin":7.0,
+          "name":"vip_9000000001",
+          "rank":2
+        }
+      ]
+    }
+  ],
+  "schema_version":1
+}

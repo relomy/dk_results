@@ -1,9 +1,12 @@
 """Publish a replay file for each completed contest that has none (externally scheduled).
 
     uv run python contest_replay.py [--dry-run]
+    uv run python contest_replay.py --rebuild-list [--dry-run]
 
 Reads the stored snapshots and ``results/recent.json``, and writes ``results/replay/<contest_id>.json``.
-Separate from the snapshot feed: nothing here changes what the feed publishes. Keeps no local state.
+It also keeps ``results/replays.json``, the list of replays; ``--rebuild-list`` only builds that list again
+from the stored replay files. Separate from the snapshot feed: nothing here changes what the feed publishes.
+Keeps nothing between runs: it needs ``DFS_STATE_DIR`` only for the lock it shares with ``live_replay.py``.
 R2 credentials and the bucket name come from the environment, as for ``snapshot_feed.py``.
 """
 
@@ -14,18 +17,21 @@ import datetime
 import logging
 import time
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from dfs_common import state
 
 from dk_results import clock
 from dk_results.config import load_and_apply_settings
 from dk_results.contest_replay import (
+    LOCK_NAME,
     MAX_ATTEMPTS_PER_RUN,
     MAX_CONTESTS_PER_RUN,
     ContestRecord,
     ReplayStore,
     Report,
     publish_replays,
+    rebuild_list,
 )
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.logging import configure_logging
@@ -41,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Build and report, publishing nothing. Covers every missing replay unless --limit is given.",
     )
+    parser.add_argument("--rebuild-list", action="store_true", help="Only rebuild the list of replays.")
     parser.add_argument("--limit", type=int, help=f"Replays to build this run (default: {MAX_CONTESTS_PER_RUN}).")
     parser.add_argument("-v", "--verbose", action="store_true", help="Increase verbosity")
     return parser
@@ -85,7 +92,7 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         )
     logger.info(
         "contest_replay done dry_run=%s found=%d already_published=%d waiting=%d built=%d not_final=%d "
-        "failed=%d failed_ids=%s unread_samples=%d start_expired=%d too_short=%d bytes=%d seconds=%.1f",
+        "failed=%d failed_ids=%s unread_samples=%d start_expired=%d too_short=%d bytes=%d seconds=%.1f list_failed=%s",
         dry_run,
         report.found,
         report.already_published,
@@ -99,7 +106,34 @@ def _log_report(report: Report, seconds: float, dry_run: bool) -> None:
         report.too_short,
         sum(built.size_bytes for built in report.built),
         seconds,
+        report.list_failed,
     )
+
+
+def _exit_code(report: Report) -> int:
+    return 1 if report.failed or report.unread_samples or report.list_failed else 0
+
+
+def _list_lock(directory: Path | None, dry_run: bool) -> Path | None:
+    """The lock on the list of replays; a dry run writes nothing, so it takes none and needs no state directory."""
+    return None if dry_run else (directory or state.require_state_dir()) / LOCK_NAME
+
+
+def _rebuild(store: ReplayStore, lock: Path | None, now: datetime.datetime) -> int:
+    """Rebuild the list; 1 when a stored file was left out or nothing could be written."""
+    try:
+        listed, stored = rebuild_list(store, lock, now)
+    except Exception:
+        logger.exception("contest_replay rebuild failed; the list is unchanged")
+        return 1
+    logger.info(
+        "contest_replay rebuild done dry_run=%s listed=%d bad=%d bad_keys=%s",
+        lock is None,
+        listed,
+        len(stored.bad),
+        ",".join(stored.bad) or "-",
+    )
+    return 1 if stored.bad else 0
 
 
 def _limits(args: argparse.Namespace) -> tuple[int | None, int | None]:
@@ -116,10 +150,13 @@ def main(
     store: ReplayStore | None = None,
     record_of: Callable[[str], ContestRecord] | None = None,
     now: datetime.datetime | None = None,
+    directory: Path | None = None,
 ) -> int:
-    """Run once; 1 when a contest failed, a sampled snapshot could not be read or the run could not start.
+    """Run once; 1 when a contest or the list failed, a sampled snapshot could not be read or the run could not
+    start.
 
-    ``store``, ``record_of`` and ``now`` replace R2, the contest database and the clock (tests).
+    ``store``, ``record_of``, ``now`` and ``directory`` replace R2, the contest database, the clock and the state
+    directory (tests).
     """
     load_and_apply_settings()
     args = build_parser().parse_args(list(argv) if argv is not None else None)
@@ -128,10 +165,16 @@ def main(
     started = time.monotonic()
     limit, max_attempts = _limits(args)
     try:
+        lock = _list_lock(directory, args.dry_run)
+        bucket = store or R2ObjectStore.from_env()
+        current = now or clock.now(datetime.UTC)
+        if args.rebuild_list:
+            return _rebuild(bucket, lock, current)
         report = publish_replays(
-            store or R2ObjectStore.from_env(),
+            bucket,
             record_of or contest_records(),
-            now or clock.now(datetime.UTC),
+            current,
+            list_lock=lock,
             dry_run=args.dry_run,
             limit=limit,
             max_attempts=max_attempts,
@@ -140,7 +183,7 @@ def main(
         logger.exception("contest_replay run failed; nothing more is published")
         return 1
     _log_report(report, time.monotonic() - started, args.dry_run)
-    return 1 if report.failed or report.unread_samples else 0
+    return _exit_code(report)
 
 
 if __name__ == "__main__":

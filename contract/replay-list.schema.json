@@ -1,0 +1,166 @@
+{
+  "$defs":{
+    "ListedReplay":{
+      "additionalProperties":false,
+      "description":"One contest that has a replay file.",
+      "properties":{
+        "completed_at":{
+          "anyOf":[
+            {
+              "type":"string"
+            },
+            {
+              "type":"null"
+            }
+          ],
+          "title":"Completed At"
+        },
+        "contest_id":{
+          "title":"Contest Id",
+          "type":"string"
+        },
+        "contest_name":{
+          "title":"Contest Name",
+          "type":"string"
+        },
+        "ends_final":{
+          "description":"False when the replay stops before the contest ended.",
+          "title":"Ends Final",
+          "type":"boolean"
+        },
+        "entry_count":{
+          "anyOf":[
+            {
+              "type":"integer"
+            },
+            {
+              "type":"null"
+            }
+          ],
+          "description":"As in the replay file.",
+          "title":"Entry Count"
+        },
+        "expires_at":{
+          "description":"ISO 8601 UTC; the item is removed once this has passed.",
+          "title":"Expires At",
+          "type":"string"
+        },
+        "live":{
+          "const":true,
+          "description":"Present when the item is for the live file, not the finished one.",
+          "title":"Live",
+          "type":"boolean"
+        },
+        "paid_places":{
+          "anyOf":[
+            {
+              "type":"integer"
+            },
+            {
+              "type":"null"
+            }
+          ],
+          "title":"Paid Places"
+        },
+        "sport":{
+          "title":"Sport",
+          "type":"string"
+        },
+        "start_time":{
+          "title":"Start Time",
+          "type":"string"
+        },
+        "vips":{
+          "description":"Ordered by final rank; empty when the contest has no VIPs.",
+          "items":{
+            "$ref":"#/$defs/ListedVip"
+          },
+          "title":"Vips",
+          "type":"array"
+        }
+      },
+      "required":[
+        "contest_id",
+        "sport",
+        "contest_name",
+        "start_time",
+        "completed_at",
+        "ends_final",
+        "paid_places",
+        "entry_count",
+        "expires_at",
+        "vips"
+      ],
+      "title":"ListedReplay",
+      "type":"object"
+    },
+    "ListedVip":{
+      "additionalProperties":false,
+      "description":"How one VIP entry stood at the replay's last step.",
+      "properties":{
+        "entry_key":{
+          "title":"Entry Key",
+          "type":"string"
+        },
+        "margin":{
+          "anyOf":[
+            {
+              "type":"number"
+            },
+            {
+              "type":"null"
+            }
+          ],
+          "description":"VIP points minus the cash line; null when unknown.",
+          "title":"Margin"
+        },
+        "name":{
+          "title":"Name",
+          "type":"string"
+        },
+        "rank":{
+          "anyOf":[
+            {
+              "type":"integer"
+            },
+            {
+              "type":"null"
+            }
+          ],
+          "title":"Rank"
+        }
+      },
+      "required":[
+        "entry_key",
+        "name",
+        "margin",
+        "rank"
+      ],
+      "title":"ListedVip",
+      "type":"object"
+    }
+  },
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties":false,
+  "description":"``results/replays.json``: every contest with a replay file, newest first.",
+  "properties":{
+    "replays":{
+      "items":{
+        "$ref":"#/$defs/ListedReplay"
+      },
+      "title":"Replays",
+      "type":"array"
+    },
+    "schema_version":{
+      "const":1,
+      "title":"Schema Version",
+      "type":"integer"
+    }
+  },
+  "required":[
+    "schema_version",
+    "replays"
+  ],
+  "title":"ReplayList",
+  "type":"object"
+}

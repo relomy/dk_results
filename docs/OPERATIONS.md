@@ -68,8 +68,9 @@ way, so it does not mean DraftKings was called.
 ([format](snapshot-schema/replay.md)) for each contest completed in the last 30
 days that has none. It is not part of the snapshot feed and changes nothing the
 feed publishes. It reads the stored snapshots, `results/recent.json` and the
-contest database, needs the same R2 environment as the feed, and keeps no state:
-a contest is done when its file exists. To rebuild one, delete its object.
+contest database, needs the same R2 environment as the feed, and keeps nothing
+between runs: a contest is done when its file exists. To rebuild one, delete its
+object. `DFS_STATE_DIR` holds the lock for the [list of replays](#list-of-replays).
 
 ```bash
 .venv/bin/python contest_replay.py --dry-run
@@ -100,7 +101,7 @@ Each replay logs one line, then a summary:
 
 ```text
 contest_replay contest_id=<id> sport=<sport> ends_final=<True|False> steps=<n> snapshots=<n> bytes=<n> unfinished_pct=<n> start_delay_min=<n> last_step_at=<time> completed_at=<time>
-contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> start_expired=<n> too_short=<n> bytes=<n> seconds=<n>
+contest_replay done dry_run=<bool> found=<n> already_published=<n> waiting=<n> built=<n> not_final=<n> failed=<n> failed_ids=<ids> unread_samples=<n> start_expired=<n> too_short=<n> bytes=<n> seconds=<n> list_failed=<bool>
 ```
 
 `start_delay_min` is the minutes from the contest's `start_time` to the first
@@ -160,10 +161,38 @@ read is retried, and passed over after 3 runs, for every contest at once. A
 snapshot one contest cannot use puts only that contest behind.
 
 ```text
-live_replay done dry_run=<bool> read=<n> published=<n> published_ids=<ids> backfilling=<ids> failed=<n> seconds=<n>
+live_replay done dry_run=<bool> read=<n> published=<n> published_ids=<ids> backfilling=<ids> failed=<n> seconds=<n> list_failed=<bool>
 ```
 
 `read` counts snapshots and `backfilling` names the contests not yet caught up.
+
+### List of replays
+
+Both replay jobs keep `results/replays.json`
+([format](snapshot-schema/replay.md#resultsreplaysjson)). They take turns through
+the lock `<DFS_STATE_DIR>/replay_list.lock`, so both need the same
+`DFS_STATE_DIR` on the same host.
+
+A failed update never stops or undoes a replay upload: the job logs it, ends
+with `list_failed=True` and exits 1. The live job keeps the item in its state and
+offers it again on each run until it succeeds. The finished job offers every
+in-window file it finds, so its next run repairs its own.
+
+A live run with nothing newly over does not touch the list. A finished run reads
+it once and writes it only if it changes.
+
+Either job that finds the list missing or damaged rebuilds it from the stored
+replay files, which means reading every one. To do that by hand, for instance for
+replays published before the list existed:
+
+```bash
+.venv/bin/python contest_replay.py --rebuild-list --dry-run
+.venv/bin/python contest_replay.py --rebuild-list
+```
+
+It logs `contest_replay rebuild done dry_run=<bool> listed=<n> bad=<n> bad_keys=<keys>`
+and exits 1 when a file was left out as unusable (`bad`) or when a file or
+listing could not be read, which leaves the list as it was.
 
 ## Logging
 
