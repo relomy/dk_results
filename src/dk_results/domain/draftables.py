@@ -3,18 +3,21 @@
 ``Draftables`` is a read-only DTO validated once at the DraftKings-payload
 boundary (see ADR-0003). Construct it only via :meth:`Draftables.from_payload`,
 which raises a naming :class:`pydantic.ValidationError` on drift. It parses only
-what a player's Matchup needs and ignores every other field. Its output,
+what a player's Matchup and the games need and ignores every other field. Its output,
 :meth:`Draftables.matchups_by_draftable_id`, is a plain ``dict`` so pydantic
 types stay inside this adapter.
 """
 
 import datetime
+import functools
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidatorFunctionWrapHandler, field_validator
+
+from dk_results.domain.game_clock import minutes_remaining
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +26,26 @@ _CONFIG = ConfigDict(frozen=True, populate_by_name=True, extra="ignore")
 
 GameState = Literal["upcoming", "live", "final", "unknown"]
 
-_GAME_STATES: dict[str, GameState] = {"Upcoming": "upcoming", "Live": "live", "ScoresOfficial": "final"}
+# ``CompetitionOver`` is finished but not yet official.
+_GAME_STATES: dict[str, GameState] = {
+    "Upcoming": "upcoming",
+    "Live": "live",
+    "CompetitionOver": "final",
+    "ScoresOfficial": "final",
+}
+
+
+@functools.cache
+def _warn_unrecognised_state(state: str) -> None:
+    """Log each unrecognised ``competitionState`` once per process, which is one job run."""
+    logger.warning("unrecognised competitionState=%r; publishing the game as unknown", state)
+
+
+def _game_state(raw: str | None) -> GameState:
+    state = _GAME_STATES.get(raw or "")
+    if state is None and raw:
+        _warn_unrecognised_state(raw)
+    return state or "unknown"
 
 
 @dataclass(frozen=True)
@@ -35,6 +57,7 @@ class Game:
     home: str
     state: GameState
     start_time: datetime.datetime
+    time_remaining_minutes: float | None = None
 
 
 def _utc(value: str | None) -> datetime.datetime | None:
@@ -66,6 +89,13 @@ class _Team(BaseModel):
     _lenient = field_validator("abbreviation", mode="wrap")(_none_when_invalid)
 
 
+class _Attribute(BaseModel):
+    model_config = _CONFIG
+
+    type_id: int = Field(alias="typeId")
+    value: str
+
+
 class _Competition(BaseModel):
     """One Competition (real-world game or event) in the draft group."""
 
@@ -78,10 +108,19 @@ class _Competition(BaseModel):
     away_team: _Team | None = Field(default=None, alias="awayTeam")
     competition_state: str | None = Field(default=None, alias="competitionState")
     start_time: str | None = Field(default=None, alias="startTime")
+    sport: str | None = None
+    attributes: list[_Attribute] | None = Field(default=None, alias="competitionAttributes")
 
     # A wrong-typed field is as incomplete as a missing one: the Competition is skipped, not the payload.
     _lenient = field_validator(
-        "competition_id", "home_team", "away_team", "competition_state", "start_time", mode="wrap"
+        "competition_id",
+        "home_team",
+        "away_team",
+        "competition_state",
+        "start_time",
+        "sport",
+        "attributes",
+        mode="wrap",
     )(_none_when_invalid)
 
     def _teams(self) -> tuple[str, str] | None:
@@ -103,13 +142,21 @@ class _Competition(BaseModel):
         if self.competition_id is None or teams is None or start_time is None:
             return None
         home, away = teams
+        state = _game_state(self.competition_state)
         return Game(
             competition_id=self.competition_id,
             away=away,
             home=home,
-            state=_GAME_STATES.get(self.competition_state or "", "unknown"),
+            state=state,
             start_time=start_time,
+            time_remaining_minutes=self._time_remaining(state),
         )
+
+    def _time_remaining(self, state: GameState) -> float | None:
+        """Minutes left while live, when the Competition's clock can be trusted."""
+        if state != "live":
+            return None
+        return minutes_remaining(self.sport, {a.type_id: a.value for a in self.attributes or []})
 
     def matchup_for(self, team: str) -> str | None:
         """The Matchup for a player on ``team``, or ``None`` when there is no opponent."""

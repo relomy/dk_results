@@ -83,7 +83,17 @@ class _ShowdownDraftKings:
         return {"leaderBoard": [{"entryKey": entry, "winnings": cash} for entry in _PAID_ENTRIES]}
 
     def get_draftables(self, _draft_group: int, timeout: int | None = None) -> dict[str, Any]:
-        return {"draftables": [], "competitions": []}
+        clock = [{"typeId": 8, "value": "4"}, {"typeId": 10, "value": "0"}, {"typeId": 11, "value": "0"}]
+        game = {
+            "competitionId": 7300,
+            "sport": "NBA",
+            "homeTeam": {"abbreviation": "BOS"},
+            "awayTeam": {"abbreviation": "SAS"},
+            "competitionState": "Live",
+            "competitionAttributes": clock,
+            "startTime": "2026-12-12T00:30:00.0000000Z",
+        }
+        return {"draftables": [], "competitions": [game]}
 
     def download_salary_csv(self, _sport: str, _draft_group: int, path: str) -> None:
         """Every player listed twice, Captain row first, as DraftKings exports a Showdown salary file."""

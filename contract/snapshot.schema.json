@@ -281,7 +281,7 @@
           "type":"string"
         },
         "state":{
-          "description":"`upcoming`, `live`, `final` (DraftKings `ScoresOfficial`), or `unknown` for any other value.",
+          "description":"`upcoming`, `live`, `final` (DraftKings `CompetitionOver` or `ScoresOfficial`, so scores may still be unofficial), or `unknown` for any other value.",
           "enum":[
             "upcoming",
             "live",
@@ -290,6 +290,12 @@
           ],
           "title":"State",
           "type":"string"
+        },
+        "time_remaining_minutes":{
+          "description":"NBA and NFL games while `live`: game minutes left, or in overtime the minutes left in that period. Omitted when DraftKings' clock is missing or out of range.",
+          "minimum":0,
+          "title":"Time Remaining Minutes",
+          "type":"number"
         }
       },
       "required":[

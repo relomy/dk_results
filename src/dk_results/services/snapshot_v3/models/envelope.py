@@ -10,7 +10,7 @@ from pydantic import Field, StrictInt, StrictStr, StringConstraints, ValidationE
 from dk_results.services.snapshot_v3.constants import PRODUCER_COMMIT_PATTERN
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.contest import Contest
-from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr, Percentage
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr, NonNegativeFloat, Percentage
 from dk_results.services.snapshot_v3.models.players import SportPlayer
 
 
@@ -48,9 +48,14 @@ class Game(ContractModel):
     away: NonEmptyStr = Field(description="The away team's abbreviation as DraftKings gives it.")
     home: NonEmptyStr = Field(description="The home team's abbreviation as DraftKings gives it.")
     state: Literal["upcoming", "live", "final", "unknown"] = Field(
-        description="`upcoming`, `live`, `final` (DraftKings `ScoresOfficial`), or `unknown` for any other value."
+        description="`upcoming`, `live`, `final` (DraftKings `CompetitionOver` or `ScoresOfficial`, so scores may "
+        "still be unofficial), or `unknown` for any other value."
     )
     start_time: StrictStr = Field(description="Scheduled start, ISO 8601 UTC.")
+    time_remaining_minutes: NonNegativeFloat = omittable(
+        "NBA and NFL games while `live`: game minutes left, or in overtime the minutes left in that period. "
+        "Omitted when DraftKings' clock is missing or out of range."
+    )
 
 
 class SportPayload(ContractModel):
