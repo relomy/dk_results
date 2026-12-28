@@ -6,8 +6,8 @@ date from the stored snapshots, at most :data:`LIVE_MAX_READS` a run, and publis
 cannot be read is not counted as handled; after :data:`~.snapshot_reader.LIVE_MAX_FAILURES` runs it is passed over,
 so it cannot stop the rest.
 
-A file that says the contest is over also goes into the list of replays (:mod:`.replay_list`). Its item is saved
-with the state until the list has been updated.
+A file that says the contest is over also goes into the list of replays (:mod:`.replay_list`), which keeps its
+item until an update takes it.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from typing import Any
 from dk_results.contest_replay.assemble import build_replay
 from dk_results.contest_replay.discovery import Entry
 from dk_results.contest_replay.live_state import Index, StateDir, Tracked, reduce_snapshot, run_lock
-from dk_results.contest_replay.replay_list import LOCK_NAME, list_item, update_list
+from dk_results.contest_replay.replay_list import LOCK_NAME, has_pending, list_item, queue_item, update_list
 from dk_results.contest_replay.snapshot_reader import SnapshotReader
 from dk_results.contest_replay.store import ReplayStore, live_replay_key, replay_key
 from dk_results.contest_replay.timeline import Timeline, find_contest, parse_time
@@ -81,7 +81,11 @@ def _between(entries: list[Entry], sport: str, after: str, until: str) -> list[E
 
 
 class _Run:
-    def __init__(self, store: ReplayStore, state: StateDir, now: datetime.datetime) -> None:
+    def __init__(
+        self, store: ReplayStore, state: StateDir, now: datetime.datetime, list_lock: Path | None = None
+    ) -> None:
+        # None in a dry run, which leaves the list of replays alone.
+        self.list_lock = list_lock
         self.store = store
         self.state = state
         self.now = now
@@ -274,8 +278,8 @@ class _Run:
     def upload(self, contest_id: str, document: Mapping[str, Any], final: bool) -> None:
         """Upload the live file; one saying the contest is over is due for the list of replays."""
         self.store.put_compact_json(live_replay_key(contest_id), dict(document))
-        if final:
-            self.index.unlisted[contest_id] = list_item(document)
+        if final and self.list_lock is not None:
+            queue_item(self.list_lock, list_item(document))
 
     def publish_one(self, contest_id: str, tracked: Tracked) -> None:
         final = self.ends_final(tracked)
@@ -309,18 +313,16 @@ class _Run:
                 logger.exception("live_replay contest_id=%s failed", contest_id)
                 self.report.failed.append(contest_id)
 
-    def list_finished(self, lock: Path) -> None:
-        """Put the contests published as over into the list; what fails stays in the state for the next run."""
-        if not self.index.unlisted:
+    def update_replay_list(self) -> None:
+        """Bring the list of replays up to date when items are queued, by this run or an earlier one."""
+        if self.list_lock is None or not has_pending(self.list_lock):
             return
         try:
-            update_list(self.store, lock, self.index.unlisted.values(), self.now)
+            if update_list(self.store, self.list_lock, self.now):
+                self.report.list_failed = True
         except Exception:
             logger.exception("live_replay could not update the list of replays; the next run tries again")
             self.report.list_failed = True
-            return
-        self.index.unlisted.clear()
-        self.state.save_index(self.index)
 
     # Cleanup.
 
@@ -351,14 +353,13 @@ class _Run:
                 logger.warning("live_replay contest_id=%s cleanup failed", contest_id, exc_info=True)
                 self.report.failed.append(contest_id)
 
-    def run(self, list_lock: Path | None) -> LiveReport:
+    def run(self) -> LiveReport:
         self.adopt_files()
         self.forward()
         self.backfill()
         self.state.save_index(self.index)
         self.publish()
-        if list_lock is not None:
-            self.list_finished(list_lock)
+        self.update_replay_list()
         self.clean()
         self.state.save_index(self.index)
         self.report.read = self.reader.count
@@ -390,6 +391,8 @@ def publish_live_replays(
 ) -> LiveReport:
     """Run the job once with its state in ``directory``. A failed manifest read raises.
 
+    ``directory`` is a subdirectory of the state directory, which holds the list's lock.
+
     A dry run works on a throwaway copy of the state and uploads nothing; ``published`` then names the files a
     real run would have uploaded.
     """
@@ -397,8 +400,8 @@ def publish_live_replays(
         with tempfile.TemporaryDirectory() as temporary:
             if directory.is_dir():
                 shutil.copytree(directory, temporary, dirs_exist_ok=True)
-            return _Run(_NoUploads(store), StateDir(Path(temporary)), now).run(None)
+            return _Run(_NoUploads(store), StateDir(Path(temporary)), now).run()
     with run_lock(directory) as held:
         if not held:
             return LiveReport(locked=True)
-        return _Run(store, StateDir(directory), now).run(directory.parent / LOCK_NAME)
+        return _Run(store, StateDir(directory), now, directory.parent / LOCK_NAME).run()

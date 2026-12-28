@@ -71,7 +71,7 @@
           "type":"string"
         },
         "vips":{
-          "description":"Ordered by final rank; empty when the contest has no VIPs.",
+          "description":"In the replay file's order, by final rank; empty when the contest has no VIPs.",
           "items":{
             "$ref":"#/$defs/ListedVip"
           },

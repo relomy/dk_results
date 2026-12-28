@@ -130,7 +130,7 @@ only when it changes. A missing object means no list has been written yet.
 | `contest_id`, `sport`, `contest_name`, `start_time`, `completed_at`, `ends_final`, `paid_places`, `entry_count` | As in the replay file the item is for. |
 | `live` | `true` when that file is the live one; absent for a finished one. |
 | `expires_at` | When the item goes, ISO 8601 UTC: 364 days after `completed_at` (29 days for a live item), or after the last step when `completed_at` is null. A reader may hide an item past it. |
-| `vips[]` | `entry_key`, `name`, `margin` (points minus the cash line at the last step, to 2 decimals; null when either is unknown or the line is 0) and `rank` (at the last step, or null). Ordered as in the replay file; empty when the contest has no VIPs. |
+| `vips[]` | `entry_key`, `name`, `margin` (points minus the cash line at the last step, to 2 decimals; null when either is unknown or the line is 0) and `rank` (at the last step, or null). Ordered as in the replay file, by final rank; empty when the contest has no VIPs. |
 
 A VIP is in the cash when `margin` is 0 or more. With `ends_final` false the
 replay stops early, so margins and ranks are not the contest's final ones.

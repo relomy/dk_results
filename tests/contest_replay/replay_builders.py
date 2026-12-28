@@ -4,19 +4,15 @@ from __future__ import annotations
 
 import copy
 import datetime
-import tempfile
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from typing import Any
 
-from dk_results.contest_replay import LIST_KEY, LOCK_NAME, ContestRecord, Report, publish_replays
+from dk_results.contest_replay import LIST_KEY, ContestRecord, Report, publish_replays
 from dk_results.feed.object_store import ObjectStoreError
 
 START = datetime.datetime(2026, 12, 13, 18, 0, tzinfo=datetime.UTC)
 NOW = datetime.datetime(2026, 12, 16, 12, 0, tzinfo=datetime.UTC)
 FIVE = datetime.timedelta(minutes=5)
-# Where runs that don't care take the list's lock.
-LIST_LOCK = Path(tempfile.gettempdir()) / "replay_tests" / LOCK_NAME
 
 # key: (name, position, team, ownership_pct)
 PLAYERS = {
@@ -159,5 +155,6 @@ def run(
 
     # Most tests use a few snapshots; the minimum has its own test.
     kwargs.setdefault("min_steps", 1)
-    kwargs.setdefault("list_lock", LIST_LOCK)
+    # Without a lock the list of replays is left alone.
+    kwargs.setdefault("list_lock", None)
     return publish_replays(store, record_of, now, **kwargs)

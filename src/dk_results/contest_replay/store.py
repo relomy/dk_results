@@ -13,9 +13,13 @@ class ReplayStore(ObjectStore, Protocol):
     def list_keys(self, prefix: str) -> list[str]: ...
 
 
+REPLAY_PREFIX = "results/replay/"
+LIVE_REPLAY_PREFIX = "results/live-replay/"
+
+
 def replay_key(contest_id: str) -> str:
-    return f"results/replay/{contest_id}.json"
+    return f"{REPLAY_PREFIX}{contest_id}.json"
 
 
 def live_replay_key(contest_id: str) -> str:
-    return f"results/live-replay/{contest_id}.json"
+    return f"{LIVE_REPLAY_PREFIX}{contest_id}.json"

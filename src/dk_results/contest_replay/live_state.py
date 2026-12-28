@@ -67,15 +67,13 @@ class Tracked:
 class Index:
     """``cursor`` is the newest snapshot handled; every one from ``since`` to it has been looked at.
 
-    ``failures`` counts the runs that could not use a snapshot, by path. ``unlisted`` holds, by contest id, the
-    items the list of replays has still to take.
+    ``failures`` counts the runs that could not use a snapshot, by path.
     """
 
     since: str | None = None
     cursor: str | None = None
     failures: dict[str, int] = field(default_factory=dict)
     contests: dict[str, Tracked] = field(default_factory=dict)
-    unlisted: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def _pick(row: Mapping[str, Any], names: tuple[str, ...]) -> dict[str, Any]:

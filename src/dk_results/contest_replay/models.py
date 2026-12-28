@@ -138,7 +138,9 @@ class ListedReplay(ContractModel):
     entry_count: StrictInt | None = Field(description="As in the replay file.")
     live: Literal[True] = omittable("Present when the item is for the live file, not the finished one.")
     expires_at: StrictStr = Field(description="ISO 8601 UTC; the item is removed once this has passed.")
-    vips: list[ListedVip] = Field(description="Ordered by final rank; empty when the contest has no VIPs.")
+    vips: list[ListedVip] = Field(
+        description="In the replay file's order, by final rank; empty when the contest has no VIPs."
+    )
 
 
 class ReplayList(ContractModel):

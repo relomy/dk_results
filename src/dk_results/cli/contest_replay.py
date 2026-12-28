@@ -115,12 +115,26 @@ def _exit_code(report: Report) -> int:
 
 
 def _list_lock(directory: Path | None, dry_run: bool) -> Path | None:
-    """The lock on the list of replays; a dry run writes nothing, so it takes none and needs no state directory."""
-    return None if dry_run else (directory or state.require_state_dir()) / LOCK_NAME
+    """The lock on the list of replays; None without a state directory, and for a dry run, which writes nothing."""
+    if dry_run:
+        return None
+    try:
+        return (directory or state.require_state_dir()) / LOCK_NAME
+    except Exception:
+        logger.exception("contest_replay has no state directory, so it cannot update the list of replays")
+        return None
 
 
-def _rebuild(store: ReplayStore, lock: Path | None, now: datetime.datetime) -> int:
+def _note_missing_lock(report: Report, lock: Path | None, dry_run: bool) -> None:
+    """A real run with no lock left the list of replays alone, which counts as failing to update it."""
+    if lock is None and not dry_run:
+        report.list_failed = True
+
+
+def _rebuild(store: ReplayStore, lock: Path | None, now: datetime.datetime, dry_run: bool) -> int:
     """Rebuild the list; 1 when a stored file was left out or nothing could be written."""
+    if lock is None and not dry_run:
+        return 1
     try:
         listed, stored = rebuild_list(store, lock, now)
     except Exception:
@@ -169,7 +183,7 @@ def main(
         bucket = store or R2ObjectStore.from_env()
         current = now or clock.now(datetime.UTC)
         if args.rebuild_list:
-            return _rebuild(bucket, lock, current)
+            return _rebuild(bucket, lock, current, args.dry_run)
         report = publish_replays(
             bucket,
             record_of or contest_records(),
@@ -182,6 +196,7 @@ def main(
     except Exception:
         logger.exception("contest_replay run failed; nothing more is published")
         return 1
+    _note_missing_lock(report, lock, args.dry_run)
     _log_report(report, time.monotonic() - started, args.dry_run)
     return _exit_code(report)
 

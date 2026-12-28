@@ -68,9 +68,10 @@ way, so it does not mean DraftKings was called.
 ([format](snapshot-schema/replay.md)) for each contest completed in the last 30
 days that has none. It is not part of the snapshot feed and changes nothing the
 feed publishes. It reads the stored snapshots, `results/recent.json` and the
-contest database, needs the same R2 environment as the feed, and keeps nothing
-between runs: a contest is done when its file exists. To rebuild one, delete its
-object. `DFS_STATE_DIR` holds the lock for the [list of replays](#list-of-replays).
+contest database and needs the same R2 environment as the feed. A contest is
+done when its file exists; to rebuild one, delete its object. It needs
+`DFS_STATE_DIR` for the [list of replays](#list-of-replays): without it the
+replays are still published, and the run exits 1.
 
 ```bash
 .venv/bin/python contest_replay.py --dry-run
@@ -174,16 +175,19 @@ the lock `<DFS_STATE_DIR>/replay_list.lock`, so both need the same
 `DFS_STATE_DIR` on the same host.
 
 A failed update never stops or undoes a replay upload: the job logs it, ends
-with `list_failed=True` and exits 1. The live job keeps the item in its state and
-offers it again on each run until it succeeds. The finished job offers every
-in-window file it finds, so its next run repairs its own.
+with `list_failed=True` and exits 1. A new item is first saved in
+`<DFS_STATE_DIR>/replay_list_pending.json`, and the next run of either job that
+can update the list takes it and removes the file. The finished job also offers
+every in-window file it finds.
 
-A live run with nothing newly over does not touch the list. A finished run reads
-it once and writes it only if it changes.
+A live run with nothing newly over and nothing pending does not touch the list. A
+finished run reads it once and writes it only if it changes.
 
 Either job that finds the list missing or damaged rebuilds it from the stored
-replay files, which means reading every one. To do that by hand, for instance for
-replays published before the list existed:
+replay files, which means reading every one; live runs are skipped while the live job
+does that. A file it has to leave out as unusable is named in the log and the run
+exits 1. To rebuild by hand, for instance for replays published before the list
+existed, or after deleting a replay file:
 
 ```bash
 .venv/bin/python contest_replay.py --rebuild-list --dry-run

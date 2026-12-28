@@ -6,6 +6,8 @@ Both replay jobs keep it through :func:`update_list`, which holds the merge rule
 - An item goes a day before its replay file can: the bucket deletes finished files 365 days and live files 30
   days after upload, and ``expires_at`` counts from a time no later than that upload.
 - One writer at a time, so neither job loses the other's change. Nothing is written when nothing changes.
+- A new item is saved beside the lock (:func:`queue_item`) until an update takes it, so a failed one is repaired
+  by the next run of either job.
 - A missing or damaged list is built again from the stored replay files.
 """
 
@@ -14,21 +16,27 @@ from __future__ import annotations
 import contextlib
 import datetime
 import fcntl
+import json
 import logging
+import os
 from collections.abc import Generator, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from dk_results.contest_replay.models import ReplayList
-from dk_results.contest_replay.store import ReplayStore, live_replay_key, replay_key
+from dk_results.contest_replay.models import ListedReplay, ReplayList
+from dk_results.contest_replay.store import LIVE_REPLAY_PREFIX, REPLAY_PREFIX, ReplayStore
 from dk_results.contest_replay.timeline import parse_time
+from dk_results.services.json_stable import to_compact_json
 
 logger = logging.getLogger(__name__)
 
 LIST_KEY = "results/replays.json"
-# In DFS_STATE_DIR, which both jobs share.
+# In DFS_STATE_DIR, which both jobs share, as is the file of items still to be listed.
 LOCK_NAME = "replay_list.lock"
+PENDING_NAME = "replay_list_pending.json"
+# What a stored file that is not a usable replay raises from list_item.
+UNUSABLE = (ValueError, TypeError, KeyError, IndexError)
 # A day short of the bucket's rules, so a daily run drops an item before its file is deleted.
 FINISHED_LIFETIME = datetime.timedelta(days=364)
 LIVE_LIFETIME = datetime.timedelta(days=29)
@@ -37,7 +45,7 @@ Item = dict[str, Any]
 
 
 def list_item(document: Mapping[str, Any]) -> Item:
-    """The list's item for a replay file, finished or live."""
+    """The list's item for a replay file, finished or live; raises :data:`UNUSABLE` for a file that gives none."""
     last = document["steps"][-1]
     cash = last["cash_points"]
     vips = []
@@ -54,7 +62,15 @@ def list_item(document: Mapping[str, Any]) -> Item:
     item["vips"] = vips
     if live:
         item["live"] = True
+    _check(item)
     return item
+
+
+def _check(item: Item) -> None:
+    ListedReplay.model_validate(item)
+    for name in ("start_time", "completed_at", "expires_at"):
+        if item[name] is not None:
+            parse_time(item[name])
 
 
 def _document(items: Iterable[Item], now: datetime.datetime) -> dict[str, Any]:
@@ -91,15 +107,15 @@ def _stored_item(store: ReplayStore, key: str, stored: Stored) -> None:
         # A live file is listed only once it says the contest is over.
         if not document.get("live") or document["ends_final"]:
             stored.items.append(list_item(document))
-    except (ValueError, TypeError, KeyError, IndexError):
+    except UNUSABLE:
         logger.warning("replay_list %s is not a usable replay, leaving it out", key, exc_info=True)
         stored.bad.append(key)
 
 
 def stored_items(store: ReplayStore) -> Stored:
     """Every item the stored replay files give. A failed list or read raises: the result would lack a contest."""
-    finished = store.list_keys(replay_key("")[: -len(".json")])
-    live = store.list_keys(live_replay_key("")[: -len(".json")])
+    finished = store.list_keys(REPLAY_PREFIX)
+    live = store.list_keys(LIVE_REPLAY_PREFIX)
     done = {key.rsplit("/", 1)[-1] for key in finished}
     stored = Stored()
     for key in [*finished, *(key for key in live if key.rsplit("/", 1)[-1] not in done)]:
@@ -114,7 +130,7 @@ def _read(store: ReplayStore) -> dict[str, Any] | None:
         if document is not None:
             ReplayList.model_validate(document)
             for item in document["replays"]:
-                parse_time(item["expires_at"])
+                _check(item)
     except (ValueError, TypeError):
         logger.warning("replay_list %s is damaged", LIST_KEY, exc_info=True)
         return None
@@ -129,22 +145,67 @@ def _locked(lock: Path) -> Generator[None]:
         yield
 
 
-def update_list(store: ReplayStore, lock: Path, items: Iterable[Item], now: datetime.datetime) -> None:
-    """Merge ``items`` into the published list and drop the expired ones. A failed read or write raises, having
-    changed nothing: the caller offers the same items again on a later run.
+def _pending(lock: Path) -> dict[str, Item]:
+    """The items still to be listed, by contest id. A damaged file is left out; the finished job offers its
+    items again, and ``--rebuild-list`` the rest.
+    """
+    try:
+        items = json.loads((lock.parent / PENDING_NAME).read_text(encoding="utf-8"))
+        for item in items.values():
+            _check(item)
+    except FileNotFoundError:
+        return {}
+    except (AttributeError, *UNUSABLE):
+        logger.warning("replay_list %s is damaged, leaving it out", PENDING_NAME, exc_info=True)
+        return {}
+    return items
+
+
+def _save_pending(lock: Path, items: Mapping[str, Item]) -> None:
+    temporary = lock.parent / f"{PENDING_NAME}.tmp"
+    with temporary.open("w", encoding="utf-8") as handle:
+        handle.write(to_compact_json(items))
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, lock.parent / PENDING_NAME)
+
+
+def has_pending(lock: Path) -> bool:
+    """Whether an earlier update has still to take some items. Reads nothing from the store."""
+    return (lock.parent / PENDING_NAME).exists()
+
+
+def queue_item(lock: Path, item: Item) -> None:
+    """Save ``item`` for the next update of the list to take."""
+    with _locked(lock):
+        pending = _pending(lock)
+        _merge(pending, [item])
+        _save_pending(lock, pending)
+
+
+def update_list(store: ReplayStore, lock: Path, now: datetime.datetime, items: Iterable[Item] = ()) -> list[str]:
+    """Merge ``items`` and the queued ones into the published list and drop the expired ones.
+
+    A failed read or write raises, having changed nothing and kept the queue. Returns the keys of the replay
+    files a rebuild had to leave out.
     """
     with _locked(lock):
         published = _read(store)
         listed: dict[str, Item] = {}
+        bad: list[str] = []
         if published is None:
             logger.info("replay_list %s is missing or damaged, building it from the replay files", LIST_KEY)
-            _merge(listed, stored_items(store).items)
+            stored = stored_items(store)
+            bad = stored.bad
+            _merge(listed, stored.items)
         else:
             _merge(listed, published["replays"])
-        _merge(listed, items)
+        _merge(listed, [*_pending(lock).values(), *items])
         document = _document(listed.values(), now)
         if document != published:
             store.put_compact_json(LIST_KEY, document)
+        (lock.parent / PENDING_NAME).unlink(missing_ok=True)
+    return bad
 
 
 def rebuild_list(store: ReplayStore, lock: Path | None, now: datetime.datetime) -> tuple[int, Stored]:

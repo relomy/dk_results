@@ -11,8 +11,15 @@ import pytest
 
 from dk_results.cli.contest_replay import main as contest_replay_main
 from dk_results.cli.live_replay import main as live_replay_main
-from dk_results.contest_replay import LIST_KEY, LOCK_NAME, ContestRecord, ReplayList, rebuild_list
-from dk_results.contest_replay.replay_list import update_list
+from dk_results.contest_replay import (
+    LIST_KEY,
+    LOCK_NAME,
+    PENDING_NAME,
+    ContestRecord,
+    ReplayList,
+    rebuild_list,
+    update_list,
+)
 from tests.contest_replay.live_builders import LIVE, Feed, payload
 from tests.contest_replay.replay_builders import FIVE, NOW, START, MemoryStore, run, slots, sport, vip
 
@@ -110,7 +117,7 @@ def test_a_second_writer_waits_for_the_first(tmp_path) -> None:
     store = MemoryStore()
     store.objects[LIST_KEY] = {"schema_version": 1, "replays": []}
     first, second = (_item(contest_id) for contest_id in ("1", "2"))
-    other = threading.Thread(target=update_list, args=(store, lock, [second], NOW))
+    other = threading.Thread(target=update_list, args=(store, lock, NOW, [second]))
     waited: list[bool] = []
     upload = store.put_compact_json
 
@@ -124,7 +131,7 @@ def test_a_second_writer_waits_for_the_first(tmp_path) -> None:
 
     store.put_compact_json = upload_while_the_other_tries
 
-    update_list(store, lock, [first], NOW)
+    update_list(store, lock, NOW, [first])
     other.join(5)
 
     assert waited == [True, True]
@@ -166,9 +173,9 @@ def test_a_later_live_run_does_not_replace_the_finished_item(tmp_path) -> None:
 
 def test_the_finished_item_replaces_the_live_one(tmp_path) -> None:
     store = MemoryStore()
-    update_list(store, tmp_path / LOCK_NAME, [_item("1", live=True)], NOW)
+    update_list(store, tmp_path / LOCK_NAME, NOW, [_item("1", live=True)])
 
-    update_list(store, tmp_path / LOCK_NAME, [_item("1")], NOW)
+    update_list(store, tmp_path / LOCK_NAME, NOW, [_item("1")])
 
     assert "live" not in _listed(store)["1"]
 
@@ -177,7 +184,7 @@ def test_newest_comes_first(tmp_path) -> None:
     store = MemoryStore()
     older = {**_item("2"), "completed_at": None, "start_time": "2026-12-01T18:00:00Z"}
 
-    update_list(store, tmp_path / LOCK_NAME, [older, _item("1")], NOW)
+    update_list(store, tmp_path / LOCK_NAME, NOW, [older, _item("1")])
 
     assert list(_listed(store)) == ["1", "2"]
 
@@ -290,7 +297,7 @@ def test_a_list_that_is_not_json_counts_as_damaged(tmp_path) -> None:
 
     store.get_json = not_json
 
-    update_list(store, tmp_path / LOCK_NAME, [_item("1")], NOW)
+    update_list(store, tmp_path / LOCK_NAME, NOW, [_item("1")])
 
     assert set(_listed(store)) == {"1"}
 
@@ -304,7 +311,7 @@ def test_a_list_is_not_built_from_files_that_cannot_all_be_read(tmp_path, fault)
     store.broken.add(fault)
 
     with pytest.raises(RuntimeError):
-        update_list(store, tmp_path / LOCK_NAME, [_item("1")], NOW)
+        update_list(store, tmp_path / LOCK_NAME, NOW, [_item("1")])
 
     assert LIST_KEY not in store.objects
 
@@ -320,9 +327,9 @@ def test_an_item_goes_a_day_before_its_file(tmp_path, live, lifetime) -> None:
         run(feed.store, list_lock=tmp_path / LOCK_NAME)
     ends = (ENDED if live else START + datetime.timedelta(hours=4)) + datetime.timedelta(days=lifetime)
 
-    update_list(feed.store, tmp_path / LOCK_NAME, [], ends - FIVE)
+    update_list(feed.store, tmp_path / LOCK_NAME, ends - FIVE)
     kept = set(_listed(feed.store))
-    update_list(feed.store, tmp_path / LOCK_NAME, [], ends)
+    update_list(feed.store, tmp_path / LOCK_NAME, ends)
 
     assert (kept, _listed(feed.store)) == ({"100"}, {})
 
@@ -384,3 +391,66 @@ def test_the_lock_is_shared_in_the_state_directory(tmp_path: Path) -> None:
     feed.run()
 
     assert (tmp_path / LOCK_NAME).exists()
+
+
+def test_an_item_the_finished_job_could_not_list_outlasts_its_search_window(tmp_path) -> None:
+    store = MemoryStore()
+    store.objects[LIST_KEY] = {"schema_version": 1, "replays": []}
+    _finished(store)
+    store.unwritable.add(LIST_KEY)
+    run(store, list_lock=tmp_path / LOCK_NAME)
+    store.unwritable.clear()
+
+    later = run(store, list_lock=tmp_path / LOCK_NAME, now=NOW + datetime.timedelta(days=40))
+
+    assert (later.found, set(_listed(store))) == (0, {"100"})
+    assert not (tmp_path / PENDING_NAME).exists()
+
+
+def test_the_live_job_retries_what_the_finished_job_could_not_list(tmp_path) -> None:
+    feed = Feed(tmp_path)
+    feed.store.objects[LIST_KEY] = {"schema_version": 1, "replays": []}
+    _finished(feed.store, "200", START - datetime.timedelta(days=1))
+    feed.store.unwritable.add(LIST_KEY)
+    run(feed.store, list_lock=tmp_path / LOCK_NAME)
+    feed.store.unwritable.clear()
+    feed.add(0)
+
+    feed.run()
+
+    assert set(_listed(feed.store)) == {"200"}
+
+
+def test_a_damaged_queue_does_not_stop_the_list(tmp_path) -> None:
+    (tmp_path / PENDING_NAME).write_text("[1]")
+    store = MemoryStore()
+
+    update_list(store, tmp_path / LOCK_NAME, NOW, [_item("1")])
+
+    assert set(_listed(store)) == {"1"}
+
+
+@pytest.mark.parametrize("change", [{"contest_id": 9}, {"start_time": "soon"}])
+def test_a_stored_file_the_list_cannot_hold_is_left_out_and_reported(tmp_path, change) -> None:
+    store = MemoryStore()
+    _finished(store)
+    run(store, list_lock=tmp_path / LOCK_NAME)
+    store.objects["results/replay/9.json"] = {**store.objects[FINISHED], **change}
+    del store.objects[LIST_KEY]
+
+    report = run(store, list_lock=tmp_path / LOCK_NAME)
+
+    assert (report.list_failed, set(_listed(store))) == (True, {"100"})
+
+
+def test_without_a_state_directory_the_finished_job_still_publishes(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("DFS_STATE_DIR", raising=False)
+    monkeypatch.setattr("dk_results.cli.contest_replay.load_and_apply_settings", lambda: None)
+    store = MemoryStore()
+    for i in range(12):
+        state = "completed" if i == 11 else "live"
+        store.add_snapshot(START + i * FIVE, {"nflshowdown": _payload("100", state, START)})
+
+    code = contest_replay_main([], store=store, record_of=_no_record, now=NOW)
+
+    assert (code, store.uploaded, LIST_KEY in store.objects) == (1, [FINISHED], False)

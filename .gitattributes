@@ -37,6 +37,8 @@ contract/snapshot.schema.json linguist-generated
 contract/goldens/*.json     linguist-generated
 contract/replay.schema.json linguist-generated
 contract/replay-goldens/*.json linguist-generated
+contract/replay-list.schema.json linguist-generated
+contract/replay-list-goldens/*.json linguist-generated
 
 # The recorded feed run the replay test pins (tests/feed/recorded_run/); written by the recorder and
 # scripts/prepare-recording.py, not by hand.
