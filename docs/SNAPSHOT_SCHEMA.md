@@ -235,7 +235,7 @@ Period, raw clock and score are not published.
 seconds left in it. **DraftKings does not document these IDs.** They were
 inferred on 2026-12-27 from live NBA and NFL payloads checked against Scorecard
 PMR, including the 2026-12-13 recorded run in `tests/feed/recorded_run/`
-(issue #497; agent wiki page `draftables-game-state-and-clock-2026-12-27`). The field is omitted when the
+(issue #497; maintainers' agent wiki page `draftables-game-state-and-clock-2026-12-27`). The field is omitted when the
 period is below 1, the clock is missing or longer than the period (12 minutes
 NBA, 15 NFL; overtime 5 NBA, 15 NFL), and for every other sport. It is as old as
 the snapshot. Overtime has not been observed.
