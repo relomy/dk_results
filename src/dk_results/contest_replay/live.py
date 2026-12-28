@@ -26,7 +26,14 @@ from typing import Any
 from dk_results.contest_replay.assemble import build_replay
 from dk_results.contest_replay.discovery import Entry
 from dk_results.contest_replay.live_state import Index, StateDir, Tracked, reduce_snapshot, run_lock
-from dk_results.contest_replay.replay_list import LOCK_NAME, has_pending, list_item, queue_item, update_list
+from dk_results.contest_replay.replay_list import (
+    LOCK_NAME,
+    UNUSABLE,
+    has_pending,
+    list_item,
+    queue_item,
+    update_list,
+)
 from dk_results.contest_replay.snapshot_reader import SnapshotReader
 from dk_results.contest_replay.store import ReplayStore, live_replay_key, replay_key
 from dk_results.contest_replay.timeline import Timeline, find_contest, parse_time
@@ -276,10 +283,20 @@ class _Run:
         return self.now >= parse_time(tracked.completed_at) + COMPLETION_WINDOW
 
     def upload(self, contest_id: str, document: Mapping[str, Any], final: bool) -> None:
-        """Upload the live file; one saying the contest is over is due for the list of replays."""
+        """Upload the live file; one saying the contest is over is due for the list of replays.
+
+        A file the list cannot hold counts as published, as its replay is up; a failure to queue its item raises.
+        """
         self.store.put_compact_json(live_replay_key(contest_id), dict(document))
-        if final and self.list_lock is not None:
-            queue_item(self.list_lock, list_item(document))
+        if not final or self.list_lock is None:
+            return
+        try:
+            item = list_item(document)
+        except UNUSABLE:
+            logger.warning("live_replay contest_id=%s published file cannot be listed", contest_id, exc_info=True)
+            self.report.list_failed = True
+            return
+        queue_item(self.list_lock, item)
 
     def publish_one(self, contest_id: str, tracked: Tracked) -> None:
         final = self.ends_final(tracked)

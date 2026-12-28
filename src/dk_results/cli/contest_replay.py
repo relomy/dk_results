@@ -6,7 +6,7 @@
 Reads the stored snapshots and ``results/recent.json``, and writes ``results/replay/<contest_id>.json``.
 It also keeps ``results/replays.json``, the list of replays; ``--rebuild-list`` only builds that list again
 from the stored replay files. Separate from the snapshot feed: nothing here changes what the feed publishes.
-Keeps nothing between runs: it needs ``DFS_STATE_DIR`` only for the lock it shares with ``live_replay.py``.
+In ``DFS_STATE_DIR``, shared with ``live_replay.py``, it uses the list's lock and keeps the items still to be listed.
 R2 credentials and the bucket name come from the environment, as for ``snapshot_feed.py``.
 """
 

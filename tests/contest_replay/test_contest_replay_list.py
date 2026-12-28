@@ -454,3 +454,35 @@ def test_without_a_state_directory_the_finished_job_still_publishes(tmp_path, mo
     code = contest_replay_main([], store=store, record_of=_no_record, now=NOW)
 
     assert (code, store.uploaded, LIST_KEY in store.objects) == (1, [FINISHED], False)
+
+
+def test_a_live_file_the_list_cannot_hold_is_published_once(tmp_path, monkeypatch) -> None:
+    def unusable(_document):
+        raise ValueError("not a list item")
+
+    monkeypatch.setattr("dk_results.contest_replay.live.list_item", unusable)
+    feed = Feed(tmp_path)
+    _over(feed)
+
+    first = feed.run()
+    later = feed.run(now=feed.now + FIVE)
+
+    assert (first.published, first.failed, first.list_failed) == (["100"], [], True)
+    assert (later.published, later.failed, later.list_failed) == ([], [], False)
+    assert feed.live()["ends_final"] is True
+
+
+def test_a_live_item_that_cannot_be_queued_is_tried_again(tmp_path) -> None:
+    feed = Feed(tmp_path)
+    _over(feed)
+    # A directory where the queue is written makes saving it fail.
+    blocker = tmp_path / f"{PENDING_NAME}.tmp"
+    blocker.mkdir()
+
+    failed = feed.run()
+    blocker.rmdir()
+    later = feed.run(now=feed.now + FIVE)
+
+    assert (failed.published, failed.failed) == ([], ["100"])
+    assert (later.published, later.failed) == (["100"], [])
+    assert set(_listed(feed.store)) == {"100"}
