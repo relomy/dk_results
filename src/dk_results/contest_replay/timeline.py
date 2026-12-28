@@ -111,8 +111,8 @@ def _is_full(step: Step) -> bool:
 class Timeline:
     """The steps of one contest. Feed it snapshots oldest first, then call ``finish``.
 
-    A snapshot made before the contest's start time is no step. When the start moves later, the steps before the
-    new one are dropped.
+    The contest's start is the one the newest snapshot gives. ``steps`` are those from it on; ``taken`` keeps
+    the earlier ones too, as a start that moved later can move back.
 
     It stops at the first completed snapshot that has a cash line and, where it has VIPs, their points. A
     completed snapshot lacking them is held back, and used only if no later one has them.
@@ -133,19 +133,22 @@ class Timeline:
     last_at: str | None = None
     gap_pending: bool = False
     steps: list[Step] = field(default_factory=list)
+    taken: list[Step] = field(default_factory=list)
     players: dict[str, PlayerInfo] = field(default_factory=dict)
     vip_names: dict[str, str] = field(default_factory=dict)
 
-    def add(self, snapshot: Mapping[str, Any]) -> None:
+    def add(self, snapshot: Mapping[str, Any]) -> bool:
+        """Take ``snapshot`` in; False when it lacks the contest, is no newer, or the timeline is complete."""
         if self.complete:
-            return
+            return False
         found = find_contest(snapshot, self.contest_id)
         if found is None:
-            return
+            return False
         sport, payload, contest = found
         at = snapshot["snapshot_at"]
-        if not self._after_start(at, contest["start_time"]):
-            return
+        if self.last_at is not None and parse_time(at) <= parse_time(self.last_at):
+            return False
+        self._move_start(contest["start_time"])
         gap = self.gap_pending or (self.last_at is not None and parse_time(at) - parse_time(self.last_at) > GAP)
         self.last_at = at
         self.sport = sport
@@ -156,37 +159,42 @@ class Timeline:
         step = Step(
             at=at,
             cash_points=_cash_points(contest),
-            gap_before=bool(self.steps) and gap,
+            gap_before=bool(self.taken) and gap,
             players=self._pool(payload),
             vips=self._vips(contest, get_sport(sport) or Sport),
         )
         self._take(step, contest.get("state") == "completed")
-
-    def _after_start(self, at: str, start_time: str) -> bool:
-        """Whether a snapshot at ``at`` is new and not before the contest's start, taking in a moved start."""
-        if self.last_at is not None and parse_time(at) <= parse_time(self.last_at):
-            return False
-        if start_time != self.start_time:
-            self._move_start(start_time)
-        return parse_time(at) >= parse_time(start_time)
+        return True
 
     def _move_start(self, start_time: str) -> None:
+        if start_time == self.start_time:
+            return
         self.start_time = start_time
-        start = parse_time(start_time)
-        early = sum(parse_time(step.at) < start for step in self.steps)
-        if early:
-            del self.steps[:early]
-            if self.steps:
-                self.steps[0] = replace(self.steps[0], gap_before=False)
-        if self.partial is not None and parse_time(self.partial.at) < start:
-            self.partial = None
+        self.steps = []
+        for step in self.taken:
+            self._show(step)
+
+    def _show(self, step: Step) -> None:
+        if parse_time(step.at) >= parse_time(self.start_time):
+            self.steps.append(step if self.steps else replace(step, gap_before=False))
+
+    def _append(self, step: Step) -> None:
+        self.taken.append(step)
+        self._show(step)
+
+    def vip_keys(self) -> list[str]:
+        """The VIPs to publish: all but those seen only in steps before the start."""
+        shown = [*self.steps, *([self.partial] if self.partial is not None else [])]
+        present = {key for step in shown for key in step.vips}
+        early = {key for step in self.taken for key in step.vips} - present
+        return [key for key in self.vip_names if key not in early]
 
     def _take(self, step: Step, completed: bool) -> None:
         if completed and not _is_full(step):
             self.partial = self.partial or step
             self.gap_pending = step.gap_before
             return
-        self.steps.append(step)
+        self._append(step)
         self.gap_pending = False
         if completed:
             self.complete = self.ends_final = True
@@ -194,7 +202,7 @@ class Timeline:
     def finish(self) -> None:
         """Take the held-back completed snapshot when no full one followed it."""
         if not self.complete and self.partial is not None:
-            self.steps.append(self.partial)
+            self._append(self.partial)
             self.partial = None
             self.ends_final = True
 

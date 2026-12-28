@@ -7,8 +7,8 @@ import datetime
 
 from dk_results.cli.live_replay import main
 from dk_results.contest_replay import Replay
-from tests.contest_replay.live_builders import LIVE, Feed, payload
-from tests.contest_replay.replay_builders import FIVE, START, iso, run
+from tests.contest_replay.live_builders import LIVE, SHOWN, Feed, payload
+from tests.contest_replay.replay_builders import FIVE, START, iso, run, slots, vip
 
 
 def test_step_by_step_gives_the_same_file_as_building_from_scratch(tmp_path) -> None:
@@ -248,7 +248,7 @@ def test_snapshots_from_before_the_start_are_no_steps(tmp_path) -> None:
         for document in (live.live(), rebuilt.live(), live.store.objects["results/replay/100.json"])
     ]
     assert first_steps == [iso(kickoff)] * 3
-    assert len((live.directory / "100.jsonl").read_bytes().splitlines()) == 4
+    assert len((live.directory / "100.jsonl").read_bytes().splitlines()) == 40
 
 
 def test_a_start_moved_later_drops_the_steps_before_it(tmp_path) -> None:
@@ -261,6 +261,36 @@ def test_a_start_moved_later_drops_the_steps_before_it(tmp_path) -> None:
 
     assert [step["at"] for step in feed.live()["steps"]] == [iso(START + i * FIVE) for i in (6, 7, 8)]
     assert feed.live()["steps"][0]["gap_before"] is False
+
+
+def test_a_start_moved_later_and_back_gives_the_same_steps_live_rebuilt_and_finished(tmp_path) -> None:
+    """One snapshot says the start is an hour on; the newest start is the one that counts."""
+    feed = Feed(tmp_path)
+    for i in range(9):
+        start = START + 12 * FIVE if i == 4 else START
+        feed.add(i, payload(i, start=start, state="completed" if i == 8 else "live"))
+        feed.run()
+    stepped = feed.live()
+    (feed.directory / "100.jsonl").unlink()
+    while feed.run().backfilling:
+        pass
+    run(feed.store, min_steps=1)
+
+    expected = [iso(START + i * FIVE) for i in range(9)]
+    for document in (stepped, feed.live(), feed.store.objects["results/replay/100.json"]):
+        assert [step["at"] for step in document["steps"]] == expected
+
+
+def test_a_vip_seen_only_before_a_later_start_is_left_out(tmp_path) -> None:
+    feed = Feed(tmp_path)
+    for i in range(9):
+        body = payload(i, start=START if i < 3 else START + 6 * FIVE)
+        if i < 3:
+            body["contests"][0]["vip_lineups"].append(vip("b", 30.0, slots(*SHOWN), 2))
+        feed.add(i, body)
+        feed.run()
+
+    assert [entry["entry_key"] for entry in feed.live()["vips"]] == ["a"]
 
 
 def test_entry_count_is_the_contests_maximum_and_survives_a_rebuild(tmp_path) -> None:

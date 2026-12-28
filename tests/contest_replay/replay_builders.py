@@ -29,13 +29,17 @@ def iso(moment: datetime.datetime) -> str:
 
 
 class MemoryStore:
-    """An in-memory object store; a key in ``broken`` fails to read, or to upload. ``reads`` lists every read."""
+    """An in-memory object store; a key in ``broken`` fails to read, or to upload. ``reads`` lists every read.
+
+    With ``crash_after_upload`` set the process dies once a compact upload is stored.
+    """
 
     def __init__(self) -> None:
         self.objects: dict[str, dict[str, Any]] = {}
         self.broken: set[str] = set()
         self.uploaded: list[str] = []
         self.reads: list[str] = []
+        self.crash_after_upload = False
 
     def get_json(self, key: str) -> dict[str, Any] | None:
         self.reads.append(key)
@@ -51,6 +55,8 @@ class MemoryStore:
             raise ObjectStoreError(f"Failed to write object {key}")
         self.uploaded.append(key)
         self.put_json(key, body)
+        if self.crash_after_upload:
+            raise KeyboardInterrupt
 
     def add_snapshot(self, at: datetime.datetime, sports: dict[str, dict[str, Any]]) -> str:
         """Store a snapshot and list it in its day's manifest; returns its key."""

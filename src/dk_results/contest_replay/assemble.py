@@ -168,7 +168,7 @@ def _published_steps(steps: Sequence[Step], kept: list[int]) -> list[dict[str, A
 
 def build_replay(timeline: Timeline, *, completed_at: str | None, entry_count: int | None) -> dict[str, Any]:
     """The validated replay document of ``timeline``, which must have at least one step."""
-    entry_keys = sorted(timeline.vip_names, key=lambda key: _final_order(timeline, key))
+    entry_keys = sorted(timeline.vip_keys(), key=lambda key: _final_order(timeline, key))
     swings = _capped(
         len(timeline.steps),
         {key: turning_points(margins(timeline.steps, key), timeline.sport, timeline.ends_final) for key in entry_keys},

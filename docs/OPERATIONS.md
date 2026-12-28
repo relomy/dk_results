@@ -150,12 +150,14 @@ A contest whose state is missing, damaged or behind is rebuilt from the
 snapshots since its start, at most 24 a run, and published only once caught up:
 about 30 minutes for a full NFL Sunday and over 3 hours for a four-day golf
 contest, at one run per 5 minutes. A run that falls behind by more than 24
-snapshots publishes nothing until it has caught up.
+snapshots publishes nothing until it has caught up, and neither does one where a
+snapshot failed to read.
 
 Only one run works at a time; a second one logs `skipped` and exits 0. The exit
-code is 1 when the manifest, a snapshot or an upload failed. A snapshot that
-cannot be read is retried, and passed over after 3 runs. A snapshot one contest
-cannot use puts only that contest behind.
+code is 1 when the manifest, a snapshot or an upload failed, or a contest's
+history file held nothing readable and was deleted. A snapshot that cannot be
+read is retried, and passed over after 3 runs, for every contest at once. A
+snapshot one contest cannot use puts only that contest behind.
 
 ```text
 live_replay done dry_run=<bool> read=<n> published=<n> published_ids=<ids> backfilling=<ids> failed=<n> seconds=<n>

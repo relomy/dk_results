@@ -17,7 +17,7 @@ import os
 from collections.abc import Generator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from dk_results.contest_replay.timeline import Timeline
 from dk_results.services.json_stable import to_compact_json
@@ -46,7 +46,7 @@ class Tracked:
     sport: str
     start_time: str
     last_seen: str
-    status: str = "open"
+    status: Literal["open", "cancelled", "finished"] = "open"
     last_at: str | None = None
     backfill_after: str | None = None
     completed_at: str | None = None

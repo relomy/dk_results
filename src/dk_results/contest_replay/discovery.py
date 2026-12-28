@@ -70,14 +70,14 @@ def _at(entry: Entry) -> datetime.datetime:
     return parse_time(entry.at)
 
 
-def read_snapshot(store: ObjectStore, path: str) -> dict[str, Any] | None:
+def read_snapshot(store: ObjectStore, path: str, *, job: str = "contest_replay") -> dict[str, Any] | None:
     """The snapshot at ``path``; None, with a warning, when it cannot be read or is absent."""
     try:
         snapshot = store.get_json(path)
         if snapshot is None:
             raise ValueError("listed in its manifest but absent")
     except Exception:
-        logger.warning("contest_replay could not read %s", path, exc_info=True)
+        logger.warning("%s could not read %s", job, path, exc_info=True)
         return None
     return snapshot
 

@@ -30,8 +30,9 @@ written without indentation and, once written, is not rebuilt.
 
 ## Steps
 
-One step per stored snapshot of the contest from its `start_time` on (when the
-start moves later, earlier ones are dropped), up to and including the first
+One step per stored snapshot of the contest from its `start_time` on, as the
+newest snapshot gives it (a start that moves later drops earlier steps, and one
+that moves back returns them), up to and including the first
 snapshot that shows it completed with a cash line and, where it has VIPs, their
 points. A completed snapshot lacking those is used only if no later one has
 them. No step is invented. A contest with fewer than 12 such snapshots gets no

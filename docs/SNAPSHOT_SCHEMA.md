@@ -206,7 +206,8 @@ The remaining sections live in `docs/snapshot-schema/`:
   last 30 days of finished contests with every entry and its payout. Not an
   envelope: it has no entry in the exported schema.
 - [Contest replay](snapshot-schema/replay.md): `results/replay/<contest_id>.json`,
-  how each VIP did against the cash line through a completed contest. Its own
+  how each VIP did against the cash line through a completed contest, and
+  `results/live-replay/<contest_id>.json`, the same while it runs. Their own
   schema, `contract/replay.schema.json`.
 
 ## `games`
