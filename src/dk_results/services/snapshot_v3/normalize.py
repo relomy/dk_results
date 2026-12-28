@@ -63,6 +63,7 @@ def games_field(games: Sequence[Game]) -> dict[str, object]:
             "home": game.home,
             "state": game.state,
             "start_time": game.start_time.isoformat().replace("+00:00", "Z"),
+            **({} if game.time_remaining_minutes is None else {"time_remaining_minutes": game.time_remaining_minutes}),
         }
         for game in games
     ]

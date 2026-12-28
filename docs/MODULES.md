@@ -218,6 +218,8 @@ Value. PGA/GOLF standings rows and the VIP lineup footer have no Value cell.
 mutate their shared `Player`; the salary cap comes from `Sport.salary_cap`.
 `domain/game_status.py` is the single owner of DraftKings game-info
 classification shared by snapshot "remaining" metrics.
+`domain/game_clock.py` turns a live Competition's draftables clock into the
+minutes remaining on `games[]`; `domain/draftables.py` calls it.
 `analytics/trainfinder.py` defines `TrainFinder`, which clusters users by salary
 spent.
 

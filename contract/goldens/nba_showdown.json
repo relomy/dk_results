@@ -416,6 +416,16 @@
         }
       ],
       "draftkings_sport":"NBA",
+      "games":[
+        {
+          "away":"SAS",
+          "competition_id":7300,
+          "home":"BOS",
+          "start_time":"2026-12-12T00:30:00Z",
+          "state":"live",
+          "time_remaining_minutes":0.0
+        }
+      ],
       "players":[
         {
           "fantasy_points":12.5,

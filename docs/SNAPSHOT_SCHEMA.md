@@ -221,13 +221,24 @@ omitted, never empty or null, when that read fails or yields no game.
 | --- | --- |
 | `competition_id` | DraftKings' competition ID; the stable key. |
 | `away`, `home` | Team abbreviations as DraftKings gives them. |
-| `state` | `upcoming`, `live`, `final` (DraftKings `ScoresOfficial`) or `unknown` for any other value; the raw value is not exposed. |
+| `state` | `upcoming`, `live`, `final` (DraftKings `CompetitionOver` or `ScoresOfficial`; scores may still be unofficial) or `unknown` for any other value; the raw value is not exposed, but an unrecognised one is logged once per run. |
 | `start_time` | Scheduled start, ISO 8601 UTC. |
+| `time_remaining_minutes` | Number, optional. Game minutes left in a `live` NBA or NFL game (all variants), to two decimals; in overtime, the minutes left in that period. |
 
 Entries are ordered by `start_time`, then `competition_id`. A Competition missing its ID,
 a team abbreviation or its start time, or with no opponent (a golf tournament), is skipped and
 the rest kept. A missing or unrecognised state is `unknown`.
 Period, clock and score are not published.
+
+`time_remaining_minutes` is computed from the Competition's
+`competitionAttributes`: `typeId` 8 is the period, 10 the minutes and 11 the
+seconds left in it. **DraftKings does not document these IDs.** They were
+inferred on 2026-12-27 from live NBA and NFL payloads checked against Scorecard
+PMR, including the 2026-12-13 recorded run in `tests/feed/recorded_run/`
+(issue #497; agent wiki page `draftables-game-state-and-clock-2026-12-27`). The field is omitted when the
+period is below 1, the clock is missing or longer than the period (12 minutes
+NBA, 15 NFL; overtime 5 NBA, 15 NFL), and for every other sport. It is as old as
+the snapshot. Overtime has not been observed.
 
 ## `presence_warnings`
 

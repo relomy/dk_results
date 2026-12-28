@@ -14710,63 +14710,72 @@
           "competition_id":6176976,
           "home":"BAL",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":16.77
         },
         {
           "away":"NO",
           "competition_id":6176988,
           "home":"CAR",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":20.12
         },
         {
           "away":"ATL",
           "competition_id":6177012,
           "home":"CLE",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":13.27
         },
         {
           "away":"TEN",
           "competition_id":6177030,
           "home":"DET",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":19.28
         },
         {
           "away":"CHI",
           "competition_id":6177054,
           "home":"MIA",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":21.83
         },
         {
           "away":"DEN",
           "competition_id":6177066,
           "home":"NYJ",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":19.82
         },
         {
           "away":"IND",
           "competition_id":6177078,
           "home":"PHI",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":14.78
         },
         {
           "away":"HOU",
           "competition_id":6177108,
           "home":"WAS",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":10.78
         },
         {
           "away":"KC",
           "competition_id":6177132,
           "home":"CIN",
           "start_time":"2026-12-13T18:00:00Z",
-          "state":"live"
+          "state":"live",
+          "time_remaining_minutes":15.23
         },
         {
           "away":"LAC",

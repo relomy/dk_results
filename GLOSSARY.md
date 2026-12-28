@@ -23,7 +23,7 @@ The current state of a player's Competition (pre-game, in progress, finished). I
 _Avoid_: "game info". That's DraftKings' raw salary-CSV column: it holds a Matchup before the game and a Game status after.
 
 **Game state**:
-The snapshot's `games[].state` for one Competition: `upcoming`, `live`, `final` (DraftKings `ScoresOfficial`) or `unknown` for any other or missing value. It comes from the draftables payload's Competition, not from a player's game-info text. It differs from **Game status**: Game status is the per-player text that drives the sheet and the remaining metrics (and treats Postponed or Cancelled as finished, and paused games as in progress), whereas Game state is a coarse per-Competition value that treats only `ScoresOfficial` as `final`.
+The snapshot's `games[].state` for one Competition: `upcoming`, `live`, `final` (DraftKings `CompetitionOver` or `ScoresOfficial`) or `unknown` for any other or missing value. It comes from the draftables payload's Competition, not from a player's game-info text. It differs from **Game status**: Game status is the per-player text that drives the sheet and the remaining metrics (and treats Postponed or Cancelled as finished, and paused games as in progress), whereas Game state is a coarse per-Competition value in which `final` means play is over, not that scores are official: `CompetitionOver` is finished but unofficial. A live NBA or NFL Competition may also carry its minutes remaining, read from its own clock rather than from any Scorecard's **PMR**.
 _Avoid_: "game status" for `games[].state`.
 
 **User**:
