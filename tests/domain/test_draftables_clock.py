@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 
-from dk_results.domain import draftables
 from dk_results.domain.draftables import Draftables, Game
 
 
@@ -96,13 +95,11 @@ def test_game_that_is_not_live_has_no_minutes_remaining(competition, state) -> N
 
 
 def test_each_unrecognised_state_is_logged_once(caplog) -> None:
-    draftables._warn_unrecognised_state.cache_clear()
-
     with caplog.at_level("WARNING", logger="dk_results.domain.draftables"):
-        for state in ("Postponed", "Postponed", "Cancelled", "Postponed"):
+        for state in ("LoggedOnceA", "LoggedOnceA", "LoggedOnceB", "LoggedOnceA"):
             assert _game(_competition("NBA", state)).state == "unknown"
 
     assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
-        ("WARNING", "unrecognised competitionState='Postponed'; publishing the game as unknown"),
-        ("WARNING", "unrecognised competitionState='Cancelled'; publishing the game as unknown"),
+        ("WARNING", "unrecognised competitionState='LoggedOnceA'; publishing the game as unknown"),
+        ("WARNING", "unrecognised competitionState='LoggedOnceB'; publishing the game as unknown"),
     ]

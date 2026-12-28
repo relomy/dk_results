@@ -228,7 +228,7 @@ omitted, never empty or null, when that read fails or yields no game.
 Entries are ordered by `start_time`, then `competition_id`. A Competition missing its ID,
 a team abbreviation or its start time, or with no opponent (a golf tournament), is skipped and
 the rest kept. A missing or unrecognised state is `unknown`.
-Period, clock and score are not published.
+Period, raw clock and score are not published.
 
 `time_remaining_minutes` is computed from the Competition's
 `competitionAttributes`: `typeId` 8 is the period, 10 the minutes and 11 the
