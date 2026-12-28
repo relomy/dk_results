@@ -124,7 +124,7 @@ def test_a_contest_with_bad_data_does_not_hold_up_the_others(tmp_path) -> None:
 
     assert (report.failed[0], report.published) == ("200", ["100"])
     assert len(feed.live()["steps"]) == 6
-    assert len(feed.live("200")["steps"]) == 3
+    assert len(feed.live("200")["steps"]) == 5  # All but the bad one, passed over in the end.
 
 
 def test_a_failed_upload_is_sent_again(tmp_path) -> None:

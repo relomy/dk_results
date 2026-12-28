@@ -28,7 +28,7 @@ INDEX_NAME = "index.json"
 INDEX_VERSION = 1
 LOCK_NAME = "lock"
 
-_CONTEST_FIELDS = ("contest_id", "name", "start_time", "state", "positions_paid", "completed_at")
+_CONTEST_FIELDS = ("contest_id", "name", "start_time", "state", "positions_paid", "max_entries", "completed_at")
 _PLAYER_FIELDS = ("player_key", "name", "position", "team", "ownership_pct", "fantasy_points", "game_status")
 _GAME_FIELDS = ("away", "home", "start_time")
 _VIP_FIELDS = ("entry_key", "vip_entry_key", "display_name", "points", "rank", "players_live")

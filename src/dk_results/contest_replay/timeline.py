@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from dk_results.contest_replay.models import PlayerStatus
@@ -111,6 +111,9 @@ def _is_full(step: Step) -> bool:
 class Timeline:
     """The steps of one contest. Feed it snapshots oldest first, then call ``finish``.
 
+    A snapshot made before the contest's start time is no step. When the start moves later, the steps before the
+    new one are dropped.
+
     It stops at the first completed snapshot that has a cash line and, where it has VIPs, their points. A
     completed snapshot lacking them is held back, and used only if no later one has them.
     """
@@ -120,6 +123,8 @@ class Timeline:
     name: str = ""
     start_time: str = ""
     paid_places: int | None = None
+    # As in the newest snapshot taken in.
+    max_entries: int | None = None
     completed_at: str | None = None
     ends_final: bool = False
     complete: bool = False
@@ -139,13 +144,13 @@ class Timeline:
             return
         sport, payload, contest = found
         at = snapshot["snapshot_at"]
-        if self.last_at is not None and parse_time(at) <= parse_time(self.last_at):
+        if not self._after_start(at, contest["start_time"]):
             return
         gap = self.gap_pending or (self.last_at is not None and parse_time(at) - parse_time(self.last_at) > GAP)
         self.last_at = at
         self.sport = sport
         self.name = contest["name"]
-        self.start_time = contest["start_time"]
+        self.max_entries = to_int(contest.get("max_entries"))
         self.paid_places = contest.get("positions_paid", self.paid_places)
         self.completed_at = contest.get("completed_at", self.completed_at)
         step = Step(
@@ -156,6 +161,25 @@ class Timeline:
             vips=self._vips(contest, get_sport(sport) or Sport),
         )
         self._take(step, contest.get("state") == "completed")
+
+    def _after_start(self, at: str, start_time: str) -> bool:
+        """Whether a snapshot at ``at`` is new and not before the contest's start, taking in a moved start."""
+        if self.last_at is not None and parse_time(at) <= parse_time(self.last_at):
+            return False
+        if start_time != self.start_time:
+            self._move_start(start_time)
+        return parse_time(at) >= parse_time(start_time)
+
+    def _move_start(self, start_time: str) -> None:
+        self.start_time = start_time
+        start = parse_time(start_time)
+        early = sum(parse_time(step.at) < start for step in self.steps)
+        if early:
+            del self.steps[:early]
+            if self.steps:
+                self.steps[0] = replace(self.steps[0], gap_before=False)
+        if self.partial is not None and parse_time(self.partial.at) < start:
+            self.partial = None
 
     def _take(self, step: Step, completed: bool) -> None:
         if completed and not _is_full(step):

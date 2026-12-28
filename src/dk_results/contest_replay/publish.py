@@ -198,11 +198,11 @@ def _publish_one(
 ) -> None:
     """Build and publish one replay, noting in ``report`` what became of the contest."""
     try:
-        if timeline is None or not timeline.steps:
+        if timeline is None:
             report.failed.append(candidate.contest_id)
         elif _may_still_end_final(candidate, timeline, now):
             report.waiting += 1
-        elif len(timeline.steps) < min_steps:
+        elif len(timeline.steps) < max(min_steps, 1):
             logger.info("contest_replay contest_id=%s too_short steps=%d", candidate.contest_id, len(timeline.steps))
             report.too_short += 1
         else:

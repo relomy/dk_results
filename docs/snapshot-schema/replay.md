@@ -30,7 +30,8 @@ written without indentation and, once written, is not rebuilt.
 
 ## Steps
 
-One step per stored snapshot of the contest, up to and including the first
+One step per stored snapshot of the contest from its `start_time` on (when the
+start moves later, earlier ones are dropped), up to and including the first
 snapshot that shows it completed with a cash line and, where it has VIPs, their
 points. A completed snapshot lacking those is used only if no later one has
 them. No step is invented. A contest with fewer than 12 such snapshots gets no
@@ -92,7 +93,7 @@ the rules above apply, except:
 |---|---|
 | `live` | `true`, in every live file including the last. A finished file never has it. |
 | `ends_final` | False while the contest runs. True once a snapshot shows it completed with a cash line and VIP points, or, when only a snapshot lacking them does, 18 hours after `completed_at`. |
-| `entry_count` | Always null. |
+| `entry_count` | The `max_entries` of the newest snapshot taken in: the contest's maximum, which can exceed the real field. Null when absent. The finished file has the real count. |
 
 - The first file is published at the second step; the 12-snapshot minimum is for
   finished replays.

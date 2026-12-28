@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 import datetime
 
 from dk_results.cli.live_replay import main
 from dk_results.contest_replay import Replay
 from tests.contest_replay.live_builders import LIVE, Feed, payload
-from tests.contest_replay.replay_builders import FIVE, START, iso
+from tests.contest_replay.replay_builders import FIVE, START, iso, run
 
 
 def test_step_by_step_gives_the_same_file_as_building_from_scratch(tmp_path) -> None:
@@ -224,3 +225,56 @@ def test_the_command_fails_when_a_manifest_cannot_be_read(tmp_path) -> None:
     feed.store.broken = {"manifest/2026-12-13.json"}
 
     assert main([], store=feed.store, directory=feed.directory, now=feed.now) == 1
+
+
+def test_snapshots_from_before_the_start_are_no_steps(tmp_path) -> None:
+    """The contest is first seen 3 hours before its start: step by step, rebuilt and finished all begin there."""
+    kickoff = START + 36 * FIVE
+    live = Feed(tmp_path / "stepped")
+    for i in range(40):
+        live.add(i, payload(i, start=kickoff, state="completed" if i == 39 else "live"))
+        live.run()
+        if i < 37:
+            assert live.store.uploaded == []
+    rebuilt = Feed(tmp_path / "rebuilt")
+    rebuilt.store, rebuilt.now = copy.deepcopy(live.store), live.now
+    rebuilt.store.objects.pop(LIVE)
+    while rebuilt.run().backfilling:
+        pass
+    run(live.store, min_steps=1)
+
+    first_steps = [
+        document["steps"][0]["at"]
+        for document in (live.live(), rebuilt.live(), live.store.objects["results/replay/100.json"])
+    ]
+    assert first_steps == [iso(kickoff)] * 3
+    assert len((live.directory / "100.jsonl").read_bytes().splitlines()) == 4
+
+
+def test_a_start_moved_later_drops_the_steps_before_it(tmp_path) -> None:
+    """The feed covered the contest, then its start moved half an hour on."""
+    feed = Feed(tmp_path)
+    feed.feed(3)
+    for i in range(3, 9):
+        feed.add(i, payload(i, start=START + 6 * FIVE))
+        feed.run()
+
+    assert [step["at"] for step in feed.live()["steps"]] == [iso(START + i * FIVE) for i in (6, 7, 8)]
+    assert feed.live()["steps"][0]["gap_before"] is False
+
+
+def test_entry_count_is_the_contests_maximum_and_survives_a_rebuild(tmp_path) -> None:
+    feed = Feed(tmp_path)
+    feed.add(0, payload(0, max_entries=500))
+    feed.run()
+    feed.add(1, payload(1, max_entries=600))
+    feed.run()
+    stepped = feed.live()["entry_count"]
+    (feed.directory / "100.jsonl").unlink()
+    feed.add(2, payload(2, max_entries=600))
+    feed.run()
+    rebuilt = feed.live()["entry_count"]
+    feed.add(3)
+    feed.run()
+
+    assert (stepped, rebuilt, feed.live()["entry_count"]) == (600, 600, None)

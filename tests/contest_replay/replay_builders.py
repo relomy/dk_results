@@ -91,6 +91,7 @@ def sport(
     state: str = "live",
     game_status: str = "In Progress",
     start: datetime.datetime = START,
+    max_entries: int | None = None,
 ) -> dict[str, Any]:
     """One sport payload of a snapshot with one contest."""
     scored = points or {}
@@ -100,6 +101,7 @@ def sport(
         "start_time": iso(start),
         "state": state,
         "positions_paid": 10,
+        "max_entries": max_entries,
         "vip_lineups": list(vips),
     }
     if cash is not None:

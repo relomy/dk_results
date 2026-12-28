@@ -47,6 +47,7 @@ def _golden_snapshots(store: MemoryStore, count: int | None = None) -> None:
             cash=cash,
             vips=[vip("9000000001", points, lineup, rank)],
             points=scored,
+            max_entries=500,
             state="completed" if i == len(frames) - 1 else "live",
         )
         store.add_snapshot(at, {"nflshowdown": payload})
@@ -90,7 +91,7 @@ def test_the_rebuilt_live_replay_matches_the_committed_golden(tmp_path: Path) ->
     Replay.model_validate(golden)
     assert LIVE_GOLDEN.read_text() == rebuilt
     assert (golden["live"], golden["ends_final"], len(golden["steps"])) == (True, False, 8)
-    assert "live" not in json.loads(GOLDEN.read_text())
+    assert (golden["entry_count"], "live" in json.loads(GOLDEN.read_text())) == (500, False)
 
 
 def test_the_golden_passes_the_contract_and_shows_each_case() -> None:

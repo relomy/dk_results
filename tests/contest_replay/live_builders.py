@@ -16,7 +16,15 @@ HIDDEN = (("CPT", "qb"), ("FLEX", None))
 SHOWN = (("CPT", "qb"), ("FLEX", "rb"))
 
 
-def payload(i: int, *, contest_id: str = "100", state: str = "live", cash: float | None = None) -> dict[str, Any]:
+def payload(
+    i: int,
+    *,
+    contest_id: str = "100",
+    state: str = "live",
+    cash: float | None = None,
+    start: datetime.datetime = START,
+    max_entries: int | None = None,
+) -> dict[str, Any]:
     """The contest at step ``i``: points that rise and fall, a lineup revealed at step 2."""
     line = 40.0 + i if cash is None else cash
     lineup = slots(*(HIDDEN if i < 2 else SHOWN))
@@ -26,6 +34,8 @@ def payload(i: int, *, contest_id: str = "100", state: str = "live", cash: float
         vips=[vip("a", 38 + i + (15 if (i // 6) % 2 else 0), lineup, 1 + i % 3)],
         points={"qb": float(i), "rb": float(i // 2), "wr": float(i // 3)},
         state=state,
+        start=start,
+        max_entries=max_entries,
     )
 
 
@@ -65,4 +75,4 @@ class Feed:
         timeline = Timeline(contest_id)
         for key in self.snapshots:
             timeline.add(self.store.objects[key])
-        return {**build_replay(timeline, completed_at=None, entry_count=None), "live": True}
+        return {**build_replay(timeline, completed_at=None, entry_count=timeline.max_entries), "live": True}

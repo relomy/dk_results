@@ -154,7 +154,7 @@ snapshots publishes nothing until it has caught up.
 
 Only one run works at a time; a second one logs `skipped` and exits 0. The exit
 code is 1 when the manifest, a snapshot or an upload failed. A snapshot that
-cannot be read is retried, and passed over after 12 runs. A snapshot one contest
+cannot be read is retried, and passed over after 3 runs. A snapshot one contest
 cannot use puts only that contest behind.
 
 ```text

@@ -30,8 +30,8 @@ logger = logging.getLogger(__name__)
 
 # Snapshots read in one run, about two hours of a 5-minute feed.
 MAX_READS = 24
-# Runs that try a snapshot before it is passed over: about an hour of them.
-MAX_FAILURES = 12
+# Runs that try a snapshot before it is passed over: about 15 minutes of them. It holds back all newer ones.
+MAX_FAILURES = 3
 # The first file is published at the second step.
 MIN_STEPS = 2
 # How long after a contest was last seen its state is kept when no finished replay appears.
@@ -157,6 +157,9 @@ class _Run:
         if parse_time(at) > parse_time(tracked.last_seen):
             tracked.last_seen = at
         if not _takes_snapshots(tracked, contest):
+            return
+        tracked.start_time = contest["start_time"]
+        if parse_time(at) < parse_time(tracked.start_time):
             return
         timeline = self.timeline(contest_id)
         if (tracked.backfill_after is None or backfill) and _is_new(timeline, at):
@@ -304,7 +307,7 @@ class _Run:
             timeline.finish()
         if len(timeline.steps) < MIN_STEPS:
             return
-        document = build_replay(timeline, completed_at=None, entry_count=None)
+        document = build_replay(timeline, completed_at=None, entry_count=timeline.max_entries)
         document["live"] = True
         self.store.put_compact_json(live_replay_key(contest_id), document)
         tracked.published = [tracked.last_at, final]

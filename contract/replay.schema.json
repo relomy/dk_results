@@ -384,6 +384,7 @@
           "type":"null"
         }
       ],
+      "description":"The contest's entries; in a live file its maximum, which the real field can be under.",
       "title":"Entry Count"
     },
     "live":{

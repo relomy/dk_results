@@ -96,7 +96,9 @@ class Replay(ContractModel):
     completed_at: StrictStr | None
     ends_final: StrictBool = Field(description="False when no snapshot of the completed contest exists.")
     paid_places: StrictInt | None
-    entry_count: StrictInt | None
+    entry_count: StrictInt | None = Field(
+        description="The contest's entries; in a live file its maximum, which the real field can be under."
+    )
     steps: list[ReplayStep] = Field(min_length=1, max_length=MAX_STEPS)
     players: dict[str, ReplayPlayer]
     vips: list[ReplayVip]
