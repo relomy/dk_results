@@ -119,3 +119,42 @@ def test_put_compact_json_writes_without_indentation() -> None:
 
     (put,) = client.puts
     assert (put["Body"], put["ContentType"]) == (b'{"a":[2],"b":1}', "application/json")
+
+
+class _ListingClient:
+    """Two pages of keys, as R2 returns a long listing."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def list_objects_v2(self, **kwargs):
+        self.calls.append(kwargs)
+        if "ContinuationToken" in kwargs:
+            return {"Contents": [{"Key": "results/replay/2.json"}], "IsTruncated": False}
+        return {"Contents": [{"Key": "results/replay/1.json"}], "IsTruncated": True, "NextContinuationToken": "next"}
+
+
+def test_list_keys_follows_every_page() -> None:
+    client = _ListingClient()
+
+    keys = R2ObjectStore(client, bucket="dk-dashboard-data").list_keys("results/replay/")
+
+    assert keys == ["results/replay/1.json", "results/replay/2.json"]
+    assert [call.get("ContinuationToken") for call in client.calls] == [None, "next"]
+
+
+def test_an_empty_listing_has_no_keys() -> None:
+    class Empty:
+        def list_objects_v2(self, **kwargs):
+            return {"IsTruncated": False}
+
+    assert R2ObjectStore(Empty(), bucket="b").list_keys("results/replay/") == []
+
+
+def test_a_failed_listing_raises_object_store_error() -> None:
+    class Broken:
+        def list_objects_v2(self, **kwargs):
+            raise RuntimeError("down")
+
+    with pytest.raises(ObjectStoreError):
+        R2ObjectStore(Broken(), bucket="b").list_keys("results/replay/")

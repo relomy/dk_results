@@ -9,7 +9,8 @@ envelope. Its shape is **`contract/replay.schema.json`**, exported from
 [compatibility gate](../SNAPSHOT_SCHEMA.md#compatibility-gate) on it, and a
 breaking change is logged in the same Breaking changes log.
 `contract/replay-goldens/*.json` are synthetic examples the producer builds in
-its tests (`showdown-live.json` is a live file).
+its tests (`showdown-live.json` is a live file). The [list of
+replays](#resultsreplaysjson) has its own schema and golden.
 
 ## `results/replay/<contest_id>.json`
 
@@ -106,3 +107,40 @@ the rules above apply, except:
   stays the same.
 - The finished file takes over when it exists. The live file is not deleted by
   the job; some contests never get a finished one.
+
+## `results/replays.json`
+
+The contests that have a replay file, newest first, with how each VIP did, so
+a reader can list them without opening every file. Its shape is
+**`contract/replay-list.schema.json`**
+(`uv run python export_snapshot_schema.py --replay-list`), under the same
+compatibility gate and Breaking changes log. The synthetic example is
+`contract/replay-list-goldens/replays.json`. It is written without indentation,
+only when it changes. A missing object means no list has been written yet.
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | `1`. |
+| `replays[]` | One item per contest, newest first by `completed_at`, or `start_time` where that is null. |
+
+### `replays[]`
+
+| Field | Meaning |
+|---|---|
+| `contest_id`, `sport`, `contest_name`, `start_time`, `completed_at`, `ends_final`, `paid_places`, `entry_count` | As in the replay file the item is for. |
+| `live` | `true` when that file is the live one; absent for a finished one. |
+| `expires_at` | When the item goes, ISO 8601 UTC: 364 days after `completed_at` (29 days for a live item), or after the last step when `completed_at` is null. A reader may hide an item past it. |
+| `vips[]` | `entry_key`, `name`, `margin` (points minus the cash line at the last step, to 2 decimals; null when either is unknown or the line is 0) and `rank` (at the last step, or null). Ordered as in the replay file, by final rank; empty when the contest has no VIPs. |
+
+A VIP is in the cash when `margin` is 0 or more. With `ends_final` false the
+replay stops early, so margins and ranks are not the contest's final ones.
+
+### What is listed
+
+- `live_replay.py` adds a contest once its live file has `ends_final` true. A
+  running contest is not listed.
+- `contest_replay.py` adds a contest when it publishes the finished file, and
+  again from any file it finds already published. A finished item replaces a
+  live one and is never replaced by it.
+- An item goes a day before the bucket's rule can delete its file, on the
+  next update of the list; the daily finished job makes one.

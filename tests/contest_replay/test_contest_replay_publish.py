@@ -315,7 +315,7 @@ def test_the_command_fails_when_a_manifest_cannot_be_read() -> None:
 def test_a_contest_the_database_cancelled_has_no_replay() -> None:
     store, _ = _finished_store()
 
-    report = publish_replays(store, lambda _id: ContestRecord(cancelled=True), NOW)
+    report = publish_replays(store, lambda _id: ContestRecord(cancelled=True), NOW, list_lock=None)
 
     assert (report.found, store.uploaded) == (0, [])
 

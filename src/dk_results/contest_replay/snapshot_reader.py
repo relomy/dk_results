@@ -7,7 +7,7 @@ import logging
 from typing import Any
 
 from dk_results.contest_replay.discovery import Entry, read_index, read_snapshot
-from dk_results.contest_replay.publish import ReplayStore
+from dk_results.contest_replay.store import ReplayStore
 
 logger = logging.getLogger(__name__)
 
