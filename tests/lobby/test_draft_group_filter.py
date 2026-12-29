@@ -13,7 +13,11 @@ from dk_results.domain.sport import (
     Sport,
     StartWindow,
 )
-from dk_results.lobby.draft_group_filter import get_featured_draft_group_ids, select_draft_groups
+from dk_results.lobby.draft_group_filter import (
+    SkippedDraftGroup,
+    get_featured_draft_group_ids,
+    select_draft_groups,
+)
 
 
 def test_select_draft_groups_filters():
@@ -130,6 +134,33 @@ def test_select_draft_groups_skips_non_featured_tag_without_suffix():
 
     result = select_draft_groups(response["DraftGroups"], DummySport).eligible
     assert result == []
+
+
+def test_select_draft_groups_skips_a_non_featured_group_with_an_unreadable_start_without_raising():
+    groups = [
+        {
+            "DraftGroupTag": "",
+            "ContestStartTimeSuffix": None,
+            "DraftGroupId": 301,
+            "StartDateEst": "garbage",
+            "ContestTypeId": 1,
+            "GameTypeId": 1,
+        },
+        {
+            "DraftGroupTag": "Featured",
+            "ContestStartTimeSuffix": None,
+            "DraftGroupId": 302,
+            "StartDateEst": "2024-02-01T12:00:00.000-05:00",
+            "ContestTypeId": 1,
+            "GameTypeId": 1,
+        },
+    ]
+
+    selection = select_draft_groups(groups, NBASport)
+
+    assert selection.eligible == [302]
+    assert selection.skipped == [SkippedDraftGroup(301, None, None, "tag  is not Featured")]
+    assert str(selection.skipped[0]) == "dg 301 <<none>> <<no start>>: tag  is not Featured"
 
 
 def test_get_featured_draft_group_ids_uses_exact_tag_without_sport_filters():

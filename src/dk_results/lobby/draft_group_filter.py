@@ -63,12 +63,13 @@ class SkippedDraftGroup:
     """A draft group a sport does not track, and why."""
 
     draft_group_id: int
-    start: datetime.datetime
+    start: datetime.datetime | None
     label: str | None
     reason: str
 
     def __str__(self) -> str:
-        return f"dg {self.draft_group_id} {self.label or '<<none>>'} {self.start:%Y-%m-%d %H:%M}: {self.reason}"
+        start = f"{self.start:%Y-%m-%d %H:%M}" if self.start else "<<no start>>"
+        return f"dg {self.draft_group_id} {self.label or '<<none>>'} {start}: {self.reason}"
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,14 @@ class DraftGroupSelection:
 
     eligible: list[int]
     skipped: list[SkippedDraftGroup]
+
+
+def _start_or_none(group: dict[str, Any]) -> datetime.datetime | None:
+    """A group's start, or ``None`` when it can't be read; a group skipped for its tag was never parsed."""
+    try:
+        return _parse_start_date(group["StartDateEst"])
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def _log_group_skip(sport: type[Sport], group: dict[str, Any], reason: str) -> SkippedDraftGroup:
@@ -118,9 +127,7 @@ def _process_draft_group(
         if suffix:
             acc.skipped_suffixes.append(suffix)
         acc.skipped.append(
-            SkippedDraftGroup(
-                group["DraftGroupId"], _parse_start_date(group["StartDateEst"]), suffix, f"tag {tag} is not Featured"
-            )
+            SkippedDraftGroup(group["DraftGroupId"], _start_or_none(group), suffix, f"tag {tag} is not Featured")
         )
         return
 
