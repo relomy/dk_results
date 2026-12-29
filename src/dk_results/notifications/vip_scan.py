@@ -1,7 +1,8 @@
 """Which of a sport's contests to follow before lock, and who is in it.
 
-`VipScanner` reads today's entrant lists and saves the VIP names; `pick_upcoming_contest` chooses
-the contest from what was saved, so a reader never calls DraftKings.
+`VipScanner` reads today's entrant lists, saves the VIP names and marks the contest to follow once
+it locks; `pick_upcoming_contest` chooses the contest from what was saved, so a reader never calls
+DraftKings.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from typing import TYPE_CHECKING, Protocol
 from dk_results import clock
 from dk_results.notifications.vip_presence import VIP_PRESENT, EntrantRead, read_vip_entrants
 from dk_results.persistence.notification_store import VipScan
+from dk_results.persistence.vip_follow import follow_upcoming
 
 if TYPE_CHECKING:
     from dk_results.domain.sport import Sport
@@ -103,7 +105,7 @@ def _merge(previous: VipScan | None, read: EntrantRead, vip_names: list[str], no
 
 
 class VipScanner:
-    """Keeps the saved VIP names of the contests locking today up to date.
+    """Keeps the saved VIP names of the contests locking today, and the followed mark, up to date.
 
     Each sport's contests are wanted in selection order up to the first with a saved VIP. Of those
     due, the least recently read goes first, so a run cut short leaves the rest at the front of the
@@ -128,13 +130,32 @@ class VipScanner:
         self._monotonic = monotonic
 
     def run(self, store: NotificationStore) -> None:
-        """Read what is due. A failure is logged and left for the next run: the alerts must still go out."""
-        if not self._vips:
+        """Read what is due, then mark each sport's pick.
+
+        A failure is logged and left for the next run: the alerts must still go out.
+        """
+        if self._vips:
+            try:
+                self._read_due(store)
+            except Exception:
+                logger.exception("vip scan failed")
+        for sport_cls in self._sport_choices.values():
+            try:
+                self._follow_pick(store, sport_cls)
+            except Exception:
+                logger.exception("vip follow failed for %s", sport_cls.name)
+
+    def _follow_pick(self, store: NotificationStore, sport_cls: type[Sport]) -> None:
+        """Mark the contest the alerts and `!upcoming` pick, if it has a saved VIP.
+
+        Judged at the run's start, as the alerts are. With no pick (none listed, or today's could
+        not be read) the marks are left alone.
+        """
+        row = pick_upcoming_contest(self._db, store, sport_cls, self._now)
+        if not row:
             return
-        try:
-            self._read_due(store)
-        except Exception:
-            logger.exception("vip scan failed")
+        scan = store.get_vip_scan(row[0])
+        follow_upcoming(self._db.conn, sport_cls.name, row[0] if scan and scan.names else None, self._now)
 
     def _read_due(self, store: NotificationStore) -> None:
         deadline = self._monotonic() + SCAN_BUDGET_SECONDS

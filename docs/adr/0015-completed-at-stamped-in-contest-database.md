@@ -8,7 +8,7 @@ This sits beside ADR-0007's "the object store is the source of truth" without co
 
 A completed contest would otherwise never reach the feed, because selection filters on `completed=0`. `build_live_snapshot` therefore fills each sport with no live contest from `ContestDatabase.get_recently_completed_contest`, which applies the live-selection preference to `COMPLETED` contests whose `completed_at` is inside the **completion window** (18 hours). A live contest in the same sport always wins. `SportProcessor`, `CompletionProcessor` and `get_live_contest` are unchanged, so no sheet write or announcement runs for a completed contest.
 
-Amended 2026-12-28: the live-selection preference now puts a contest with a saved VIP first (see **Live pick** in the glossary), and the completed reads apply it too, so the fill shows the contest that was followed. Recent results use it per start day.
+Amended 2026-12-28: a sport also follows a contest with a VIP in it. The VIP scan marks the upcoming pick on its row (`contests.vip_followed`) while it has a saved VIP, so the choice is fixed at lock, and live selection and both completed reads put marked contests first. Deriving it from the saved scans at read time was rejected: the pick then moved with whatever else was live, and needed a per-sport age limit. Accepted cost: a marked contest that is never completed outranks unmarked ones until it is closed. Readers treat a database without the column as unmarked, since only `ensure_schema` adds it.
 
 ## Considered options
 

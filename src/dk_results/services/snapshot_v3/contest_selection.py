@@ -30,7 +30,7 @@ def build_selection_reason(
         "keyword": keyword,
         "status_window": "start_date <= now && completed=0",
         "primary_preference": (
-            "saved VIP (started within the sport's VIP span of the newest live start), "
+            "followed VIP contest (newest Eastern start day, then earliest start), "
             "else entry_fee >= min_entry_fee then fallback below min"
         ),
     }

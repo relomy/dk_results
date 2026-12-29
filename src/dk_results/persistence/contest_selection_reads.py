@@ -9,9 +9,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from dk_results import clock
-from dk_results.domain.sport import Sport, get_sport
 from dk_results.persistence.completed_contests import COMPLETED_STATUS, completion_cutoff
-from dk_results.persistence.notification_store import dk_ids_with_saved_vips
+from dk_results.persistence.vip_follow import followed_first
 
 _EASTERN = ZoneInfo("America/New_York")
 
@@ -29,42 +28,6 @@ class LiveContestCandidate:
     start_date: Any
     entries: Any
     selection_priority: int
-
-
-def _started(stamp: str) -> datetime.datetime | None:
-    """A stored (naive system-local) start time, or ``None`` when it cannot be read."""
-    try:
-        return datetime.datetime.fromisoformat(str(stamp)).astimezone()
-    except ValueError:
-        return None
-
-
-def _vip_pick(conn: sqlite3.Connection, ordered: list[tuple], sport: str) -> int | None:
-    """The contest a saved VIP moves to the front of ``ordered`` (dk_id, start_date), if any.
-
-    The first with a VIP among those that started less than the sport's ``live_vip_span`` before
-    the newest of ``ordered``, so a VIP in a contest left over from earlier never displaces a
-    current one. Measured between starts, not from the clock, so the pick moves only when a
-    contest starts or leaves the list.
-    """
-    with_vips = dk_ids_with_saved_vips(conn)
-    if not with_vips:
-        return None
-    started = [(dk_id, start) for dk_id, stamp in ordered if (start := _started(stamp))]
-    if not started:
-        return None
-    newest = max(start for _, start in started)
-    span = (get_sport(sport) or Sport).live_vip_span
-    return next((dk_id for dk_id, start in started if dk_id in with_vips and newest - start < span), None)
-
-
-def _completed_pick(conn: sqlite3.Connection, rows: list[tuple], sport: str) -> tuple | None:
-    """From (dk_id, start_date, ...) rows in selection order, the one to show, as ``get_live_contest`` returns it."""
-    if not rows:
-        return None
-    vip_pick = _vip_pick(conn, [row[:2] for row in rows], sport)
-    dk_id, start_date, name, draft_group, positions_paid = next((row for row in rows if row[0] == vip_pick), rows[0])
-    return dk_id, name, draft_group, positions_paid, start_date
 
 
 class ContestSelectionReads:
@@ -100,9 +63,9 @@ class ContestSelectionReads:
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
     ) -> tuple | None:
         """
-        Get a live contest matching the criteria. A contest with a saved VIP comes
-        first; otherwise prefer contests at or above the minimum entry fee, and if
-        none exist, fall back to the highest entry fee below the minimum.
+        Get a live contest matching the criteria. A followed VIP contest comes first;
+        otherwise prefer contests at or above the minimum entry fee, and if none
+        exist, fall back to the highest entry fee below the minimum.
 
         Args:
             sport (str): Sport name.
@@ -134,19 +97,17 @@ class ContestSelectionReads:
         """
         The live-contest selection both live reads share (issue #333): ``columns``
         plus a trailing ``selection_priority`` (0 at or above ``entry_fee``, else 1),
-        for up to ``limit`` live contests in selection order. A contest with a saved
-        VIP goes first (see ``_vip_pick``).
+        for up to ``limit`` live contests in selection order: followed VIP contests first.
         """
-        where = "FROM contests WHERE sport=? AND name LIKE ? AND start_date <= ? AND completed=0 "
-        order = "(entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
-        live = (sport, keyword, clock.local_stamp(now))
+        followed = followed_first(self.conn)
         cur = self.conn.cursor()
-        cur.execute(f"SELECT dk_id, start_date {where}ORDER BY {order}", (*live, entry_fee))
-        vip_pick = _vip_pick(self.conn, cur.fetchall(), sport)
         cur.execute(
             f"SELECT {columns}, CASE WHEN entry_fee >= ? THEN 0 ELSE 1 END AS selection_priority "
-            f"{where}ORDER BY (dk_id IS ?) DESC, {order} LIMIT ?",
-            (entry_fee, *live, vip_pick, entry_fee, limit),
+            "FROM contests "
+            "WHERE sport=? AND name LIKE ? AND start_date <= ? AND completed=0 "
+            f"ORDER BY {followed}selection_priority ASC, "
+            "entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT ?",
+            (entry_fee, sport, keyword, clock.local_stamp(now), limit),
         )
         return cur.fetchall()
 
@@ -207,7 +168,7 @@ class ContestSelectionReads:
         """
         Get the primary ``COMPLETED`` contest for a sport whose ``completed_at``
         is inside the completion window, using the same preference as
-        ``get_live_contest``, saved VIPs included. Cancelled contests and contests completed before
+        ``get_live_contest``, followed VIP contests first. Cancelled contests and contests completed before
         ``completed_at`` existed (NULL) never match.
 
         Returns:
@@ -216,13 +177,15 @@ class ContestSelectionReads:
         cur = self.conn.cursor()
         try:
             cur.execute(
-                "SELECT dk_id, start_date, name, draft_group, positions_paid FROM contests "
+                "SELECT dk_id, name, draft_group, positions_paid, start_date "
+                "FROM contests "
                 "WHERE sport=? AND name LIKE ? AND status=? "
                 "  AND completed_at IS NOT NULL AND completed_at > ? AND entry_fee IS NOT NULL "
-                "ORDER BY (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC",
+                f"ORDER BY {followed_first(self.conn)}(entry_fee >= ?) DESC, "
+                "entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT 1",
                 (sport, keyword, COMPLETED_STATUS, completion_cutoff(now), entry_fee),
             )
-            return _completed_pick(self.conn, cur.fetchall(), sport)
+            return cur.fetchone()
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_recently_completed_contest() (%s)", self.sqlite_path)
             return None

@@ -58,16 +58,6 @@ class VipScan:
     attempted_at: datetime.datetime
 
 
-def dk_ids_with_saved_vips(conn: sqlite3.Connection) -> frozenset[int]:
-    """The contests whose saved VIP scan names somebody; none before the scan table exists.
-
-    A plain read, for callers that must not create the notification tables.
-    """
-    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='contest_vip_scans'").fetchone():
-        return frozenset()
-    return frozenset(row[0] for row in conn.execute("SELECT dk_id FROM contest_vip_scans WHERE vip_names != '[]'"))
-
-
 class NotificationStore:
     """Announcement bookkeeping and VIP-presence cache over a sqlite connection."""
 

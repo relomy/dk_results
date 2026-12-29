@@ -215,6 +215,11 @@ vip_scan sport=NBA dk_id=123 found=2 complete=True pages=4
 
 `complete=False` means a page failed, the page cap was hit or the list was empty.
 
+The same run then marks each sport's upcoming pick in `contests.vip_followed` while it has a saved
+VIP, and logs `vip_follow sport=NBA dk_id=123` when a mark changes (`dk_id=None` clears it). The
+mark stays once the contest starts, and the sheet, feed and alerts follow that contest until it is
+marked completed, so one stuck unfinished keeps its sport until it is closed.
+
 ## Logging
 
 On the Pi the default log level is `INFO` (the same as elsewhere), and

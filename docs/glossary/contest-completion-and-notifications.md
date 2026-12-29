@@ -50,8 +50,11 @@ One embed of a `!upcoming`, `!live` or `!contests` reply. Module: `discord_annou
 _Avoid_: Announcement (a pushed plain-text message).
 
 **Qualifying contest**:
-A contest that meets its sport's criteria: the minimum entry fee and the name keyword. `!upcoming` lists a pick that misses them and has no saved VIP under "Below the usual minimum". A saved VIP outranks the criteria in both picks.
+A contest that meets its sport's criteria: the minimum entry fee and the name keyword. `!upcoming` lists a pick that misses them and has no saved VIP under "Below the usual minimum". A saved VIP outranks the criteria in the upcoming and live picks.
+
+**Followed VIP contest**:
+A contest marked (`contests.vip_followed`) because it was the **Upcoming pick** with a saved **VIP scan** name when it locked. The mark moves with the pick until then, at most one unlocked contest per sport, and never changes after. Module: `persistence/vip_follow.py`.
 
 **Live pick**:
-The sport's one followed contest among those started and not completed, also called the primary live contest: the sheet, snapshot feed, `!live`, `!contests` and the live and soft-finish alerts all use it. A contest with a saved **VIP scan** name comes first, among those that started less than the sport's VIP span before the newest live one (24 hours; GOLF 4 days, PGAWeekend 2); else the highest fee at or above the minimum, then the highest below it. The **Completed-contest fill** and **Recent results** apply the same preference. Module: `persistence/contest_selection_reads.py`.
-_Avoid_: Upcoming pick (the choice before lock, ordered by start time).
+The sport's one followed contest among those started and not completed, also called the primary live contest: the sheet, snapshot feed, `!live`, `!contests` and the live and soft-finish alerts all use it. **Followed VIP contests** come first, the newest Eastern start day then the earliest start, so the sport stays with one until it finishes; else the highest fee at or above the minimum, then the highest below it. The **Completed-contest fill** and **Recent results** apply the same preference. Module: `persistence/contest_selection_reads.py`.
+_Avoid_: Upcoming pick (the choice before lock).

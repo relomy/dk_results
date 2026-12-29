@@ -303,6 +303,8 @@ def read_contest_rows(conn: sqlite3.Connection, sport_names: list[str]) -> list[
 
     ``updated_at`` is left out: databases created before dk_results owned the schema (the Pi's) still
     carry that bookkeeping column, nothing in the feed reads it, and a replay cannot reproduce it when seeding.
+    An unset ``vip_followed`` is left out too: seeding's default is the same, and recordings made before the
+    column stay comparable.
     """
     if not sport_names:
         return []
@@ -316,4 +318,6 @@ def read_contest_rows(conn: sqlite3.Connection, sport_names: list[str]) -> list[
 def _recorded_row(columns: list[str], values: tuple[Any, ...]) -> dict[str, Any]:
     row = dict(zip(columns, values, strict=True))
     row.pop("updated_at", None)
+    if not row.get("vip_followed"):
+        row.pop("vip_followed", None)
     return row
