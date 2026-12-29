@@ -347,3 +347,55 @@ def test_a_first_failed_read_records_only_the_attempt(db, store):
     _add(db, 1)
     _scan(db, store, Entrants({1: [RuntimeError("boom")]}), _at(12))
     assert store.get_vip_scan(1) == VipScan((), False, 0, None, datetime.datetime(2026, 12, 27, 12, 0))
+
+
+# ── A database that cannot be read ───────────────────────────────────────────
+
+
+def test_a_locked_scan_table_does_not_escape_the_scan(db, store, monkeypatch):
+    _add(db, 1)
+
+    def locked(dk_id):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(store, "get_vip_scan", locked)
+
+    _scan(db, store, Entrants(), _at(12))
+
+
+class TodayUnreadable:
+    """A connection on which only the query for today's contests fails."""
+
+    def __init__(self, conn) -> None:
+        self._conn = conn
+
+    def cursor(self):
+        return _TodayUnreadableCursor(self._conn.cursor())
+
+
+class _TodayUnreadableCursor:
+    def __init__(self, cursor) -> None:
+        self._cursor = cursor
+
+    def execute(self, sql, params=()):
+        if "start_date < ?" in sql:
+            raise sqlite3.OperationalError("database is locked")
+        return self._cursor.execute(sql, params)
+
+    def __getattr__(self, name):
+        return getattr(self._cursor, name)
+
+
+def test_a_day_that_cannot_be_read_is_not_replaced_by_tomorrows(db, store):
+    _add(db, 1)
+    _add(db, 2, start=TOMORROW)
+    conn = db.conn
+    db.conn = TodayUnreadable(conn)
+    entrants = Entrants()
+
+    try:
+        _scan(db, store, entrants, _at(12))
+        assert pick_upcoming_contest(db, store, NBASport, _at(12)) is None
+        assert entrants.calls == []
+    finally:
+        db.conn = conn

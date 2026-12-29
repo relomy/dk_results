@@ -231,13 +231,14 @@ class ContestSelectionReads:
 
     def get_todays_upcoming_contests(
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
-    ) -> list[tuple]:
+    ) -> list[tuple] | None:
         """
         The sport's contests still to start today (Eastern), in selection order:
         those meeting ``entry_fee`` and ``keyword`` first, then by start time, fee and size.
 
         Returns:
-            list[tuple]: (dk_id, name, draft_group, positions_paid, start_date); empty on SQLite error.
+            list[tuple] | None: (dk_id, name, draft_group, positions_paid, start_date); ``None`` on SQLite error,
+            so a caller can tell it from a day with no contests.
         """
         tomorrow = now.astimezone(_EASTERN).date() + datetime.timedelta(days=1)
         day_end = datetime.datetime.combine(tomorrow, datetime.time(), _EASTERN)
@@ -253,7 +254,7 @@ class ContestSelectionReads:
             return cur.fetchall()
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_todays_upcoming_contests()")
-            return []
+            return None
 
     def get_next_upcoming_contest_any(self, sport: str, *, now: datetime.datetime) -> tuple | None:
         """

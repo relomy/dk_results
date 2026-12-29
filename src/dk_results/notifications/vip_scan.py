@@ -53,10 +53,13 @@ def pick_upcoming_contest(
     """The sport's upcoming contest to announce, as (dk_id, name, draft_group, positions_paid, start_date).
 
     Of today's (Eastern) contests, the first in selection order with a saved VIP, else the first. With
-    none left today, the next one meeting the sport's criteria, else the next listed.
+    none left today, the next one meeting the sport's criteria, else the next listed. ``None``
+    also when today's contests could not be read, so a later day's never stands in for them.
     """
     fee, keyword = sport_cls.sheet_min_entry_fee, sport_cls.keyword
     today = contest_db.get_todays_upcoming_contests(sport_cls.name, fee, keyword, now=now)
+    if today is None:
+        return None
     for row in today:
         scan = store.get_vip_scan(row[0])
         if scan and scan.names:
@@ -119,8 +122,15 @@ class VipScanner:
         self._monotonic = monotonic
 
     def run(self, store: NotificationStore) -> None:
+        """Read what is due. A failure is logged and left for the next run: the alerts must still go out."""
         if not self._vips:
             return
+        try:
+            self._read_due(store)
+        except Exception:
+            logger.exception("vip scan failed")
+
+    def _read_due(self, store: NotificationStore) -> None:
         deadline = self._monotonic() + SCAN_BUDGET_SECONDS
 
         def out_of_time() -> bool:
@@ -153,7 +163,8 @@ class VipScanner:
                 rows = self._db.get_todays_upcoming_contests(
                     sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=self._now
                 )
-                today[sport_cls.name] = [(row[0], datetime.datetime.fromisoformat(str(row[-1]))) for row in rows]
+                if rows is not None:
+                    today[sport_cls.name] = [(row[0], datetime.datetime.fromisoformat(str(row[-1]))) for row in rows]
             except Exception:
                 logger.exception("vip scan failed for %s", sport_cls.name)
         return today
