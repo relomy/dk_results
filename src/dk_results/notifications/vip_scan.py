@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Protocol
 from dk_results import clock
 from dk_results.notifications.vip_presence import VIP_PRESENT, EntrantRead, read_vip_entrants
 from dk_results.persistence.notification_store import VipScan
-from dk_results.persistence.vip_follow import follow_upcoming
 
 if TYPE_CHECKING:
     from dk_results.domain.sport import Sport
@@ -155,7 +154,7 @@ class VipScanner:
         if not row:
             return
         scan = store.get_vip_scan(row[0])
-        follow_upcoming(self._db.conn, sport_cls.name, row[0] if scan and scan.names else None, self._now)
+        self._db.follow_upcoming_contest(sport_cls.name, row[0] if scan and scan.names else None, now=self._now)
 
     def _read_due(self, store: NotificationStore) -> None:
         deadline = self._monotonic() + SCAN_BUDGET_SECONDS

@@ -1,24 +1,11 @@
 """The VIP scan marks the contest the alerts and `!upcoming` pick, and leaves started ones alone."""
 
 import pytest
-from notifications.test_vip_scan import (
-    VIPS,
-    Entrants,
-    Timed,
-    TodayUnreadable,
-    _add,
-    _at,
-    _page,
-    _scan,
-    db,
-    eastern,
-    store,
-)
 
 from dk_results.domain.sport import NBASport
-from dk_results.notifications.vip_scan import VipScanner, pick_upcoming_contest
+from dk_results.notifications.vip_scan import pick_upcoming_contest
 
-__all__ = ["db", "eastern", "store"]
+pytestmark = pytest.mark.usefixtures("eastern")
 
 
 def _marked(db) -> list[int]:
@@ -31,84 +18,79 @@ def _picked(db, store, now) -> int:
     return row[0]
 
 
-def test_the_pick_with_a_vip_is_marked(db, store):
-    _add(db, 1)
-    _add(db, 2, fee=2)
-    _scan(db, store, Entrants({2: [_page("vipone")]}), _at(12))
+def test_the_pick_with_a_vip_is_marked(db, store, at, add_contest, scan, make_entrants):
+    add_contest(1)
+    add_contest(2, fee=2)
+    scan(make_entrants({2: [("vipone",)]}), at(12))
 
     assert _marked(db) == [2]
-    assert _picked(db, store, _at(12)) == 2
+    assert _picked(db, store, at(12)) == 2
 
 
-def test_a_pick_without_a_vip_is_not_marked(db, store):
-    _add(db, 1)
-    _scan(db, store, Entrants(), _at(12))
+def test_a_pick_without_a_vip_is_not_marked(db, store, at, add_contest, scan, make_entrants):
+    add_contest(1)
+    scan(make_entrants(), at(12))
 
     assert _marked(db) == []
 
 
-def test_the_mark_moves_with_the_pick(db, store):
-    _add(db, 1)
-    _add(db, 2, fee=2)
-    entrants = Entrants({2: [_page("vipone")]})
-    _scan(db, store, entrants, _at(12))
-    entrants.contests[1] = [_page("viptwo")]
-    _scan(db, store, entrants, _at(13, 30))
+def test_the_mark_moves_with_the_pick(db, store, at, add_contest, scan, make_entrants):
+    add_contest(1)
+    add_contest(2, fee=2)
+    entrants = make_entrants({2: [("vipone",)]})
+    scan(entrants, at(12))
+    entrants.contests[1] = [("viptwo",)]
+    scan(entrants, at(13, 30))
 
     assert _marked(db) == [1]
 
 
-def test_a_withdrawal_clears_the_mark_and_a_failed_read_does_not(db, store):
-    _add(db, 1)
-    entrants = Entrants({1: [_page("vipone")]})
-    _scan(db, store, entrants, _at(12))
+def test_a_withdrawal_clears_the_mark_and_a_failed_read_does_not(db, store, at, add_contest, scan, make_entrants):
+    add_contest(1)
+    entrants = make_entrants({1: [("vipone",)]})
+    scan(entrants, at(12))
 
     entrants.contests[1] = [RuntimeError("boom")]
-    _scan(db, store, entrants, _at(13, 30))
+    scan(entrants, at(13, 30))
     assert _marked(db) == [1]
 
-    entrants.contests[1] = [_page("x")]
-    _scan(db, store, entrants, _at(15))
+    entrants.contests[1] = [("x",)]
+    scan(entrants, at(15))
     assert _marked(db) == []
 
 
-def test_a_started_contest_keeps_its_mark(db, store):
-    _add(db, 1, start="2026-12-27 13:00:00")
-    _add(db, 2)
-    entrants = Entrants({1: [_page("vipone")]})
-    _scan(db, store, entrants, _at(12, 30))
-    entrants.contests = {2: [_page("viptwo")]}
-    _scan(db, store, entrants, _at(13, 10))
+def test_a_started_contest_keeps_its_mark(db, store, at, add_contest, scan, make_entrants):
+    add_contest(1, start="2026-12-27 13:00:00")
+    add_contest(2)
+    entrants = make_entrants({1: [("vipone",)]})
+    scan(entrants, at(12, 30))
+    entrants.contests = {2: [("viptwo",)]}
+    scan(entrants, at(13, 10))
 
     assert _marked(db) == [1, 2]
 
 
-def test_a_run_out_of_time_marks_what_the_alerts_would_pick(db, store):
-    _add(db, 1)
-    _add(db, 2, fee=2)
-    _scan(db, store, Entrants({2: [_page("vipone")]}), _at(12))
-    slow = Timed({1: [_page("x")] * 5}, seconds=200)
-    VipScanner(
-        contest_db=db,
-        results=slow,
-        sport_choices={"NBA": NBASport},
-        vips=VIPS,
-        now=_at(13, 30),
-        monotonic=lambda: slow.elapsed,
-    ).run(store)
+def test_a_run_out_of_time_marks_what_the_alerts_would_pick(db, store, at, add_contest, scan, make_entrants):
+    add_contest(1)
+    add_contest(2, fee=2)
+    scan(make_entrants({2: [("vipone",)]}), at(12))
+    slow = make_entrants({1: [("x",)] * 5}, seconds=200)
+    scan(slow, at(13, 30), monotonic=lambda: slow.elapsed)
 
-    assert _picked(db, store, _at(13, 30)) == 2
+    assert _picked(db, store, at(13, 30)) == 2
     assert _marked(db) == [2]
 
 
-@pytest.mark.parametrize("vips", [VIPS, []], ids=["scanning", "scans-off"])
-def test_a_day_that_cannot_be_read_leaves_the_mark(db, store, vips):
-    _add(db, 1)
-    _scan(db, store, Entrants({1: [_page("vipone")]}), _at(12))
+@pytest.mark.parametrize("vips", [["VipOne"], []], ids=["scanning", "scans-off"])
+def test_a_day_that_cannot_be_read_leaves_the_mark(
+    db, store, vips, at, add_contest, scan, today_unreadable, make_entrants
+):
+    add_contest(1)
+    scan(make_entrants({1: [("vipone",)]}), at(12))
     conn = db.conn
-    db.conn = TodayUnreadable(conn)
+    db.conn = today_unreadable(conn)
     try:
-        _scan(db, store, Entrants(), _at(13, 30), vips=vips)
+        scan(make_entrants(), at(13, 30), vips=vips)
     finally:
         db.conn = conn
 

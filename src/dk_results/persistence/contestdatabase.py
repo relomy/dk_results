@@ -14,6 +14,7 @@ from dk_results.persistence.completed_contests import (
 )
 from dk_results.persistence.contest_selection_reads import ContestSelectionReads, LiveContestCandidate
 from dk_results.persistence.sqlite_guard import _sqlite_guard
+from dk_results.persistence.vip_follow import follow_upcoming, followed_upcoming
 
 __all__ = [
     "COMPLETION_WINDOW",
@@ -144,17 +145,14 @@ class ContestDatabase:
         );
         """
         self.conn.execute(sql)
-        self._migrate_cash_line_columns()
+        self._migrate_added_columns()
         self._create_vip_cash_status_table()
         self.conn.commit()
 
-    def _migrate_cash_line_columns(self) -> None:
+    def _migrate_added_columns(self) -> None:
         """
-        Add the cash-line columns (ADR-0011) to an existing ``contests``
-        table if they aren't already present. ``ensure_schema``'s
-        ``CREATE TABLE IF NOT EXISTS`` only shapes a brand-new table, so an
-        already-deployed database file needs this guarded ``ALTER TABLE``
-        to pick up columns added after it was first created.
+        Add the columns newer than an existing ``contests`` table, which
+        ``CREATE TABLE IF NOT EXISTS`` leaves alone.
         """
         cur = self.conn.cursor()
         cur.execute('PRAGMA table_info("contests")')
@@ -316,6 +314,14 @@ class ContestDatabase:
         (dk_id, name, draft_group, positions_paid, start_date, sport); empty on SQLite error.
         """
         return self._selection.get_live_contests(sports, entry_fee, keyword, now=now)
+
+    def follow_upcoming_contest(self, sport: str, dk_id: int | None, *, now: datetime.datetime) -> None:
+        """Make ``dk_id`` the sport's one followed contest still to start; ``None`` follows none."""
+        follow_upcoming(self.conn, sport, dk_id, now)
+
+    def get_followed_upcoming_contest(self, sport: str, *, now: datetime.datetime) -> tuple | None:
+        """The followed contest still to start, as (dk_id, name, draft_group, positions_paid, start_date)."""
+        return followed_upcoming(self.conn, sport, now)
 
     def get_recently_completed_contest(
         self,

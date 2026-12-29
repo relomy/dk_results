@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from dk_results import clock
 from dk_results.persistence.completed_contests import COMPLETED_STATUS, completion_cutoff
-from dk_results.persistence.vip_follow import followed_first
+from dk_results.persistence.vip_follow import followed_completed_first, followed_live_first
 
 _EASTERN = ZoneInfo("America/New_York")
 
@@ -99,7 +99,7 @@ class ContestSelectionReads:
         plus a trailing ``selection_priority`` (0 at or above ``entry_fee``, else 1),
         for up to ``limit`` live contests in selection order: followed VIP contests first.
         """
-        followed = followed_first(self.conn)
+        followed = followed_live_first(self.conn)
         cur = self.conn.cursor()
         cur.execute(
             f"SELECT {columns}, CASE WHEN entry_fee >= ? THEN 0 ELSE 1 END AS selection_priority "
@@ -168,7 +168,8 @@ class ContestSelectionReads:
         """
         Get the primary ``COMPLETED`` contest for a sport whose ``completed_at``
         is inside the completion window, using the same preference as
-        ``get_live_contest``, followed VIP contests first. Cancelled contests and contests completed before
+        ``get_live_contest``, followed VIP contests first (of a day's, the one
+        that finished last). Cancelled contests and contests completed before
         ``completed_at`` existed (NULL) never match.
 
         Returns:
@@ -181,7 +182,7 @@ class ContestSelectionReads:
                 "FROM contests "
                 "WHERE sport=? AND name LIKE ? AND status=? "
                 "  AND completed_at IS NOT NULL AND completed_at > ? AND entry_fee IS NOT NULL "
-                f"ORDER BY {followed_first(self.conn)}(entry_fee >= ?) DESC, "
+                f"ORDER BY {followed_completed_first(self.conn)}(entry_fee >= ?) DESC, "
                 "entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT 1",
                 (sport, keyword, COMPLETED_STATUS, completion_cutoff(now), entry_fee),
             )

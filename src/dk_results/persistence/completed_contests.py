@@ -5,7 +5,7 @@ import logging
 import sqlite3
 
 from dk_results.domain.sport import Sport
-from dk_results.persistence.vip_follow import followed_first
+from dk_results.persistence.vip_follow import followed_completed_first
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def completed_primary_contest_ids(conn: sqlite3.Connection, sport: type[Sport], 
     no stamp never match.
     """
     try:
-        followed = followed_first(conn)
+        followed = followed_completed_first(conn)
         sql = (
             "SELECT dk_id FROM ("
             "  SELECT dk_id, status, completed_at, ROW_NUMBER() OVER ("

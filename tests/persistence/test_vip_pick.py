@@ -13,7 +13,6 @@ from persistence.builders import complete_contest, insert_contest
 from dk_results.domain.sport import NBASport
 from dk_results.persistence.completed_contests import completed_after, completed_primary_contest_ids
 from dk_results.persistence.contestdatabase import ContestDatabase
-from dk_results.persistence.vip_follow import follow_upcoming
 from tests.clock_lock import local_tz
 
 LIVE_NOW = datetime.datetime(2026, 12, 28, 1, 0, tzinfo=datetime.UTC)
@@ -96,15 +95,33 @@ def test_the_day_is_eastern_wherever_the_clock(contest_db):
 
 def test_completed_reads_show_what_was_followed(contest_db):
     _add(contest_db, [(1, 25, TODAY, False), (2, 2, ONE_PM, True), (3, 25, FOUR_PM, True)])
-    for dk_id in (1, 2, 3):
-        complete_contest(contest_db, dk_id, LIVE_NOW)
+    for hours, dk_id in enumerate((2, 3, 1)):
+        complete_contest(contest_db, dk_id, LIVE_NOW + datetime.timedelta(hours=hours))
+    now = LIVE_NOW + datetime.timedelta(hours=3)
 
-    row = contest_db.get_recently_completed_contest("NBA", now=LIVE_NOW)
-    cutoff = completed_after(LIVE_NOW, datetime.timedelta(days=1))
+    row = contest_db.get_recently_completed_contest("NBA", now=now)
+    cutoff = completed_after(now, datetime.timedelta(days=1))
 
     assert row is not None
-    assert (row[0], row[-1]) == (2, ONE_PM)
-    assert completed_primary_contest_ids(contest_db.conn, NBASport, cutoff) == [2]
+    assert (row[0], row[-1]) == (3, FOUR_PM)
+    assert completed_primary_contest_ids(contest_db.conn, NBASport, cutoff) == [3]
+
+
+@pytest.mark.parametrize("finish_order", [(1, 2), (2, 1)], ids=["1pm-first", "4pm-first"])
+def test_the_completed_reads_wait_for_both_followed_and_keep_the_last_to_finish(contest_db, finish_order):
+    _add(contest_db, [(1, 2, ONE_PM, True), (2, 25, FOUR_PM, True)])
+    first, last = finish_order
+    cutoff = completed_after(LIVE_NOW, datetime.timedelta(days=1))
+
+    complete_contest(contest_db, first, LIVE_NOW)
+    assert completed_primary_contest_ids(contest_db.conn, NBASport, cutoff) == []
+    assert _live(contest_db) == last
+
+    complete_contest(contest_db, last, LIVE_NOW + datetime.timedelta(hours=1))
+    row = contest_db.get_recently_completed_contest("NBA", now=LIVE_NOW + datetime.timedelta(hours=2))
+    assert row is not None
+    assert row[0] == last
+    assert completed_primary_contest_ids(contest_db.conn, NBASport, cutoff) == [last]
 
 
 def test_recent_results_keep_each_days_own_pick(contest_db):
@@ -120,7 +137,7 @@ def test_marking_moves_only_among_contests_still_to_start(contest_db):
     _add(contest_db, [(1, 25, ONE_PM, True), (2, 2, FOUR_PM, True), (3, 2, TODAY, False)])
     two_pm = datetime.datetime(2026, 12, 27, 19, 0, tzinfo=datetime.UTC)
 
-    follow_upcoming(contest_db.conn, "NBA", 3, two_pm)
+    contest_db.follow_upcoming_contest("NBA", 3, now=two_pm)
 
     marked = contest_db.conn.execute("SELECT dk_id FROM contests WHERE vip_followed ORDER BY dk_id").fetchall()
     assert marked == [(1,), (3,)]
@@ -141,7 +158,7 @@ def test_a_database_without_the_column_reads_as_before_until_the_schema_is_updat
     assert completed_primary_contest_ids(db.conn, NBASport, cutoff) == []
 
     db.ensure_schema()
-    follow_upcoming(db.conn, "NBA", 1, LONG_AGO)
+    db.follow_upcoming_contest("NBA", 1, now=LONG_AGO)
 
     assert db.conn.execute("SELECT dk_id FROM contests WHERE vip_followed").fetchall() == [(1,)]
     db.close()

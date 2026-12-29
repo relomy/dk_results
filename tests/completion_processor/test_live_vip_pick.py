@@ -13,7 +13,7 @@ def _kinds(stored_events, dk_id: int) -> list[str]:
 
 
 @pytest.fixture
-def make_entrants(make_results):
+def make_results_with_entrants(make_results):
     """``StubResults`` that also serves one entrant page per contest, from ``entrants``."""
 
     def build(entrants: dict[int, str], **kwargs):
@@ -30,7 +30,15 @@ def make_entrants(make_results):
 
 
 def test_alerts_follow_the_followed_contest_as_the_pick_moves(
-    conn, sender, insert_contest, detail, leaderboard, make_entrants, make_presence, make_processor, stored_events
+    conn,
+    sender,
+    insert_contest,
+    detail,
+    leaderboard,
+    make_results_with_entrants,
+    make_presence,
+    make_processor,
+    stored_events,
 ):
     def add(dk_id, fee, start):
         insert_contest(dk_id=dk_id, name=f"Contest{dk_id}", entry_fee=fee, draft_group=dk_id, start_date=start)
@@ -45,8 +53,8 @@ def test_alerts_follow_the_followed_contest_as_the_pick_moves(
         ).run(conn)
 
     entrants = {2: "FooBar"}
-    upcoming = make_entrants(entrants, detail=detail(status="UPCOMING"))
-    live = make_entrants(entrants, detail=detail(status="LIVE"), leaderboard=leaderboard())
+    upcoming = make_results_with_entrants(entrants, detail=detail(status="UPCOMING"))
+    live = make_results_with_entrants(entrants, detail=detail(status="LIVE"), leaderboard=leaderboard())
     add(1, 25, "2026-12-27 13:00:00")
     add(2, 2, "2026-12-27 13:00:00")
 
@@ -66,7 +74,9 @@ def test_alerts_follow_the_followed_contest_as_the_pick_moves(
     # The first finishes, and the soft-finish summary moves to the second. Its start has passed, so
     # no late "started" alert goes out.
     finished = detail(status="COMPLETED")
-    over = make_entrants(entrants, detail=detail(status="LIVE"), details_by_id={2: finished}, leaderboard=leaderboard())
+    over = make_results_with_entrants(
+        entrants, detail=detail(status="LIVE"), details_by_id={2: finished}, leaderboard=leaderboard()
+    )
     run(over, 18, 0)
     run(over, 18, 10)
     assert _kinds(stored_events, 2) == ["live", "soft_finish", "completed"]
