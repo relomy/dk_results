@@ -227,9 +227,8 @@ def read_vip_entrants(
     for entrants in reader:
         entered.update(entrants)
     names = tuple(name for name in vip_names if vip_key(name) in entered)
-    return EntrantRead(
-        names, reader.end == "ended" and reader.pages > 0, reader.pages, reader.end == "failed", reader.end == "stopped"
-    )
+    complete = reader.end == "ended" and reader.pages > 0
+    return EntrantRead(names, complete, reader.pages, failed=reader.end == "failed", stopped=reader.end == "stopped")
 
 
 class VipPresence:
