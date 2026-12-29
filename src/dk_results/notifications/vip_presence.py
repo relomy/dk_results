@@ -27,7 +27,7 @@ import logging
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import requests
 
@@ -162,6 +162,9 @@ class EntrantRead:
     stopped: bool = False
 
 
+_EntrantEnd = Literal["ended", "failed", "stopped", "capped"]
+
+
 class _EntrantPages:
     """Reads a contest's entrant pages in order, once, for either caller.
 
@@ -182,7 +185,7 @@ class _EntrantPages:
         self._dk_id = dk_id
         self._failure_message = failure_message
         self._out_of_time = out_of_time
-        self.end: str | None = None
+        self.end: _EntrantEnd | None = None
         self.pages = 0
 
     def __iter__(self) -> Iterator[list[str]]:
