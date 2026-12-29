@@ -73,27 +73,26 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
 
 ### CompletionProcessor — `completion_processor/`
 
-`CompletionProcessor.run(conn) -> None` advances each tracked contest and
-announces milestones. It reads its work list from `ContestDatabase`, not
-DraftKings.
+`CompletionProcessor.run(conn) -> None` advances and announces each tracked
+contest, taking its work list from `ContestDatabase`.
 
 - **Injected collaborators:** `ContestDatabase` (work list and state writes),
-  `ContestResultsPort` (the external DraftKings edge), the `VipPresence` oracle
-  (consistent standings snapshot first, ADR-0018),
+  `ContestResultsPort` (the DraftKings edge), `VipPresence` (ADR-0018),
   and `MilestoneSenderPort` (Discord send and edit); `NotificationStore` is
   built from the run's connection for idempotency, the soft-finish message and
   the contest-end announcements still to send.
 - **Suppression policy** (ADR-0008): warning/live require a confirmed VIP
   (`present` or `unknown_capped`); completed/soft-finish suppress only on
   `absent`.
-- **Notifications flag:** sends are gated by explicit `notifications_enabled`
-  (resolved at the CLI edge from `DISCORD_NOTIFICATIONS_ENABLED`), independent
-  of whether a sender is wired. A disabled run still constructs the processor
-  and syncs contest state, then short-circuits every send.
+- **Notifications flag:** sends are gated by `notifications_enabled`
+  (from `DISCORD_NOTIFICATIONS_ENABLED`), whether or not a sender is wired.
+  A disabled run still syncs contest state.
+- **VIP scan:** `notifications/vip_scan.py` saves who is in today's contests
+  and picks each sport's upcoming one.
 - **Collaborator ownership:** `processor.py` builds collaborators from its
-  dependencies and runs warnings → sync → soft-finish. `ports.py` holds
-  the ports, config, and the `Now` clock (`now(tz)`, default
-  `datetime.datetime.now`). `MilestoneAnnouncer` owns suppression, sending, and
+  dependencies and runs VIP scan → warnings → sync → soft-finish. `ports.py` holds
+  the ports and config.
+  `MilestoneAnnouncer` owns suppression, sending, and
   recording; message text is pure. `warnings.py`, `sync.py`, `soft_finish.py`
   and `contest_end.py` (ADR-0010) each own one milestone. `leaderboard_summary.py` (pure)
   decides which VIP facts a soft-finish can support.

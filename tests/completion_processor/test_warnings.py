@@ -43,7 +43,7 @@ SCHEDULES = {
     "empty-sport-schedule-uses-default": ({"nba": [], "default": [60]}, None, ["warning:60"]),
     "default-schedule": ({"default": [60]}, [25], ["warning:60"]),
     "configured-default-without-a-default-key": ({}, [60], ["warning:60"]),
-    "several-entries": ({"default": [60, 10, 45]}, None, ["warning:60", "warning:45"]),
+    "tightest-open-window-sends-and-covers-the-wider": ({"default": [60, 10, 45]}, None, ["warning:45", "warning:60"]),
 }
 
 

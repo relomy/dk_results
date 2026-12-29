@@ -6,9 +6,12 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from dk_results import clock
 from dk_results.persistence.completed_contests import COMPLETED_STATUS, completion_cutoff
+
+_EASTERN = ZoneInfo("America/New_York")
 
 
 @dataclass(frozen=True)
@@ -224,6 +227,33 @@ class ContestSelectionReads:
             return row or None
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_next_upcoming_contest()")
+            return None
+
+    def get_todays_upcoming_contests(
+        self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
+    ) -> list[tuple] | None:
+        """
+        The sport's contests still to start today (Eastern), in selection order:
+        those meeting ``entry_fee`` and ``keyword`` first, then by start time, fee and size.
+
+        Returns:
+            list[tuple] | None: (dk_id, name, draft_group, positions_paid, start_date); ``None`` on SQLite error,
+            so a caller can tell it from a day with no contests.
+        """
+        tomorrow = now.astimezone(_EASTERN).date() + datetime.timedelta(days=1)
+        day_end = datetime.datetime.combine(tomorrow, datetime.time(), _EASTERN)
+        cur = self.conn.cursor()
+        try:
+            cur.execute(
+                "SELECT dk_id, name, draft_group, positions_paid, start_date FROM contests "
+                "WHERE sport=? AND start_date > ? AND start_date < ? AND completed=0 "
+                "ORDER BY (entry_fee >= ? AND name LIKE ?) DESC, start_date ASC, "
+                "entry_fee DESC, entries DESC, dk_id DESC",
+                (sport, clock.local_stamp(now), clock.local_stamp(day_end), entry_fee, keyword),
+            )
+            return cur.fetchall()
+        except sqlite3.Error:
+            self.logger.exception("sqlite error in get_todays_upcoming_contests()")
             return None
 
     def get_next_upcoming_contest_any(self, sport: str, *, now: datetime.datetime) -> tuple | None:

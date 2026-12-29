@@ -10,6 +10,7 @@ from dk_results.completion_processor.contest_end import ContestEndAnnouncer
 from dk_results.completion_processor.soft_finish import SoftFinishAnnouncer
 from dk_results.completion_processor.sync import ContestSync
 from dk_results.completion_processor.warnings import WarningScheduler
+from dk_results.notifications.vip_scan import VipScanner
 from dk_results.persistence.notification_store import NotificationStore
 
 if TYPE_CHECKING:
@@ -29,6 +30,7 @@ class CompletionProcessor:
     Construction-time dependencies are injected. ``run(conn)`` performs, in
     order:
 
+      0. VIP scan   — save who is in each contest locking today (needs VIPs)
       1. warnings   — starting-soon announcements per sport (needs a sender)
       2. sync       — advance each incomplete contest's stored state, and
                       announce live / completed transitions (announce needs a sender)
@@ -72,10 +74,15 @@ class CompletionProcessor:
         self._soft_finish = SoftFinishAnnouncer(
             contest_db=contest_db, results=results, config=config, announcer=self._announcer, now=now
         )
+        self._vip_scan = VipScanner(
+            contest_db=contest_db, results=results, sport_choices=config.sport_choices, vips=config.vips, now=now
+        )
 
     def run(self, conn) -> None:
         """Advance and announce every tracked contest's milestones."""
         store = NotificationStore(conn)
+
+        self._vip_scan.run(store)
 
         if self._announcing:
             self._warnings.run(store)

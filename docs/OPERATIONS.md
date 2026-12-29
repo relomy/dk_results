@@ -198,6 +198,23 @@ It logs `contest_replay rebuild done dry_run=<bool> listed=<n> bad=<n> bad_keys=
 and exits 1 when a file was left out as unusable (`bad`) or when a file or
 listing could not be read, which leaves the list as it was.
 
+## VIP scan
+
+`update_contests.py` reads the entrant list of each contest locking today (Eastern) before it
+sends warnings, with the logged-in session and `vips.yaml`. It takes a sport's contests in
+selection order and stops at the first with a VIP. A contest is read about hourly, then on every
+run in its last hour. A list over 10 pages (about 1,000 entries) with no VIP found is read every
+2 hours, then every 20 minutes. A read stops at 50 pages of 99 names. One run reads for at most
+3 minutes and gives up after 3 failed reads in a row (`vip_scan stopped early`); the contests left
+over go first next run. Names not reread for 75 minutes are announced as "at least". It runs only when
+`DISCORD_NOTIFICATIONS_ENABLED` is on. Each read logs one line:
+
+```
+vip_scan sport=NBA dk_id=123 found=2 complete=True pages=4
+```
+
+`complete=False` means a page failed, the page cap was hit or the list was empty.
+
 ## Logging
 
 On the Pi the default log level is `INFO` (the same as elsewhere), and

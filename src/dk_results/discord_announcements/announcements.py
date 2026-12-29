@@ -59,6 +59,14 @@ def _links_line(dk_id: int, sport_name: str, sheet_link_url: str | None, dashboa
     )
 
 
+def _vip_lines(names: Sequence[str], complete: bool) -> list[str]:
+    """The line naming the VIPs entered, or none."""
+    if not names:
+        return []
+    label = "VIPs in" if complete else "VIPs in at least"
+    return [f"👥 {label}: {', '.join(escape_name(name) for name in names)}"]
+
+
 def build_milestone_announcement(
     *,
     prefix: str,
@@ -70,6 +78,8 @@ def build_milestone_announcement(
     sheet_link_url: str | None = None,
     dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
     emoji_map: Mapping[str, str] | None = None,
+    vip_names: Sequence[str] = (),
+    vips_complete: bool = True,
 ) -> str:
     """Build the shared warning/live/completed announcement text.
 
@@ -77,12 +87,14 @@ def build_milestone_announcement(
     started"``); this function only supplies the shared chrome around it.
 
     ``upcoming_start`` is the Eastern start of a contest that has not started;
-    ``None`` leaves the start line out.
+    ``None`` leaves the start line out. ``vip_names`` adds a line naming them, worded "at least"
+    when ``vips_complete`` is false.
     """
     detail_lines = []
     if upcoming_start is not None:
         relative_part = f" (⏳ {relative_time})" if relative_time else ""
         detail_lines.append(f"🕒 {_start_text(upcoming_start)}{relative_part}")
+    detail_lines.extend(_vip_lines(vip_names, vips_complete))
     detail_lines.append(_links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url))
     return _assemble(_header(prefix, sport_name, escape_name(contest_name), emoji_map), detail_lines)
 

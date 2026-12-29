@@ -9,7 +9,7 @@ The workflow that advances each tracked contest and announces its milestones (wa
 The identity of a single announcement about a contest, used to keep announcing idempotent. One per milestone: starting-soon warning, live, completed, soft-finish.
 
 **NotificationStore**:
-Persistence that keeps a milestone from being announced twice, keeps each contest's latest soft-finish message, tracks "Contest ended" announcements still to send, and caches VIP presence. Module: `persistence/notification_store.py`.
+Persistence that keeps a milestone from being announced twice, keeps each contest's latest soft-finish message, tracks "Contest ended" announcements still to send, caches VIP presence, and saves each contest's VIP names. Module: `persistence/notification_store.py`.
 _Avoid_: ContestDatabase (owns contest rows, not notifications).
 
 **Warning schedule**:
@@ -29,6 +29,13 @@ The oracle answering whether *any* tracked VIP is entered in a contest, returnin
 
 **Presence verdict**:
 A VipPresence result: `present`, `absent`, `unknown`, or `unknown_capped`. `unknown_capped` is a distinct variant of `unknown`: the entrant-page cap was hit before a conclusive read (the field is too large to scan), not a transient failure. Which verdicts suppress an announcement differs by milestone; see ADR-0008.
+
+**VIP scan**:
+The names of the tracked VIPs entered in a contest that locks today (Eastern), with when they were read and whether the whole entrant list was. A read that was cut short or failed and found nobody is unknown, not absent. Modules: `notifications/vip_scan.py`, `persistence/notification_store.py`.
+_Avoid_: **Presence verdict** (whether any VIP is entered, without names).
+
+**Upcoming pick**:
+The one contest per sport the starting-soon warning is about: of today's (Eastern) contests still to start, taken qualifying first and then by start time, fee and size, the first with a VIP in its **VIP scan**, else the first. A later day's contest is picked only when none is left today.
 
 **ContestResultsPort**:
 The seam through which the completion workflow reads one contest's live DraftKings readouts (state, entrants, leaderboard) by `dk_id`.

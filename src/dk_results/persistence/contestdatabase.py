@@ -336,6 +336,12 @@ class ContestDatabase:
         """
         return self._selection.get_next_upcoming_contest(sport, entry_fee, keyword, now=now)
 
+    def get_todays_upcoming_contests(
+        self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
+    ) -> list[tuple] | None:
+        """Today's (Eastern) contests still to start, in selection order; empty on SQLite error."""
+        return self._selection.get_todays_upcoming_contests(sport, entry_fee, keyword, now=now)
+
     def get_next_upcoming_contest_any(self, sport: str, *, now: datetime.datetime) -> tuple | None:
         """
         The next contest to start at any entry fee, as
