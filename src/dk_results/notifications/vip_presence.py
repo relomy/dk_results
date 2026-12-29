@@ -25,6 +25,7 @@ from __future__ import annotations
 import datetime
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -149,25 +150,40 @@ class EntrantRead:
     """One read of a contest's whole entrant list.
 
     ``names`` are the tracked VIPs found, as configured. ``complete`` is false when the read stopped
-    short: a failed or ambiguous page, the page cap, or a list with no entrants at all. ``pages`` is
-    how many pages held entrants.
+    short: a failed or ambiguous page, the page cap, the caller's time limit, or a list with no
+    entrants at all. ``pages`` is how many pages held entrants. ``failed`` marks a failed or
+    ambiguous page, ``stopped`` the time limit.
     """
 
     names: tuple[str, ...]
     complete: bool
     pages: int
+    failed: bool = False
+    stopped: bool = False
 
 
-def read_vip_entrants(results: ContestResultsPort, dk_id: int, vip_names: list[str]) -> EntrantRead:
-    """Read every entrant page for ``dk_id``, up to the page cap, and name the tracked VIPs on them."""
+def read_vip_entrants(
+    results: ContestResultsPort,
+    dk_id: int,
+    vip_names: list[str],
+    out_of_time: Callable[[], bool] = lambda: False,
+) -> EntrantRead:
+    """Read every entrant page for ``dk_id`` and name the tracked VIPs on them.
+
+    Stops at the page cap, or before the next page once ``out_of_time`` says so.
+    """
     entered: set[str] = set()
-    pages, ended = 0, False
+    pages, ended, failed, stopped = 0, False, False, False
     try:
         for page_no in range(1, VIP_ENTRANT_PAGE_LIMIT + 1):
+            if out_of_time():
+                stopped = True
+                break
             html = results.get_contest_entrants_page(dk_id, page_no)
             entrants = _parse_entrant_usernames(html)
             if _entrant_payload_is_ambiguous(html, entrants):
                 logger.warning("entrant payload parse ambiguity for dk_id=%s page=%s", dk_id, page_no)
+                failed = True
                 break
             if not entrants:
                 ended = True
@@ -176,8 +192,9 @@ def read_vip_entrants(results: ContestResultsPort, dk_id: int, vip_names: list[s
             entered.update(entrants)
     except Exception:
         logger.warning("VIP entrant read failed for dk_id=%s", dk_id, exc_info=True)
+        failed = True
     names = tuple(name for name in vip_names if vip_key(name) in entered)
-    return EntrantRead(names=names, complete=ended and pages > 0, pages=pages)
+    return EntrantRead(names, ended and pages > 0, pages, failed, stopped)
 
 
 class VipPresence:

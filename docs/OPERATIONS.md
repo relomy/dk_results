@@ -204,7 +204,9 @@ listing could not be read, which leaves the list as it was.
 sends warnings, with the logged-in session and `vips.yaml`. It takes a sport's contests in
 selection order and stops at the first with a VIP. A contest is read about hourly, then on every
 run in its last hour. A list over 10 pages (about 1,000 entries) with no VIP found is read every
-2 hours, then every 20 minutes. A read stops at 50 pages of 99 names. It runs only when
+2 hours, then every 20 minutes. A read stops at 50 pages of 99 names. One run reads for at most
+3 minutes and gives up after 3 failed reads in a row (`vip_scan stopped early`); the contests left
+over go first next run. Names not reread for 75 minutes are announced as "at least". It runs only when
 `DISCORD_NOTIFICATIONS_ENABLED` is on. Each read logs one line:
 
 ```

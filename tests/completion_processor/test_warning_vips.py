@@ -61,6 +61,21 @@ def test_a_cut_short_read_says_at_least(conn, sender, insert_contest, make_proce
     assert "• 👥 VIPs in at least: VipTwo" in sender.messages[0].splitlines()
 
 
+def test_names_nobody_has_reread_for_hours_say_at_least(conn, sender, insert_contest, make_processor):
+    insert_contest(start_date=START)
+    entrants = Entrants({1: [_page("viptwo")]})
+
+    def run(minutes):
+        make_processor(
+            results=entrants, sender=sender, vips=["VipTwo"], warning_schedule=[25], now=_at(minutes=minutes)
+        ).run(conn)
+
+    run(180)
+    entrants.contests[1] = [RuntimeError("boom")]
+    run(20)
+    assert "• 👥 VIPs in at least: VipTwo" in sender.messages[0].splitlines()
+
+
 def test_a_failed_read_sends_what_the_gate_allows_without_names(
     conn, sender, insert_contest, make_processor, make_presence
 ):

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from dk_results import clock
 from dk_results.completion_processor.messages import _parse_start_date
-from dk_results.notifications.vip_scan import pick_upcoming_contest
+from dk_results.notifications.vip_scan import as_announced, pick_upcoming_contest
 
 if TYPE_CHECKING:
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
@@ -138,7 +138,7 @@ class WarningScheduler:
                 dk_id=contest.dk_id,
                 log_label="warning",
                 log_suffix=f" ({warning_minutes}m)",
-                vip_scan=store.get_vip_scan(contest.dk_id),
+                vip_scan=as_announced(store.get_vip_scan(contest.dk_id), clock.wall(self._now)),
             )
             self._cover_wider(store, contest.dk_id, warning_key, wider)
         except Exception:

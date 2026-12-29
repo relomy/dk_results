@@ -6,9 +6,11 @@ the contest from what was saved, so a reader never calls DraftKings.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import logging
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from dk_results import clock
@@ -30,6 +32,19 @@ SCAN_EVERY = datetime.timedelta(minutes=55)
 LARGE_FIELD_PAGES = 10
 LARGE_SCAN_EVERY = datetime.timedelta(minutes=115)
 LARGE_SCAN_EVERY_LAST_HOUR = datetime.timedelta(minutes=19)
+# The warnings wait for the scan, so one run reads for only this long, and gives up early when
+# DraftKings keeps failing.
+SCAN_BUDGET_SECONDS = 180
+MAX_CONSECUTIVE_FAILURES = 3
+# A complete read older than this may have missed late entries. A healthy schedule rereads hourly.
+STALE_AFTER = datetime.timedelta(minutes=75)
+
+
+def as_announced(scan: VipScan | None, now: datetime.datetime) -> VipScan | None:
+    """``scan`` as an alert should word it at ``now`` (naive local): a stale read is no longer complete."""
+    if scan and scan.complete and scan.scanned_at and now - scan.scanned_at > STALE_AFTER:
+        return dataclasses.replace(scan, complete=False)
+    return scan
 
 
 def pick_upcoming_contest(
@@ -69,7 +84,7 @@ def _merge(previous: VipScan | None, read: EntrantRead, vip_names: list[str], no
     saved = previous.names if previous else ()
     if read.complete:
         return VipScan(read.names, True, read.pages, now, now)
-    pages = read.pages or (previous.pages if previous else 0)
+    pages = max(read.pages, previous.pages if previous else 0)
     if read.names:
         names = tuple(name for name in vip_names if name in read.names or name in saved)
         return VipScan(names, False, pages, now, now)
@@ -79,7 +94,12 @@ def _merge(previous: VipScan | None, read: EntrantRead, vip_names: list[str], no
 
 
 class VipScanner:
-    """Keeps the saved VIP names of the contests locking today up to date."""
+    """Keeps the saved VIP names of the contests locking today up to date.
+
+    Each sport's contests are wanted in selection order up to the first with a saved VIP. Of those
+    due, the least recently read goes first, so a run cut short leaves the rest at the front of the
+    next one.
+    """
 
     def __init__(
         self,
@@ -89,45 +109,81 @@ class VipScanner:
         sport_choices: Mapping[str, type[Sport]],
         vips: list[str],
         now: datetime.datetime,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._db = contest_db
         self._results = results
         self._sport_choices = sport_choices
         self._vips = vips
         self._now = now
+        self._monotonic = monotonic
 
     def run(self, store: NotificationStore) -> None:
         if not self._vips:
             return
+        deadline = self._monotonic() + SCAN_BUDGET_SECONDS
+
+        def out_of_time() -> bool:
+            return self._monotonic() >= deadline
+
+        now = clock.wall(self._now)
+        today = self._todays_contests()
+        done: set[int] = set()
+        failures = 0
+        while due := self._next_due(store, today, done, now):
+            if out_of_time() or failures >= MAX_CONSECUTIVE_FAILURES:
+                logger.warning("vip_scan stopped early read=%d failures=%d", len(done), failures)
+                return
+            sport_name, dk_id = due
+            try:
+                read = read_vip_entrants(self._results, dk_id, self._vips, out_of_time)
+                # A read that ran out of time behind others is left unrecorded, to go first next run.
+                if read.names or not read.stopped or not done:
+                    self._save(store, sport_name, dk_id, read, now)
+                failures = failures + 1 if read.failed else 0
+            except Exception:
+                logger.exception("vip scan failed for %s dk_id=%s", sport_name, dk_id)
+            done.add(dk_id)
+
+    def _todays_contests(self) -> dict[str, list[tuple[int, datetime.datetime]]]:
+        """Each sport's contests locking today, as (dk_id, start) in selection order."""
+        today = {}
         for sport_cls in self._sport_choices.values():
             try:
-                self._scan_sport(store, sport_cls)
+                rows = self._db.get_todays_upcoming_contests(
+                    sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=self._now
+                )
+                today[sport_cls.name] = [(row[0], datetime.datetime.fromisoformat(str(row[-1]))) for row in rows]
             except Exception:
                 logger.exception("vip scan failed for %s", sport_cls.name)
+        return today
 
-    def _scan_sport(self, store: NotificationStore, sport_cls: type[Sport]) -> None:
-        """Read today's contests in selection order, stopping at the first with a VIP."""
-        now = clock.wall(self._now)
-        for dk_id, *_, start_date in self._db.get_todays_upcoming_contests(
-            sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=self._now
-        ):
-            scan = store.get_vip_scan(dk_id)
-            if _is_due(scan, datetime.datetime.fromisoformat(str(start_date)), now):
-                scan = self._scan(store, sport_cls.name, dk_id, scan, now)
-            if scan and scan.names:
-                return
-
-    def _scan(
+    def _next_due(
         self,
         store: NotificationStore,
-        sport_name: str,
-        dk_id: int,
-        previous: VipScan | None,
+        today: dict[str, list[tuple[int, datetime.datetime]]],
+        done: set[int],
         now: datetime.datetime,
-    ) -> VipScan:
-        read = read_vip_entrants(self._results, dk_id, self._vips)
-        scan = _merge(previous, read, self._vips, now)
-        store.save_vip_scan(dk_id, scan)
+    ) -> tuple[str, int] | None:
+        """The (sport, dk_id) to read next, or ``None`` when nothing wanted is due."""
+        due: list[tuple[datetime.datetime, str, int]] = []
+        for sport_name, contests in today.items():
+            for dk_id, start in contests:
+                scan = store.get_vip_scan(dk_id)
+                if dk_id not in done and _is_due(scan, start, now):
+                    due.append((scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
+                if scan and scan.names:
+                    break
+        if not due:
+            return None
+        # min() keeps the first of equals: sports as configured, contests in selection order.
+        _, sport_name, dk_id = min(due, key=lambda item: item[0])
+        return sport_name, dk_id
+
+    def _save(
+        self, store: NotificationStore, sport_name: str, dk_id: int, read: EntrantRead, now: datetime.datetime
+    ) -> None:
+        store.save_vip_scan(dk_id, _merge(store.get_vip_scan(dk_id), read, self._vips, now))
         if read.names:
             store.upsert_presence(dk_id, VIP_PRESENT, self._now)
         logger.info(
@@ -138,4 +194,3 @@ class VipScanner:
             read.complete,
             read.pages,
         )
-        return scan
