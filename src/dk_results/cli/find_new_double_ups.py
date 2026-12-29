@@ -2,7 +2,7 @@
 
 import argparse
 import logging
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from os import getenv
 
 from dfs_common import state
@@ -12,15 +12,14 @@ from dk_results.config import load_and_apply_settings
 from dk_results.discord_announcements import build_double_up_found_announcement
 from dk_results.domain.contest import Contest
 from dk_results.domain.sport import Sport, get_sport_choices
-from dk_results.lobby.contest_filter import filter_double_ups, largest_double_up_per_draft_group
+from dk_results.lobby.contest_filter import MAX_ENTRY_FEE, filter_double_ups, find_fallback_double_ups
+from dk_results.lobby.draft_group_filter import load_stored_draft_groups
 from dk_results.lobby.fetch import DEFAULT_HEADERS, LOBBY_URL_TEMPLATE, get_dk_lobby, requests_fetch_json
 from dk_results.lobby.parsing import build_draft_group_start_map
 from dk_results.logging import configure_logging
 from dk_results.persistence.contestdatabase import ContestDatabase
 
 logger = logging.getLogger(__name__)
-
-MAX_ENTRY_FEE = 50
 
 
 class UnknownSportError(Exception):
@@ -70,37 +69,6 @@ def parse_args(choices: Mapping[str, type[Sport]]) -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _load_stored_draft_groups(sport: type[Sport], db: ContestDatabase) -> set[int]:
-    """The draft groups the overlap and fallback rules treat as already tracked; empty for other sports."""
-    if sport.min_start_gap is None and sport.dub_fallback_min_entries is None:
-        return set()
-    return db.get_stored_draft_groups(sport.name)
-
-
-def _find_fallback_double_ups(
-    sport: type[Sport],
-    contests: list[Contest],
-    double_ups: list[Contest],
-    draft_groups: list[int],
-    stored_draft_groups: Collection[int],
-) -> list[Contest]:
-    """The largest smaller double up of each tracked draft group that has none (ADR-0023).
-
-    A draft group with a stored contest never gets one: contests that fill leave the lobby, so
-    the largest one left can differ on every run.
-    """
-    if sport.dub_fallback_min_entries is None:
-        return []
-    covered = {*stored_draft_groups, *(contest.draft_group for contest in double_ups)}
-    return largest_double_up_per_draft_group(
-        contests,
-        [draft_group for draft_group in draft_groups if draft_group not in covered],
-        min_entry_fee=sport.dub_min_entry_fee,
-        max_entry_fee=MAX_ENTRY_FEE,
-        min_entries=sport.dub_fallback_min_entries,
-    )
-
-
 def _fetch_lobby(*args, **kwargs):
     """Default lobby fetcher: :func:`get_dk_lobby`, looked up at call time."""
     return get_dk_lobby(*args, **kwargs)
@@ -127,7 +95,7 @@ def process_sport(
     url = LOBBY_URL_TEMPLATE.format(sport=primary_sport)
 
     db.ensure_schema()
-    stored_draft_groups = _load_stored_draft_groups(sport_obj, db)
+    stored_draft_groups = load_stored_draft_groups(sport_obj, db)
 
     response_contests, draft_groups, response = fetch_lobby(
         sport_obj,
@@ -146,7 +114,7 @@ def process_sport(
         draft_groups=draft_groups,
         min_entries=sport_obj.dub_min_entries,
     )
-    double_ups += _find_fallback_double_ups(sport_obj, contests, double_ups, draft_groups, stored_draft_groups)
+    double_ups += find_fallback_double_ups(sport_obj, contests, double_ups, draft_groups, stored_draft_groups)
 
     allowed_ids = set(draft_groups)
     draft_groups_payload = response.get("DraftGroups", []) if isinstance(response, dict) else []

@@ -230,10 +230,10 @@ while `getlivecontests?sport=` returns in-progress contests. `parsing.py`
 converts them to `Contest` values. `draft_group_filter.py` owns the `Draft Group
 Filter`'s sport-specific qualification rules, including suffix and start window
 (ADR-0012, ADR-0017), behind
-`filter_draft_groups(groups, sport, *, started=(), stored_draft_groups=frozenset()) -> list[int]`.
+`select_draft_groups(groups, sport, *, started=(), stored_draft_groups=frozenset()) -> DraftGroupSelection`.
 `showdown_overlap.py` decides which of several Overlapping Showdowns is tracked
-(ADR-0023); for a sport with a `min_start_gap`, `fetch.py` also reads the live
-lobby and passes in the started games. `contest_filter.py` owns the
+(ADR-0023); `fetch.py` reads the live lobby for it. Its result lists each skipped group's reason; `find_new_double_ups` and
+`dkcontests --sport-class` both call it. `contest_filter.py` owns the
 separate double-up selection concern. `common.py`
 centralizes date validity, salary-date, and time-window helpers.
 

@@ -3,7 +3,7 @@
 import pytest
 
 from dk_results.domain.sport import GolfSport, PGAShowdownSport, PGAWeekendSport
-from dk_results.lobby.draft_group_filter import filter_draft_groups
+from dk_results.lobby.draft_group_filter import select_draft_groups
 
 GOLF_SPORTS = (GolfSport, PGAWeekendSport, PGAShowdownSport)
 
@@ -38,6 +38,6 @@ def _group(draft_group_id: int, suffix: str | None, contest_type_id: int, game_t
     ],
 )
 def test_each_golf_shape_is_claimed_by_exactly_one_class_or_none(group, claimed_by) -> None:
-    claimers = [sport for sport in GOLF_SPORTS if filter_draft_groups([group], sport)]
+    claimers = [sport for sport in GOLF_SPORTS if select_draft_groups([group], sport).eligible]
 
     assert claimers == ([claimed_by] if claimed_by else [])
