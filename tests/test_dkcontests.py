@@ -85,6 +85,15 @@ def test_main_rejects_live_with_sport_class(monkeypatch):
         dkcontests.main()
 
 
+def test_main_rejects_draft_group_without_sport_class(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["prog", "--sport", "NBA", "--draft-group", "5"])
+
+    with pytest.raises(SystemExit):
+        dkcontests.main()
+
+    assert "--draft-group is only supported with --sport-class" in capsys.readouterr().err
+
+
 def test_main_passes_sport_class_choices_to_response_filters(monkeypatch):
     captured = {"sport_cls": None}
 

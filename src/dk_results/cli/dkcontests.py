@@ -3,13 +3,10 @@ Find contests for a sport and print cron job.
 
 URL: https://www.draftkings.com/lobby/getcontests?sport=NBA
 Response format: {
-    'SelectedSport': 4,
     # To find the correct contests, see: find_new_contests()
     'Contests': [{
         'id': '16911618',                              # Contest id
         'n': 'NBA $375K Tipoff Special [$50K to 1st]', # Contest name
-        'po': 375000,                                  # Total payout
-        'm': 143750,                                   # Max entries
         'a': 3.0,                                      # Entry fee
         'sd': '/Date(1449619200000)/'                  # Start date
         'dg': 8014                                     # Draft group
@@ -21,13 +18,9 @@ Response format: {
     'DraftGroups': [{
         'DraftGroupId': 8014,
         'ContestTypeId': 5,
-        'StartDate': '2015-12-09T00:00:00.0000000Z',
         'StartDateEst': '2015-12-08T19:00:00.0000000',
-        'Sport': 'NBA',
-        'GameCount': 6,
         'ContestStartTimeSuffix': null,
-        'ContestStartTimeType': 0,
-        'Games': null
+        ... (the rest is unimportant)
     },
     ...
     ],
@@ -459,6 +452,13 @@ def _print_selected_contest(contest: Contest) -> None:
     print(f"  Reason: largest matching ${contest.entry_fee:g} double-up")
 
 
+def _reject_unsupported_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.sport_class and args.live:
+        parser.error("--live is only supported with --sport legacy mode.")
+    if args.draft_group and not args.sport_class:
+        parser.error("--draft-group is only supported with --sport-class.")
+
+
 def main(read_stored_draft_groups: Callable[[type[Sport]], set[int]] = read_stored_draft_groups):
     load_and_apply_settings()
 
@@ -531,8 +531,7 @@ def main(read_stored_draft_groups: Callable[[type[Sport]], set[int]] = read_stor
     print(args)
     report_scope = _format_report_scope(args)
 
-    if args.sport_class and args.live:
-        parser.error("--live is only supported with --sport legacy mode.")
+    _reject_unsupported_options(parser, args)
 
     response_contests, selected_sport, featured_draft_group_ids = _load_contests_for_args(
         args, sport_class_choices, read_stored_draft_groups=read_stored_draft_groups
