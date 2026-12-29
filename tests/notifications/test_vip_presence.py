@@ -467,9 +467,7 @@ def test_store_error_while_caching_a_verdict_is_unknown_and_logged(pages, store,
 
     monkeypatch.setattr(store, "upsert_presence", broken_upsert)
     with caplog.at_level("DEBUG"):
-        verdict = VipPresence(FakeResultsPort(pages), store, now=_NOW).verdict(
-            9, "2026-01-01T00:00:00", ["VipGuy"]
-        )
+        verdict = VipPresence(FakeResultsPort(pages), store, now=_NOW).verdict(9, "2026-01-01T00:00:00", ["VipGuy"])
     assert verdict == VIP_UNKNOWN
     assert ("WARNING", "VIP presence check failed for dk_id=9") in [
         (r.levelname, r.getMessage()) for r in caplog.records
