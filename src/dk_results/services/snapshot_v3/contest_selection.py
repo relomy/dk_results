@@ -30,7 +30,8 @@ def build_selection_reason(
         "keyword": keyword,
         "status_window": "start_date <= now && completed=0",
         "primary_preference": (
-            "saved VIP (start day today or the default pick's), else entry_fee >= min_entry_fee then fallback below min"
+            "saved VIP (started within the sport's VIP span of the newest live start), "
+            "else entry_fee >= min_entry_fee then fallback below min"
         ),
     }
     if mode == "explicit_id":

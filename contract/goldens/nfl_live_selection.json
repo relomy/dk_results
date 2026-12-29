@@ -1013,7 +1013,7 @@
           "criteria":{
             "keyword":"%",
             "min_entry_fee":25,
-            "primary_preference":"saved VIP (start day today or the default pick's), else entry_fee >= min_entry_fee then fallback below min",
+            "primary_preference":"saved VIP (started within the sport's VIP span of the newest live start), else entry_fee >= min_entry_fee then fallback below min",
             "sport":"NFL",
             "status_window":"start_date <= now && completed=0"
           },

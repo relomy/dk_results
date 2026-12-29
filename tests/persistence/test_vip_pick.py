@@ -69,32 +69,43 @@ def test_a_database_without_the_scan_table_keeps_the_pick(contest_db):
     assert _live(contest_db) == 1
 
 
-@pytest.mark.parametrize(
-    ("first_start", "expected"),
-    [(TODAY, 1), (YESTERDAY, 2)],
-    ids=["another-days-vip-does-not-displace-today", "the-default-picks-day-counts"],
-)
-def test_which_days_a_vip_counts_for(contest_db, first_start, expected):
-    _add(contest_db, 1, 25, first_start)
-    _add(contest_db, 2, 2, YESTERDAY, names=("vipone",))
-
-    assert _live(contest_db) == expected
+# (contests as (dk_id, fee, start, has a VIP), expected pick), both sides of Eastern midnight.
+SPAN_CASES = {
+    "stuck-contest-without-a-vip": ([(1, 25, YESTERDAY, False), (2, 2, TODAY, True)], 2),
+    "stuck-vip-does-not-beat-todays-vip": ([(1, 50, YESTERDAY, True), (2, 25, TODAY, True)], 2),
+    "vip-older-than-the-span-is-ignored": ([(1, 25, TODAY, False), (2, 2, YESTERDAY, True)], 1),
+    "vip-inside-the-span-still-counts": ([(1, 25, TODAY, False), (2, 2, "2026-12-26 19:05:00", True)], 2),
+}
 
 
-def test_todays_vip_counts_while_yesterdays_contest_is_the_default(contest_db):
-    _add(contest_db, 1, 25, YESTERDAY)
-    _add(contest_db, 2, 2, TODAY, names=("vipone",))
+@pytest.mark.parametrize("now", [datetime.datetime(2026, 12, 28, 4, 59), datetime.datetime(2026, 12, 28, 5, 1)])
+@pytest.mark.parametrize(("contests", "expected"), SPAN_CASES.values(), ids=SPAN_CASES.keys())
+def test_which_contests_a_vip_counts_in(contest_db, contests, expected, now):
+    for dk_id, fee, start, has_vip in contests:
+        _add(contest_db, dk_id, fee, start, names=("vipone",) if has_vip else None)
 
-    assert _live(contest_db) == 2
+    assert _live(contest_db, now.replace(tzinfo=datetime.UTC)) == expected
 
 
-def test_the_day_is_eastern_wherever_the_clock(contest_db):
-    with local_tz("UTC"):
-        # Stored UTC: both started on Dec 27 ET, the second after midnight UTC.
-        _add(contest_db, 1, 25, "2026-12-27 23:00:00")
-        _add(contest_db, 2, 2, "2026-12-28 00:30:00", names=("vipone",))
+@pytest.mark.parametrize(("sport", "expected"), [("GOLF", 1), ("NBA", 2)], ids=["golf-runs-for-days", "nba-does-not"])
+def test_a_multi_day_contest_keeps_its_vip_for_the_sports_span(contest_db, sport, expected):
+    insert_contest(contest_db, dk_id=1, sport=sport, entry_fee=10, start_date="2026-12-24 07:00:00")
+    insert_contest(contest_db, dk_id=2, sport=sport, entry_fee=25, start_date="2026-12-26 07:00:00")
+    stamp = datetime.datetime(2026, 12, 24, 6, 55)
+    NotificationStore(contest_db.conn).save_vip_scan(1, VipScan(("vipone",), True, 1, stamp, stamp))
 
-        assert _live(contest_db) == 2
+    row = contest_db.get_live_contest(sport, now=LIVE_NOW)
+
+    assert row is not None
+    assert row[0] == expected
+
+
+def test_an_unreadable_start_is_skipped(contest_db):
+    _add(contest_db, 1, 25)
+    _add(contest_db, 2, 2, "2026-12-27 nonsense", names=("vipone",))
+    _add(contest_db, 3, 2, names=("viptwo",))
+
+    assert _live(contest_db) == 3
 
 
 def test_completed_reads_prefer_the_contest_with_the_vip(contest_db):

@@ -37,6 +37,10 @@ class Sport:
     sheet_min_entry_fee: int = 25
     keyword: str = "%"
 
+    # A saved VIP moves a contest to the front of the live pick only when the contest started
+    # less than this long before the newest live one; an older one is over, or stuck.
+    live_vip_span: timedelta = timedelta(hours=24)
+
     # The Sheet tab this sport writes to; ``None`` means it has no tab.
     sheet_name: str | None = None
     lineup_range: str | None = None
@@ -292,6 +296,7 @@ class GolfSport(Sport):
     lineup_range = "L8:Z56"
 
     sheet_min_entry_fee = 10
+    live_vip_span = timedelta(days=4)
     dub_min_entry_fee = 2
     dub_min_entries = 100
 
@@ -307,6 +312,7 @@ class PGAWeekendSport(Sport):
     """Weekend golf (rounds 3-4). The suffix and game type 33 are unconfirmed against live data (ADR-0022)."""
 
     name = "PGAWeekend"
+    live_vip_span = timedelta(days=2)
     sheet_name = "PGAWeekend"
     draftkings_sport = "GOLF"
     lineup_range = "L3:T999"
