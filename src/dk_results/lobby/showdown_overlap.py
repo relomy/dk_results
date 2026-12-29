@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from dk_results.lobby.parsing import label_or_none
+
 NIGHT_START = datetime.time(18, 0)
 
 _EASTERN = ZoneInfo("America/New_York")
@@ -30,7 +32,7 @@ class ShowdownGame:
         return self.start.time() >= NIGHT_START
 
     def __str__(self) -> str:
-        return f"{self.label or '<<none>>'} dg {self.draft_group_id} at {self.start:%Y-%m-%d %H:%M}"
+        return f"{label_or_none(self.label)} dg {self.draft_group_id} at {self.start:%Y-%m-%d %H:%M}"
 
 
 def started_games(live_contests: Iterable[Mapping[str, Any]], game_type_id: int | None) -> list[ShowdownGame]:

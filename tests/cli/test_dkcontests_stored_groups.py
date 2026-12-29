@@ -1,125 +1,113 @@
-"""`dkcontests --sport-class` reads the stored draft groups read-only, and only for a sport whose rules use them."""
+"""``dkcontests --sport-class``: the stored draft groups it passes on, the games it skips and ``--draft-group``."""
 
-import argparse
 import datetime
-import sqlite3
+import sys
+from functools import partial
 
 import pytest
 
 from dk_results.cli import dkcontests
-from dk_results.domain.sport import NBASport, NFLShowdownSport
+from dk_results.domain.sport import NFLShowdownSport
 from dk_results.lobby.draft_group_filter import SkippedDraftGroup
-from dk_results.lobby.fetch import SportClassContests
-from dk_results.lobby.stored_draft_groups import read_stored_draft_groups
-from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.lobby.fetch import SportClassContests, load_sport_class_contests
+from tests.clock_lock import fixed_clock
+
+MORNING = (158540, "2026-12-27 09:30", "BUF @ DEN")
+EARLY = (158550, "2026-12-27 16:05", "TEN @ LV")
+LATE = (158551, "2026-12-27 16:25", "SF @ KC")
+NIGHT = (158560, "2026-12-27 20:15", "AAA @ BBB")
 
 
-def _seed_contests_db(path, draft_groups):
-    db = ContestDatabase(str(path))
-    db.ensure_schema()
-    for dk_id, draft_group in enumerate(draft_groups, start=1):
-        db.conn.execute(
-            "INSERT INTO contests (dk_id, sport, name, start_date, draft_group, total_prizes, entries,"
-            " entry_fee, entry_count, max_entry_count)"
-            " VALUES (?, 'NFLShowdown', 'n', '2026-12-27 20:20:00', ?, 1, 2, 25, 0, 1)",
-            (dk_id, draft_group),
-        )
-    db.conn.commit()
-    db.close()
+@pytest.fixture(autouse=True)
+def _clock_and_settings(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["dkcontests"])
+    with fixed_clock(datetime.datetime(2026, 12, 27, 17, 0, tzinfo=datetime.UTC)):
+        yield
 
 
-def test_a_sport_that_reads_no_stored_groups_needs_no_state_dir(monkeypatch):
-    monkeypatch.delenv("DFS_STATE_DIR", raising=False)
+@pytest.fixture
+def load_from_lobby(showdown_group, showdown_contest):
+    """The real loader over two eligible games, morning and night, and two that overlap each other.
 
-    assert read_stored_draft_groups(NBASport) == set()
+    The night game has the largest contest.
+    """
+    upcoming = {
+        "DraftGroups": [showdown_group(*game) for game in (MORNING, EARLY, LATE, NIGHT)],
+        "Contests": [
+            showdown_contest(dk_id, game[0], game[1], entries, game=game[2])
+            for dk_id, game, entries in ((1, MORNING, 100), (2, EARLY, 150), (3, LATE, 200), (4, NIGHT, 900))
+        ],
+    }
 
+    def fetch_lobby(_sport, *, live):
+        return [] if live else upcoming
 
-def test_a_missing_contests_db_is_empty_and_is_not_created(monkeypatch, tmp_path):
-    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-
-    assert read_stored_draft_groups(NFLShowdownSport) == set()
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_a_contests_db_without_the_table_is_empty_and_left_unmigrated(monkeypatch, tmp_path):
-    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    sqlite3.connect(tmp_path / "contests.db").close()
-
-    assert read_stored_draft_groups(NFLShowdownSport) == set()
-    conn = sqlite3.connect(tmp_path / "contests.db")
-    assert conn.execute("SELECT name FROM sqlite_master").fetchall() == []
-    conn.close()
+    return partial(load_sport_class_contests, fetch_lobby=fetch_lobby)
 
 
-def test_the_stored_draft_groups_of_the_sport_are_read(monkeypatch, tmp_path):
-    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    _seed_contests_db(tmp_path / "contests.db", [111, 222])
-
-    assert read_stored_draft_groups(NFLShowdownSport) == {111, 222}
+def _run(load, *args, stored=frozenset()):
+    sys.argv = ["dkcontests", "--sport-class", "NFLShowdown", "--date", "2026-12-27", *args]
+    dkcontests.main(stored_draft_groups_reader=lambda _sport: set(stored), load_sport_contests=load)
 
 
-def test_sport_class_mode_passes_the_injected_readers_groups_to_the_lobby_load(monkeypatch):
+@pytest.mark.parametrize(
+    ("draft_groups", "selected"),
+    [
+        pytest.param([], 4, id="no-flag"),
+        pytest.param([MORNING], 1, id="eligible"),
+        pytest.param([LATE], 3, id="skipped"),
+        pytest.param([MORNING, LATE], 3, id="repeated"),
+    ],
+)
+def test_draft_group_chooses_only_from_the_named_games(load_from_lobby, capsys, draft_groups, selected):
+    _run(load_from_lobby, *(arg for game in draft_groups for arg in ("--draft-group", str(game[0]))))
+
+    assert f"Selected contest:\n  ID: {selected}\n" in capsys.readouterr().out
+
+
+def test_a_skipped_game_is_listed_with_its_reason_and_marked_when_picked(load_from_lobby, capsys):
+    header = "Not tracked (--draft-group chooses only the ones named):\n"
+    early = "  dg 158550 (TEN @ LV) 2026-12-27 16:05: overlaps (SF @ KC) dg 158551 at 2026-12-27 16:25"
+    late = "  dg 158551 (SF @ KC) 2026-12-27 16:25: overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05"
+
+    _run(load_from_lobby)
+    assert f"{header}{early}\n{late}\nScope:" in capsys.readouterr().out
+
+    _run(load_from_lobby, "--draft-group", "158551")
+    assert f"{header}{early}\n{late} (included)\nScope:" in capsys.readouterr().out
+
+
+def test_a_draft_group_that_is_not_in_the_lobby_is_warned_about(load_from_lobby, capsys):
+    with pytest.raises(SystemExit, match=r"^No contests found\.$"):
+        _run(load_from_lobby, "--draft-group", "999")
+
+    assert "Warning: draft group 999 is not in the lobby.\n" in capsys.readouterr().out
+
+
+def test_the_injected_readers_groups_reach_the_load():
     seen = {}
 
     def fake_load(sport_cls, **kwargs):
-        seen["sport_cls"] = sport_cls
-        seen.update(kwargs)
+        seen.update(kwargs, sport_cls=sport_cls)
         return SportClassContests([], set())
 
-    monkeypatch.setattr(dkcontests, "load_sport_class_contests", fake_load)
-    args = argparse.Namespace(sport_class="NFLShowdown", draft_group=[5])
+    with pytest.raises(SystemExit, match=r"^No contests found\.$"):
+        _run(fake_load, "--draft-group", "5", stored={9})
 
-    dkcontests._load_contests_for_args(
-        args, {"NFLShowdown": NFLShowdownSport}, read_stored_draft_groups=lambda _sport: {9}
-    )
-
-    assert seen == {
-        "sport_cls": NFLShowdownSport,
-        "stored_draft_groups": {9},
-        "include_draft_groups": [5],
-    }
+    assert seen == {"sport_cls": NFLShowdownSport, "stored_draft_groups": {9}, "draft_groups": [5]}
 
 
-def test_sport_class_mode_prints_each_skipped_game_with_its_reason(monkeypatch, capsys):
+def test_each_skipped_game_is_printed_with_its_reason(capsys):
     skipped = [
-        SkippedDraftGroup(
-            158551,
-            datetime.datetime(2026, 12, 27, 16, 25),
-            "(SF @ KC)",
-            "overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05",
-        ),
-        SkippedDraftGroup(158552, None, None, "tag  is not Featured"),
+        SkippedDraftGroup(158551, datetime.datetime(2026, 12, 27, 16, 25), "(SF @ KC)", "suffix mismatch"),
+        SkippedDraftGroup(158552, None, None, "tag <<none>> is not Featured"),
     ]
-    monkeypatch.setattr(
-        dkcontests, "load_sport_class_contests", lambda _cls, **_kwargs: SportClassContests([], set(), skipped)
-    )
-    args = argparse.Namespace(sport_class="NFLShowdown", draft_group=[])
 
-    dkcontests._load_contests_for_args(
-        args, {"NFLShowdown": NFLShowdownSport}, read_stored_draft_groups=lambda _sport: set()
-    )
+    with pytest.raises(SystemExit):
+        _run(lambda _sport, **_kwargs: SportClassContests([], set(), skipped))
 
-    assert capsys.readouterr().out == (
-        "Not tracked (--draft-group lists one anyway):\n"
-        "  dg 158551 (SF @ KC) 2026-12-27 16:25: overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05\n"
-        "  dg 158552 <<none>> <<no start>>: tag  is not Featured\n"
-    )
-
-
-def test_a_relative_state_dir_is_read_like_the_other_readers_do(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "state").mkdir()
-    _seed_contests_db(tmp_path / "state" / "contests.db", [111])
-    monkeypatch.setenv("DFS_STATE_DIR", "state")
-
-    assert read_stored_draft_groups(NFLShowdownSport) == {111}
-
-
-def test_a_database_error_other_than_a_missing_table_is_not_read_as_no_stored_groups(monkeypatch, tmp_path):
-    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
-    conn = sqlite3.connect(tmp_path / "contests.db")
-    conn.execute("CREATE TABLE contests (sport TEXT)")
-    conn.close()
-
-    with pytest.raises(sqlite3.OperationalError, match="no such column"):
-        read_stored_draft_groups(NFLShowdownSport)
+    assert (
+        "Not tracked (--draft-group chooses only the ones named):\n"
+        "  dg 158551 (SF @ KC) 2026-12-27 16:25: suffix mismatch\n"
+        "  dg 158552 <<none>> <<no start>>: tag <<none>> is not Featured\n"
+    ) in capsys.readouterr().out

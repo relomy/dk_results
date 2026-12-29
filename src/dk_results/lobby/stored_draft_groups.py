@@ -13,11 +13,12 @@ def read_stored_draft_groups(sport: type[Sport]) -> set[int]:
     """The draft groups ``sport`` already tracks; contests.db is only looked up when its rules use them.
 
     The database opens read-only, so a missing file or a missing table reads as no stored groups
-    and no database file is created or migrated; any other database error is raised.
+    and no database is created or migrated (``state.contests_db_path()`` does create the state
+    folder). Any other database error, such as a lock, raises.
     """
     if not needs_stored_draft_groups(sport):
         return set()
-    path = state.contests_db_path()
+    path = state.contests_db_path().resolve()
     if not path.exists():
         return set()
     db = ContestDatabase.from_connection(sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True))

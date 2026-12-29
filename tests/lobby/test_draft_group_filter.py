@@ -162,8 +162,8 @@ def test_select_draft_groups_skips_a_non_featured_group_with_an_unreadable_start
     selection = select_draft_groups(groups, DummySport)
 
     assert selection.eligible == [302]
-    assert selection.skipped == [SkippedDraftGroup(301, None, None, "tag  is not Featured")]
-    assert str(selection.skipped[0]) == "dg 301 <<none>> <<no start>>: tag  is not Featured"
+    assert selection.skipped == [SkippedDraftGroup(301, None, None, "tag <<none>> is not Featured")]
+    assert str(selection.skipped[0]) == "dg 301 <<none>> <<no start>>: tag <<none>> is not Featured"
 
 
 def test_get_featured_draft_group_ids_uses_exact_tag_without_sport_filters():

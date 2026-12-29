@@ -106,30 +106,53 @@ class SportClassContests:
     contests: list[dict[str, Any]]
     featured_draft_group_ids: set[int]
     skipped: list[SkippedDraftGroup] = field(default_factory=list)
+    named: Collection[int] = ()
+    not_in_lobby: list[int] = field(default_factory=list)
+
+    def report(self) -> str:
+        """What ``dkcontests`` prints about named and skipped draft groups."""
+        lines = [f"Warning: draft group {dg} is not in the lobby." for dg in self.not_in_lobby]
+        if self.skipped:
+            lines.append("Not tracked (--draft-group chooses only the ones named):")
+            lines += [f"  {s}{' (included)' if s.draft_group_id in self.named else ''}" for s in self.skipped]
+        return "".join(f"{line}\n" for line in lines)
+
+
+def _anonymous_lobby(sport: str, *, live: bool) -> dict[str, Any] | list[dict[str, Any]]:
+    return get_lobby_response(sport, live=live)
+
+
+def _choose_draft_groups(
+    groups: list[dict[str, Any]], eligible: list[int], named: Collection[int]
+) -> tuple[set[int], list[int]]:
+    """The draft groups to list (``named``, else ``eligible``), and the named ones the lobby lacks."""
+    lobby_ids = {group["DraftGroupId"] for group in groups}
+    return set(named or eligible), [dg for dg in dict.fromkeys(named) if dg not in lobby_ids]
 
 
 def load_sport_class_contests(
     sport_cls: type[Sport],
     *,
     stored_draft_groups: Collection[int] = frozenset(),
-    include_draft_groups: Collection[int] = (),
+    draft_groups: Collection[int] = (),
+    fetch_lobby: Callable[..., Any] = _anonymous_lobby,
 ) -> SportClassContests:
     """Fetch a sport class's upcoming lobby contests and narrow them to what production tracks.
 
     Sport-class mode always lists the anonymous, non-live getcontests lobby
     (ADR-0009); the live lobby only supplies started games for overlap (ADR-0023).
     The draft groups come from the same ``select_draft_groups`` the scheduled job uses, given
-    the sport's ``stored_draft_groups``; the skipped ones are returned with their reasons, and
-    ``include_draft_groups`` adds a skipped one to the list anyway.
+    the sport's ``stored_draft_groups``; the skipped ones are returned with their reasons. The
+    operator's ``draft_groups``, skipped or not, replace that choice when given.
     """
-    response = get_lobby_response(sport_cls.get_primary_sport(), live=False)
+    response = fetch_lobby(sport_cls.get_primary_sport(), live=False)
     if not isinstance(response, dict) or "DraftGroups" not in response:
         raise SystemExit("Sport-class mode requires getcontests response with DraftGroups.")
     featured_draft_group_ids = get_featured_draft_group_ids(response["DraftGroups"])
-    started = _load_started_games(sport_cls, lambda: get_lobby_response(sport_cls.get_primary_sport(), live=True))
+    started = _load_started_games(sport_cls, lambda: fetch_lobby(sport_cls.get_primary_sport(), live=True))
     selection = select_draft_groups(
         response["DraftGroups"], sport_cls, started=started, stored_draft_groups=stored_draft_groups
     )
-    wanted = {*selection.eligible, *include_draft_groups}
+    wanted, not_in_lobby = _choose_draft_groups(response["DraftGroups"], selection.eligible, draft_groups)
     contests = [contest for contest in get_contests_from_response(response) if contest.get("dg") in wanted]
-    return SportClassContests(contests, featured_draft_group_ids, selection.skipped)
+    return SportClassContests(contests, featured_draft_group_ids, selection.skipped, draft_groups, not_in_lobby)

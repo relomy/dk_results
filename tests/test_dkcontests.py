@@ -132,7 +132,7 @@ def test_main_passes_sport_class_choices_to_response_filters(monkeypatch):
     )
 
     with pytest.raises(SystemExit):
-        dkcontests.main(read_stored_draft_groups=lambda _sport: set())
+        dkcontests.main(stored_draft_groups_reader=lambda _sport: set())
 
     assert captured["sport_cls"] is _DummySport
 
@@ -155,7 +155,7 @@ def test_main_defaults_start_date_to_the_current_eastern_calendar_day(monkeypatc
     monkeypatch.setattr(sys, "argv", ["prog", "--sport-class", "PGAShowdown"])
 
     with pytest.raises(SystemExit):
-        dkcontests.main(read_stored_draft_groups=lambda _sport: set())
+        dkcontests.main(stored_draft_groups_reader=lambda _sport: set())
 
     assert stats_start_dates == [datetime.date(2026, 11, 7)]
 

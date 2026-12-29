@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from dk_results.domain.sport import Sport
-from dk_results.lobby.parsing import _parse_start_date, log_draft_group_event
+from dk_results.lobby.parsing import _parse_start_date, label_or_none, log_draft_group_event
 from dk_results.lobby.showdown_overlap import ShowdownGame, overlap_skip_reason
 
 if TYPE_CHECKING:
@@ -50,10 +50,6 @@ def _normalize_suffix(suffix: str | None) -> str | None:
     return suffix.strip() or None
 
 
-def _skipped_suffix_label(suffix: str | None) -> str:
-    return suffix if suffix is not None else "<<none>>"
-
-
 def _suffix_skip_reason(suffix: str | None) -> str:
     return "suffix required" if suffix is None else "suffix mismatch"
 
@@ -69,7 +65,7 @@ class SkippedDraftGroup:
 
     def __str__(self) -> str:
         start = f"{self.start:%Y-%m-%d %H:%M}" if self.start else "<<no start>>"
-        return f"dg {self.draft_group_id} {self.label or '<<none>>'} {start}: {self.reason}"
+        return f"dg {self.draft_group_id} {label_or_none(self.label)} {start}: {self.reason}"
 
 
 @dataclass(frozen=True)
@@ -131,7 +127,7 @@ def _process_draft_group(
     if sport.min_start_gap is None and not _passes_tag(tag):
         if suffix:
             acc.skipped_suffixes.append(suffix)
-        acc.skipped.append(_skipped(group, f"tag {tag} is not Featured", _start_or_none(group)))
+        acc.skipped.append(_skipped(group, f"tag {label_or_none(tag)} is not Featured", _start_or_none(group)))
         return
 
     dt_start = _parse_start_date(group["StartDateEst"])
@@ -142,7 +138,7 @@ def _process_draft_group(
         return
 
     if not _passes_suffix(suffix, sport):
-        acc.skipped_suffixes.append(_skipped_suffix_label(suffix))
+        acc.skipped_suffixes.append(label_or_none(suffix))
         acc.skipped.append(_record_skip(sport, group, dt_start, _suffix_skip_reason(suffix)))
         return
 

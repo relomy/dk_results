@@ -196,7 +196,7 @@ def test_sport_class_mode_lists_a_skipped_game_with_its_reason_and_can_still_pic
         )
     ]
 
-    picked = load_sport_class_contests(NFLShowdownSport, include_draft_groups=[SF_KC[0]])
+    picked = load_sport_class_contests(NFLShowdownSport, draft_groups=[SF_KC[0]])
     assert [c["id"] for c in picked.contests] == [1]
 
 
