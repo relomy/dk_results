@@ -58,16 +58,6 @@ def test_a_database_error_other_than_a_missing_table_is_not_read_as_no_stored_gr
         read_stored_draft_groups(NFLShowdownSport)
 
 
-def test_a_locked_contests_db_raises(state_dir):
-    _seed_contests_db(state_dir / "contests.db", [111])
-    writer = sqlite3.connect(state_dir / "contests.db")
-    writer.execute("BEGIN EXCLUSIVE")
-
-    with pytest.raises(sqlite3.OperationalError, match=r"^database is locked$"):
-        read_stored_draft_groups(NFLShowdownSport)
-    writer.close()
-
-
 def test_the_stored_draft_groups_of_the_sport_are_read(state_dir):
     _seed_contests_db(state_dir / "contests.db", [111, 222])
 

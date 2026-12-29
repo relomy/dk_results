@@ -18,7 +18,7 @@ def read_stored_draft_groups(sport: type[Sport]) -> set[int]:
     """
     if not needs_stored_draft_groups(sport):
         return set()
-    path = state.contests_db_path().resolve()
+    path = state.contests_db_path()
     if not path.exists():
         return set()
     db = ContestDatabase.from_connection(sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True))
