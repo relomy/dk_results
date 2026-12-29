@@ -80,6 +80,10 @@ class DraftGroupSelection:
     skipped: list[SkippedDraftGroup]
 
 
+def _skipped(group: dict[str, Any], reason: str, start: datetime.datetime | None) -> SkippedDraftGroup:
+    return SkippedDraftGroup(group["DraftGroupId"], start, _normalize_suffix(group["ContestStartTimeSuffix"]), reason)
+
+
 def _start_or_none(group: dict[str, Any]) -> datetime.datetime | None:
     """A group's start, or ``None`` when it can't be read; a group skipped for its tag was never parsed."""
     try:
@@ -104,7 +108,7 @@ def _log_group_skip(sport: type[Sport], group: dict[str, Any], reason: str) -> S
         level=logging.DEBUG,
         reason=reason,
     )
-    return SkippedDraftGroup(group["DraftGroupId"], dt_start, suffix, reason)
+    return _skipped(group, reason, dt_start)
 
 
 @dataclass
@@ -126,9 +130,7 @@ def _process_draft_group(
     if sport.min_start_gap is None and not _passes_tag(tag):
         if suffix:
             acc.skipped_suffixes.append(suffix)
-        acc.skipped.append(
-            SkippedDraftGroup(group["DraftGroupId"], _start_or_none(group), suffix, f"tag {tag} is not Featured")
-        )
+        acc.skipped.append(_skipped(group, f"tag {tag} is not Featured", _start_or_none(group)))
         return
 
     dt_start = _parse_start_date(group["StartDateEst"])
