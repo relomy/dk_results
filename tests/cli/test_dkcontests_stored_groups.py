@@ -1,10 +1,12 @@
 """`dkcontests --sport-class` reads the stored draft groups read-only, and only for a sport whose rules use them."""
 
 import argparse
+import datetime
 import sqlite3
 
 from dk_results.cli import dkcontests
 from dk_results.domain.sport import NBASport, NFLShowdownSport
+from dk_results.lobby.draft_group_filter import SkippedDraftGroup
 from dk_results.lobby.fetch import SportClassContests
 from dk_results.persistence.contestdatabase import ContestDatabase
 
@@ -72,3 +74,29 @@ def test_sport_class_mode_passes_the_injected_readers_groups_to_the_lobby_load(m
         "stored_draft_groups": {9},
         "include_draft_groups": [5],
     }
+
+
+def test_sport_class_mode_prints_each_skipped_game_with_its_reason(monkeypatch, capsys):
+    skipped = [
+        SkippedDraftGroup(
+            158551,
+            datetime.datetime(2026, 12, 27, 16, 25),
+            "(SF @ KC)",
+            "overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05",
+        ),
+        SkippedDraftGroup(158552, None, None, "tag  is not Featured"),
+    ]
+    monkeypatch.setattr(
+        dkcontests, "load_sport_class_contests", lambda _cls, **_kwargs: SportClassContests([], set(), skipped)
+    )
+    args = argparse.Namespace(sport_class="NFLShowdown", draft_group=[])
+
+    dkcontests._load_contests_for_args(
+        args, {"NFLShowdown": NFLShowdownSport}, read_stored_draft_groups=lambda _sport: set()
+    )
+
+    assert capsys.readouterr().out == (
+        "Not tracked (--draft-group picks one anyway):\n"
+        "  dg 158551 (SF @ KC) 2026-12-27 16:25: overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05\n"
+        "  dg 158552 <<none>> <<no start>>: tag  is not Featured\n"
+    )
