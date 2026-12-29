@@ -1,6 +1,7 @@
 """Tests for the !live command: one card for all contests, VIP scores and VIP presence."""
 
 import datetime
+import re
 
 import pytest
 from persistence.builders import insert_contest
@@ -62,6 +63,31 @@ async def test_live_follows_each_standings_poll(ctx, as_context, make_settings, 
         f"{sport_and_link}💵 Cash line **100.00** · top 10 paid\n☠️ **VipA** · 90.00 (\u221210.00) · rank 10",
         f"{sport_and_link}💵 Cash line **80.00** · top 10 paid\n🤑 **VipA** · 90.00 (+10.00) · rank 10",
     ]
+
+
+@pytest.mark.parametrize("marked", [False, True], ids=["unmarked", "marked"])
+@pytest.mark.asyncio
+async def test_live_shows_the_live_pick_of_every_sport(marked, ctx, as_context, make_settings, contest_db):
+    """Each sport's own minimum and keyword, so `!live` agrees with the sheet, the alerts and `!contests`."""
+    sports = sorted(discord_bot._sport_choices().values(), key=lambda sport: sport.name)
+    for index, sport in enumerate(sports):
+        dear, cheap = index * 2 + 1, index * 2 + 2
+        fee = sport.sheet_min_entry_fee
+        insert_contest(contest_db, dk_id=dear, sport=sport.name, entry_fee=fee, start_date=stored(START))
+        insert_contest(contest_db, dk_id=cheap, sport=sport.name, entry_fee=fee - 1, start_date=stored(START))
+        if marked:
+            contest_db.follow_upcoming_contest(sport.name, cheap, now=START - datetime.timedelta(hours=1))
+    picks = []
+    for sport in sports:
+        row = contest_db.get_live_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword, now=BOT_NOW)
+        assert row is not None
+        picks.append(row[0])
+
+    await discord_bot.live(make_settings(), as_context(ctx))
+
+    shown = [int(dk_id) for _title, text in ctx.cards() for dk_id in re.findall(r"gamecenter/(\d+)", text)]
+    assert shown == picks
+    assert picks == [index * 2 + (2 if marked else 1) for index in range(len(sports))]
 
 
 @pytest.mark.usefixtures("two_sports")

@@ -7,7 +7,7 @@ from persistence.builders import NOW
 from dk_results.domain.contest import Contest
 from dk_results.persistence.contestdatabase import ContestDatabase
 
-ENSURE_SCHEMA_COLUMN_COUNT = 16
+ENSURE_SCHEMA_COLUMN_COUNT = 17
 
 
 def _payload(dk_id: int):
@@ -74,7 +74,7 @@ def test_ensure_schema_alone_defines_columns_without_updated_at(tmp_path):
 
     columns = _columns(path)
     assert "updated_at" not in columns
-    assert {"completed_at", "cash_line_rank", "cash_line_points"} <= set(columns)
+    assert {"completed_at", "cash_line_rank", "cash_line_points", "vip_followed"} <= set(columns)
     assert len(columns) == ENSURE_SCHEMA_COLUMN_COUNT
 
 

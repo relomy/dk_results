@@ -86,7 +86,7 @@ A group of lobby contests sharing a calendar date and the same displayed local s
 ### Standings and cashing
 
 **Completed-contest fill**:
-The completed contest that stands in for a sport with no live contest in the snapshot feed: the sport's primary `COMPLETED` contest whose `completed_at` is inside the completion window (18 hours). A live contest in the same sport always wins. Its DraftKings responses are cached, since they no longer change (ADR-0015). Module: `feed/live_selection.py`.
+The completed contest that stands in for a sport with no live contest in the snapshot feed: the sport's primary `COMPLETED` contest (the **Live pick** rule) whose `completed_at` is inside the completion window (18 hours). A live contest in the same sport always wins. Its DraftKings responses are cached, since they no longer change (ADR-0015). Module: `feed/live_selection.py`.
 
 **Recent results**:
 `results/recent.json`: every primary contest that finished in the last 30 days and has a saved standings file, with every entry's rank, points and payout, no top-500 limit. Unlike the **Completed-contest fill** (one contest per idle sport, 18 hours), it keeps the whole 30 days. Only a contest whose standings are final (no entry has time remaining) is published; one that is not, or that fails, is tried again on the next run, for two days after it completed. The snapshot feed updates it after its normal upload, and a failure there never stops the upload or changes `latest.json`. Not an envelope: see `docs/snapshot-schema/recent-results.md`. Module: `feed/recent_results.py`.

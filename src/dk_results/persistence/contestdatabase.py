@@ -14,6 +14,7 @@ from dk_results.persistence.completed_contests import (
 )
 from dk_results.persistence.contest_selection_reads import ContestSelectionReads, LiveContestCandidate
 from dk_results.persistence.sqlite_guard import _sqlite_guard
+from dk_results.persistence.vip_follow import follow_upcoming, followed_upcoming
 
 __all__ = [
     "COMPLETION_WINDOW",
@@ -139,31 +140,32 @@ class ContestDatabase:
             "max_entry_count"       INTEGER NOT NULL,
             "completed"     INTEGER NOT NULL DEFAULT 0,
             "status"        TEXT,
-            "completed_at"  TEXT
+            "completed_at"  TEXT,
+            "vip_followed"  INTEGER NOT NULL DEFAULT 0
         );
         """
         self.conn.execute(sql)
-        self._migrate_cash_line_columns()
+        self._migrate_added_columns()
         self._create_vip_cash_status_table()
         self.conn.commit()
 
-    def _migrate_cash_line_columns(self) -> None:
+    def _migrate_added_columns(self) -> None:
         """
-        Add the cash-line columns (ADR-0011) to an existing ``contests``
-        table if they aren't already present. ``ensure_schema``'s
-        ``CREATE TABLE IF NOT EXISTS`` only shapes a brand-new table, so an
-        already-deployed database file needs this guarded ``ALTER TABLE``
-        to pick up columns added after it was first created.
+        Add the columns newer than an existing ``contests`` table, which
+        ``CREATE TABLE IF NOT EXISTS`` leaves alone.
         """
         cur = self.conn.cursor()
         cur.execute('PRAGMA table_info("contests")')
         existing_columns = {row[1] for row in cur.fetchall()}
-        if "cash_line_rank" not in existing_columns:
-            cur.execute('ALTER TABLE "contests" ADD COLUMN "cash_line_rank" INTEGER')
-        if "cash_line_points" not in existing_columns:
-            cur.execute('ALTER TABLE "contests" ADD COLUMN "cash_line_points" REAL')
-        if "completed_at" not in existing_columns:
-            cur.execute('ALTER TABLE "contests" ADD COLUMN "completed_at" TEXT')
+        added = {
+            "cash_line_rank": "INTEGER",
+            "cash_line_points": "REAL",
+            "completed_at": "TEXT",
+            "vip_followed": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for column, definition in added.items():
+            if column not in existing_columns:
+                cur.execute(f'ALTER TABLE "contests" ADD COLUMN "{column}" {definition}')
 
     def _create_vip_cash_status_table(self) -> None:
         """Create the vip_cash_status table if it does not exist."""
@@ -304,14 +306,13 @@ class ContestDatabase:
         """
         return self._selection.get_live_contest(sport, entry_fee, keyword, now=now)
 
-    def get_live_contests(
-        self, sports: list[str] | None = None, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
-    ) -> list[tuple]:
-        """
-        One live contest per sport (all sports if ``sports`` is None), as
-        (dk_id, name, draft_group, positions_paid, start_date, sport); empty on SQLite error.
-        """
-        return self._selection.get_live_contests(sports, entry_fee, keyword, now=now)
+    def follow_upcoming_contest(self, sport: str, dk_id: int | None, *, now: datetime.datetime) -> None:
+        """Make ``dk_id`` the sport's one followed contest still to start; ``None`` follows none."""
+        follow_upcoming(self.conn, sport, dk_id, now)
+
+    def get_followed_upcoming_contest(self, sport: str, *, now: datetime.datetime) -> tuple | None:
+        """The followed contest still to start, as (dk_id, name, draft_group, positions_paid, start_date)."""
+        return followed_upcoming(self.conn, sport, now)
 
     def get_recently_completed_contest(
         self,
@@ -339,7 +340,7 @@ class ContestDatabase:
     def get_todays_upcoming_contests(
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
     ) -> list[tuple] | None:
-        """Today's (Eastern) contests still to start, in selection order; empty on SQLite error."""
+        """Today's (Eastern) contests still to start, in selection order; ``None`` on SQLite error."""
         return self._selection.get_todays_upcoming_contests(sport, entry_fee, keyword, now=now)
 
     def meets_criteria(self, dk_id: int, entry_fee: int = 25, keyword: str = "%") -> bool:

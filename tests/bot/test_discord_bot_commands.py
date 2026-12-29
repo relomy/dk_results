@@ -160,3 +160,22 @@ async def test_upcoming_drops_only_the_vip_line_when_the_scan_cannot_be_read(
     await discord_bot.upcoming(as_context(ctx))
 
     assert ctx.cards() == [("Upcoming contests", _tonight_card(10, "Dear", start))]
+
+
+@pytest.mark.asyncio
+async def test_upcoming_shows_the_followed_contest_when_the_scans_cannot_be_read(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    start = BOT_NOW + ONE_HOUR
+    insert_contest(contest_db, dk_id=10, name="Dear", start_date=stored(start))
+    insert_contest(contest_db, dk_id=11, name="Cheap", start_date=stored(start), entry_fee=1)
+    contest_db.follow_upcoming_contest("NBA", 11, now=BOT_NOW)
+    NotificationStore(contest_db.conn)
+    contest_db.conn.execute("DROP TABLE contest_vip_scans")
+    contest_db.conn.execute("CREATE TABLE contest_vip_scans (dk_id INTEGER)")
+    contest_db.conn.commit()
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert ctx.cards() == [("Upcoming contests", _tonight_card(11, "Cheap", start))]

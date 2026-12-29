@@ -1013,7 +1013,7 @@
           "criteria":{
             "keyword":"%",
             "min_entry_fee":25,
-            "primary_preference":"entry_fee >= min_entry_fee then fallback below min",
+            "primary_preference":"followed VIP contest (newest Eastern start day, then earliest start), else entry_fee >= min_entry_fee then fallback below min",
             "sport":"NFL",
             "status_window":"start_date <= now && completed=0"
           },

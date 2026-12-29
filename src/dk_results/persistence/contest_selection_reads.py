@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from dk_results import clock
 from dk_results.persistence.completed_contests import COMPLETED_STATUS, completion_cutoff
+from dk_results.persistence.vip_follow import followed_completed_first, followed_live_first
 
 _EASTERN = ZoneInfo("America/New_York")
 
@@ -62,9 +63,9 @@ class ContestSelectionReads:
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
     ) -> tuple | None:
         """
-        Get a live contest matching the criteria. Prefer contests at or above the
-        minimum entry fee; if none exist, fall back to the highest entry fee
-        below the minimum.
+        Get a live contest matching the criteria. A followed VIP contest comes first;
+        otherwise prefer contests at or above the minimum entry fee, and if none
+        exist, fall back to the highest entry fee below the minimum.
 
         Args:
             sport (str): Sport name.
@@ -96,63 +97,19 @@ class ContestSelectionReads:
         """
         The live-contest selection both live reads share (issue #333): ``columns``
         plus a trailing ``selection_priority`` (0 at or above ``entry_fee``, else 1),
-        for up to ``limit`` live contests in selection order.
+        for up to ``limit`` live contests in selection order: followed VIP contests first.
         """
+        followed = followed_live_first(self.conn)
         cur = self.conn.cursor()
         cur.execute(
             f"SELECT {columns}, CASE WHEN entry_fee >= ? THEN 0 ELSE 1 END AS selection_priority "
             "FROM contests "
             "WHERE sport=? AND name LIKE ? AND start_date <= ? AND completed=0 "
-            "ORDER BY selection_priority ASC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT ?",
+            f"ORDER BY {followed}selection_priority ASC, "
+            "entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT ?",
             (entry_fee, sport, keyword, clock.local_stamp(now), limit),
         )
         return cur.fetchall()
-
-    def get_live_contests(
-        self, sports: list[str] | None = None, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
-    ) -> list[tuple]:
-        """
-        Get one live contest per sport, using the same fallback as get_live_contest:
-        prefer contests at or above the minimum entry fee; if none exist for a sport,
-        fall back to the highest entry fee below the minimum.
-
-        Args:
-            sports (list[str] | None): Sport names to include; if None, include all.
-            entry_fee (int, optional): Minimum entry fee. Defaults to 25.
-            keyword (str, optional): Name keyword pattern. Defaults to "%".
-
-        Returns:
-            list[tuple]: Each tuple is (dk_id, name, draft_group, positions_paid, start_date, sport).
-        """
-        cur = self.conn.cursor()
-        try:
-            sport_list = list(sports) if sports else []
-
-            if not sport_list:
-                cur.execute(
-                    """
-                    SELECT DISTINCT sport
-                    FROM contests
-                    WHERE name LIKE ?
-                      AND start_date <= ?
-                      AND completed=0
-                    """,
-                    (keyword, clock.local_stamp(now)),
-                )
-                sport_list = [row[0] for row in cur.fetchall()]
-
-            rows: list[tuple] = []
-            for sport_name in sorted(sport_list):
-                live = self.get_live_contest(sport_name, entry_fee, keyword, now=now)
-                if live:
-                    dk_id, name, draft_group, positions_paid, start_date = live
-                    rows.append((dk_id, name, draft_group, positions_paid, start_date, sport_name))
-
-            self.logger.debug("returning %d live contests", len(rows))
-            return rows
-        except sqlite3.Error:
-            self.logger.exception("sqlite error in get_live_contests()")
-            return []
 
     def get_recently_completed_contest(
         self,
@@ -165,7 +122,8 @@ class ContestSelectionReads:
         """
         Get the primary ``COMPLETED`` contest for a sport whose ``completed_at``
         is inside the completion window, using the same preference as
-        ``get_live_contest``. Cancelled contests and contests completed before
+        ``get_live_contest``, followed VIP contests first (of a day's, the one
+        that finished last). Cancelled contests and contests completed before
         ``completed_at`` existed (NULL) never match.
 
         Returns:
@@ -173,23 +131,15 @@ class ContestSelectionReads:
         """
         cur = self.conn.cursor()
         try:
-            cutoff = completion_cutoff(now)
-            base_sql = (
+            cur.execute(
                 "SELECT dk_id, name, draft_group, positions_paid, start_date "
                 "FROM contests "
-                "WHERE sport=? "
-                "  AND name LIKE ? "
-                "  AND status=? "
-                "  AND completed_at IS NOT NULL "
-                "  AND completed_at > ? "
+                "WHERE sport=? AND name LIKE ? AND status=? "
+                "  AND completed_at IS NOT NULL AND completed_at > ? AND entry_fee IS NOT NULL "
+                f"ORDER BY {followed_completed_first(self.conn)}(entry_fee >= ?) DESC, "
+                "entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT 1",
+                (sport, keyword, COMPLETED_STATUS, completion_cutoff(now), entry_fee),
             )
-            ordering = " ORDER BY entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT 1"
-            args = (sport, keyword, COMPLETED_STATUS, cutoff)
-            cur.execute(base_sql + "  AND entry_fee >= ?" + ordering, (*args, entry_fee))
-            row = cur.fetchone()
-            if row:
-                return row
-            cur.execute(base_sql + "  AND entry_fee < ?" + ordering, (*args, entry_fee))
             return cur.fetchone()
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_recently_completed_contest() (%s)", self.sqlite_path)
