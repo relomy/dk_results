@@ -277,7 +277,10 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
 
 
 class _ReplyScans:
-    """Saved scans for a reply: one that cannot be read counts as none, so only its VIP line is lost."""
+    """Saved scans for a reply: one that cannot be read counts as none, so the reply still goes out.
+
+    The pick reads the scans too, so ``!upcoming`` can then show a different contest from the alerts.
+    """
 
     def __init__(self, store: NotificationStore) -> None:
         self._store = store
