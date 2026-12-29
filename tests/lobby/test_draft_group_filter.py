@@ -137,6 +137,9 @@ def test_select_draft_groups_skips_non_featured_tag_without_suffix():
 
 
 def test_select_draft_groups_skips_a_non_featured_group_with_an_unreadable_start_without_raising():
+    class DummySport(Sport):
+        name = "TEST_BAD_START"
+
     groups = [
         {
             "DraftGroupTag": "",
@@ -156,7 +159,7 @@ def test_select_draft_groups_skips_a_non_featured_group_with_an_unreadable_start
         },
     ]
 
-    selection = select_draft_groups(groups, NBASport)
+    selection = select_draft_groups(groups, DummySport)
 
     assert selection.eligible == [302]
     assert selection.skipped == [SkippedDraftGroup(301, None, None, "tag  is not Featured")]
