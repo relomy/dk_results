@@ -10,7 +10,7 @@ from dk_results.cli import dkcontests
 from dk_results.domain.sport import NFLShowdownSport
 from dk_results.lobby.draft_group_filter import SkippedDraftGroup
 from dk_results.lobby.fetch import SportClassContests, load_sport_class_contests
-from tests.clock_lock import fixed_clock
+from tests.clock_lock import fixed_clock, local_tz
 
 MORNING = (158540, "2026-12-27 09:30", "BUF @ DEN")
 EARLY = (158550, "2026-12-27 16:05", "TEN @ LV")
@@ -21,7 +21,8 @@ NIGHT = (158560, "2026-12-27 20:15", "AAA @ BBB")
 @pytest.fixture(autouse=True)
 def _clock_and_settings(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["dkcontests"])
-    with fixed_clock(datetime.datetime(2026, 12, 27, 17, 0, tzinfo=datetime.UTC)):
+    # Contest starts are read in local time, and ``--date`` below is the Eastern day.
+    with local_tz("America/New_York"), fixed_clock(datetime.datetime(2026, 12, 27, 17, 0, tzinfo=datetime.UTC)):
         yield
 
 
