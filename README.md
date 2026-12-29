@@ -235,6 +235,8 @@ so place the credential file at the repo root before running `db_main.py` or the
 - `contest_vip_presence` caches VIP presence decisions for contest notification
   gating. `present` is sticky, `absent` is refreshed every 10 minutes before start,
   and `absent` becomes sticky after start once the contest is locked in.
+- `contest_vip_scans` saves the VIP names entered in each contest locking today, for
+  the starting-soon warning.
 - `sheet_gids.yaml` is a YAML mapping of sheet title to numeric gid; used for building
   sheet links (`dk_results/config.py:_load_sheet_gid_map`).
   It can be generated via `generate_sheet_gids.py` (`generate_sheet_gids.py:main`,

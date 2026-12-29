@@ -16,6 +16,7 @@ from dk_results.domain.sport import get_sheet_name
 if TYPE_CHECKING:
     from dk_results.completion_processor.ports import CompletionProcessorConfig
     from dk_results.discord_announcements import SoftFinishSummary
+    from dk_results.persistence.notification_store import VipScan
 
 _EASTERN = ZoneInfo("America/New_York")
 
@@ -71,6 +72,7 @@ def format_milestone(
     contest_name: str,
     start_date: str,
     dk_id: int,
+    vip_scan: VipScan | None = None,
 ) -> str:
     """The warning / live / completed message."""
     return discord_announcements.build_milestone_announcement(
@@ -83,6 +85,8 @@ def format_milestone(
         sheet_link_url=sheet_link(config, sport_name),
         dashboard_base_url=config.dashboard_base_url,
         emoji_map=config.sport_emoji,
+        vip_names=vip_scan.names if vip_scan else (),
+        vips_complete=vip_scan.complete if vip_scan else True,
     )
 
 

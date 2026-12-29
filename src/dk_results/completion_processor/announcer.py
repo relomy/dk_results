@@ -25,7 +25,7 @@ if TYPE_CHECKING:
         PresenceOracle,
     )
     from dk_results.discord_announcements import SoftFinishSummary
-    from dk_results.persistence.notification_store import NotificationStore
+    from dk_results.persistence.notification_store import NotificationStore, VipScan
 
 # The package name: log lines keep the `dk_results.completion_processor` logger.
 logger = logging.getLogger(__package__)
@@ -93,6 +93,7 @@ class MilestoneAnnouncer:
         dk_id: int,
         log_label: str,
         log_suffix: str = "",
+        vip_scan: VipScan | None = None,
     ) -> None:
         """Presence-gated send + record of one warning, live or completed milestone.
 
@@ -110,7 +111,7 @@ class MilestoneAnnouncer:
                 log_suffix,
             )
             return
-        message = self.format_milestone(prefix, sport_name, contest_name, start_date, dk_id)
+        message = self.format_milestone(prefix, sport_name, contest_name, start_date, dk_id, vip_scan)
         logger.info("sending %s notification for %s dk_id=%s%s", log_label, sport_name, dk_id, log_suffix)
         self._sender.send_message(message)
         store.record_notification(dk_id, kind, self._now)
@@ -185,7 +186,15 @@ class MilestoneAnnouncer:
         store.record_notification(dk_id, "completed", self._now)
         logger.info("soft-finish message edited to completed for %s dk_id=%s", sport_name, dk_id)
 
-    def format_milestone(self, prefix: str, sport_name: str, contest_name: str, start_date: str, dk_id: int) -> str:
+    def format_milestone(
+        self,
+        prefix: str,
+        sport_name: str,
+        contest_name: str,
+        start_date: str,
+        dk_id: int,
+        vip_scan: VipScan | None = None,
+    ) -> str:
         return messages.format_milestone(
             self._config,
             self._now,
@@ -194,4 +203,5 @@ class MilestoneAnnouncer:
             contest_name=contest_name,
             start_date=start_date,
             dk_id=dk_id,
+            vip_scan=vip_scan,
         )

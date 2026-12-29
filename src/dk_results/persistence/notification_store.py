@@ -1,8 +1,9 @@
 """Persistence for contest-notification idempotency and VIP-presence caching.
 
 `NotificationStore` is the single writer of the ``contest_notifications``,
-``contest_vip_presence``, ``contest_soft_finish_messages`` and ``contest_end_pending``
-tables. It keeps a milestone from being announced twice, caches VIP-presence verdicts,
+``contest_vip_presence``, ``contest_vip_scans``, ``contest_soft_finish_messages`` and
+``contest_end_pending`` tables. It keeps a milestone from being announced twice, caches
+VIP-presence verdicts, saves the VIP names read for a contest,
 remembers each contest's latest soft-finish message and which "Contest ended"
 announcements are still to send. It shares one sqlite file with
 ``ContestDatabase`` but owns a disjoint set of tables (see ADR 0002).
@@ -11,6 +12,7 @@ announcements are still to send. It shares one sqlite file with
 from __future__ import annotations
 
 import datetime
+import json
 import logging
 import sqlite3
 from dataclasses import dataclass
@@ -40,6 +42,22 @@ class SoftFinishMessage:
     content: str
 
 
+@dataclass(frozen=True)
+class VipScan:
+    """The VIP names saved for one contest (naive local times).
+
+    ``scanned_at`` is when ``names`` were read, ``None`` when no read has named or ruled out anybody.
+    ``attempted_at`` is the last read, successful or not. ``complete`` is false when ``names`` may
+    be only some of the VIPs entered.
+    """
+
+    names: tuple[str, ...]
+    complete: bool
+    pages: int
+    scanned_at: datetime.datetime | None
+    attempted_at: datetime.datetime
+
+
 class NotificationStore:
     """Announcement bookkeeping and VIP-presence cache over a sqlite connection."""
 
@@ -64,6 +82,18 @@ class NotificationStore:
                 dk_id INTEGER PRIMARY KEY,
                 status TEXT NOT NULL,
                 checked_at datetime NOT NULL DEFAULT (datetime('now', 'localtime'))
+            );
+            """
+        )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS contest_vip_scans (
+                dk_id INTEGER PRIMARY KEY,
+                vip_names TEXT NOT NULL,
+                complete INTEGER NOT NULL,
+                pages INTEGER NOT NULL,
+                scanned_at TEXT,
+                attempted_at TEXT NOT NULL
             );
             """
         )
@@ -188,6 +218,41 @@ class NotificationStore:
         )
         row = cur.fetchone()
         return None if row is None else SoftFinishMessage(*row)
+
+    # ── Saved VIP names ────────────────────────────────────────────────────────
+
+    def get_vip_scan(self, dk_id: int) -> VipScan | None:
+        """``dk_id``'s saved VIP names, or ``None`` when it was never read."""
+        row = self._conn.execute(
+            "SELECT vip_names, complete, pages, scanned_at, attempted_at FROM contest_vip_scans WHERE dk_id=?",
+            (dk_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        names, complete, pages, scanned_at, attempted_at = row
+        return VipScan(
+            names=tuple(json.loads(names)),
+            complete=bool(complete),
+            pages=pages,
+            scanned_at=datetime.datetime.fromisoformat(scanned_at) if scanned_at else None,
+            attempted_at=datetime.datetime.fromisoformat(attempted_at),
+        )
+
+    def save_vip_scan(self, dk_id: int, scan: VipScan) -> None:
+        """Replace ``dk_id``'s saved VIP names."""
+        self._conn.execute(
+            "INSERT OR REPLACE INTO contest_vip_scans "
+            "(dk_id, vip_names, complete, pages, scanned_at, attempted_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                dk_id,
+                json.dumps(scan.names),
+                int(scan.complete),
+                scan.pages,
+                scan.scanned_at.isoformat(sep=" ") if scan.scanned_at else None,
+                scan.attempted_at.isoformat(sep=" "),
+            ),
+        )
+        self._conn.commit()
 
     # ── VIP-presence cache ─────────────────────────────────────────────────────
 

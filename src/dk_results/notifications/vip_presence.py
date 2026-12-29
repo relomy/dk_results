@@ -25,6 +25,7 @@ from __future__ import annotations
 import datetime
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import requests
@@ -141,6 +142,42 @@ def _resolve_cached_verdict(cached: tuple[str, str] | None, start_date: str, now
     if cached_status == VIP_ABSENT and not _should_refresh_absent(checked_at, start_date, now):
         return VIP_ABSENT
     return None
+
+
+@dataclass(frozen=True)
+class EntrantRead:
+    """One read of a contest's whole entrant list.
+
+    ``names`` are the tracked VIPs found, as configured. ``complete`` is false when the read stopped
+    short: a failed or ambiguous page, the page cap, or a list with no entrants at all. ``pages`` is
+    how many pages held entrants.
+    """
+
+    names: tuple[str, ...]
+    complete: bool
+    pages: int
+
+
+def read_vip_entrants(results: ContestResultsPort, dk_id: int, vip_names: list[str]) -> EntrantRead:
+    """Read every entrant page for ``dk_id``, up to the page cap, and name the tracked VIPs on them."""
+    entered: set[str] = set()
+    pages, ended = 0, False
+    try:
+        for page_no in range(1, VIP_ENTRANT_PAGE_LIMIT + 1):
+            html = results.get_contest_entrants_page(dk_id, page_no)
+            entrants = _parse_entrant_usernames(html)
+            if _entrant_payload_is_ambiguous(html, entrants):
+                logger.warning("entrant payload parse ambiguity for dk_id=%s page=%s", dk_id, page_no)
+                break
+            if not entrants:
+                ended = True
+                break
+            pages = page_no
+            entered.update(entrants)
+    except Exception:
+        logger.warning("VIP entrant read failed for dk_id=%s", dk_id, exc_info=True)
+    names = tuple(name for name in vip_names if vip_key(name) in entered)
+    return EntrantRead(names=names, complete=ended and pages > 0, pages=pages)
 
 
 class VipPresence:

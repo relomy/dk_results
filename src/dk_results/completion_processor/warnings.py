@@ -1,8 +1,10 @@
 """Starting-soon warnings: the completion workflow's first milestone.
 
-`WarningScheduler.run(store)` takes each sport's next upcoming contest and
-announces every entry of its warning schedule (minutes before start) whose
-window the contest is now inside. The run is a cron job every 10 minutes, so a
+`WarningScheduler.run(store)` takes each sport's upcoming contest
+(`pick_upcoming_contest`) and announces the tightest entry of its warning
+schedule (minutes before start) whose window the contest is now inside, naming
+the saved VIPs. Wider windows open at the same time are recorded as sent, so a
+contest picked late gets one message. The run is a cron job every 10 minutes, so a
 warning fires while ``now < start <= now + minutes`` rather than at an exact
 time; `NotificationStore` keeps each ``warning:<minutes>`` to one send.
 """
@@ -16,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from dk_results import clock
 from dk_results.completion_processor.messages import _parse_start_date
+from dk_results.notifications.vip_scan import pick_upcoming_contest
 
 if TYPE_CHECKING:
     from dk_results.completion_processor.announcer import MilestoneAnnouncer
@@ -40,6 +43,15 @@ class _UpcomingContest:
     now: datetime.datetime
 
 
+def _open_windows(contest: _UpcomingContest, schedule: list[int]) -> list[int]:
+    """The schedule entries whose window the contest is inside, tightest first."""
+    return sorted(
+        minutes
+        for minutes in schedule
+        if contest.now < contest.start_dt <= contest.now + datetime.timedelta(minutes=minutes)
+    )
+
+
 class WarningScheduler:
     """Announces each sport's due starting-soon warnings (needs a sender)."""
 
@@ -59,14 +71,7 @@ class WarningScheduler:
     def run(self, store: NotificationStore) -> None:
         logged_schedules: set[str] = set()
         for sport_cls in self._config.sport_choices.values():
-            upcoming_match = self._db.get_next_upcoming_contest(
-                sport_cls.name,
-                sport_cls.sheet_min_entry_fee,
-                sport_cls.keyword,
-                now=self._now,
-            )
-            upcoming_any = self._db.get_next_upcoming_contest_any(sport_cls.name, now=self._now)
-            row = upcoming_match or upcoming_any
+            row = pick_upcoming_contest(self._db, store, sport_cls, self._now)
             if not row:
                 continue
             dk_id, name, _draft_group, _positions_paid, start_date = row
@@ -81,8 +86,14 @@ class WarningScheduler:
             )
             schedule = self._warning_schedule_for(sport_cls.name)
             self._log_schedule_once(sport_cls.name, schedule, sport_cls.name.lower(), logged_schedules)
-            for warning_minutes in schedule:
-                self._maybe_announce_warning(store, contest, warning_minutes)
+            self._maybe_announce_warning(store, contest, schedule)
+
+    def _cover_wider(self, store: NotificationStore, dk_id: int, sent_key: str, wider: list[int]) -> None:
+        """Record the wider open windows as sent once the tightest one was."""
+        if not store.has_notification(dk_id, sent_key):
+            return
+        for minutes in wider:
+            store.record_notification(dk_id, f"warning:{minutes}", self._now)
 
     def _warning_schedule_for(self, sport_name: str) -> list[int]:
         """Return the warning schedule for a sport, falling back to the default."""
@@ -103,10 +114,12 @@ class WarningScheduler:
         self,
         store: NotificationStore,
         contest: _UpcomingContest,
-        warning_minutes: int,
+        schedule: list[int],
     ) -> None:
-        if not (contest.now < contest.start_dt <= contest.now + datetime.timedelta(minutes=warning_minutes)):
+        due = _open_windows(contest, schedule)
+        if not due:
             return
+        warning_minutes, *wider = due
         warning_key = f"warning:{warning_minutes}"
         if store.has_notification(contest.dk_id, warning_key):
             logger.debug(
@@ -125,7 +138,9 @@ class WarningScheduler:
                 dk_id=contest.dk_id,
                 log_label="warning",
                 log_suffix=f" ({warning_minutes}m)",
+                vip_scan=store.get_vip_scan(contest.dk_id),
             )
+            self._cover_wider(store, contest.dk_id, warning_key, wider)
         except Exception:
             # Not recorded, so the next run retries it; the other contests still run.
             logger.exception(
