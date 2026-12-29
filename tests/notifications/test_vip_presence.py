@@ -15,10 +15,12 @@ from dk_results.notifications.vip_presence import (
     VIP_UNKNOWN,
     VIP_UNKNOWN_CAPPED,
     ContestResultsPort,
+    EntrantRead,
     VipPresence,
     _entrant_payload_is_ambiguous,
     _parse_entrant_usernames,
     _should_refresh_absent,
+    read_vip_entrants,
     vip_key,
 )
 from dk_results.persistence.contestdatabase import ContestDatabase, StandingsCashSnapshot, VipCashStatus
@@ -376,3 +378,83 @@ def test_real_contest_database_absence_is_uncached_and_unranked_matching_vip_sca
         assert cached_presence[0] == VIP_ABSENT
     finally:
         db.close()
+
+
+# ── The shared entrant-page reader: rules both the verdict and the name scan keep ──
+
+
+def test_verdict_fetches_no_page_after_the_first_vip(store):
+    port = FakeResultsPort({1: _page("a"), 2: _page("vipguy", "b"), 3: _page("c")})
+    assert VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"]) == VIP_PRESENT
+    assert port.entrant_calls == [1, 2]
+
+
+def test_read_keeps_reading_after_a_vip_and_checks_out_of_time_before_each_page():
+    port = FakeResultsPort({1: _page("vipguy"), 2: _page("other"), 3: _page("vipguy2")})
+    asked: list[int] = []
+
+    def out_of_time() -> bool:
+        asked.append(len(port.entrant_calls))
+        return len(port.entrant_calls) >= 2
+
+    read = read_vip_entrants(port, 1, ["VipGuy", "VipGuy2"], out_of_time)
+    assert read == EntrantRead(("VipGuy",), False, 2, stopped=True)
+    assert port.entrant_calls == [1, 2]
+    assert asked == [0, 1, 2]
+
+
+def test_read_out_of_time_before_the_first_page_fetches_nothing():
+    port = FakeResultsPort({1: _page("vipguy")})
+    assert read_vip_entrants(port, 1, ["VipGuy"], lambda: True) == EntrantRead((), False, 0, stopped=True)
+    assert port.entrant_calls == []
+
+
+def test_empty_first_page_is_absent_for_the_verdict_but_incomplete_for_the_read(store):
+    port = FakeResultsPort({1: ""})
+    assert VipPresence(port, store, now=_NOW).verdict(1, "2026-01-01T00:00:00", ["VipGuy"]) == VIP_ABSENT
+    assert read_vip_entrants(port, 1, ["VipGuy"]) == EntrantRead((), False, 0)
+
+
+def test_ambiguous_later_page_keeps_earlier_names_and_is_unknown_uncached(store, caplog):
+    port = FakeResultsPort({1: _page("vipguy"), 2: "<div data-un=></div>"})
+    with caplog.at_level("DEBUG"):
+        read = read_vip_entrants(port, 7, ["VipGuy"])
+        verdict = VipPresence(port, store, now=_NOW).verdict(8, "2026-01-01T00:00:00", ["Nobody"])
+    assert read == EntrantRead(("VipGuy",), False, 1, failed=True)
+    assert verdict == VIP_UNKNOWN
+    assert store.get_presence(8) is None
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings == [
+        "entrant payload parse ambiguity for dk_id=7 page=2",
+        "entrant payload parse ambiguity for dk_id=8 page=2",
+    ]
+
+
+def test_failed_later_page_logs_a_warning_and_keeps_earlier_names(store, caplog):
+    class Failing(FakeResultsPort):
+        def get_contest_entrants_page(self, contest_id, page_no, timeout=None, session=None):
+            if page_no == 2:
+                self.entrant_calls.append(page_no)
+                raise RuntimeError("boom")
+            return super().get_contest_entrants_page(contest_id, page_no, timeout, session)
+
+    port = Failing({1: _page("vipguy")})
+    with caplog.at_level("DEBUG"):
+        read = read_vip_entrants(port, 7, ["VipGuy"])
+        verdict = VipPresence(Failing({1: _page("x")}), store, now=_NOW).verdict(8, "2026-01-01T00:00:00", ["VipGuy"])
+    assert read == EntrantRead(("VipGuy",), False, 1, failed=True)
+    assert verdict == VIP_UNKNOWN
+    messages = [(r.levelname, r.getMessage()) for r in caplog.records]
+    assert ("WARNING", "VIP entrant read failed for dk_id=7") in messages
+    assert ("WARNING", "VIP presence check failed for dk_id=8") in messages
+
+
+def test_page_cap_logs_info_and_is_not_cached(store, caplog):
+    port = FakeResultsPort(default=_page("rando"))
+    with caplog.at_level("DEBUG"):
+        verdict = VipPresence(port, store, now=_NOW).verdict(5, "2026-01-01T00:00:00", ["VipGuy"])
+    assert verdict == VIP_UNKNOWN_CAPPED
+    assert store.get_presence(5) is None
+    assert ("INFO", "vip presence page cap hit for dk_id=5; returning unknown_capped") in [
+        (r.levelname, r.getMessage()) for r in caplog.records
+    ]

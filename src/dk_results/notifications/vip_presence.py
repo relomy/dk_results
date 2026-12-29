@@ -25,7 +25,7 @@ from __future__ import annotations
 import datetime
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -162,6 +162,53 @@ class EntrantRead:
     stopped: bool = False
 
 
+class _EntrantPages:
+    """Reads a contest's entrant pages in order, once, for either caller.
+
+    Owns paging, parsing, the ambiguity check, the end of the list, the page cap and the failed
+    read. Iterating yields each page's non-empty entrant list; a caller may stop early, and no
+    further page is then fetched. When iteration ends, ``end`` says why: ``ended`` (an empty page),
+    ``failed`` (an ambiguous page or failed read), ``stopped`` (``out_of_time``) or ``capped``.
+    """
+
+    def __init__(
+        self,
+        results: ContestResultsPort,
+        dk_id: int,
+        failure_message: str,
+        out_of_time: Callable[[], bool] = lambda: False,
+    ) -> None:
+        self._results = results
+        self._dk_id = dk_id
+        self._failure_message = failure_message
+        self._out_of_time = out_of_time
+        self.end: str | None = None
+        self.pages = 0
+
+    def __iter__(self) -> Iterator[list[str]]:
+        try:
+            for page_no in range(1, VIP_ENTRANT_PAGE_LIMIT + 1):
+                if self._out_of_time():
+                    self.end = "stopped"
+                    return
+                html = self._results.get_contest_entrants_page(self._dk_id, page_no)
+                entrants = _parse_entrant_usernames(html)
+                if _entrant_payload_is_ambiguous(html, entrants):
+                    logger.warning("entrant payload parse ambiguity for dk_id=%s page=%s", self._dk_id, page_no)
+                    self.end = "failed"
+                    return
+                if not entrants:
+                    self.end = "ended"
+                    return
+                self.pages = page_no
+                yield entrants
+        except Exception:
+            logger.warning(self._failure_message, self._dk_id, exc_info=True)
+            self.end = "failed"
+            return
+        self.end = "capped"
+
+
 def read_vip_entrants(
     results: ContestResultsPort,
     dk_id: int,
@@ -173,28 +220,13 @@ def read_vip_entrants(
     Stops at the page cap, or before the next page once ``out_of_time`` says so.
     """
     entered: set[str] = set()
-    pages, ended, failed, stopped = 0, False, False, False
-    try:
-        for page_no in range(1, VIP_ENTRANT_PAGE_LIMIT + 1):
-            if out_of_time():
-                stopped = True
-                break
-            html = results.get_contest_entrants_page(dk_id, page_no)
-            entrants = _parse_entrant_usernames(html)
-            if _entrant_payload_is_ambiguous(html, entrants):
-                logger.warning("entrant payload parse ambiguity for dk_id=%s page=%s", dk_id, page_no)
-                failed = True
-                break
-            if not entrants:
-                ended = True
-                break
-            pages = page_no
-            entered.update(entrants)
-    except Exception:
-        logger.warning("VIP entrant read failed for dk_id=%s", dk_id, exc_info=True)
-        failed = True
+    reader = _EntrantPages(results, dk_id, "VIP entrant read failed for dk_id=%s", out_of_time)
+    for entrants in reader:
+        entered.update(entrants)
     names = tuple(name for name in vip_names if vip_key(name) in entered)
-    return EntrantRead(names, ended and pages > 0, pages, failed, stopped)
+    return EntrantRead(
+        names, reader.end == "ended" and reader.pages > 0, reader.pages, reader.end == "failed", reader.end == "stopped"
+    )
 
 
 class VipPresence:
@@ -268,22 +300,15 @@ class VipPresence:
         return VIP_ABSENT
 
     def _scan_entrant_pages(self, dk_id: int, vip_keys: set[str]) -> str:
-        try:
-            for page_no in range(1, VIP_ENTRANT_PAGE_LIMIT + 1):
-                html = self._results.get_contest_entrants_page(dk_id, page_no)
-                entrants = _parse_entrant_usernames(html)
-                if _entrant_payload_is_ambiguous(html, entrants):
-                    logger.warning("entrant payload parse ambiguity for dk_id=%s page=%s", dk_id, page_no)
-                    return VIP_UNKNOWN
-                if not entrants:
-                    self._store.upsert_presence(dk_id, VIP_ABSENT, self._now)
-                    return VIP_ABSENT
-                if any(name in vip_keys for name in entrants):
-                    self._store.upsert_presence(dk_id, VIP_PRESENT, self._now)
-                    return VIP_PRESENT
-        except Exception:
-            logger.warning("VIP presence check failed for dk_id=%s", dk_id, exc_info=True)
+        reader = _EntrantPages(self._results, dk_id, "VIP presence check failed for dk_id=%s")
+        for entrants in reader:
+            if any(name in vip_keys for name in entrants):
+                self._store.upsert_presence(dk_id, VIP_PRESENT, self._now)
+                return VIP_PRESENT
+        if reader.end == "ended":
+            self._store.upsert_presence(dk_id, VIP_ABSENT, self._now)
+            return VIP_ABSENT
+        if reader.end == "failed":
             return VIP_UNKNOWN
-
         logger.info("vip presence page cap hit for dk_id=%s; returning unknown_capped", dk_id)
         return VIP_UNKNOWN_CAPPED
