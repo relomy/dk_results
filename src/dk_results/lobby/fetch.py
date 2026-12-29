@@ -1,5 +1,5 @@
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import requests
@@ -7,7 +7,11 @@ from requests.cookies import RequestsCookieJar
 
 from dk_results.domain.sport import Sport
 from dk_results.draftkings import DraftKings
-from dk_results.lobby.draft_group_filter import filter_draft_groups, get_featured_draft_group_ids
+from dk_results.lobby.draft_group_filter import (
+    SkippedDraftGroup,
+    get_featured_draft_group_ids,
+    select_draft_groups,
+)
 from dk_results.lobby.parsing import get_contests_from_response
 from dk_results.lobby.showdown_overlap import ShowdownGame, started_games
 
@@ -72,10 +76,10 @@ def get_dk_lobby(
     contests = get_contests_from_response(response)
     live_url = LIVE_LOBBY_URL_TEMPLATE.format(sport=sport.get_primary_sport())
     started = _load_started_games(sport, lambda: fetch_json(live_url, active_headers, None))
-    draft_groups = filter_draft_groups(
+    selection = select_draft_groups(
         response["DraftGroups"], sport, started=started, stored_draft_groups=stored_draft_groups
     )
-    return contests, draft_groups, response
+    return contests, selection.eligible, response
 
 
 def get_lobby_response(
@@ -97,25 +101,58 @@ def get_lobby_response(
 
 @dataclass(frozen=True)
 class SportClassContests:
-    """A sport class's qualifying lobby contests, alongside its featured draft groups."""
+    """A sport class's tracked lobby contests, its skipped draft groups and its featured draft groups."""
 
     contests: list[dict[str, Any]]
     featured_draft_group_ids: set[int]
+    skipped: list[SkippedDraftGroup] = field(default_factory=list)
+    named: Collection[int] = ()
+    not_in_lobby: list[int] = field(default_factory=list)
+
+    def report(self) -> str:
+        """What ``dkcontests`` prints about named and skipped draft groups."""
+        lines = [f"Warning: draft group {dg} is not in the lobby." for dg in self.not_in_lobby]
+        if self.skipped:
+            lines.append("Not tracked (--draft-group chooses only the ones named):")
+            lines += [f"  {s}{' (included)' if s.draft_group_id in self.named else ''}" for s in self.skipped]
+        return "".join(f"{line}\n" for line in lines)
 
 
-def load_sport_class_contests(sport_cls: type[Sport]) -> SportClassContests:
-    """Fetch, qualify, and filter a sport class's upcoming lobby contests.
+def _anonymous_lobby(sport: str, *, live: bool) -> dict[str, Any] | list[dict[str, Any]]:
+    return get_lobby_response(sport, live=live)
+
+
+def _choose_draft_groups(
+    groups: list[dict[str, Any]], eligible: list[int], named: Collection[int]
+) -> tuple[set[int], list[int]]:
+    """The draft groups to list (``named``, else ``eligible``), and the named ones the lobby lacks."""
+    lobby_ids = {group["DraftGroupId"] for group in groups}
+    return set(named or eligible), [dg for dg in dict.fromkeys(named) if dg not in lobby_ids]
+
+
+def load_sport_class_contests(
+    sport_cls: type[Sport],
+    *,
+    stored_draft_groups: Collection[int] = frozenset(),
+    draft_groups: Collection[int] = (),
+    fetch_lobby: Callable[..., Any] = _anonymous_lobby,
+) -> SportClassContests:
+    """Fetch a sport class's upcoming lobby contests and narrow them to what production tracks.
 
     Sport-class mode always lists the anonymous, non-live getcontests lobby
     (ADR-0009); the live lobby only supplies started games for overlap (ADR-0023).
-    Resolve the sport's qualifying draft groups (``filter_draft_groups``) and its
-    featured draft groups, then narrow the lobby's contests down to the qualifying ones.
+    The draft groups come from the same ``select_draft_groups`` the scheduled job uses, given
+    the sport's ``stored_draft_groups``; the skipped ones are returned with their reasons. The
+    operator's ``draft_groups``, skipped or not, replace that choice when given.
     """
-    response = get_lobby_response(sport_cls.get_primary_sport(), live=False)
+    response = fetch_lobby(sport_cls.get_primary_sport(), live=False)
     if not isinstance(response, dict) or "DraftGroups" not in response:
         raise SystemExit("Sport-class mode requires getcontests response with DraftGroups.")
     featured_draft_group_ids = get_featured_draft_group_ids(response["DraftGroups"])
-    started = _load_started_games(sport_cls, lambda: get_lobby_response(sport_cls.get_primary_sport(), live=True))
-    draft_groups = set(filter_draft_groups(response["DraftGroups"], sport_cls, started=started))
-    contests = [contest for contest in get_contests_from_response(response) if contest.get("dg") in draft_groups]
-    return SportClassContests(contests, featured_draft_group_ids)
+    started = _load_started_games(sport_cls, lambda: fetch_lobby(sport_cls.get_primary_sport(), live=True))
+    selection = select_draft_groups(
+        response["DraftGroups"], sport_cls, started=started, stored_draft_groups=stored_draft_groups
+    )
+    wanted, not_in_lobby = _choose_draft_groups(response["DraftGroups"], selection.eligible, draft_groups)
+    contests = [contest for contest in get_contests_from_response(response) if contest.get("dg") in wanted]
+    return SportClassContests(contests, featured_draft_group_ids, selection.skipped, draft_groups, not_in_lobby)

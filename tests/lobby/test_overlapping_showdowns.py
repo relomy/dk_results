@@ -5,7 +5,7 @@ import logging
 import pytest
 
 from dk_results.domain.sport import NFLShowdownSport
-from dk_results.lobby.draft_group_filter import filter_draft_groups
+from dk_results.lobby.draft_group_filter import select_draft_groups
 from dk_results.lobby.showdown_overlap import started_games
 
 # The NFL Showdown draft groups of the 2026-12-25 lobby (issue #460).
@@ -37,9 +37,9 @@ def tracked(showdown_group, showdown_contest):
         live = [
             showdown_contest(dg * 10 + n, dg, start, 16, game=game) for dg, start, game, _ in started for n in range(2)
         ]
-        return filter_draft_groups(
+        return select_draft_groups(
             groups, NFLShowdownSport, started=started_games(live, 96), stored_draft_groups=set(stored)
-        )
+        ).eligible
 
     return run
 
@@ -159,7 +159,7 @@ def test_only_games_passing_the_game_type_and_suffix_count_towards_overlap(showd
         showdown_group(3, start, suffix="(Q1/Q2)"),
     ]
 
-    assert filter_draft_groups(groups, NFLShowdownSport) == [1]
+    assert select_draft_groups(groups, NFLShowdownSport).eligible == [1]
 
 
 def test_a_started_game_failing_the_suffix_does_not_count_towards_overlap(tracked):
@@ -171,7 +171,7 @@ def test_a_started_game_failing_the_suffix_does_not_count_towards_overlap(tracke
 def test_super_bowl_suffix_is_tracked(showdown_group):
     group = showdown_group(21, "2027-02-07 18:30", suffix="(Super Bowl LXI)")
 
-    assert filter_draft_groups([group], NFLShowdownSport) == [21]
+    assert select_draft_groups([group], NFLShowdownSport).eligible == [21]
 
 
 def test_live_contests_of_other_game_types_are_not_games(showdown_contest):

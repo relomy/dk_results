@@ -13,6 +13,7 @@ from dk_results.discord_announcements import build_double_up_found_announcement
 from dk_results.domain.contest import Contest
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.lobby.contest_filter import filter_double_ups, largest_double_up_per_draft_group
+from dk_results.lobby.draft_group_filter import load_stored_draft_groups
 from dk_results.lobby.fetch import DEFAULT_HEADERS, LOBBY_URL_TEMPLATE, get_dk_lobby, requests_fetch_json
 from dk_results.lobby.parsing import build_draft_group_start_map
 from dk_results.logging import configure_logging
@@ -70,13 +71,6 @@ def parse_args(choices: Mapping[str, type[Sport]]) -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _load_stored_draft_groups(sport: type[Sport], db: ContestDatabase) -> set[int]:
-    """The draft groups the overlap and fallback rules treat as already tracked; empty for other sports."""
-    if sport.min_start_gap is None and sport.dub_fallback_min_entries is None:
-        return set()
-    return db.get_stored_draft_groups(sport.name)
-
-
 def _find_fallback_double_ups(
     sport: type[Sport],
     contests: list[Contest],
@@ -127,7 +121,7 @@ def process_sport(
     url = LOBBY_URL_TEMPLATE.format(sport=primary_sport)
 
     db.ensure_schema()
-    stored_draft_groups = _load_stored_draft_groups(sport_obj, db)
+    stored_draft_groups = load_stored_draft_groups(sport_obj, db)
 
     response_contests, draft_groups, response = fetch_lobby(
         sport_obj,

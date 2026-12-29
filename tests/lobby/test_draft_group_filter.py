@@ -1,4 +1,4 @@
-"""Draft Group Filter rules (`filter_draft_groups`) and Featured draft group selection."""
+"""Draft Group Filter rules (`select_draft_groups`) and Featured draft group selection."""
 
 import datetime
 import logging
@@ -13,10 +13,14 @@ from dk_results.domain.sport import (
     Sport,
     StartWindow,
 )
-from dk_results.lobby.draft_group_filter import filter_draft_groups, get_featured_draft_group_ids
+from dk_results.lobby.draft_group_filter import (
+    SkippedDraftGroup,
+    get_featured_draft_group_ids,
+    select_draft_groups,
+)
 
 
-def test_filter_draft_groups_filters():
+def test_select_draft_groups_filters():
     class DummySport(Sport):
         name = "TEST"
         suffixes = (r"\(Main\)",)
@@ -76,11 +80,11 @@ def test_filter_draft_groups_filters():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], DummySport)
+    result = select_draft_groups(response["DraftGroups"], DummySport).eligible
     assert result == [6]
 
 
-def test_filter_draft_groups_no_restraints_accepts_everything():
+def test_select_draft_groups_no_restraints_accepts_everything():
     """A sport with no game-type/time/suffix restraints (all default None) passes through."""
 
     class UnrestrictedSport(Sport):
@@ -107,11 +111,11 @@ def test_filter_draft_groups_no_restraints_accepts_everything():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], UnrestrictedSport)
+    result = select_draft_groups(response["DraftGroups"], UnrestrictedSport).eligible
     assert result == [101, 102]
 
 
-def test_filter_draft_groups_skips_non_featured_tag_without_suffix():
+def test_select_draft_groups_skips_non_featured_tag_without_suffix():
     class DummySport(Sport):
         name = "TEST_TAG_SKIP"
 
@@ -128,8 +132,38 @@ def test_filter_draft_groups_skips_non_featured_tag_without_suffix():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], DummySport)
+    result = select_draft_groups(response["DraftGroups"], DummySport).eligible
     assert result == []
+
+
+def test_select_draft_groups_skips_a_non_featured_group_with_an_unreadable_start_without_raising():
+    class DummySport(Sport):
+        name = "TEST_BAD_START"
+
+    groups = [
+        {
+            "DraftGroupTag": "",
+            "ContestStartTimeSuffix": None,
+            "DraftGroupId": 301,
+            "StartDateEst": "garbage",
+            "ContestTypeId": 1,
+            "GameTypeId": 1,
+        },
+        {
+            "DraftGroupTag": "Featured",
+            "ContestStartTimeSuffix": None,
+            "DraftGroupId": 302,
+            "StartDateEst": "2024-02-01T12:00:00.000-05:00",
+            "ContestTypeId": 1,
+            "GameTypeId": 1,
+        },
+    ]
+
+    selection = select_draft_groups(groups, DummySport)
+
+    assert selection.eligible == [302]
+    assert selection.skipped == [SkippedDraftGroup(301, None, None, "tag <<none>> is not Featured")]
+    assert str(selection.skipped[0]) == "dg 301 <<none>> <<no start>>: tag <<none>> is not Featured"
 
 
 def test_get_featured_draft_group_ids_uses_exact_tag_without_sport_filters():
@@ -142,7 +176,7 @@ def test_get_featured_draft_group_ids_uses_exact_tag_without_sport_filters():
     assert get_featured_draft_group_ids(groups) == {1}
 
 
-def test_filter_draft_groups_sport_without_start_windows_accepts_any_start(showdown_group):
+def test_select_draft_groups_sport_without_start_windows_accepts_any_start(showdown_group):
     class OpenSport(Sport):
         name = "TEST"
         contest_restraint_game_type_id = 96
@@ -153,10 +187,10 @@ def test_filter_draft_groups_sport_without_start_windows_accepts_any_start(showd
         showdown_group(3, "2026-10-18 23:59"),
     ]
 
-    assert filter_draft_groups(groups, OpenSport) == [1, 2, 3]
+    assert select_draft_groups(groups, OpenSport).eligible == [1, 2, 3]
 
 
-def test_filter_draft_groups_nfl_classic_excludes_showdown():
+def test_select_draft_groups_nfl_classic_excludes_showdown():
     response = {
         "DraftGroups": [
             {
@@ -178,11 +212,11 @@ def test_filter_draft_groups_nfl_classic_excludes_showdown():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], NFLSport)
+    result = select_draft_groups(response["DraftGroups"], NFLSport).eligible
     assert result == [41]
 
 
-def test_filter_draft_groups_nfl_classic_excludes_suffixed_draft_groups():
+def test_select_draft_groups_nfl_classic_excludes_suffixed_draft_groups():
     """NFLSport takes no label or one weekday: these Classic-suffixed groups all get rejected."""
 
     def _group(draft_group_id, suffix):
@@ -206,11 +240,11 @@ def test_filter_draft_groups_nfl_classic_excludes_suffixed_draft_groups():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], NFLSport)
+    result = select_draft_groups(response["DraftGroups"], NFLSport).eligible
     assert result == [51]
 
 
-def test_filter_draft_groups_nfl_afternoon_classic_only():
+def test_select_draft_groups_nfl_afternoon_classic_only():
     """NFLAfternoonSport accepts Classic (Afternoon Only) but rejects Tiers/Snake."""
     response = {
         "DraftGroups": [
@@ -241,11 +275,11 @@ def test_filter_draft_groups_nfl_afternoon_classic_only():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], NFLAfternoonSport)
+    result = select_draft_groups(response["DraftGroups"], NFLAfternoonSport).eligible
     assert result == [61]
 
 
-def test_filter_draft_groups_pga_weekend_strict():
+def test_select_draft_groups_pga_weekend_strict():
     response = {
         "DraftGroups": [
             {
@@ -267,11 +301,11 @@ def test_filter_draft_groups_pga_weekend_strict():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], PGAWeekendSport)
+    result = select_draft_groups(response["DraftGroups"], PGAWeekendSport).eligible
     assert result == [31]
 
 
-def test_filter_draft_groups_pga_showdown_standard_only():
+def test_select_draft_groups_pga_showdown_standard_only():
     response = {
         "DraftGroups": [
             {
@@ -301,7 +335,7 @@ def test_filter_draft_groups_pga_showdown_standard_only():
         ]
     }
 
-    result = filter_draft_groups(response["DraftGroups"], PGAShowdownSport)
+    result = select_draft_groups(response["DraftGroups"], PGAShowdownSport).eligible
     assert result == [41]
 
 
@@ -321,7 +355,7 @@ def test_get_draft_groups_allows_suffixless():
             }
         ]
     }
-    assert filter_draft_groups(response["DraftGroups"], DummySport) == [1]
+    assert select_draft_groups(response["DraftGroups"], DummySport).eligible == [1]
 
 
 # The real NBA lobby DraftGroups of 2026-12-11 (draft group, tag, game type,
@@ -362,12 +396,12 @@ def _nba_lobby():
     ]
 
 
-def test_filter_draft_groups_nba_keeps_only_featured_classic():
-    assert filter_draft_groups(_nba_lobby(), NBASport) == [158217, 158223]
+def test_select_draft_groups_nba_keeps_only_featured_classic():
+    assert select_draft_groups(_nba_lobby(), NBASport).eligible == [158217, 158223]
 
 
-def test_filter_draft_groups_nba_showdown_keeps_only_featured_showdown():
-    assert filter_draft_groups(_nba_lobby(), NBAShowdownSport) == [158173, 158225, 158229]
+def test_select_draft_groups_nba_showdown_keeps_only_featured_showdown():
+    assert select_draft_groups(_nba_lobby(), NBAShowdownSport).eligible == [158173, 158225, 158229]
 
 
 def _single_group_response():
@@ -391,11 +425,11 @@ def test_appended_draft_groups_are_logged_at_debug_not_info(caplog):
         contest_restraint_game_type_id = 99
 
     with caplog.at_level(logging.INFO):
-        assert filter_draft_groups(_single_group_response(), DummySport) == [6]
+        assert select_draft_groups(_single_group_response(), DummySport).eligible == [6]
     assert not any("Append" in m for m in caplog.messages)
 
     caplog.clear()
     with caplog.at_level(logging.DEBUG):
-        filter_draft_groups(_single_group_response(), DummySport)
+        select_draft_groups(_single_group_response(), DummySport)
     appended = [r for r in caplog.records if "Append" in r.getMessage()]
     assert [r.levelno for r in appended] == [logging.DEBUG]

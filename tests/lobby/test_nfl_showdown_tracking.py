@@ -1,11 +1,14 @@
 """``find_new_double_ups`` and sport-class mode on NFL Showdown lobbies: started games and smaller contests."""
 
+import datetime
+
 import pytest
 import requests
 from requests.cookies import RequestsCookieJar
 
 from dk_results.cli.find_new_double_ups import process_sport
 from dk_results.domain.sport import NFLShowdownSport, NFLSport
+from dk_results.lobby.draft_group_filter import SkippedDraftGroup
 from dk_results.lobby.fetch import load_sport_class_contests
 from dk_results.persistence.contestdatabase import ContestDatabase
 
@@ -179,3 +182,42 @@ def test_live_lobby_read_sends_no_cookies(db, lobby):
         "getlivecontests?sport=NFL",
     ]
     assert lobby.cookies == [cookies, None]
+
+
+def test_sport_class_mode_lists_a_skipped_game_with_its_reason_and_can_still_pick_it(sunday_after_0405):
+    result = load_sport_class_contests(NFLShowdownSport)
+    assert result.contests == []
+    assert result.skipped == [
+        SkippedDraftGroup(
+            SF_KC[0],
+            datetime.datetime(2026, 12, 27, 16, 25),
+            "(SF @ KC)",
+            "overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05",
+        )
+    ]
+
+    picked = load_sport_class_contests(NFLShowdownSport, draft_groups=[SF_KC[0]])
+    assert [c["id"] for c in picked.contests] == [1]
+
+
+def test_sport_class_mode_reads_stored_groups_like_the_scheduled_job(lobby, showdown_group, showdown_contest):
+    """Two Featured night games overlap; the later one is skipped only once the earlier has started and is tracked."""
+    early = (158560, "2026-12-27 20:15", "AAA @ BBB")
+    late = (158561, "2026-12-27 20:20", "CCC @ DDD")
+    lobby.upcoming = {
+        "Contests": [showdown_contest(2, late[0], late[1], 137, game=late[2])],
+        "DraftGroups": [showdown_group(late[0], late[1], late[2])],
+    }
+    lobby.live = [showdown_contest(1, early[0], early[1], 16, game=early[2])]
+
+    assert [c["id"] for c in load_sport_class_contests(NFLShowdownSport).contests] == [2]
+    tracked = load_sport_class_contests(NFLShowdownSport, stored_draft_groups={early[0]})
+    assert tracked.contests == []
+    assert tracked.skipped == [
+        SkippedDraftGroup(
+            late[0],
+            datetime.datetime(2026, 12, 27, 20, 20),
+            "(CCC @ DDD)",
+            "overlaps (AAA @ BBB) dg 158560 at 2026-12-27 20:15; started and already tracked",
+        )
+    ]

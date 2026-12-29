@@ -46,7 +46,7 @@ The live lobby is a list of contests with no draft groups. Each contest gives it
 - Rule 3 compares each game only with the games it overlaps itself, not with a chain of them: of three night games 2 hours apart with the first and last Featured, both are kept, since they don't overlap each other.
 - A night game that overlaps a game starting before 18:00 is skipped, Featured or not. No NFL schedule seen so far has such a pair.
 - If the live lobby read fails, the run fails, as it already does when the upcoming read fails. The next run retries.
-- `dkcontests --sport-class NFLShowdown` follows rules 1-3 but doesn't read stored rows, so in that one night case it lists the later game even if the earlier one is tracked.
+- `dkcontests --sport-class NFLShowdown` calls the same `select_draft_groups` as the scheduled job, with the sport's stored rows, so it lists the games production tracks. It keeps its own date, fee and confirmation choices, prints each skipped game with its reason, and `--draft-group` chooses only from the draft groups it names, skipped or not.
 - If the earlier of two overlapping Featured night games never had a qualifying contest stored, the later one is skipped before the earlier starts and tracked after. Accepted: nothing records that the earlier one was Featured, and it has no contest to compete with.
 - A started game counts only while DraftKings lists it as live. One that finished and left within 3:15 of its start would stop counting.
 - A contest can stay live for about 4¼ hours after its start, so back-to-back games can briefly both be live; `get_live_contest` then picks by fee, entries, then later start (#225). Accepted for now.

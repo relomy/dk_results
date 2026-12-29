@@ -3,7 +3,7 @@
 import pytest
 
 from dk_results.domain.sport import NFLAfternoonSport, NFLSport
-from dk_results.lobby.draft_group_filter import filter_draft_groups
+from dk_results.lobby.draft_group_filter import select_draft_groups
 
 
 def _group(start: str, suffix: str | None, game_type_id: int = 1, tag: str = "Featured", group_id: int = 1):
@@ -38,7 +38,7 @@ def _group(start: str, suffix: str | None, game_type_id: int = 1, tag: str = "Fe
     ],
 )
 def test_nfl_tracks_only_unlabelled_or_single_weekday_classic_featured_slates(group, tracked) -> None:
-    assert filter_draft_groups([group], NFLSport) == ([group["DraftGroupId"]] if tracked else [])
+    assert select_draft_groups([group], NFLSport).eligible == ([group["DraftGroupId"]] if tracked else [])
 
 
 def test_nfl_afternoon_still_selects_only_its_own_slate() -> None:
@@ -48,4 +48,4 @@ def test_nfl_afternoon_still_selects_only_its_own_slate() -> None:
         _group("2026-11-26T16:30", None, group_id=3),
     ]
 
-    assert filter_draft_groups(groups, NFLAfternoonSport) == [2]
+    assert select_draft_groups(groups, NFLAfternoonSport).eligible == [2]

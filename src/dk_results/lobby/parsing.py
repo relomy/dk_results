@@ -19,6 +19,11 @@ def get_contests_from_response(
     raise SystemExit
 
 
+def label_or_none(text: str | None) -> str:
+    """``text`` as printed, or ``<<none>>`` when it is missing or empty."""
+    return text or "<<none>>"
+
+
 def log_draft_group_event(
     action: str,
     sport_obj: Sport | type[Sport],

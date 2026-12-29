@@ -3,13 +3,10 @@ Find contests for a sport and print cron job.
 
 URL: https://www.draftkings.com/lobby/getcontests?sport=NBA
 Response format: {
-    'SelectedSport': 4,
     # To find the correct contests, see: find_new_contests()
     'Contests': [{
         'id': '16911618',                              # Contest id
         'n': 'NBA $375K Tipoff Special [$50K to 1st]', # Contest name
-        'po': 375000,                                  # Total payout
-        'm': 143750,                                   # Max entries
         'a': 3.0,                                      # Entry fee
         'sd': '/Date(1449619200000)/'                  # Start date
         'dg': 8014                                     # Draft group
@@ -21,13 +18,9 @@ Response format: {
     'DraftGroups': [{
         'DraftGroupId': 8014,
         'ContestTypeId': 5,
-        'StartDate': '2015-12-09T00:00:00.0000000Z',
         'StartDateEst': '2015-12-08T19:00:00.0000000',
-        'Sport': 'NBA',
-        'GameCount': 6,
         'ContestStartTimeSuffix': null,
-        'ContestStartTimeType': 0,
-        'Games': null
+        ... (the rest is unimportant)
     },
     ...
     ],
@@ -40,7 +33,7 @@ import contextlib
 import datetime
 import io
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -53,9 +46,11 @@ from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.lobby.common import valid_date, valid_time
 from dk_results.lobby.contest_filter import filter_double_ups, is_double_up_contest, largest_by_entries
 from dk_results.lobby.draft_group_filter import get_featured_draft_group_ids
-from dk_results.lobby.fetch import get_lobby_response, load_sport_class_contests
+from dk_results.lobby.fetch import SportClassContests, get_lobby_response, load_sport_class_contests
 from dk_results.lobby.parsing import get_contests_from_response
+from dk_results.lobby.stored_draft_groups import read_stored_draft_groups
 from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.persistence.insert_statement import print_sql_insert
 
 
 def get_contests(sport: str, live: bool = False):
@@ -209,47 +204,6 @@ def get_contests_by_entries(contests, entry_fee, limit):
     )
 
 
-def print_sql_insert(contest):
-    def _sql_literal(value):
-        if value is None:
-            return "NULL"
-        if isinstance(value, bool):
-            return str(int(value))
-        if isinstance(value, (int, float)):
-            return str(value)
-        text = str(value).replace("'", "''")
-        return f"'{text}'"
-
-    fields = [
-        "sport",
-        "dk_id",
-        "name",
-        "start_date",
-        "draft_group",
-        "total_prizes",
-        "entries",
-        "positions_paid",
-        "entry_fee",
-        "entry_count",
-        "max_entry_count",
-    ]
-    values = [
-        contest.sport,
-        contest.id,
-        contest.name,
-        contest.start_dt,
-        contest.draft_group,
-        contest.total_prizes,
-        contest.entries,
-        None,
-        contest.entry_fee,
-        contest.entry_count,
-        contest.max_entry_count,
-    ]
-    value_str = ", ".join(_sql_literal(v) for v in values)
-    print(f"INSERT INTO contests ({', '.join(fields)}) VALUES ({value_str})")
-
-
 def confirm_insert() -> bool:
     """Prompt for confirmation before inserting a contest. Defaults to no."""
     answer = input("Insert this contest into contests.db? [y/N]: ").strip().lower()
@@ -391,17 +345,30 @@ def print_stats(
             _print_date_stats(date, date_stats)
 
 
+def _load_sport_class(sport_cls: type[Sport], **kwargs: Any) -> SportClassContests:
+    """The default loader, looked up at call time."""
+    return load_sport_class_contests(sport_cls, **kwargs)
+
+
 def _load_contests_for_args(
     args: argparse.Namespace,
     sport_class_choices: Mapping[str, type[Sport]],
+    *,
+    stored_draft_groups_reader: Callable[[type[Sport]], set[int]],
+    load_sport_contests: Callable[..., SportClassContests],
 ) -> tuple[list[dict], str, set[int] | None]:
     featured_draft_group_ids = None
     if args.sport_class:
         selected_sport = args.sport_class
         sport_obj = sport_class_choices[args.sport_class]
-        sport_class_contests = load_sport_class_contests(sport_obj)
+        sport_class_contests = load_sport_contests(
+            sport_obj,
+            stored_draft_groups=stored_draft_groups_reader(sport_obj),
+            draft_groups=args.draft_group,
+        )
         response_contests = sport_class_contests.contests
         featured_draft_group_ids = sport_class_contests.featured_draft_group_ids
+        print(sport_class_contests.report(), end="")
     else:
         selected_sport = args.sport
         response = get_lobby_response(args.sport, live=bool(args.live))
@@ -450,7 +417,17 @@ def _print_selected_contest(contest: Contest) -> None:
     print(f"  Reason: largest matching ${contest.entry_fee:g} double-up")
 
 
-def main():
+def _reject_unsupported_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.sport_class and args.live:
+        parser.error("--live is only supported with --sport legacy mode.")
+    if args.draft_group and not args.sport_class:
+        parser.error("--draft-group is only supported with --sport-class.")
+
+
+def main(
+    stored_draft_groups_reader: Callable[[type[Sport]], set[int]] = read_stored_draft_groups,
+    load_sport_contests: Callable[..., SportClassContests] = _load_sport_class,
+):
     load_and_apply_settings()
 
     supported_sports = [
@@ -496,6 +473,13 @@ def main():
         type=int,
         help="Optional DraftKings gameTypeId filter (e.g. 87 for standard Showdown).",
     )
+    parser.add_argument(
+        "--draft-group",
+        type=int,
+        action="append",
+        default=[],
+        help="With --sport-class: choose only from the named draft groups, skipped or not (repeatable).",
+    )
     parser.add_argument("-q", "--query", help="Search contest name")
     parser.add_argument("-x", "--exclude", help="Exclude from search")
     parser.add_argument(
@@ -515,10 +499,14 @@ def main():
     print(args)
     report_scope = _format_report_scope(args)
 
-    if args.sport_class and args.live:
-        parser.error("--live is only supported with --sport legacy mode.")
+    _reject_unsupported_options(parser, args)
 
-    response_contests, selected_sport, featured_draft_group_ids = _load_contests_for_args(args, sport_class_choices)
+    response_contests, selected_sport, featured_draft_group_ids = _load_contests_for_args(
+        args,
+        sport_class_choices,
+        stored_draft_groups_reader=stored_draft_groups_reader,
+        load_sport_contests=load_sport_contests,
+    )
 
     # create list of Contest objects
     contests = [Contest.from_lobby(c, selected_sport) for c in response_contests]

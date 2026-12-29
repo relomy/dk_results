@@ -2,11 +2,14 @@ import datetime
 import logging
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dk_results.domain.sport import Sport
-from dk_results.lobby.parsing import _parse_start_date, log_draft_group_event
+from dk_results.lobby.parsing import _parse_start_date, label_or_none, log_draft_group_event
 from dk_results.lobby.showdown_overlap import ShowdownGame, overlap_skip_reason
+
+if TYPE_CHECKING:
+    from dk_results.persistence.contestdatabase import ContestDatabase
 
 logger = logging.getLogger(__name__)
 
@@ -47,41 +50,68 @@ def _normalize_suffix(suffix: str | None) -> str | None:
     return suffix.strip() or None
 
 
-def _skipped_suffix_label(suffix: str | None) -> str:
-    return suffix if suffix is not None else "<<none>>"
-
-
 def _suffix_skip_reason(suffix: str | None) -> str:
     return "suffix required" if suffix is None else "suffix mismatch"
 
 
-def _log_group_skip(
-    sport: type[Sport],
-    dt_start: datetime.datetime,
-    draft_group_id: int,
-    tag: str,
-    suffix: str | None,
-    contest_type_id: int,
-    game_type_id: int,
-    reason: str,
-) -> None:
+@dataclass(frozen=True)
+class SkippedDraftGroup:
+    """A draft group a sport does not track, and why."""
+
+    draft_group_id: int
+    start: datetime.datetime | None
+    label: str | None
+    reason: str
+
+    def __str__(self) -> str:
+        start = f"{self.start:%Y-%m-%d %H:%M}" if self.start else "<<no start>>"
+        return f"dg {self.draft_group_id} {label_or_none(self.label)} {start}: {self.reason}"
+
+
+@dataclass(frozen=True)
+class DraftGroupSelection:
+    """The draft groups a sport tracks (``eligible``, in lobby order) and those it skips."""
+
+    eligible: list[int]
+    skipped: list[SkippedDraftGroup]
+
+
+def _skipped(group: dict[str, Any], reason: str, start: datetime.datetime | None) -> SkippedDraftGroup:
+    return SkippedDraftGroup(group["DraftGroupId"], start, _normalize_suffix(group["ContestStartTimeSuffix"]), reason)
+
+
+def _start_or_none(group: dict[str, Any]) -> datetime.datetime | None:
+    """A group's start, or ``None`` when it can't be read; a group skipped for its tag was never parsed."""
+    try:
+        return _parse_start_date(group["StartDateEst"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _record_skip(
+    sport: type[Sport], group: dict[str, Any], dt_start: datetime.datetime, reason: str
+) -> SkippedDraftGroup:
+    """Build the skip, log it at debug level and return it."""
+    skip = _skipped(group, reason, dt_start)
     log_draft_group_event(
         "Skip",
         sport,
         dt_start,
-        draft_group_id,
-        tag,
-        suffix,
-        contest_type_id,
-        game_type_id,
+        group["DraftGroupId"],
+        group["DraftGroupTag"],
+        skip.label,
+        group["ContestTypeId"],
+        group["GameTypeId"],
         level=logging.DEBUG,
         reason=reason,
     )
+    return skip
 
 
 @dataclass
 class _DraftGroupAccumulator:
     qualified: list[dict[str, Any]] = field(default_factory=list)
+    skipped: list[SkippedDraftGroup] = field(default_factory=list)
     skipped_suffixes: list[str] = field(default_factory=list)
 
 
@@ -92,31 +122,29 @@ def _process_draft_group(
 ) -> None:
     tag = group["DraftGroupTag"]
     suffix = _normalize_suffix(group["ContestStartTimeSuffix"])
-    draft_group_id = group["DraftGroupId"]
-    contest_type_id = group["ContestTypeId"]
     game_type_id = group["GameTypeId"]
 
     if sport.min_start_gap is None and not _passes_tag(tag):
         if suffix:
             acc.skipped_suffixes.append(suffix)
+        acc.skipped.append(_skipped(group, f"tag {label_or_none(tag)} is not Featured", _start_or_none(group)))
         return
 
     dt_start = _parse_start_date(group["StartDateEst"])
 
     if not _passes_game_type(game_type_id, sport):
         reason = f"game type constraint (!={sport.contest_restraint_game_type_id}, got {game_type_id})"
-        _log_group_skip(sport, dt_start, draft_group_id, tag, suffix, contest_type_id, game_type_id, reason)
+        acc.skipped.append(_record_skip(sport, group, dt_start, reason))
         return
 
     if not _passes_suffix(suffix, sport):
-        acc.skipped_suffixes.append(_skipped_suffix_label(suffix))
-        reason = _suffix_skip_reason(suffix)
-        _log_group_skip(sport, dt_start, draft_group_id, tag, suffix, contest_type_id, game_type_id, reason)
+        acc.skipped_suffixes.append(label_or_none(suffix))
+        acc.skipped.append(_record_skip(sport, group, dt_start, _suffix_skip_reason(suffix)))
         return
 
     if not _passes_time(dt_start, sport):
         reason = f"start window constraint (not in {sport.start_windows})"
-        _log_group_skip(sport, dt_start, draft_group_id, tag, suffix, contest_type_id, game_type_id, reason)
+        acc.skipped.append(_record_skip(sport, group, dt_start, reason))
         return
 
     acc.qualified.append(group)
@@ -127,10 +155,13 @@ def _drop_overlapping(
     sport: type[Sport],
     started: Sequence[ShowdownGame],
     stored_draft_groups: Collection[int],
-) -> list[dict[str, Any]]:
-    """Drop the groups that lose to an overlapping game; all are kept for a sport without a ``min_start_gap``."""
+) -> tuple[list[dict[str, Any]], list[SkippedDraftGroup]]:
+    """Split the groups into those kept and those that lose to an overlapping game.
+
+    All are kept for a sport without a ``min_start_gap``.
+    """
     if sport.min_start_gap is None:
-        return groups
+        return groups, []
     games = [
         ShowdownGame(
             draft_group_id=group["DraftGroupId"],
@@ -147,35 +178,41 @@ def _drop_overlapping(
     ]
 
     kept = []
+    skipped = []
     for group, game in zip(groups, games, strict=True):
         reason = overlap_skip_reason(game, all_games, sport.min_start_gap, stored_draft_groups)
         if reason is None:
             kept.append(group)
             continue
-        _log_group_skip(
-            sport,
-            game.start,
-            game.draft_group_id,
-            group["DraftGroupTag"],
-            game.label,
-            group["ContestTypeId"],
-            group["GameTypeId"],
-            reason,
-        )
-    return kept
+        skipped.append(_record_skip(sport, group, game.start, reason))
+    return kept, skipped
 
 
-def filter_draft_groups(
+def needs_stored_draft_groups(sport: type[Sport]) -> bool:
+    """Whether the overlap or fallback rules of ``sport`` look at its stored draft groups (ADR-0023)."""
+    return sport.min_start_gap is not None or sport.dub_fallback_min_entries is not None
+
+
+def load_stored_draft_groups(sport: type[Sport], db: "ContestDatabase") -> set[int]:
+    """The draft groups the overlap and fallback rules treat as already tracked; empty for other sports."""
+    if not needs_stored_draft_groups(sport):
+        return set()
+    return db.get_stored_draft_groups(sport.name)
+
+
+def select_draft_groups(
     groups: list[dict[str, Any]],
     sport: type[Sport],
     *,
     started: Sequence[ShowdownGame] = (),
     stored_draft_groups: Collection[int] = frozenset(),
-) -> list[int]:
-    """Return qualifying draft-group IDs for the given sport.
+) -> DraftGroupSelection:
+    """Decide which draft groups ``sport`` tracks, with a reason for each one it skips.
 
-    ``started`` and ``stored_draft_groups`` matter only to a sport with a ``min_start_gap``:
-    the games that have left the upcoming lobby, and the draft groups with a stored contest.
+    The one answer to "which games would we track" for the scheduled job and ``dkcontests
+    --sport-class`` alike. ``started`` and ``stored_draft_groups`` matter only to a sport with a
+    ``min_start_gap``: the games that have left the upcoming lobby, and the draft groups with a
+    stored contest (ADR-0023).
     """
     acc = _DraftGroupAccumulator()
 
@@ -185,7 +222,7 @@ def filter_draft_groups(
     if acc.skipped_suffixes:
         logger.debug("[%4s] Skipped suffixes [%s]", sport.name, ", ".join(acc.skipped_suffixes))
 
-    qualified = _drop_overlapping(acc.qualified, sport, started, stored_draft_groups)
+    qualified, overlapped = _drop_overlapping(acc.qualified, sport, started, stored_draft_groups)
     for group in qualified:
         log_draft_group_event(
             "Append",
@@ -198,4 +235,4 @@ def filter_draft_groups(
             group["GameTypeId"],
             level=logging.DEBUG,
         )
-    return [group["DraftGroupId"] for group in qualified]
+    return DraftGroupSelection([group["DraftGroupId"] for group in qualified], [*acc.skipped, *overlapped])

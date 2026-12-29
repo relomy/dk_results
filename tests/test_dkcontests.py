@@ -85,6 +85,15 @@ def test_main_rejects_live_with_sport_class(monkeypatch):
         dkcontests.main()
 
 
+def test_main_rejects_draft_group_without_sport_class(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["prog", "--sport", "NBA", "--draft-group", "5"])
+
+    with pytest.raises(SystemExit):
+        dkcontests.main()
+
+    assert "--draft-group is only supported with --sport-class" in capsys.readouterr().err
+
+
 def test_main_passes_sport_class_choices_to_response_filters(monkeypatch):
     captured = {"sport_cls": None}
 
@@ -96,7 +105,7 @@ def test_main_passes_sport_class_choices_to_response_filters(monkeypatch):
         def get_primary_sport():
             return "GOLF"
 
-    def fake_load_sport_class_contests(sport_cls):
+    def fake_load_sport_class_contests(sport_cls, **_kwargs):
         captured["sport_cls"] = sport_cls
         return SportClassContests([], set())
 
@@ -123,7 +132,7 @@ def test_main_passes_sport_class_choices_to_response_filters(monkeypatch):
     )
 
     with pytest.raises(SystemExit):
-        dkcontests.main()
+        dkcontests.main(stored_draft_groups_reader=lambda _sport: set())
 
     assert captured["sport_cls"] is _DummySport
 
@@ -140,13 +149,13 @@ def test_main_defaults_start_date_to_the_current_eastern_calendar_day(monkeypatc
 
     stats_start_dates = []
     monkeypatch.setattr(dkcontests, "get_sport_class_choices", lambda: {"PGAShowdown": _DummySport})
-    monkeypatch.setattr(dkcontests, "load_sport_class_contests", lambda _cls: SportClassContests([], set()))
+    monkeypatch.setattr(dkcontests, "load_sport_class_contests", lambda _cls, **_kwargs: SportClassContests([], set()))
     monkeypatch.setattr(dkcontests, "print_stats", lambda _c, **kw: stats_start_dates.append(kw["start_date"]))
     monkeypatch.setattr(dkcontests, "get_largest_contest", lambda *_a, **_kw: None)
     monkeypatch.setattr(sys, "argv", ["prog", "--sport-class", "PGAShowdown"])
 
     with pytest.raises(SystemExit):
-        dkcontests.main()
+        dkcontests.main(stored_draft_groups_reader=lambda _sport: set())
 
     assert stats_start_dates == [datetime.date(2026, 11, 7)]
 
