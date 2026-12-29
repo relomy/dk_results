@@ -1,9 +1,11 @@
 """`dkcontests --sport-class` reads the stored draft groups read-only, and only for a sport whose rules use them."""
 
+import argparse
 import sqlite3
 
 from dk_results.cli import dkcontests
 from dk_results.domain.sport import NBASport, NFLShowdownSport
+from dk_results.lobby.fetch import SportClassContests
 from dk_results.persistence.contestdatabase import ContestDatabase
 
 
@@ -48,3 +50,25 @@ def test_the_stored_draft_groups_of_the_sport_are_read(monkeypatch, tmp_path):
     _seed_contests_db(tmp_path / "contests.db", [111, 222])
 
     assert dkcontests._read_stored_draft_groups(NFLShowdownSport) == {111, 222}
+
+
+def test_sport_class_mode_passes_the_injected_readers_groups_to_the_lobby_load(monkeypatch):
+    seen = {}
+
+    def fake_load(sport_cls, **kwargs):
+        seen["sport_cls"] = sport_cls
+        seen.update(kwargs)
+        return SportClassContests([], set())
+
+    monkeypatch.setattr(dkcontests, "load_sport_class_contests", fake_load)
+    args = argparse.Namespace(sport_class="NFLShowdown", draft_group=[5])
+
+    dkcontests._load_contests_for_args(
+        args, {"NFLShowdown": NFLShowdownSport}, read_stored_draft_groups=lambda _sport: {9}
+    )
+
+    assert seen == {
+        "sport_cls": NFLShowdownSport,
+        "stored_draft_groups": {9},
+        "include_draft_groups": [5],
+    }

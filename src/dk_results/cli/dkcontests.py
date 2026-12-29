@@ -41,7 +41,7 @@ import datetime
 import io
 import sqlite3
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -415,6 +415,8 @@ def _read_stored_draft_groups(sport_obj: type[Sport]) -> set[int]:
 def _load_contests_for_args(
     args: argparse.Namespace,
     sport_class_choices: Mapping[str, type[Sport]],
+    *,
+    read_stored_draft_groups: Callable[[type[Sport]], set[int]],
 ) -> tuple[list[dict], str, set[int] | None]:
     featured_draft_group_ids = None
     if args.sport_class:
@@ -422,7 +424,7 @@ def _load_contests_for_args(
         sport_obj = sport_class_choices[args.sport_class]
         sport_class_contests = load_sport_class_contests(
             sport_obj,
-            stored_draft_groups=_read_stored_draft_groups(sport_obj),
+            stored_draft_groups=read_stored_draft_groups(sport_obj),
             include_draft_groups=args.draft_group,
         )
         response_contests = sport_class_contests.contests
@@ -477,7 +479,7 @@ def _print_selected_contest(contest: Contest) -> None:
     print(f"  Reason: largest matching ${contest.entry_fee:g} double-up")
 
 
-def main():
+def main(read_stored_draft_groups: Callable[[type[Sport]], set[int]] = _read_stored_draft_groups):
     load_and_apply_settings()
 
     supported_sports = [
@@ -552,7 +554,9 @@ def main():
     if args.sport_class and args.live:
         parser.error("--live is only supported with --sport legacy mode.")
 
-    response_contests, selected_sport, featured_draft_group_ids = _load_contests_for_args(args, sport_class_choices)
+    response_contests, selected_sport, featured_draft_group_ids = _load_contests_for_args(
+        args, sport_class_choices, read_stored_draft_groups=read_stored_draft_groups
+    )
 
     # create list of Contest objects
     contests = [Contest.from_lobby(c, selected_sport) for c in response_contests]
