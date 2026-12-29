@@ -4,6 +4,8 @@ import argparse
 import datetime
 import sqlite3
 
+import pytest
+
 from dk_results.cli import dkcontests
 from dk_results.domain.sport import NBASport, NFLShowdownSport
 from dk_results.lobby.draft_group_filter import SkippedDraftGroup
@@ -111,3 +113,13 @@ def test_a_relative_state_dir_is_read_like_the_other_readers_do(monkeypatch, tmp
     monkeypatch.setenv("DFS_STATE_DIR", "state")
 
     assert read_stored_draft_groups(NFLShowdownSport) == {111}
+
+
+def test_a_database_error_other_than_a_missing_table_is_not_read_as_no_stored_groups(monkeypatch, tmp_path):
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
+    conn = sqlite3.connect(tmp_path / "contests.db")
+    conn.execute("CREATE TABLE contests (sport TEXT)")
+    conn.close()
+
+    with pytest.raises(sqlite3.OperationalError, match="no such column"):
+        read_stored_draft_groups(NFLShowdownSport)

@@ -13,7 +13,7 @@ def read_stored_draft_groups(sport: type[Sport]) -> set[int]:
     """The draft groups ``sport`` already tracks; contests.db is only looked up when its rules use them.
 
     The database opens read-only, so a missing file or a missing table reads as no stored groups
-    and nothing is created or migrated.
+    and no database file is created or migrated; any other database error is raised.
     """
     if not needs_stored_draft_groups(sport):
         return set()
@@ -23,7 +23,9 @@ def read_stored_draft_groups(sport: type[Sport]) -> set[int]:
     db = ContestDatabase.from_connection(sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True))
     try:
         return load_stored_draft_groups(sport, db)
-    except sqlite3.OperationalError:  # a contests.db no run has set up yet has no contests table
-        return set()
+    except sqlite3.OperationalError as error:
+        if "no such table" not in str(error):  # a lock or an unreadable file must not read as "nothing tracked"
+            raise
+        return set()  # a contests.db no run has set up yet has no contests table
     finally:
         db.close()
