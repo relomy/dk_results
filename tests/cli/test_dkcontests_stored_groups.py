@@ -102,3 +102,12 @@ def test_sport_class_mode_prints_each_skipped_game_with_its_reason(monkeypatch, 
         "  dg 158551 (SF @ KC) 2026-12-27 16:25: overlaps (TEN @ LV) dg 158550 at 2026-12-27 16:05\n"
         "  dg 158552 <<none>> <<no start>>: tag  is not Featured\n"
     )
+
+
+def test_a_relative_state_dir_is_read_like_the_other_readers_do(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "state").mkdir()
+    _seed_contests_db(tmp_path / "state" / "contests.db", [111])
+    monkeypatch.setenv("DFS_STATE_DIR", "state")
+
+    assert read_stored_draft_groups(NFLShowdownSport) == {111}

@@ -20,7 +20,7 @@ def read_stored_draft_groups(sport: type[Sport]) -> set[int]:
     path = state.contests_db_path()
     if not path.exists():
         return set()
-    db = ContestDatabase.from_connection(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True))
+    db = ContestDatabase.from_connection(sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True))
     try:
         return load_stored_draft_groups(sport, db)
     except sqlite3.OperationalError:  # a contests.db no run has set up yet has no contests table
