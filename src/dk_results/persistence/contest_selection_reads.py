@@ -256,6 +256,14 @@ class ContestSelectionReads:
             self.logger.exception("sqlite error in get_todays_upcoming_contests()")
             return None
 
+    def meets_criteria(self, dk_id: int, entry_fee: int = 25, keyword: str = "%") -> bool:
+        """Whether the contest has the minimum ``entry_fee`` and a name matching ``keyword``."""
+        cur = self.conn.cursor()
+        cur.execute(
+            "SELECT 1 FROM contests WHERE dk_id=? AND entry_fee >= ? AND name LIKE ?", (dk_id, entry_fee, keyword)
+        )
+        return cur.fetchone() is not None
+
     def get_next_upcoming_contest_any(self, sport: str, *, now: datetime.datetime) -> tuple | None:
         """
         Get the next upcoming contest for a sport, regardless of criteria.

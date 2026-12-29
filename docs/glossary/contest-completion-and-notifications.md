@@ -35,7 +35,7 @@ The names of the tracked VIPs entered in a contest that locks today (Eastern), w
 _Avoid_: **Presence verdict** (whether any VIP is entered, without names).
 
 **Upcoming pick**:
-The one contest per sport the starting-soon warning is about: of today's (Eastern) contests still to start, taken qualifying first and then by start time, fee and size, the first with a VIP in its **VIP scan**, else the first. A later day's contest is picked only when none is left today.
+The one contest per sport that the starting-soon warning and `!upcoming` are about: of today's (Eastern) contests still to start, taken qualifying first and then by start time, fee and size, the first with a VIP in its **VIP scan**, else the first. A later day's contest is picked only when none is left today.
 
 **ContestResultsPort**:
 The seam through which the completion workflow reads one contest's live DraftKings readouts (state, entrants, leaderboard) by `dk_id`.
@@ -50,4 +50,4 @@ One embed of a `!upcoming`, `!live` or `!contests` reply. Module: `discord_annou
 _Avoid_: Announcement (a pushed plain-text message).
 
 **Qualifying contest**:
-A contest that meets its sport's criteria: the minimum entry fee and the name keyword. `!upcoming` lists a sport without one under "No qualifying contest yet".
+A contest that meets its sport's criteria: the minimum entry fee and the name keyword. `!upcoming` lists a pick that misses them and has no saved VIP under "Below the usual minimum".

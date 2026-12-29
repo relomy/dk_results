@@ -54,7 +54,7 @@ def test_upcoming_card_matches_the_approved_layout():
             "**Sun Dec 27**\n"
             "🏈 **NFL** · 1:00 PM ET · <t:1798394400:R>\n"
             f"[NFL GIANT $50 Double Up [Single Entry]]({_dk(3)})\n\n"
-            "**No qualifying contest yet**\n"
+            "**Below the usual minimum**\n"
             "-# Next one listed for each sport:\n"
             f"-# 🏀 NBA · Fri 12:00 PM ET · [NBA $10]({_dk(2)})\n"
             f"-# ⚽ SOC · Sat 10:00 AM ET · [EPL $5]({_dk(5)})",
@@ -66,7 +66,7 @@ def test_upcoming_card_matches_the_approved_layout():
 def test_upcoming_with_only_unqualified_contests_has_no_day_heading():
     [card] = build_upcoming_cards([UpcomingContest("NBA", "NBA $1", 2, START, qualifies=False)], TODAY)
     assert card.text == (
-        "**No qualifying contest yet**\n-# Next one listed for each sport:\n"
+        "**Below the usual minimum**\n-# Next one listed for each sport:\n"
         f"-# 🏀 NBA · Fri 8:15 PM ET · [NBA $1]({_dk(2)})"
     )
 

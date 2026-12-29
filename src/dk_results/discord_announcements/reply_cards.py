@@ -48,13 +48,20 @@ class Card:
 
 @dataclass(frozen=True)
 class UpcomingContest:
-    """One sport's next contest; ``start`` is Eastern. ``qualifies`` is false when it misses the sport's criteria."""
+    """One sport's upcoming contest; ``start`` is Eastern.
+
+    ``qualifies`` is false when it misses the sport's criteria and no VIP is saved for it. ``vips_as_of``
+    is when ``vip_names`` were read (Eastern); ``vips_complete`` is false when they may be only some.
+    """
 
     sport_name: str
     contest_name: str
     dk_id: int
     start: datetime.datetime
     qualifies: bool = True
+    vip_names: tuple[str, ...] = ()
+    vips_as_of: datetime.datetime | None = None
+    vips_complete: bool = True
 
 
 @dataclass(frozen=True)
@@ -127,8 +134,23 @@ def _sport_line(sport_name: str, start: datetime.datetime | None) -> str:
     return f"{sport_emoji(sport_name)} **{sport_name}**{when}"
 
 
+def _saved_vip_lines(contest: UpcomingContest) -> list[str]:
+    """The VIPs saved for the contest and how old the read is, or no line."""
+    if not contest.vip_names or contest.vips_as_of is None:
+        return []
+    prefix = "" if contest.vips_complete else "at least: "
+    names = ", ".join(escape_name(name) for name in contest.vip_names)
+    return [f"👥 {prefix}{names} (as of {_clock_text(contest.vips_as_of).removesuffix(' ET')})"]
+
+
 def _upcoming_item(contest: UpcomingContest) -> str:
-    return f"{_sport_line(contest.sport_name, contest.start)}\n{_contest_link(contest.contest_name, contest.dk_id)}"
+    return "\n".join(
+        [
+            _sport_line(contest.sport_name, contest.start),
+            _contest_link(contest.contest_name, contest.dk_id),
+            *_saved_vip_lines(contest),
+        ]
+    )
 
 
 def _unqualified_item(contest: UpcomingContest) -> str:
@@ -147,7 +169,7 @@ def build_upcoming_cards(contests: Sequence[UpcomingContest], today: datetime.da
             days.setdefault(contest.start.date(), []).append(_upcoming_item(contest))
     sections = [(_day_heading(day, today), items, "\n\n") for day, items in days.items()]
     unqualified = [_unqualified_item(contest) for contest in ordered if not contest.qualifies]
-    sections.append(("**No qualifying contest yet**\n-# Next one listed for each sport:", unqualified, "\n"))
+    sections.append(("**Below the usual minimum**\n-# Next one listed for each sport:", unqualified, "\n"))
     return _cards("Upcoming contests", _pages(sections), UPCOMING_COLOUR)
 
 

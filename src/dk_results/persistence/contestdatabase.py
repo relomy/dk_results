@@ -342,6 +342,10 @@ class ContestDatabase:
         """Today's (Eastern) contests still to start, in selection order; empty on SQLite error."""
         return self._selection.get_todays_upcoming_contests(sport, entry_fee, keyword, now=now)
 
+    def meets_criteria(self, dk_id: int, entry_fee: int = 25, keyword: str = "%") -> bool:
+        """Whether the contest has the minimum ``entry_fee`` and a name matching ``keyword``."""
+        return self._selection.meets_criteria(dk_id, entry_fee, keyword)
+
     def get_next_upcoming_contest_any(self, sport: str, *, now: datetime.datetime) -> tuple | None:
         """
         The next contest to start at any entry fee, as

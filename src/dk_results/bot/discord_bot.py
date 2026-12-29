@@ -22,9 +22,10 @@ from dk_results.discord_announcements import sheet_link as _shared_sheet_link
 from dk_results.domain.sport import Sport, get_sheet_name, get_sport_choices
 from dk_results.logging import configure_logging
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT
+from dk_results.notifications.vip_scan import pick_upcoming_contest
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, StandingsCashSnapshot
-from dk_results.persistence.notification_store import NotificationStore
+from dk_results.persistence.notification_store import NotificationStore, VipScan
 
 logger = logging.getLogger(__name__)
 
@@ -275,27 +276,53 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
     await _send_cards(ctx, build_live_cards(contests, settings.dashboard_base_url))
 
 
+class _ReplyScans:
+    """Saved scans for a reply: one that cannot be read counts as none, so the reply still goes out.
+
+    The pick reads the scans too, so ``!upcoming`` can then show a different contest from the alerts.
+    """
+
+    def __init__(self, store: NotificationStore) -> None:
+        self._store = store
+
+    def get_vip_scan(self, dk_id: int) -> VipScan | None:
+        try:
+            return self._store.get_vip_scan(dk_id)
+        except sqlite3.Error:
+            logger.warning("vip_scan read failed dk_id=%s", dk_id, exc_info=True)
+            return None
+
+
 def _next_upcoming_contest(
-    contest_db: ContestDatabase, sport_cls: SportType, now: datetime.datetime
+    contest_db: ContestDatabase, store: _ReplyScans, sport_cls: SportType, now: datetime.datetime
 ) -> UpcomingContest | None:
-    """The sport's next contest that meets its criteria, else its next listed one."""
-    listed = contest_db.get_next_upcoming_contest_any(sport_cls.name, now=now)
-    if not listed:
+    """The sport's upcoming pick, the one the alerts follow, with its saved VIPs."""
+    row = pick_upcoming_contest(contest_db, store, sport_cls, now)
+    if not row:
         return None
-    match = contest_db.get_next_upcoming_contest(
-        sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=now
-    )
-    dk_id, name, _, _, start_date = match or listed
+    dk_id, name, _, _, start_date = row
     start = _eastern_start(start_date)
-    return UpcomingContest(sport_cls.name, name, dk_id, start, qualifies=bool(match)) if start else None
+    if not start:
+        return None
+    names, as_of, complete = _saved_vips(store.get_vip_scan(dk_id))
+    qualifies = bool(names) or contest_db.meets_criteria(dk_id, sport_cls.sheet_min_entry_fee, sport_cls.keyword)
+    return UpcomingContest(sport_cls.name, name, dk_id, start, qualifies, names, as_of, complete)
+
+
+def _saved_vips(scan: VipScan | None) -> tuple[tuple[str, ...], datetime.datetime | None, bool]:
+    """A scan's names, when they were read (Eastern), and whether they are all of them."""
+    if not scan or not scan.scanned_at:
+        return (), None, True
+    return scan.names, scan.scanned_at.astimezone(_EASTERN), scan.complete
 
 
 async def upcoming(ctx: commands.Context) -> None:
-    """Show the next upcoming contest per sport."""
+    """Show each sport's upcoming contest and the VIPs saved for it; reads only the contest DB."""
     now = clock.now(datetime.UTC)
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
-        found = [_next_upcoming_contest(contest_db, sport_cls, now) for sport_cls in _sport_choices().values()]
+        store = _ReplyScans(NotificationStore(contest_db.conn))
+        found = [_next_upcoming_contest(contest_db, store, sport_cls, now) for sport_cls in _sport_choices().values()]
     finally:
         contest_db.close()
 
