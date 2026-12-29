@@ -39,6 +39,7 @@ import argparse
 import contextlib
 import datetime
 import io
+import sqlite3
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -55,6 +56,7 @@ from dk_results.lobby.contest_filter import filter_double_ups, is_double_up_cont
 from dk_results.lobby.draft_group_filter import (
     get_featured_draft_group_ids,
     load_stored_draft_groups,
+    needs_stored_draft_groups,
 )
 from dk_results.lobby.fetch import get_lobby_response, load_sport_class_contests
 from dk_results.lobby.parsing import get_contests_from_response
@@ -395,10 +397,17 @@ def print_stats(
 
 
 def _read_stored_draft_groups(sport_obj: type[Sport]) -> set[int]:
-    db = ContestDatabase(str(state.contests_db_path()))
+    """The draft groups ``sport_obj`` already tracks, read without creating or migrating contests.db."""
+    if not needs_stored_draft_groups(sport_obj):
+        return set()
+    path = state.contests_db_path()
+    if not path.exists():
+        return set()
+    db = ContestDatabase.from_connection(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True))
     try:
-        db.ensure_schema()
         return load_stored_draft_groups(sport_obj, db)
+    except sqlite3.OperationalError:  # a contests.db no run has set up yet has no contests table
+        return set()
     finally:
         db.close()
 

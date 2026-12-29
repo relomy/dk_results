@@ -192,9 +192,14 @@ def _drop_overlapping(
     return kept, skipped
 
 
+def needs_stored_draft_groups(sport: type[Sport]) -> bool:
+    """Whether the overlap or fallback rules of ``sport`` look at its stored draft groups (ADR-0023)."""
+    return sport.min_start_gap is not None or sport.dub_fallback_min_entries is not None
+
+
 def load_stored_draft_groups(sport: type[Sport], db: "ContestDatabase") -> set[int]:
     """The draft groups the overlap and fallback rules treat as already tracked; empty for other sports."""
-    if sport.min_start_gap is None and sport.dub_fallback_min_entries is None:
+    if not needs_stored_draft_groups(sport):
         return set()
     return db.get_stored_draft_groups(sport.name)
 
