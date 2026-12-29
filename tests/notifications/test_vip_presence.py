@@ -460,18 +460,14 @@ def test_page_cap_logs_info_and_is_not_cached(store, caplog):
     ]
 
 
-class _FailingStore:
-    def get_presence(self, dk_id):
-        return None
-
-    def upsert_presence(self, *args, **kwargs):
+@pytest.mark.parametrize("pages", [{1: _page("vipguy")}, {1: ""}], ids=["present", "absent"])
+def test_store_error_while_caching_a_verdict_is_unknown_and_logged(pages, store, monkeypatch, caplog):
+    def broken_upsert(*args, **kwargs):
         raise RuntimeError("store down")
 
-
-@pytest.mark.parametrize("pages", [{1: _page("vipguy")}, {1: ""}], ids=["present", "absent"])
-def test_store_error_while_caching_a_verdict_is_unknown_and_logged(pages, caplog):
+    monkeypatch.setattr(store, "upsert_presence", broken_upsert)
     with caplog.at_level("DEBUG"):
-        verdict = VipPresence(FakeResultsPort(pages), _FailingStore(), now=_NOW).verdict(
+        verdict = VipPresence(FakeResultsPort(pages), store, now=_NOW).verdict(
             9, "2026-01-01T00:00:00", ["VipGuy"]
         )
     assert verdict == VIP_UNKNOWN
