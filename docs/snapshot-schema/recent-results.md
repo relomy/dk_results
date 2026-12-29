@@ -52,8 +52,9 @@ or changes `latest.json`.
 
 The primary contest is the one the feed would show for the sport when its
 completion window is open, chosen once per sport and start day across all of the
-day's draft groups: the contest at or above the sport's minimum entry fee with
-the highest fee, then the most entries. A cancelled contest is not considered.
+day's draft groups: a contest in which a saved VIP scan found a VIP, else one at
+or above the sport's minimum entry fee; among several, the highest fee, then the
+most entries. A cancelled contest is not considered.
 While that contest has not completed, no lower contest of the day is published
 in its place.
 

@@ -10,8 +10,27 @@ from zoneinfo import ZoneInfo
 
 from dk_results import clock
 from dk_results.persistence.completed_contests import COMPLETED_STATUS, completion_cutoff
+from dk_results.persistence.notification_store import dk_ids_with_saved_vips
 
 _EASTERN = ZoneInfo("America/New_York")
+
+
+def _eastern_day(stamp: str) -> datetime.date:
+    """The Eastern date of a stored (naive system-local) start time."""
+    return datetime.datetime.fromisoformat(str(stamp)).astimezone(_EASTERN).date()
+
+
+def _vip_pick(conn: sqlite3.Connection, ordered: list[tuple], now: datetime.datetime) -> int | None:
+    """The contest a saved VIP moves to the front of ``ordered`` (dk_id, start_date), if any.
+
+    The first with a VIP among those starting today (Eastern) or on the day of the first, so a
+    VIP in a contest left over from another day never displaces today's.
+    """
+    with_vips = dk_ids_with_saved_vips(conn)
+    if not with_vips or not ordered:
+        return None
+    days = {now.astimezone(_EASTERN).date(), _eastern_day(ordered[0][1])}
+    return next((dk_id for dk_id, start in ordered if dk_id in with_vips and _eastern_day(start) in days), None)
 
 
 @dataclass(frozen=True)
@@ -27,6 +46,15 @@ class LiveContestCandidate:
     start_date: Any
     entries: Any
     selection_priority: int
+
+
+def _completed_pick(conn: sqlite3.Connection, rows: list[tuple], now: datetime.datetime) -> tuple | None:
+    """From (dk_id, start_date, ...) rows in selection order, the one to show, as ``get_live_contest`` returns it."""
+    if not rows:
+        return None
+    vip_pick = _vip_pick(conn, [row[:2] for row in rows], now)
+    dk_id, start_date, name, draft_group, positions_paid = next((row for row in rows if row[0] == vip_pick), rows[0])
+    return dk_id, name, draft_group, positions_paid, start_date
 
 
 class ContestSelectionReads:
@@ -62,9 +90,9 @@ class ContestSelectionReads:
         self, sport: str, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
     ) -> tuple | None:
         """
-        Get a live contest matching the criteria. Prefer contests at or above the
-        minimum entry fee; if none exist, fall back to the highest entry fee
-        below the minimum.
+        Get a live contest matching the criteria. A contest with a saved VIP comes
+        first; otherwise prefer contests at or above the minimum entry fee, and if
+        none exist, fall back to the highest entry fee below the minimum.
 
         Args:
             sport (str): Sport name.
@@ -96,15 +124,19 @@ class ContestSelectionReads:
         """
         The live-contest selection both live reads share (issue #333): ``columns``
         plus a trailing ``selection_priority`` (0 at or above ``entry_fee``, else 1),
-        for up to ``limit`` live contests in selection order.
+        for up to ``limit`` live contests in selection order. A contest with a saved
+        VIP goes first (see ``_vip_pick``).
         """
+        where = "FROM contests WHERE sport=? AND name LIKE ? AND start_date <= ? AND completed=0 "
+        order = "(entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
+        live = (sport, keyword, clock.local_stamp(now))
         cur = self.conn.cursor()
+        cur.execute(f"SELECT dk_id, start_date {where}ORDER BY {order}", (*live, entry_fee))
+        vip_pick = _vip_pick(self.conn, cur.fetchall(), now)
         cur.execute(
             f"SELECT {columns}, CASE WHEN entry_fee >= ? THEN 0 ELSE 1 END AS selection_priority "
-            "FROM contests "
-            "WHERE sport=? AND name LIKE ? AND start_date <= ? AND completed=0 "
-            "ORDER BY selection_priority ASC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT ?",
-            (entry_fee, sport, keyword, clock.local_stamp(now), limit),
+            f"{where}ORDER BY (dk_id IS ?) DESC, {order} LIMIT ?",
+            (entry_fee, *live, vip_pick, entry_fee, limit),
         )
         return cur.fetchall()
 
@@ -165,7 +197,7 @@ class ContestSelectionReads:
         """
         Get the primary ``COMPLETED`` contest for a sport whose ``completed_at``
         is inside the completion window, using the same preference as
-        ``get_live_contest``. Cancelled contests and contests completed before
+        ``get_live_contest``, saved VIPs included. Cancelled contests and contests completed before
         ``completed_at`` existed (NULL) never match.
 
         Returns:
@@ -173,24 +205,14 @@ class ContestSelectionReads:
         """
         cur = self.conn.cursor()
         try:
-            cutoff = completion_cutoff(now)
-            base_sql = (
-                "SELECT dk_id, name, draft_group, positions_paid, start_date "
-                "FROM contests "
-                "WHERE sport=? "
-                "  AND name LIKE ? "
-                "  AND status=? "
-                "  AND completed_at IS NOT NULL "
-                "  AND completed_at > ? "
+            cur.execute(
+                "SELECT dk_id, start_date, name, draft_group, positions_paid FROM contests "
+                "WHERE sport=? AND name LIKE ? AND status=? "
+                "  AND completed_at IS NOT NULL AND completed_at > ? AND entry_fee IS NOT NULL "
+                "ORDER BY (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC",
+                (sport, keyword, COMPLETED_STATUS, completion_cutoff(now), entry_fee),
             )
-            ordering = " ORDER BY entry_fee DESC, entries DESC, start_date DESC, dk_id DESC LIMIT 1"
-            args = (sport, keyword, COMPLETED_STATUS, cutoff)
-            cur.execute(base_sql + "  AND entry_fee >= ?" + ordering, (*args, entry_fee))
-            row = cur.fetchone()
-            if row:
-                return row
-            cur.execute(base_sql + "  AND entry_fee < ?" + ordering, (*args, entry_fee))
-            return cur.fetchone()
+            return _completed_pick(self.conn, cur.fetchall(), now)
         except sqlite3.Error:
             self.logger.exception("sqlite error in get_recently_completed_contest() (%s)", self.sqlite_path)
             return None

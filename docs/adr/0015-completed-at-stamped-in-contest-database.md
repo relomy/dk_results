@@ -8,6 +8,8 @@ This sits beside ADR-0007's "the object store is the source of truth" without co
 
 A completed contest would otherwise never reach the feed, because selection filters on `completed=0`. `build_live_snapshot` therefore fills each sport with no live contest from `ContestDatabase.get_recently_completed_contest`, which applies the live-selection preference to `COMPLETED` contests whose `completed_at` is inside the **completion window** (18 hours). A live contest in the same sport always wins. `SportProcessor`, `CompletionProcessor` and `get_live_contest` are unchanged, so no sheet write or announcement runs for a completed contest.
 
+Amended 2026-12-28: the live-selection preference now puts a contest with a saved VIP first (see **Live pick** in the glossary), and the completed reads apply it too, so the fill shows the contest that was followed. Recent results use it per start day.
+
 ## Considered options
 
 - **Derive from the first `completed` snapshot in the manifest.** Keeps the database untouched, but every cycle walks manifests, and no snapshot is ever built for a completed contest without the selection change above, so it cannot work alone.

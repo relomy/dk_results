@@ -29,7 +29,9 @@ def build_selection_reason(
         "min_entry_fee": min_entry_fee,
         "keyword": keyword,
         "status_window": "start_date <= now && completed=0",
-        "primary_preference": "entry_fee >= min_entry_fee then fallback below min",
+        "primary_preference": (
+            "saved VIP (start day today or the default pick's), else entry_fee >= min_entry_fee then fallback below min"
+        ),
     }
     if mode == "explicit_id":
         criteria = {"contest_id": str(contest_id) if contest_id is not None else None}

@@ -1,10 +1,12 @@
 """The ``completed_at`` text of a finished contest, and the primary contests that finished lately."""
 
 import datetime
+import json
 import logging
 import sqlite3
 
 from dk_results.domain.sport import Sport
+from dk_results.persistence.notification_store import dk_ids_with_saved_vips
 
 logger = logging.getLogger(__name__)
 
@@ -43,23 +45,27 @@ def completed_primary_contest_ids(conn: sqlite3.Connection, sport: type[Sport], 
     """The primary contest of each start day of a sport, when it is ``COMPLETED`` after ``cutoff``, newest first.
 
     ``cutoff`` is a ``completed_after()`` text. The primary contest is the one
-    ``ContestDatabase.get_recently_completed_contest`` prefers, chosen among the day's contests of every
-    draft group and status but ``CANCELLED``: while the day's preferred contest is unfinished, no lower one
-    stands in for it. Cancelled contests and those with no stamp never match.
+    ``ContestDatabase.get_recently_completed_contest`` prefers (one with a saved VIP first), chosen
+    among the day's contests of every draft group and status but ``CANCELLED``: while the day's
+    preferred contest is unfinished, no lower one stands in for it. Cancelled contests and those with
+    no stamp never match.
     """
     sql = (
         "SELECT dk_id FROM ("
         "  SELECT dk_id, status, completed_at, ROW_NUMBER() OVER ("
         "    PARTITION BY substr(start_date, 1, 10) "
-        "    ORDER BY (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
+        "    ORDER BY (dk_id IN (SELECT value FROM json_each(?))) DESC, "
+        "      (entry_fee >= ?) DESC, entry_fee DESC, entries DESC, start_date DESC, dk_id DESC"
         "  ) AS pick "
         "  FROM contests "
         "  WHERE sport=? AND name LIKE ? AND status IS NOT ?"
         ") WHERE pick=1 AND status=? AND completed_at IS NOT NULL AND completed_at > ? "
         "ORDER BY completed_at DESC, dk_id DESC"
     )
-    args = (sport.sheet_min_entry_fee, sport.name, sport.keyword, CANCELLED_STATUS, COMPLETED_STATUS, cutoff)
     try:
+        with_vips = json.dumps(sorted(dk_ids_with_saved_vips(conn)))
+        fee = sport.sheet_min_entry_fee
+        args = (with_vips, fee, sport.name, sport.keyword, CANCELLED_STATUS, COMPLETED_STATUS, cutoff)
         cur = conn.execute(sql, args)
         return [int(row[0]) for row in cur.fetchall()]
     except sqlite3.Error:
