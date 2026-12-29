@@ -1,6 +1,7 @@
 """Scanning today's contests for VIPs, and the upcoming pick the saved names drive."""
 
 import datetime
+import logging
 import sqlite3
 
 import pytest
@@ -27,36 +28,6 @@ def eastern():
 def _at(hour: int, minute: int = 0) -> datetime.datetime:
     """A moment on 2026-12-27 Eastern (UTC-5)."""
     return datetime.datetime(2026, 12, 27, hour, minute, tzinfo=datetime.timezone(datetime.timedelta(hours=-5)))
-
-
-def _page(*names: str) -> str:
-    return "".join(f'<div data-un="{name}"></div>' for name in names)
-
-
-class Entrants:
-    """Entrant pages by contest id; a page that is an exception is raised."""
-
-    def __init__(self, contests: dict[int, list] | None = None) -> None:
-        self.contests = contests or {}
-        self.calls: list[tuple[int, int]] = []
-
-    def get_contest_entrants_page(self, contest_id, page_no, timeout=None, session=None) -> str:
-        self.calls.append((contest_id, page_no))
-        pages = self.contests.get(contest_id, [])
-        page = pages[page_no - 1] if page_no <= len(pages) else ""
-        if isinstance(page, Exception):
-            raise page
-        return page
-
-    def get_contest_detail(self, dk_id, timeout=None):
-        return {}
-
-    def get_leaderboard(self, contest_id, timeout=None, session=None):
-        return {}
-
-    def read(self) -> list[int]:
-        """The contests read, in order, once each."""
-        return list(dict.fromkeys(dk_id for dk_id, _page_no in self.calls))
 
 
 @pytest.fixture
@@ -91,26 +62,26 @@ def _pick(db, store, now) -> int | None:
 @pytest.mark.parametrize(
     ("pages", "expected"),
     [
-        ([_page("viptwo", "x"), _page("VIPONE")], EntrantRead(("VipOne", "VipTwo"), True, 2)),
-        ([_page("x")], EntrantRead((), True, 1)),
+        ([("viptwo", "x"), ("VIPONE",)], EntrantRead(("VipOne", "VipTwo"), True, 2)),
+        ([("x",)], EntrantRead((), True, 1)),
         ([], EntrantRead((), False, 0)),
-        ([_page("vipone"), RuntimeError("boom")], EntrantRead(("VipOne",), False, 1, failed=True)),
+        ([("vipone",), RuntimeError("boom")], EntrantRead(("VipOne",), False, 1, failed=True)),
         (["<div data-un=broken></div>"], EntrantRead((), False, 0, failed=True)),
-        ([_page("x")] * VIP_ENTRANT_PAGE_LIMIT, EntrantRead((), False, VIP_ENTRANT_PAGE_LIMIT)),
+        ([("x",)] * VIP_ENTRANT_PAGE_LIMIT, EntrantRead((), False, VIP_ENTRANT_PAGE_LIMIT)),
     ],
     ids=["all-pages", "nobody", "no-entrants-at-all", "failed-page", "ambiguous-page", "page-cap"],
 )
-def test_read_vip_entrants(pages, expected):
-    assert read_vip_entrants(Entrants({1: pages}), 1, VIPS) == expected
+def test_read_vip_entrants(pages, expected, make_entrants):
+    assert read_vip_entrants(make_entrants({1: pages}), 1, VIPS) == expected
 
 
 # ── The pick ─────────────────────────────────────────────────────────────────
 
 
-def test_a_cheap_contest_with_a_vip_beats_a_dearer_one_without(db, store):
+def test_a_cheap_contest_with_a_vip_beats_a_dearer_one_without(db, store, make_entrants):
     _add(db, 1, fee=25)
     _add(db, 2, fee=2)
-    entrants = Entrants({1: [_page("x")], 2: [_page("vipone")]})
+    entrants = make_entrants({1: [("x",)], 2: [("vipone",)]})
     _scan(db, store, entrants, _at(18))
     assert entrants.read() == [1, 2]
     assert _pick(db, store, _at(18)) == 2
@@ -118,29 +89,29 @@ def test_a_cheap_contest_with_a_vip_beats_a_dearer_one_without(db, store):
     assert store.get_presence(1) is None
 
 
-def test_scanning_stops_at_the_first_contest_with_a_vip_and_reads_all_of_it(db, store):
+def test_scanning_stops_at_the_first_contest_with_a_vip_and_reads_all_of_it(db, store, make_entrants):
     _add(db, 1, fee=10)
     _add(db, 2, fee=2)
-    entrants = Entrants({1: [_page("vipone"), _page("viptwo")], 2: [_page("vipone")]})
+    entrants = make_entrants({1: [("vipone",), ("viptwo",)], 2: [("vipone",)]})
     _scan(db, store, entrants, _at(18))
     assert entrants.read() == [1]
     assert store.get_vip_scan(1).names == ("VipOne", "VipTwo")
 
 
-@pytest.mark.parametrize("pages", [[_page("x")], [RuntimeError("boom")]], ids=["absent", "unknown"])
-def test_with_no_confirmed_vip_the_existing_pick_stays(db, store, pages):
+@pytest.mark.parametrize("pages", [[("x",)], [RuntimeError("boom")]], ids=["absent", "unknown"])
+def test_with_no_confirmed_vip_the_existing_pick_stays(db, store, pages, make_entrants):
     _add(db, 1, fee=25)
     _add(db, 2, fee=2)
-    _scan(db, store, Entrants({1: pages, 2: pages}), _at(18))
+    _scan(db, store, make_entrants({1: pages, 2: pages}), _at(18))
     assert _pick(db, store, _at(18)) == 1
 
 
-def test_a_later_day_never_replaces_today(db, store):
+def test_a_later_day_never_replaces_today(db, store, make_entrants):
     """2026-12-27: tomorrow's qualifying contest must not take over from tonight's cheap ones."""
     _add(db, 1, fee=1, entries=200)
     _add(db, 2, fee=1, entries=100)
     _add(db, 3, fee=25, start=TOMORROW)
-    entrants = Entrants({2: [_page("vipone")], 3: [_page("vipone")]})
+    entrants = make_entrants({2: [("vipone",)], 3: [("vipone",)]})
     _scan(db, store, entrants, _at(18, 3))
     assert entrants.read() == [1, 2]
     assert _pick(db, store, _at(18, 3)) == 2
@@ -165,17 +136,17 @@ def test_no_contest_picks_nothing(db, store):
     assert _pick(db, store, _at(12)) is None
 
 
-def test_no_vips_configured_reads_nothing(db, store):
+def test_no_vips_configured_reads_nothing(db, store, make_entrants):
     _add(db, 1)
-    entrants = Entrants()
+    entrants = make_entrants()
     _scan(db, store, entrants, _at(18), vips=[])
     assert entrants.calls == []
 
 
-def test_one_sport_failing_does_not_raise(db, store, caplog):
+def test_one_sport_failing_does_not_raise(db, store, caplog, make_entrants):
     _add(db, 1, start="2026-12-27 garbled")
-    _scan(db, store, Entrants(), _at(12))
-    assert "vip scan failed for NBA" in caplog.messages
+    _scan(db, store, make_entrants(), _at(12))
+    assert ("dk_results.notifications.vip_scan", logging.ERROR, "vip scan failed for NBA") in caplog.record_tuples
 
 
 # ── How often ────────────────────────────────────────────────────────────────
@@ -191,9 +162,9 @@ def test_one_sport_failing_does_not_raise(db, store, caplog):
     ],
     ids=["within-the-hour", "an-hour-on", "every-run-in-the-last-hour", "as-the-last-hour-opens"],
 )
-def test_how_often_a_contest_is_read(db, store, first, again, rereads):
+def test_how_often_a_contest_is_read(db, store, first, again, rereads, make_entrants):
     _add(db, 1)
-    entrants = Entrants({1: [_page("x")]})
+    entrants = make_entrants({1: [("x",)]})
     _scan(db, store, entrants, _at(*first))
     entrants.calls.clear()
     _scan(db, store, entrants, _at(*again))
@@ -209,19 +180,19 @@ def test_how_often_a_contest_is_read(db, store, first, again, rereads):
         ((18, 0), (18, 20), True),
     ],
 )
-def test_a_large_field_without_a_vip_is_read_less_often(db, store, first, again, rereads):
+def test_a_large_field_without_a_vip_is_read_less_often(db, store, first, again, rereads, make_entrants):
     _add(db, 1)
-    entrants = Entrants({1: [_page("x")] * 11})
+    entrants = make_entrants({1: [("x",)] * 11})
     _scan(db, store, entrants, _at(*first))
     entrants.calls.clear()
     _scan(db, store, entrants, _at(*again))
     assert bool(entrants.calls) is rereads
 
 
-def test_a_contest_read_earlier_with_a_vip_still_stops_the_scan(db, store):
+def test_a_contest_read_earlier_with_a_vip_still_stops_the_scan(db, store, make_entrants):
     _add(db, 1)
     _add(db, 2, fee=2)
-    entrants = Entrants({1: [_page("vipone")]})
+    entrants = make_entrants({1: [("vipone",)]})
     _scan(db, store, entrants, _at(12))
     entrants.calls.clear()
     _scan(db, store, entrants, _at(12, 10))
@@ -231,20 +202,7 @@ def test_a_contest_read_earlier_with_a_vip_still_stops_the_scan(db, store):
 # ── A slow or failing DraftKings ─────────────────────────────────────────────
 
 
-class Timed(Entrants):
-    """Entrants whose every page takes ``seconds`` on its own monotonic clock."""
-
-    def __init__(self, contests: dict[int, list], seconds: float) -> None:
-        super().__init__(contests)
-        self.seconds = seconds
-        self.elapsed = 0.0
-
-    def get_contest_entrants_page(self, contest_id, page_no, timeout=None, session=None) -> str:
-        self.elapsed += self.seconds
-        return super().get_contest_entrants_page(contest_id, page_no)
-
-
-def _timed_scan(db, store, entrants: Timed, now) -> None:
+def _timed_scan(db, store, entrants, now) -> None:
     VipScanner(
         contest_db=db,
         results=entrants,
@@ -255,10 +213,10 @@ def _timed_scan(db, store, entrants: Timed, now) -> None:
     ).run(store)
 
 
-def test_a_run_reads_for_three_minutes_and_the_next_starts_with_the_rest(db, store):
+def test_a_run_reads_for_three_minutes_and_the_next_starts_with_the_rest(db, store, make_entrants):
     for dk_id, fee in ((1, 25), (2, 10), (3, 5)):
         _add(db, dk_id, fee=fee)
-    entrants = Timed({dk_id: [_page("x")] for dk_id in (1, 2, 3)}, seconds=70)
+    entrants = make_entrants({dk_id: [("x",)] for dk_id in (1, 2, 3)}, seconds=70)
     _timed_scan(db, store, entrants, _at(18))
     assert entrants.calls == [(1, 1), (1, 2), (2, 1)]
     assert store.get_vip_scan(2) is None
@@ -267,27 +225,31 @@ def test_a_run_reads_for_three_minutes_and_the_next_starts_with_the_rest(db, sto
     assert entrants.read() == [2, 3]
 
 
-def test_a_read_too_long_for_one_run_is_recorded(db, store):
+def test_a_read_too_long_for_one_run_is_recorded(db, store, make_entrants):
     _add(db, 1)
-    entrants = Timed({1: [_page("x")] * 30}, seconds=60)
+    entrants = make_entrants({1: [("x",)] * 30}, seconds=60)
     _timed_scan(db, store, entrants, _at(18))
     assert len(entrants.calls) == 3
     assert store.get_vip_scan(1).pages == 3
 
 
-def test_repeated_failures_end_the_run(db, store, caplog):
+def test_repeated_failures_end_the_run(db, store, caplog, make_entrants):
     for dk_id in range(1, 6):
         _add(db, dk_id)
-    entrants = Entrants({dk_id: [RuntimeError("boom")] for dk_id in range(1, 6)})
+    entrants = make_entrants({dk_id: [RuntimeError("boom")] for dk_id in range(1, 6)})
     _scan(db, store, entrants, _at(18))
     assert len(entrants.calls) == 3
-    assert "vip_scan stopped early read=3 failures=3" in caplog.messages
+    assert (
+        "dk_results.notifications.vip_scan",
+        logging.WARNING,
+        "vip_scan stopped early read=3 failures=3",
+    ) in caplog.record_tuples
     entrants.calls.clear()
     _scan(db, store, entrants, _at(18, 10))
     assert entrants.read()[:2] == [2, 1]
 
 
-def test_a_contest_that_cannot_be_saved_does_not_stop_the_run(db, store, caplog, monkeypatch):
+def test_a_contest_that_cannot_be_saved_does_not_stop_the_run(db, store, caplog, monkeypatch, make_entrants):
     _add(db, 1)
     _add(db, 2, fee=2)
     save = store.save_vip_scan
@@ -297,16 +259,20 @@ def test_a_contest_that_cannot_be_saved_does_not_stop_the_run(db, store, caplog,
         raise sqlite3.OperationalError("database is locked")
 
     monkeypatch.setattr(store, "save_vip_scan", failing_once)
-    _scan(db, store, Entrants({1: [_page("x")], 2: [_page("x")]}), _at(18))
+    _scan(db, store, make_entrants({1: [("x",)], 2: [("x",)]}), _at(18))
     assert store.get_vip_scan(2) is not None
-    assert "vip scan failed for NBA dk_id=1" in caplog.messages
+    assert (
+        "dk_results.notifications.vip_scan",
+        logging.ERROR,
+        "vip scan failed for NBA dk_id=1",
+    ) in caplog.record_tuples
 
 
-def test_an_incomplete_read_keeps_the_larger_page_count(db, store):
+def test_an_incomplete_read_keeps_the_larger_page_count(db, store, make_entrants):
     _add(db, 1)
-    entrants = Entrants({1: [_page("x")] * 30})
+    entrants = make_entrants({1: [("x",)] * 30})
     _scan(db, store, entrants, _at(18))
-    entrants.contests[1] = [_page("x")] * 3 + [RuntimeError("boom")]
+    entrants.contests[1] = [("x",)] * 3 + [RuntimeError("boom")]
     _scan(db, store, entrants, _at(18, 20))
     assert store.get_vip_scan(1).pages == 30
 
@@ -326,16 +292,16 @@ def test_an_old_complete_read_is_announced_as_partial(age, complete):
 @pytest.mark.parametrize(
     ("second", "names", "complete", "rescanned"),
     [
-        ([_page("viptwo")], ("VipTwo",), True, True),
-        ([_page("x")], (), True, True),
-        ([_page("viptwo"), RuntimeError("boom")], ("VipOne", "VipTwo"), False, True),
+        ([("viptwo",)], ("VipTwo",), True, True),
+        ([("x",)], (), True, True),
+        ([("viptwo",), RuntimeError("boom")], ("VipOne", "VipTwo"), False, True),
         ([RuntimeError("boom")], ("VipOne",), True, False),
     ],
     ids=["replaced", "withdrawn", "cut-short-adds", "failed-keeps"],
 )
-def test_names_are_refreshed_until_lock(db, store, second, names, complete, rescanned):
+def test_names_are_refreshed_until_lock(db, store, second, names, complete, rescanned, make_entrants):
     _add(db, 1)
-    entrants = Entrants({1: [_page("vipone")]})
+    entrants = make_entrants({1: [("vipone",)]})
     _scan(db, store, entrants, _at(18, 0))
     entrants.contests[1] = second
     _scan(db, store, entrants, _at(18, 10))
@@ -343,16 +309,16 @@ def test_names_are_refreshed_until_lock(db, store, second, names, complete, resc
     assert store.get_vip_scan(1) == VipScan(names, complete, 1, scanned_at, datetime.datetime(2026, 12, 27, 18, 10))
 
 
-def test_a_first_failed_read_records_only_the_attempt(db, store):
+def test_a_first_failed_read_records_only_the_attempt(db, store, make_entrants):
     _add(db, 1)
-    _scan(db, store, Entrants({1: [RuntimeError("boom")]}), _at(12))
+    _scan(db, store, make_entrants({1: [RuntimeError("boom")]}), _at(12))
     assert store.get_vip_scan(1) == VipScan((), False, 0, None, datetime.datetime(2026, 12, 27, 12, 0))
 
 
 # ── A database that cannot be read ───────────────────────────────────────────
 
 
-def test_a_locked_scan_table_does_not_escape_the_scan(db, store, monkeypatch):
+def test_a_locked_scan_table_does_not_escape_the_scan(db, store, monkeypatch, make_entrants):
     _add(db, 1)
 
     def locked(dk_id):
@@ -360,7 +326,7 @@ def test_a_locked_scan_table_does_not_escape_the_scan(db, store, monkeypatch):
 
     monkeypatch.setattr(store, "get_vip_scan", locked)
 
-    _scan(db, store, Entrants(), _at(12))
+    _scan(db, store, make_entrants(), _at(12))
 
 
 class TodayUnreadable:
@@ -386,12 +352,12 @@ class _TodayUnreadableCursor:
         return getattr(self._cursor, name)
 
 
-def test_a_day_that_cannot_be_read_is_not_replaced_by_tomorrows(db, store):
+def test_a_day_that_cannot_be_read_is_not_replaced_by_tomorrows(db, store, make_entrants):
     _add(db, 1)
     _add(db, 2, start=TOMORROW)
     conn = db.conn
     db.conn = TodayUnreadable(conn)
-    entrants = Entrants()
+    entrants = make_entrants()
 
     try:
         _scan(db, store, entrants, _at(12))

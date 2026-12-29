@@ -87,6 +87,49 @@ def anonymous_lobby(monkeypatch):
     return serve
 
 
+# ── Contest entrant pages ────────────────────────────────────────────────────
+
+
+class _FakeEntrants:
+    """A ContestResultsPort serving entrant pages: ``contests`` maps an id to its pages.
+
+    A tuple is a page listing those names, a string is served as it is and an exception is raised.
+    Every page read takes ``seconds`` on the clock ``elapsed`` counts.
+    """
+
+    def __init__(self, contests: dict[int, list] | None = None, *, seconds: float = 0) -> None:
+        self.contests = contests or {}
+        self.seconds = seconds
+        self.elapsed = 0.0
+        self.calls: list[tuple[int, int]] = []
+
+    def get_contest_entrants_page(self, contest_id, page_no, timeout=None, session=None) -> str:
+        self.elapsed += self.seconds
+        self.calls.append((contest_id, page_no))
+        pages = self.contests.get(contest_id, [])
+        page = pages[page_no - 1] if page_no <= len(pages) else ""
+        if isinstance(page, Exception):
+            raise page
+        if isinstance(page, tuple):
+            return "".join(f'<div data-un="{name}"></div>' for name in page)
+        return page
+
+    def get_contest_detail(self, dk_id, timeout=None):
+        return {"contestDetail": {"contestStateDetail": "UPCOMING"}}
+
+    def get_leaderboard(self, contest_id, timeout=None, session=None):
+        return {}
+
+    def read(self) -> list[int]:
+        """The contests read, in order, once each."""
+        return list(dict.fromkeys(dk_id for dk_id, _page_no in self.calls))
+
+
+@pytest.fixture
+def make_entrants() -> type[_FakeEntrants]:
+    return _FakeEntrants
+
+
 # ── db_main: edge fakes, their variants and SportProcessor builders ──────────
 
 

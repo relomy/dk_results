@@ -71,22 +71,30 @@ class WarningScheduler:
     def run(self, store: NotificationStore) -> None:
         logged_schedules: set[str] = set()
         for sport_cls in self._config.sport_choices.values():
-            row = pick_upcoming_contest(self._db, store, sport_cls, self._now)
-            if not row:
-                continue
-            dk_id, name, _draft_group, _positions_paid, start_date = row
-            start_dt = _parse_start_date(start_date)
-            if not start_dt:
-                continue
-            now = clock.wall(self._now, start_dt.tzinfo)
-            # This script runs every 10 minutes via cron, so warnings use windows
-            # rather than requiring an exact timestamp match.
-            contest = _UpcomingContest(
-                sport_cls=sport_cls, dk_id=dk_id, name=name, start_date=start_date, start_dt=start_dt, now=now
-            )
-            schedule = self._warning_schedule_for(sport_cls.name)
-            self._log_schedule_once(sport_cls.name, schedule, sport_cls.name.lower(), logged_schedules)
-            self._maybe_announce_warning(store, contest, schedule)
+            try:
+                self._warn(store, sport_cls, logged_schedules)
+            except Exception:
+                # A pick that cannot be read is not guessed at: the next run retries the sport.
+                logger.exception("warning failed for %s", sport_cls.name)
+
+    def _warn(self, store: NotificationStore, sport_cls: type[Sport], logged_schedules: set[str]) -> None:
+        """Announce the sport's due warning for its upcoming pick."""
+        row = pick_upcoming_contest(self._db, store, sport_cls, self._now)
+        if not row:
+            return
+        dk_id, name, _draft_group, _positions_paid, start_date = row
+        start_dt = _parse_start_date(start_date)
+        if not start_dt:
+            return
+        now = clock.wall(self._now, start_dt.tzinfo)
+        # This script runs every 10 minutes via cron, so warnings use windows
+        # rather than requiring an exact timestamp match.
+        contest = _UpcomingContest(
+            sport_cls=sport_cls, dk_id=dk_id, name=name, start_date=start_date, start_dt=start_dt, now=now
+        )
+        schedule = self._warning_schedule_for(sport_cls.name)
+        self._log_schedule_once(sport_cls.name, schedule, sport_cls.name.lower(), logged_schedules)
+        self._maybe_announce_warning(store, contest, schedule)
 
     def _cover_wider(self, store: NotificationStore, dk_id: int, sent_key: str, wider: list[int]) -> None:
         """Record the wider open windows as sent once the tightest one was."""
