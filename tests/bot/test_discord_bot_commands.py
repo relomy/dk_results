@@ -9,7 +9,9 @@ from persistence.builders import insert_contest
 
 from dk_results.bot import discord_bot
 from dk_results.discord_announcements import UPCOMING_COLOUR
+from dk_results.persistence.notification_store import NotificationStore, VipScan
 from tests.bot.conftest import BOT_NOW, stored
+from tests.clock_lock import local_tz
 
 ONE_HOUR = datetime.timedelta(hours=1)
 
@@ -94,3 +96,39 @@ async def test_upcoming_says_so_when_nothing_is_upcoming(monkeypatch, ctx, as_co
 
     assert ctx.sent == ["No upcoming contests."]
     assert ctx.embeds == []
+
+
+def _save_vips(contest_db, dk_id: int, names: tuple[str, ...], *, complete: bool = True) -> None:
+    read_at = datetime.datetime.fromisoformat(stored(BOT_NOW - ONE_HOUR))
+    NotificationStore(contest_db.conn).save_vip_scan(dk_id, VipScan(names, complete, 1, read_at, read_at))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("complete", "prefix"), [(True, ""), (False, "at least: ")], ids=["whole-list", "cut-short"])
+async def test_upcoming_shows_the_vip_pick_with_names_and_their_age(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport, complete, prefix
+):
+    with local_tz("UTC"):
+        monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+        start = BOT_NOW + ONE_HOUR
+        insert_contest(contest_db, dk_id=10, name="Dear", start_date=stored(start))
+        insert_contest(contest_db, dk_id=11, name="Cheap", start_date=stored(start), entry_fee=1)
+        _save_vips(contest_db, 11, ("Vip_One", "VipTwo"), complete=complete)
+        await discord_bot.upcoming(as_context(ctx))
+
+    [(_, text)] = ctx.cards()
+    assert text is not None
+    assert text.splitlines()[0] == "**Today, Mon Dec 14**"
+    assert "[Cheap](" in text
+    assert text.splitlines()[-1] == f"👥 {prefix}Vip\\_One, VipTwo (as of 6:00 AM)"
+
+
+@pytest.mark.asyncio
+async def test_upcoming_has_no_vip_line_when_none_were_found(monkeypatch, ctx, as_context, contest_db, dummy_sport):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    insert_contest(contest_db, dk_id=10, name="Dear", start_date=stored(BOT_NOW + ONE_HOUR))
+    _save_vips(contest_db, 10, ())
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert "👥" not in str(ctx.cards())
