@@ -50,6 +50,7 @@ from dk_results.lobby.fetch import get_lobby_response, load_sport_class_contests
 from dk_results.lobby.parsing import get_contests_from_response
 from dk_results.lobby.stored_draft_groups import read_stored_draft_groups
 from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.persistence.insert_statement import print_sql_insert
 
 
 def get_contests(sport: str, live: bool = False):
@@ -201,47 +202,6 @@ def get_contests_by_entries(contests, entry_fee, limit):
         key=lambda x: x.entries,
         reverse=True,
     )
-
-
-def print_sql_insert(contest):
-    def _sql_literal(value):
-        if value is None:
-            return "NULL"
-        if isinstance(value, bool):
-            return str(int(value))
-        if isinstance(value, (int, float)):
-            return str(value)
-        text = str(value).replace("'", "''")
-        return f"'{text}'"
-
-    fields = [
-        "sport",
-        "dk_id",
-        "name",
-        "start_date",
-        "draft_group",
-        "total_prizes",
-        "entries",
-        "positions_paid",
-        "entry_fee",
-        "entry_count",
-        "max_entry_count",
-    ]
-    values = [
-        contest.sport,
-        contest.id,
-        contest.name,
-        contest.start_dt,
-        contest.draft_group,
-        contest.total_prizes,
-        contest.entries,
-        None,
-        contest.entry_fee,
-        contest.entry_count,
-        contest.max_entry_count,
-    ]
-    value_str = ", ".join(_sql_literal(v) for v in values)
-    print(f"INSERT INTO contests ({', '.join(fields)}) VALUES ({value_str})")
 
 
 def confirm_insert() -> bool:
