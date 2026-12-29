@@ -92,23 +92,24 @@ def _start_or_none(group: dict[str, Any]) -> datetime.datetime | None:
         return None
 
 
-def _log_group_skip(sport: type[Sport], group: dict[str, Any], reason: str) -> SkippedDraftGroup:
-    """Log the skip at debug level and return it."""
-    dt_start = _parse_start_date(group["StartDateEst"])
-    suffix = _normalize_suffix(group["ContestStartTimeSuffix"])
+def _record_skip(
+    sport: type[Sport], group: dict[str, Any], dt_start: datetime.datetime, reason: str
+) -> SkippedDraftGroup:
+    """Build the skip, log it at debug level and return it."""
+    skip = _skipped(group, reason, dt_start)
     log_draft_group_event(
         "Skip",
         sport,
         dt_start,
         group["DraftGroupId"],
         group["DraftGroupTag"],
-        suffix,
+        skip.label,
         group["ContestTypeId"],
         group["GameTypeId"],
         level=logging.DEBUG,
         reason=reason,
     )
-    return _skipped(group, reason, dt_start)
+    return skip
 
 
 @dataclass
@@ -137,17 +138,17 @@ def _process_draft_group(
 
     if not _passes_game_type(game_type_id, sport):
         reason = f"game type constraint (!={sport.contest_restraint_game_type_id}, got {game_type_id})"
-        acc.skipped.append(_log_group_skip(sport, group, reason))
+        acc.skipped.append(_record_skip(sport, group, dt_start, reason))
         return
 
     if not _passes_suffix(suffix, sport):
         acc.skipped_suffixes.append(_skipped_suffix_label(suffix))
-        acc.skipped.append(_log_group_skip(sport, group, _suffix_skip_reason(suffix)))
+        acc.skipped.append(_record_skip(sport, group, dt_start, _suffix_skip_reason(suffix)))
         return
 
     if not _passes_time(dt_start, sport):
         reason = f"start window constraint (not in {sport.start_windows})"
-        acc.skipped.append(_log_group_skip(sport, group, reason))
+        acc.skipped.append(_record_skip(sport, group, dt_start, reason))
         return
 
     acc.qualified.append(group)
@@ -187,7 +188,7 @@ def _drop_overlapping(
         if reason is None:
             kept.append(group)
             continue
-        skipped.append(_log_group_skip(sport, group, reason))
+        skipped.append(_record_skip(sport, group, game.start, reason))
     return kept, skipped
 
 
