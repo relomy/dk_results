@@ -39,7 +39,6 @@ import argparse
 import contextlib
 import datetime
 import io
-import sqlite3
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -53,13 +52,10 @@ from dk_results.domain.contest import Contest
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.lobby.common import valid_date, valid_time
 from dk_results.lobby.contest_filter import filter_double_ups, is_double_up_contest, largest_by_entries
-from dk_results.lobby.draft_group_filter import (
-    get_featured_draft_group_ids,
-    load_stored_draft_groups,
-    needs_stored_draft_groups,
-)
+from dk_results.lobby.draft_group_filter import get_featured_draft_group_ids
 from dk_results.lobby.fetch import get_lobby_response, load_sport_class_contests
 from dk_results.lobby.parsing import get_contests_from_response
+from dk_results.lobby.stored_draft_groups import read_stored_draft_groups
 from dk_results.persistence.contestdatabase import ContestDatabase
 
 
@@ -396,22 +392,6 @@ def print_stats(
             _print_date_stats(date, date_stats)
 
 
-def _read_stored_draft_groups(sport_obj: type[Sport]) -> set[int]:
-    """The draft groups ``sport_obj`` already tracks, read without creating or migrating contests.db."""
-    if not needs_stored_draft_groups(sport_obj):
-        return set()
-    path = state.contests_db_path()
-    if not path.exists():
-        return set()
-    db = ContestDatabase.from_connection(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True))
-    try:
-        return load_stored_draft_groups(sport_obj, db)
-    except sqlite3.OperationalError:  # a contests.db no run has set up yet has no contests table
-        return set()
-    finally:
-        db.close()
-
-
 def _load_contests_for_args(
     args: argparse.Namespace,
     sport_class_choices: Mapping[str, type[Sport]],
@@ -479,7 +459,7 @@ def _print_selected_contest(contest: Contest) -> None:
     print(f"  Reason: largest matching ${contest.entry_fee:g} double-up")
 
 
-def main(read_stored_draft_groups: Callable[[type[Sport]], set[int]] = _read_stored_draft_groups):
+def main(read_stored_draft_groups: Callable[[type[Sport]], set[int]] = read_stored_draft_groups):
     load_and_apply_settings()
 
     supported_sports = [
