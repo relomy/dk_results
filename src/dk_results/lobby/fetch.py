@@ -120,7 +120,7 @@ def load_sport_class_contests(
     (ADR-0009); the live lobby only supplies started games for overlap (ADR-0023).
     The draft groups come from the same ``select_draft_groups`` the scheduled job uses, given
     the sport's ``stored_draft_groups``; the skipped ones are returned with their reasons, and
-    ``include_draft_groups`` lets the operator pick a skipped one anyway.
+    ``include_draft_groups`` adds a skipped one to the list anyway.
     """
     response = get_lobby_response(sport_cls.get_primary_sport(), live=False)
     if not isinstance(response, dict) or "DraftGroups" not in response:

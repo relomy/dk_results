@@ -403,7 +403,7 @@ def _load_contests_for_args(
         response_contests = sport_class_contests.contests
         featured_draft_group_ids = sport_class_contests.featured_draft_group_ids
         if sport_class_contests.skipped:
-            print("Not tracked (--draft-group picks one anyway):", *sport_class_contests.skipped, sep="\n  ")
+            print("Not tracked (--draft-group lists one anyway):", *sport_class_contests.skipped, sep="\n  ")
     else:
         selected_sport = args.sport
         response = get_lobby_response(args.sport, live=bool(args.live))
