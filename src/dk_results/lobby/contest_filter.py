@@ -2,9 +2,6 @@ import datetime
 from collections.abc import Collection, Sequence
 
 from dk_results.domain.contest import Contest
-from dk_results.domain.sport import Sport
-
-MAX_ENTRY_FEE = 50
 
 
 def is_double_up_contest(contest: Contest) -> bool:
@@ -73,30 +70,6 @@ def largest_double_up_per_draft_group(
         for draft_group in draft_groups
     )
     return [contest for contest in largest if contest is not None]
-
-
-def find_fallback_double_ups(
-    sport: type[Sport],
-    contests: Sequence[Contest],
-    double_ups: Sequence[Contest],
-    draft_groups: Sequence[int],
-    stored_draft_groups: Collection[int],
-) -> list[Contest]:
-    """The largest smaller double up of each tracked draft group that has none (ADR-0023).
-
-    A draft group with a stored contest never gets one: contests that fill leave the lobby, so
-    the largest one left can differ on every run.
-    """
-    if sport.dub_fallback_min_entries is None:
-        return []
-    covered = {*stored_draft_groups, *(contest.draft_group for contest in double_ups)}
-    return largest_double_up_per_draft_group(
-        contests,
-        [draft_group for draft_group in draft_groups if draft_group not in covered],
-        min_entry_fee=sport.dub_min_entry_fee,
-        max_entry_fee=MAX_ENTRY_FEE,
-        min_entries=sport.dub_fallback_min_entries,
-    )
 
 
 def _matches(
