@@ -169,7 +169,7 @@ def build_upcoming_cards(contests: Sequence[UpcomingContest], today: datetime.da
             days.setdefault(contest.start.date(), []).append(_upcoming_item(contest))
     sections = [(_day_heading(day, today), items, "\n\n") for day, items in days.items()]
     unqualified = [_unqualified_item(contest) for contest in ordered if not contest.qualifies]
-    sections.append(("**No qualifying contest yet**\n-# Next one listed for each sport:", unqualified, "\n"))
+    sections.append(("**Below the usual minimum**\n-# Next one listed for each sport:", unqualified, "\n"))
     return _cards("Upcoming contests", _pages(sections), UPCOMING_COLOUR)
 
 

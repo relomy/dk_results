@@ -276,8 +276,22 @@ async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
     await _send_cards(ctx, build_live_cards(contests, settings.dashboard_base_url))
 
 
+class _ReplyScans:
+    """Saved scans for a reply: one that cannot be read counts as none, so only its VIP line is lost."""
+
+    def __init__(self, store: NotificationStore) -> None:
+        self._store = store
+
+    def get_vip_scan(self, dk_id: int) -> VipScan | None:
+        try:
+            return self._store.get_vip_scan(dk_id)
+        except sqlite3.Error:
+            logger.warning("vip_scan read failed dk_id=%s", dk_id, exc_info=True)
+            return None
+
+
 def _next_upcoming_contest(
-    contest_db: ContestDatabase, store: NotificationStore, sport_cls: SportType, now: datetime.datetime
+    contest_db: ContestDatabase, store: _ReplyScans, sport_cls: SportType, now: datetime.datetime
 ) -> UpcomingContest | None:
     """The sport's upcoming pick, the one the alerts follow, with its saved VIPs."""
     row = pick_upcoming_contest(contest_db, store, sport_cls, now)
@@ -304,7 +318,7 @@ async def upcoming(ctx: commands.Context) -> None:
     now = clock.now(datetime.UTC)
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
-        store = NotificationStore(contest_db.conn)
+        store = _ReplyScans(NotificationStore(contest_db.conn))
         found = [_next_upcoming_contest(contest_db, store, sport_cls, now) for sport_cls in _sport_choices().values()]
     finally:
         contest_db.close()

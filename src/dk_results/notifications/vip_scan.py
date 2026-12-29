@@ -11,7 +11,7 @@ import datetime
 import logging
 import time
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from dk_results import clock
 from dk_results.notifications.vip_presence import VIP_PRESENT, EntrantRead, read_vip_entrants
@@ -40,6 +40,12 @@ MAX_CONSECUTIVE_FAILURES = 3
 STALE_AFTER = datetime.timedelta(minutes=75)
 
 
+class SavedScans(Protocol):
+    """Where the saved VIP scans are read from."""
+
+    def get_vip_scan(self, dk_id: int) -> VipScan | None: ...
+
+
 def as_announced(scan: VipScan | None, now: datetime.datetime) -> VipScan | None:
     """``scan`` as an alert should word it at ``now`` (naive local): a stale read is no longer complete."""
     if scan and scan.complete and scan.scanned_at and now - scan.scanned_at > STALE_AFTER:
@@ -48,7 +54,7 @@ def as_announced(scan: VipScan | None, now: datetime.datetime) -> VipScan | None
 
 
 def pick_upcoming_contest(
-    contest_db: ContestDatabase, store: NotificationStore, sport_cls: type[Sport], now: datetime.datetime
+    contest_db: ContestDatabase, store: SavedScans, sport_cls: type[Sport], now: datetime.datetime
 ) -> tuple | None:
     """The sport's upcoming contest to announce, as (dk_id, name, draft_group, positions_paid, start_date).
 

@@ -50,4 +50,4 @@ One embed of a `!upcoming`, `!live` or `!contests` reply. Module: `discord_annou
 _Avoid_: Announcement (a pushed plain-text message).
 
 **Qualifying contest**:
-A contest that meets its sport's criteria: the minimum entry fee and the name keyword. `!upcoming` lists a pick that misses them and has no saved VIP under "No qualifying contest yet".
+A contest that meets its sport's criteria: the minimum entry fee and the name keyword. `!upcoming` lists a pick that misses them and has no saved VIP under "Below the usual minimum".

@@ -1,6 +1,7 @@
 """Tests for the !health, !help, !sports, !upcoming and !sankayadead commands."""
 
 import datetime
+import sqlite3
 from types import SimpleNamespace
 
 import discord
@@ -78,7 +79,7 @@ async def test_upcoming_separates_a_sport_with_no_qualifying_contest(
                 "**Today, Mon Dec 14**\n"
                 f"🏀 **NBA** · 8:15 PM ET · <t:{int(tonight.timestamp())}:R>\n"
                 "[NBA [Single Entry]](https://www.draftkings.com/contest/gamecenter/10#/)\n\n"
-                "**No qualifying contest yet**\n"
+                "**Below the usual minimum**\n"
                 "-# Next one listed for each sport:\n"
                 "-# 🏈 NFL · Tue 7:00 AM ET · [Cheap NFL](https://www.draftkings.com/contest/gamecenter/21#/)"
             ),
@@ -116,19 +117,46 @@ async def test_upcoming_shows_the_vip_pick_with_names_and_their_age(
         _save_vips(contest_db, 11, ("Vip_One", "VipTwo"), complete=complete)
         await discord_bot.upcoming(as_context(ctx))
 
-    [(_, text)] = ctx.cards()
-    assert text is not None
-    assert text.splitlines()[0] == "**Today, Mon Dec 14**"
-    assert "[Cheap](" in text
-    assert text.splitlines()[-1] == f"👥 {prefix}Vip\\_One, VipTwo (as of 6:00 AM)"
+    assert ctx.cards() == [
+        ("Upcoming contests", f"{_tonight_card(11, 'Cheap', start)}\n👥 {prefix}Vip\\_One, VipTwo (as of 6:00 AM)")
+    ]
+
+
+def _tonight_card(dk_id: int, name: str, start: datetime.datetime) -> str:
+    """The card text for one NBA contest an hour from now, without its VIP line."""
+    return (
+        "**Today, Mon Dec 14**\n"
+        f"🏀 **NBA** · 8:00 AM ET · <t:{int(start.timestamp())}:R>\n"
+        f"[{name}](https://www.draftkings.com/contest/gamecenter/{dk_id}#/)"
+    )
 
 
 @pytest.mark.asyncio
 async def test_upcoming_has_no_vip_line_when_none_were_found(monkeypatch, ctx, as_context, contest_db, dummy_sport):
     monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
-    insert_contest(contest_db, dk_id=10, name="Dear", start_date=stored(BOT_NOW + ONE_HOUR))
+    start = BOT_NOW + ONE_HOUR
+    insert_contest(contest_db, dk_id=10, name="Dear", start_date=stored(start))
     _save_vips(contest_db, 10, ())
 
     await discord_bot.upcoming(as_context(ctx))
 
-    assert "👥" not in str(ctx.cards())
+    assert ctx.cards() == [("Upcoming contests", _tonight_card(10, "Dear", start))]
+
+
+@pytest.mark.asyncio
+async def test_upcoming_drops_only_the_vip_line_when_the_scan_cannot_be_read(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    start = BOT_NOW + ONE_HOUR
+    insert_contest(contest_db, dk_id=10, name="Dear", start_date=stored(start))
+    _save_vips(contest_db, 10, ("VipTwo",))
+
+    def locked(self, dk_id):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(NotificationStore, "get_vip_scan", locked)
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert ctx.cards() == [("Upcoming contests", _tonight_card(10, "Dear", start))]
