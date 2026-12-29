@@ -458,3 +458,23 @@ def test_page_cap_logs_info_and_is_not_cached(store, caplog):
     assert ("INFO", "vip presence page cap hit for dk_id=5; returning unknown_capped") in [
         (r.levelname, r.getMessage()) for r in caplog.records
     ]
+
+
+class _FailingStore:
+    def get_presence(self, dk_id):
+        return None
+
+    def upsert_presence(self, *args, **kwargs):
+        raise RuntimeError("store down")
+
+
+@pytest.mark.parametrize("pages", [{1: _page("vipguy")}, {1: ""}], ids=["present", "absent"])
+def test_store_error_while_caching_a_verdict_is_unknown_and_logged(pages, caplog):
+    with caplog.at_level("DEBUG"):
+        verdict = VipPresence(FakeResultsPort(pages), _FailingStore(), now=_NOW).verdict(
+            9, "2026-01-01T00:00:00", ["VipGuy"]
+        )
+    assert verdict == VIP_UNKNOWN
+    assert ("WARNING", "VIP presence check failed for dk_id=9") in [
+        (r.levelname, r.getMessage()) for r in caplog.records
+    ]

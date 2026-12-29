@@ -300,6 +300,13 @@ class VipPresence:
         return VIP_ABSENT
 
     def _scan_entrant_pages(self, dk_id: int, vip_keys: set[str]) -> str:
+        try:
+            return self._verdict_from_entrant_pages(dk_id, vip_keys)
+        except Exception:
+            logger.warning("VIP presence check failed for dk_id=%s", dk_id, exc_info=True)
+            return VIP_UNKNOWN
+
+    def _verdict_from_entrant_pages(self, dk_id: int, vip_keys: set[str]) -> str:
         reader = _EntrantPages(self._results, dk_id, "VIP presence check failed for dk_id=%s")
         for entrants in reader:
             if any(name in vip_keys for name in entrants):
