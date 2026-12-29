@@ -111,52 +111,6 @@ class ContestSelectionReads:
         )
         return cur.fetchall()
 
-    def get_live_contests(
-        self, sports: list[str] | None = None, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
-    ) -> list[tuple]:
-        """
-        Get one live contest per sport, using the same fallback as get_live_contest:
-        prefer contests at or above the minimum entry fee; if none exist for a sport,
-        fall back to the highest entry fee below the minimum.
-
-        Args:
-            sports (list[str] | None): Sport names to include; if None, include all.
-            entry_fee (int, optional): Minimum entry fee. Defaults to 25.
-            keyword (str, optional): Name keyword pattern. Defaults to "%".
-
-        Returns:
-            list[tuple]: Each tuple is (dk_id, name, draft_group, positions_paid, start_date, sport).
-        """
-        cur = self.conn.cursor()
-        try:
-            sport_list = list(sports) if sports else []
-
-            if not sport_list:
-                cur.execute(
-                    """
-                    SELECT DISTINCT sport
-                    FROM contests
-                    WHERE name LIKE ?
-                      AND start_date <= ?
-                      AND completed=0
-                    """,
-                    (keyword, clock.local_stamp(now)),
-                )
-                sport_list = [row[0] for row in cur.fetchall()]
-
-            rows: list[tuple] = []
-            for sport_name in sorted(sport_list):
-                live = self.get_live_contest(sport_name, entry_fee, keyword, now=now)
-                if live:
-                    dk_id, name, draft_group, positions_paid, start_date = live
-                    rows.append((dk_id, name, draft_group, positions_paid, start_date, sport_name))
-
-            self.logger.debug("returning %d live contests", len(rows))
-            return rows
-        except sqlite3.Error:
-            self.logger.exception("sqlite error in get_live_contests()")
-            return []
-
     def get_recently_completed_contest(
         self,
         sport: str,

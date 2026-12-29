@@ -63,7 +63,6 @@ def test_the_live_pick(contest_db, contests, expected, minutes):
 
     assert _live(contest_db, now=now) == expected
     assert contest_db.get_live_contest_candidates("NBA", now=now)[0].dk_id == expected
-    assert [row[0] for row in contest_db.get_live_contests(["NBA"], now=now)] == [expected]
 
 
 @pytest.mark.parametrize(("saturday_followed", "expected"), [(False, 1), (True, 2)], ids=["without", "with-a-vip"])

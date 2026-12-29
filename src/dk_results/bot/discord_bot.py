@@ -223,10 +223,14 @@ async def contests(settings: RuntimeSettings, ctx: commands.Context, sport: str 
 
 
 def _fetch_live_contests_with_cash_status(
-    contest_db: ContestDatabase, allowed_sports: list[str], now: datetime.datetime
+    contest_db: ContestDatabase, sports: list[SportType], now: datetime.datetime
 ) -> tuple[list[tuple], dict[int, StandingsCashSnapshot]]:
-    """Fetch live contest rows plus each one's cash line and VIP rows as one snapshot."""
-    rows = contest_db.get_live_contests(sports=allowed_sports, now=now)
+    """Each sport's live pick, by sport name, plus each one's cash line and VIP rows as one snapshot."""
+    rows: list[tuple] = []
+    for sport_cls in sorted(sports, key=lambda choice: choice.name):
+        row = contest_db.get_live_contest(sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=now)
+        if row:
+            rows.append((*row, sport_cls.name))
     return rows, {dk_id: _cash_snapshot(contest_db, dk_id) for dk_id, *_rest in rows}
 
 
@@ -255,13 +259,10 @@ def _live_contest(
 
 async def live(settings: RuntimeSettings, ctx: commands.Context) -> None:
     """Show all live contests across supported sports."""
-    choices = _sport_choices()
-    allowed_sports: list[str] = [sport_cls.name for sport_cls in choices.values()]
-
     now = clock.now(datetime.UTC)
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
-        rows, snapshots = _fetch_live_contests_with_cash_status(contest_db, allowed_sports, now)
+        rows, snapshots = _fetch_live_contests_with_cash_status(contest_db, list(_sport_choices().values()), now)
     finally:
         contest_db.close()
 

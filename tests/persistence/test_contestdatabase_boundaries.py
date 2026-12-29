@@ -76,15 +76,6 @@ def test_get_live_contest_candidates_default_minimum_entry_fee_is_25(contest_db)
     assert [(c.dk_id, c.selection_priority) for c in candidates] == [(1, 0), (2, 1)]
 
 
-def test_get_live_contests_applies_the_keyword_to_each_sport(contest_db):
-    insert_contest(contest_db, dk_id=1, name="Double Up", entry_fee=10)
-    insert_contest(contest_db, dk_id=2, name="Main", entry_fee=30)
-
-    rows = contest_db.get_live_contests(["NBA"], keyword="Double%", now=NOW)
-
-    assert [row[0] for row in rows] == [1]
-
-
 def test_get_recently_completed_contest_returns_none_on_a_sqlite_error(caplog, boom_conn):
     db = ContestDatabase.from_connection(boom_conn)
 

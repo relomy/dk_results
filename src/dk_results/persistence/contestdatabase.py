@@ -306,15 +306,6 @@ class ContestDatabase:
         """
         return self._selection.get_live_contest(sport, entry_fee, keyword, now=now)
 
-    def get_live_contests(
-        self, sports: list[str] | None = None, entry_fee: int = 25, keyword: str = "%", *, now: datetime.datetime
-    ) -> list[tuple]:
-        """
-        One live contest per sport (all sports if ``sports`` is None), as
-        (dk_id, name, draft_group, positions_paid, start_date, sport); empty on SQLite error.
-        """
-        return self._selection.get_live_contests(sports, entry_fee, keyword, now=now)
-
     def follow_upcoming_contest(self, sport: str, dk_id: int | None, *, now: datetime.datetime) -> None:
         """Make ``dk_id`` the sport's one followed contest still to start; ``None`` follows none."""
         follow_upcoming(self.conn, sport, dk_id, now)

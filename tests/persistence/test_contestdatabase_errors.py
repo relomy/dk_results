@@ -22,17 +22,6 @@ def test_get_live_contest_sqlite_error(monkeypatch, boom_conn):
         original_conn.close()
 
 
-def test_get_live_contests_sqlite_error(monkeypatch, boom_conn):
-    db = ContestDatabase(":memory:")
-    original_conn = db.conn
-
-    try:
-        db.conn = boom_conn
-        assert db.get_live_contests(now=NOW) == []
-    finally:
-        original_conn.close()
-
-
 def test_update_contest_handles_error(caplog, boom_conn):
     db = ContestDatabase.from_connection(boom_conn)
     with caplog.at_level(logging.ERROR):
@@ -57,7 +46,6 @@ def test_guarded_methods_return_their_default_and_roll_back_only_when_asked(meth
 
 _SQLITE_ERROR_CALLS = {
     "get_live_contest": lambda db: db.get_live_contest("NBA", now=NOW),
-    "get_live_contests": lambda db: db.get_live_contests(["NBA"], now=NOW),
     "get_next_upcoming_contest": lambda db: db.get_next_upcoming_contest("NBA", now=NOW),
     "get_next_upcoming_contest_any": lambda db: db.get_next_upcoming_contest_any("NBA", now=NOW),
     "get_incomplete_contests": lambda db: db.get_incomplete_contests(now=NOW),
@@ -76,9 +64,7 @@ def test_sqlite_errors_are_logged_once_with_a_traceback(method, caplog, boom_con
 
     errors = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert len(errors) == 1
-    # get_live_contests delegates per sport, so the failing inner call is the one that logs.
-    logged_by = {"get_live_contests": "get_live_contest()"}.get(method, method)
-    assert logged_by in errors[0].getMessage()
+    assert method in errors[0].getMessage()
     assert errors[0].exc_info is not None
     assert errors[0].exc_info[0] is sqlite3.Error
 
