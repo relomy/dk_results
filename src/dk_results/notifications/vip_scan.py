@@ -54,6 +54,11 @@ def as_announced(scan: VipScan | None, now: datetime.datetime) -> VipScan | None
     return scan
 
 
+def _has_saved_vips(scan: VipScan | None) -> bool:
+    """What makes a contest the one to follow: the pick, the mark and the scan's stopping point share it."""
+    return bool(scan and scan.names)
+
+
 def pick_upcoming_contest(
     contest_db: ContestDatabase, store: SavedScans, sport_cls: type[Sport], now: datetime.datetime
 ) -> tuple | None:
@@ -68,8 +73,7 @@ def pick_upcoming_contest(
     if today is None:
         return None
     for row in today:
-        scan = store.get_vip_scan(row[0])
-        if scan and scan.names:
+        if _has_saved_vips(store.get_vip_scan(row[0])):
             return row
     if today:
         return today[0]
@@ -153,8 +157,8 @@ class VipScanner:
         row = pick_upcoming_contest(self._db, store, sport_cls, self._now)
         if not row:
             return
-        scan = store.get_vip_scan(row[0])
-        self._db.follow_upcoming_contest(sport_cls.name, row[0] if scan and scan.names else None, now=self._now)
+        followed = row[0] if _has_saved_vips(store.get_vip_scan(row[0])) else None
+        self._db.follow_upcoming_contest(sport_cls.name, followed, now=self._now)
 
     def _read_due(self, store: NotificationStore) -> None:
         deadline = self._monotonic() + SCAN_BUDGET_SECONDS
@@ -209,7 +213,7 @@ class VipScanner:
                 scan = store.get_vip_scan(dk_id)
                 if dk_id not in done and _is_due(scan, start, now):
                     due.append((scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
-                if scan and scan.names:
+                if _has_saved_vips(scan):
                     break
         if not due:
             return None
