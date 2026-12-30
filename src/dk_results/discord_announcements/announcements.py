@@ -1,6 +1,6 @@
 """The pushed announcements: one ``build_*`` function per kind, each returning plain message text.
 
-The kinds are contest-warning, live, completed, soft-finish, bonus-achievement and double-up-found.
+The kinds are contest-warning, live, completed, soft-finish, replay GIF, bonus-achievement and double-up-found.
 Each builder accepts only the fields relevant to its kind; there is no shared schema forcing empty
 placeholders.
 """
@@ -19,6 +19,7 @@ from dk_results.discord_announcements.chrome import (
     _start_text,
     dashboard_link,
     escape_name,
+    replay_link,
     sport_emoji,
 )
 
@@ -199,6 +200,22 @@ def mark_ended(soft_finish: str) -> str:
     """A sent soft-finish announcement with only its heading changed to "Contest ended"."""
     header, newline, details = soft_finish.partition("\n")
     return f"{CONTEST_ENDED_PREFIX}: {header.partition(': ')[2]}{newline}{details}"
+
+
+def build_replay_gif_announcement(
+    *,
+    sport_name: str,
+    contest_name: str,
+    dk_id: int,
+    dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
+    emoji_map: Mapping[str, str] | None = None,
+) -> str:
+    """Build the short text that goes with a contest's replay GIF."""
+    links = _links(
+        ("🔗", "DK", _contest_url(dk_id)),
+        ("📈", "Replay", replay_link(dk_id, dashboard_base_url)),
+    )
+    return _assemble(_header("🎞️ Contest replay", sport_name, escape_name(contest_name), emoji_map), [links])
 
 
 def build_bonus_achievement_announcement(sport_name: str, headline: str) -> str:

@@ -1,0 +1,219 @@
+"""Post a GIF of each final replay whose contest had a results message, one at a time.
+
+A contest is sent at most once. "posting" is saved before the send, and only an answer that shows Discord did not
+take the message lets it be tried again. A send cut off by a crash, a timeout or a server error may or may not
+have arrived, so it is never repeated: a missing GIF is better than the same one twice.
+"""
+
+from __future__ import annotations
+
+import datetime
+import logging
+import tempfile
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import requests
+
+from dk_results import clock
+from dk_results.bot.discord_rest import DiscordSendError
+from dk_results.contest_replay import live_replay_key
+from dk_results.feed.object_store import ObjectStore
+from dk_results.persistence.notification_store import NotificationStore
+from dk_results.replay_gif import state as gif_state
+from dk_results.replay_gif.render import Renderer, RenderError
+
+logger = logging.getLogger(__name__)
+
+# How long after its results message a contest's GIF may still be posted. Replays have turned final up to about
+# 3 hours after it.
+POST_WINDOW = datetime.timedelta(hours=6)
+# How far back results messages are read, so an expired contest is logged once and then remembered.
+LOOKBACK = datetime.timedelta(days=7)
+MAX_ATTEMPTS = 3
+
+Message = Callable[[Mapping[str, Any]], str]
+"""The message's text for one replay document."""
+
+
+@dataclass
+class GifReport:
+    """The contests ``posted`` (in a dry run, the ones that would be), ``skipped`` and ``failed``."""
+
+    posted: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
+
+
+class FileSender(Protocol):
+    """``DiscordRest.post_file``."""
+
+    def post_file(self, message: str, filename: str, content: bytes, content_type: str) -> None: ...
+
+
+class _NotFinal(Exception):
+    pass
+
+
+def _final_replay(store: ObjectStore, contest_id: str) -> dict[str, Any]:
+    replay = store.get_json(live_replay_key(contest_id))
+    if replay is None or replay.get("ends_final") is not True:
+        raise _NotFinal
+    return replay
+
+
+def _was_refused(error: Exception) -> bool:
+    """Whether ``error`` shows the message did not reach the channel."""
+    if isinstance(error, DiscordSendError):
+        return error.status_code < 500
+    return isinstance(error, requests.ConnectTimeout)
+
+
+@dataclass
+class _Run:
+    store: ObjectStore
+    renderer: Renderer
+    sender: FileSender | None
+    message: Message
+    directory: Path
+    now: datetime.datetime
+    state: gif_state.State
+    report: GifReport = field(default_factory=GifReport)
+
+    @property
+    def dry_run(self) -> bool:
+        return self.sender is None
+
+    def save(self) -> None:
+        if not self.dry_run:
+            gif_state.save(self.directory, self.state)
+
+    def give_up(self, contest_id: str, contest: gif_state.Contest, reason: str) -> None:
+        contest.status, contest.reason = "gave_up", reason
+        self.save()
+        self.report.failed.append(contest_id)
+        logger.warning("replay_gif gave up contest_id=%s reason=%s", contest_id, reason)
+
+    def retry_later(self, contest_id: str, contest: gif_state.Contest, reason: str) -> None:
+        if contest.attempts >= MAX_ATTEMPTS:
+            self.give_up(contest_id, contest, f"{contest.attempts} tries, the last: {reason}")
+            return
+        contest.status, contest.reason = "waiting", reason
+        self.save()
+        self.report.failed.append(contest_id)
+        logger.info("replay_gif contest_id=%s try %d failed: %s", contest_id, contest.attempts, reason)
+
+    def take(self, contest_id: str, results_at: datetime.datetime) -> None:
+        contest = self.state.contests.setdefault(contest_id, gif_state.Contest())
+        if contest.status == "posting":
+            self.give_up(contest_id, contest, "a send was cut off; it may or may not have been posted")
+        if contest.status != "waiting":
+            return
+        if self.now - results_at > POST_WINDOW:
+            if self.dry_run:
+                return
+            self.give_up(contest_id, contest, f"too late to post; {contest.reason}")
+        elif contest.attempts >= MAX_ATTEMPTS:
+            self.give_up(contest_id, contest, f"{contest.attempts} tries, the last: {contest.reason}")
+        else:
+            self.attempt(contest_id, contest)
+
+    def attempt(self, contest_id: str, contest: gif_state.Contest) -> None:
+        try:
+            replay = _final_replay(self.store, contest_id)
+        except _NotFinal:
+            self.report.waiting.append(contest_id)
+            return
+        except Exception:
+            logger.warning("replay_gif contest_id=%s could not read the replay", contest_id, exc_info=True)
+            contest.reason = "the replay could not be read"
+            self.save()
+            self.report.failed.append(contest_id)
+            return
+        # Counted first, so a try that takes the whole job down is not repeated for ever.
+        contest.attempts += 1
+        contest.reason = "the run ended during a try"
+        self.save()
+        try:
+            with tempfile.TemporaryDirectory() as work:
+                gif = self.renderer.render(replay, Path(work))
+            text = self.message(replay)
+        except Exception as error:
+            if not isinstance(error, RenderError):
+                logger.warning("replay_gif contest_id=%s could not make the GIF", contest_id, exc_info=True)
+            self.retry_later(contest_id, contest, str(error))
+            return
+        if gif is None:
+            contest.status, contest.reason = "skipped", "nothing to draw"
+            self.save()
+            self.report.skipped.append(contest_id)
+            logger.info("replay_gif skipped contest_id=%s; the replay makes no useful GIF", contest_id)
+            return
+        self.send(contest_id, contest, text, gif)
+
+    def send(self, contest_id: str, contest: gif_state.Contest, text: str, gif: bytes) -> None:
+        if self.sender is None:
+            self.report.posted.append(contest_id)
+            logger.info("replay_gif dry run would post contest_id=%s bytes=%d message=%r", contest_id, len(gif), text)
+            return
+        contest.status = "posting"
+        self.save()
+        try:
+            self.sender.post_file(text, f"replay-{contest_id}.gif", gif, "image/gif")
+        except (DiscordSendError, requests.RequestException, OSError, ValueError) as error:
+            if _was_refused(error):
+                self.retry_later(contest_id, contest, str(error))
+            else:
+                self.give_up(contest_id, contest, f"the send may or may not have been posted: {error}")
+            return
+        contest.status, contest.reason = "posted", ""
+        self.save()
+        self.report.posted.append(contest_id)
+        logger.info("replay_gif posted contest_id=%s bytes=%d", contest_id, len(gif))
+
+
+def publish_replay_gifs(
+    *,
+    store: ObjectStore,
+    notifications: NotificationStore,
+    renderer: Renderer,
+    sender: FileSender | None,
+    message: Message,
+    directory: Path,
+    now: datetime.datetime,
+) -> GifReport:
+    """Send each due GIF, oldest results message first. Without a ``sender`` it is a dry run that saves nothing.
+
+    The caller holds the job's lock on ``directory``.
+    """
+    saved = gif_state.load(directory)
+    if saved is None:
+        # A dry run before posting was ever on reports what it would send had it been on.
+        since = now if sender is not None else now - POST_WINDOW
+        saved = gif_state.State(clock.local_stamp(since))
+    run = _Run(store, renderer, sender, message, directory, now, saved)
+    earliest = max(saved.since, clock.local_stamp(now - LOOKBACK))
+    due = notifications.first_results_since(earliest)
+    saved.contests = {key: value for key, value in saved.contests.items() if key in {str(i) for i, _ in due}}
+    run.save()
+    for dk_id, announced_at in due:
+        # Stored as naive local time.
+        run.take(str(dk_id), datetime.datetime.fromisoformat(announced_at).astimezone())
+    return run.report
+
+
+def preview_gif(store: ObjectStore, renderer: Renderer, message: Message, contest_id: str) -> tuple[str, bytes] | None:
+    """The message and GIF of one contest, whenever it ran; ``None`` when its replay makes no useful GIF.
+
+    Raises `LookupError` without a final replay.
+    """
+    try:
+        replay = _final_replay(store, contest_id)
+    except _NotFinal:
+        raise LookupError(f"contest {contest_id} has no final replay") from None
+    with tempfile.TemporaryDirectory() as work:
+        gif = renderer.render(replay, Path(work))
+    return None if gif is None else (message(replay), gif)

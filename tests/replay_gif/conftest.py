@@ -1,0 +1,154 @@
+"""A contest DB with results messages, a replay store, a fake Discord and a fake GIF command."""
+
+import datetime
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+import requests
+
+from dk_results.bot.discord_rest import DiscordSendError
+from dk_results.cli import replay_gif
+from dk_results.config import RuntimeSettings
+from dk_results.persistence.notification_store import NotificationStore
+from tests.clock_lock import fixed_clock
+
+NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
+MINUTE = datetime.timedelta(minutes=1)
+
+# Run by the Python that runs the tests, standing in for `node replay-gif.mjs`. It does what the replay's
+# "behaviour" says and notes every run beside itself.
+FAKE_COMMAND = """
+import json, pathlib, sys, time
+source, output = map(pathlib.Path, sys.argv[1:])
+replay = json.loads(source.read_text())
+with open(pathlib.Path(__file__).with_name("runs.txt"), "a") as runs:
+    runs.write(replay["contest_id"] + "\\n")
+behaviour = replay.get("behaviour", "ok")
+if behaviour == "nothing":
+    raise SystemExit(3)
+if behaviour == "fail":
+    print("boom", file=sys.stderr)
+    raise SystemExit(1)
+if behaviour == "hang":
+    time.sleep(30)
+if behaviour != "silent":
+    output.write_bytes(b"GIF " + replay["contest_id"].encode())
+"""
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.objects: dict[str, dict] = {}
+
+    def get_json(self, key):
+        value = self.objects.get(key)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    def put_json(self, key, body, content_type="application/json"):
+        raise AssertionError("the GIF job never writes to the store")
+
+
+class FakeDiscord:
+    """Records each file posted; ``errors`` are raised first, one per post."""
+
+    def __init__(self) -> None:
+        self.posts: list[tuple[str, str, bytes, str]] = []
+        self.errors: list[BaseException] = []
+
+    def post_file(self, message, filename, content, content_type):
+        if self.errors:
+            raise self.errors.pop(0)
+        self.posts.append((message, filename, content, content_type))
+
+
+class World:
+    def __init__(self, root: Path) -> None:
+        self.state_dir = root / "state"
+        self.install_dir = root / "install"
+        self.state_dir.mkdir()
+        self.install_dir.mkdir()
+        (self.install_dir / "replay-gif.mjs").write_text(FAKE_COMMAND)
+        self.store = FakeStore()
+        self.discord = FakeDiscord()
+        self.settings = RuntimeSettings(
+            spreadsheet_id=None,
+            dfs_state_dir=None,
+            sheet_gids_file="sheet_gids.yaml",
+            sheet_gid_map={},
+            discord_notifications_enabled=True,
+            contest_warning_minutes=25,
+            warning_schedule_file="contest_warning_schedules.yaml",
+            warning_schedules={"default": [25]},
+            default_warning_schedule=[25],
+            dashboard_base_url="https://dash.example/",
+            bot_token="token",
+            discord_log_file=None,
+            discord_channel_id=1,
+            replay_gif_enabled=True,
+            replay_gif_dir=str(self.install_dir),
+            replay_gif_node=sys.executable,
+        )
+
+    def results(self, dk_id: int, at: datetime.datetime, event: str = "soft_finish:abc") -> None:
+        conn = sqlite3.connect(self.state_dir / "contests.db")
+        NotificationStore(conn).record_notification(dk_id, event, at)
+        conn.close()
+
+    def replay(self, dk_id: int, **fields) -> None:
+        self.store.objects[f"results/live-replay/{dk_id}.json"] = {
+            "contest_id": str(dk_id),
+            "sport": "NBA",
+            "contest_name": f"Contest {dk_id}",
+            "ends_final": True,
+            **fields,
+        }
+
+    def run(self, now: datetime.datetime = NOW, *argv: str) -> int:
+        with fixed_clock(now):
+            return replay_gif.main(
+                list(argv),
+                settings=self.settings,
+                store=self.store,
+                sender=self.discord,
+                state_dir=self.state_dir,
+            )
+
+    def runs(self) -> list[str]:
+        path = self.install_dir / "runs.txt"
+        return path.read_text().split() if path.exists() else []
+
+    def files(self) -> list[str]:
+        return [filename for _, filename, _, _ in self.discord.posts]
+
+
+@pytest.fixture
+def world(tmp_path) -> World:
+    """Posting is on since ``NOW``."""
+    built = World(tmp_path)
+    assert built.run(NOW) == 0
+    return built
+
+
+@pytest.fixture
+def make_world(tmp_path):
+    """A world where posting was never on."""
+    return lambda: World(tmp_path)
+
+
+@pytest.fixture
+def refused() -> DiscordSendError:
+    return DiscordSendError(403, "Missing Access")
+
+
+@pytest.fixture(params=["server error", "read timeout", "connection lost"])
+def uncertain(request) -> Exception:
+    """A send that may or may not have arrived."""
+    return {
+        "server error": DiscordSendError(502, "bad gateway"),
+        "read timeout": requests.ReadTimeout("slow"),
+        "connection lost": requests.ConnectionError("reset"),
+    }[request.param]

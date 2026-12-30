@@ -71,6 +71,13 @@ def dashboard_link(sport_name: str, dashboard_base_url: str | None = DEFAULT_DAS
     return f"<{dashboard_base_url.rstrip('/')}/live/{sport_name.lower()}>"
 
 
+def replay_link(dk_id: int, dashboard_base_url: str | None) -> str | None:
+    """Build a Discord-safe dk_dashboard replay link for one contest."""
+    if not dashboard_base_url or not dashboard_base_url.strip():
+        return None
+    return f"<{dashboard_base_url.rstrip('/')}/my-contests/{dk_id}/replay>"
+
+
 def _contest_url(dk_id: int) -> str:
     return f"<https://www.draftkings.com/contest/gamecenter/{dk_id}#/>"
 
