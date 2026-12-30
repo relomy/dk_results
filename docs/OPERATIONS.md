@@ -224,7 +224,7 @@ posting was switched on, and its GIF is drawn once its live replay file has
 A contest is tried at most 3 times (drawing the GIF, or a send Discord refused)
 and not at all 6 hours after its results message. Giving up logs one WARNING,
 `replay_gif gave up contest_id=<id> reason=<why>`. A send that may have arrived
-(timeout, lost connection, 5xx, or a run that died during it) is never
+(timeout, lost connection, 3xx, 5xx, or a run that died during it) is never
 repeated, so a GIF can be missing but is not posted twice. A replay the command
 finds nothing to draw in (exit 3) logs `skipped`. A missing command or setting
 is an ERROR every run and uses up no tries.

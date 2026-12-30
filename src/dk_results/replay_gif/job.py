@@ -56,11 +56,12 @@ class FileSender(Protocol):
 
     What it raises decides whether the send is tried again:
 
-    - `DiscordSendError` under 500: refused, so tried again; 413 (file too large) is given up at once.
+    - `DiscordSendError` from 400 to 499: refused, so tried again; 413 (file too large) is given up at once.
     - `requests.ConnectTimeout`, or a `requests.ConnectionError` from a connection that never opened: not sent,
       tried again.
     - `ValueError`: not sent and never will be, so given up.
-    - Anything else (a server error, a read timeout, a lost connection): may have arrived, so never sent again.
+    - Anything else (a redirect, a server error, a read timeout, a lost connection): may have arrived, so never
+      sent again.
     """
 
     def post_file(self, message: str, filename: str, content: bytes, content_type: str) -> None: ...
@@ -86,7 +87,7 @@ def _never_connected(error: requests.ConnectionError) -> bool:
 def _was_refused(error: Exception) -> bool:
     """Whether ``error`` shows the message did not reach the channel."""
     if isinstance(error, DiscordSendError):
-        return error.status_code < 500
+        return 400 <= error.status_code < 500
     if isinstance(error, requests.ConnectTimeout):
         return True
     return isinstance(error, requests.ConnectionError) and _never_connected(error)

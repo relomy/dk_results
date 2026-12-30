@@ -160,10 +160,11 @@ def refused() -> DiscordSendError:
     return DiscordSendError(403, "Missing Access")
 
 
-@pytest.fixture(params=["server error", "read timeout", "connection lost"])
+@pytest.fixture(params=["redirect", "server error", "read timeout", "connection lost"])
 def uncertain(request) -> Exception:
     """A send that may or may not have arrived."""
     return {
+        "redirect": DiscordSendError(302, "moved"),
         "server error": DiscordSendError(502, "bad gateway"),
         "read timeout": requests.ReadTimeout("slow"),
         "connection lost": requests.ConnectionError("reset"),

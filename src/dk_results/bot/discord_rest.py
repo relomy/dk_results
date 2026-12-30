@@ -63,7 +63,8 @@ def _requests_upload(
     headers: dict[str, str],
     timeout: float,
 ) -> HttpResponse:
-    return requests.post(url, data=data, files=files, headers=headers, timeout=timeout)
+    # A redirect comes after Discord has taken the request, so following it could hide that the file was posted.
+    return requests.post(url, data=data, files=files, headers=headers, timeout=timeout, allow_redirects=False)
 
 
 def _requests_patch(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse:

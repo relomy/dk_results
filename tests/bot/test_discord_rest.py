@@ -206,3 +206,19 @@ def test_post_file_refuses_text_too_long_for_one_message(sleeps):
 
     with pytest.raises(ValueError, match="1901 characters"):
         client.post_file("x" * 1901, "a.gif", b"GIF", "image/gif")
+
+
+def test_post_file_does_not_follow_a_redirect(monkeypatch, make_response, sleeps):
+    followed = []
+
+    def post(url, *, allow_redirects=True, **kwargs):
+        followed.append(allow_redirects)
+        return make_response(302, text="moved")
+
+    monkeypatch.setattr(requests, "post", post)
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        _client(None, sleeps).post_file("hello", "a.gif", b"GIF", "image/gif")
+
+    assert followed == [False]
+    assert excinfo.value.status_code == 302
