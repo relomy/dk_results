@@ -20,8 +20,12 @@ MESSAGE = (
 )
 
 
-def gave_up(caplog) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING and "gave up" in r.getMessage()]
+def warnings(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def gave_up(reason: str) -> str:
+    return f"replay_gif gave up contest_id=101 reason={reason}"
 
 
 def test_posts_the_gif_once(world):
@@ -101,8 +105,8 @@ def test_an_old_contest_is_never_posted_late(world, caplog):
     world.run(NOW + datetime.timedelta(hours=7, minutes=5))
 
     assert world.discord.posts == []
-    assert len(gave_up(caplog)) == 1
-    assert "contest_id=101" in gave_up(caplog)[0]
+    assert warnings(caplog) == [gave_up("too late to post; the replay is not final")]
+    assert world.saved(101) == ("gave_up", "too late to post; the replay is not final")
 
 
 def test_several_contests_queue_oldest_first(world):
@@ -134,10 +138,11 @@ def test_nothing_to_draw_is_not_retried(world):
 
     assert world.runs() == ["101"]
     assert world.discord.posts == []
+    assert world.saved(101) == ("skipped", "nothing to draw")
 
 
-@pytest.mark.parametrize("behaviour", ["fail", "silent"])
-def test_a_failing_command_is_tried_three_times(world, caplog, behaviour):
+@pytest.mark.parametrize(("behaviour", "reason"), [("fail", "exit 1: boom"), ("silent", "exit 0 without a GIF")])
+def test_a_failing_command_is_tried_three_times(world, caplog, behaviour, reason):
     world.results(101, NOW + MINUTE)
     world.replay(101, behaviour=behaviour)
 
@@ -145,7 +150,8 @@ def test_a_failing_command_is_tried_three_times(world, caplog, behaviour):
 
     assert codes == [1, 1, 1, 0, 0]
     assert world.runs() == ["101"] * 3
-    assert len(gave_up(caplog)) == 1
+    assert warnings(caplog) == [gave_up(f"3 tries, the last: {reason}")]
+    assert world.saved(101) == ("gave_up", f"3 tries, the last: {reason}")
 
 
 def test_one_failure_holds_up_no_other(world):
@@ -197,9 +203,11 @@ def test_a_send_that_may_have_arrived_is_not_repeated(world, caplog, uncertain):
     world.run(LATER)
     world.run(LATER + 5 * MINUTE)
 
+    reason = f"the send may or may not have been posted: {uncertain}"
     assert world.discord.posts == []
     assert world.runs() == ["101"]
-    assert len(gave_up(caplog)) == 1
+    assert warnings(caplog) == [gave_up(reason)]
+    assert world.saved(101) == ("gave_up", reason)
 
 
 class Killed(BaseException):
@@ -215,8 +223,10 @@ def test_a_run_killed_during_a_send_does_not_repeat_it(world, caplog):
 
     world.run(LATER + 5 * MINUTE)
 
+    reason = "a send was cut off; it may or may not have been posted"
     assert world.discord.posts == []
-    assert len(gave_up(caplog)) == 1
+    assert warnings(caplog) == [gave_up(reason)]
+    assert world.saved(101) == ("gave_up", reason)
 
 
 def test_damaged_state_posts_nothing_older(world):
@@ -242,7 +252,7 @@ def test_dry_run_draws_and_posts_and_saves_nothing(world, caplog):
     assert world.runs() == ["101"]
     assert world.discord.posts == []
     assert json.loads(path.read_text()) == before
-    assert "would post contest_id=101 bytes=7" in caplog.text
+    assert f"replay_gif dry run would post contest_id=101 bytes=7 message={MESSAGE!r}" in caplog.messages
 
 
 def test_dry_run_of_one_old_contest_while_off(make_world, caplog):
@@ -254,7 +264,7 @@ def test_dry_run_of_one_old_contest_while_off(make_world, caplog):
     assert world.run(NOW, "--dry-run", "--contest-id", "101") == 0
 
     assert world.discord.posts == []
-    assert "would post contest_id=101 bytes=7" in caplog.text
+    assert f"replay_gif dry run would post contest_id=101 bytes=7 message={MESSAGE!r}" in caplog.messages
 
 
 def test_a_missing_command_uses_up_no_tries(world):

@@ -29,8 +29,7 @@ from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.logging import configure_logging
 from dk_results.persistence.notification_store import NotificationStore
-from dk_results.replay_gif import FileSender, GifReport, Renderer, preview_gif, publish_replay_gifs
-from dk_results.replay_gif.state import forget
+from dk_results.replay_gif import FileSender, GifReport, Renderer, forget, preview_gif, publish_replay_gifs
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ def _log_report(report: GifReport, dry_run: bool) -> None:
 def _run(
     args: argparse.Namespace,
     settings: RuntimeSettings,
-    state_dir: Path,
+    directory: Path,
     store: ObjectStore | None,
     sender: FileSender | None,
     now: datetime.datetime | None,
@@ -93,7 +92,11 @@ def _run(
         logger.error("replay_gif cannot run: %s", missing)
         return 1
     if args.contest_id:
-        preview = preview_gif(store, renderer, message, args.contest_id)
+        try:
+            preview = preview_gif(store, renderer, message, args.contest_id)
+        except LookupError as error:
+            logger.error("replay_gif dry run: %s", error)  # noqa: TRY400 (an expected answer, no traceback)
+            return 1
         if preview is None:
             logger.info("replay_gif dry run contest_id=%s makes no useful GIF", args.contest_id)
         else:
@@ -102,25 +105,32 @@ def _run(
                 "replay_gif dry run would post contest_id=%s bytes=%d message=%r", args.contest_id, len(gif), text
             )
         return 0
-    with closing(sqlite3.connect(state_dir / "contests.db")) as conn:
+    with closing(sqlite3.connect(state.contests_db_path())) as conn:
         report = publish_replay_gifs(
             store=store,
             notifications=NotificationStore(conn),
             renderer=renderer,
             sender=sender,
             message=message,
-            directory=state_dir / STATE_DIRNAME,
+            directory=directory,
             now=now,
         )
     _log_report(report, args.dry_run)
     return 1 if report.failed else 0
 
 
-def _switch_off(settings: RuntimeSettings, state_dir: Path | None) -> None:
+def _switch_off(settings: RuntimeSettings) -> None:
     """Drop the job's state, so that switching on again posts nothing already announced."""
     logger.debug("replay_gif is off")
-    if state_dir is not None or settings.dfs_state_dir:
-        forget((state_dir or state.require_state_dir()) / STATE_DIRNAME)
+    if not settings.dfs_state_dir:
+        return
+    directory = state.require_state_dir() / STATE_DIRNAME
+    if not directory.is_dir():
+        return
+    # Under the lock, or a run in progress would save the state back. With it held, the next run does this.
+    with run_lock(directory) as held:
+        if held:
+            forget(directory)
 
 
 def _cannot_run(settings: RuntimeSettings, args: argparse.Namespace, sender: FileSender | None) -> str | None:
@@ -151,26 +161,25 @@ def main(
     settings: RuntimeSettings | None = None,
     store: ObjectStore | None = None,
     sender: FileSender | None = None,
-    state_dir: Path | None = None,
     now: datetime.datetime | None = None,
 ) -> int:
     """Run once; 1 when a GIF failed or the run could not start.
 
-    The keyword arguments replace the loaded settings, R2, Discord, the state directory and the clock (tests).
+    The keyword arguments replace the loaded settings, R2, Discord and the clock (tests).
     """
     settings = settings or load_runtime_settings()
     args = _arguments(argv)
     try:
         if not (args.dry_run or (settings.replay_gif_enabled and settings.discord_notifications_enabled)):
-            _switch_off(settings, state_dir)
+            _switch_off(settings)
             return 0
         if missing := _cannot_run(settings, args, sender):
             logger.error("replay_gif cannot run: %s", missing)
             return 1
-        state_dir = state_dir or state.require_state_dir()
-        with run_lock(state_dir / STATE_DIRNAME) as held:
+        directory = state.require_state_dir() / STATE_DIRNAME
+        with run_lock(directory) as held:
             if held:
-                return _run(args, settings, state_dir, store, _sender(settings, args, sender), now)
+                return _run(args, settings, directory, store, _sender(settings, args, sender), now)
             logger.info("replay_gif skipped: another run holds the lock")
             return 0
     except Exception:

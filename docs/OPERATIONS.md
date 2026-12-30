@@ -230,8 +230,11 @@ finds nothing to draw in (exit 3) logs `skipped`. A missing command or setting
 is an ERROR every run and uses up no tries.
 
 State is in `<DFS_STATE_DIR>/replay_gif/state.json`. A run with posting off
-deletes it, so switching on again posts nothing older; deleting it by hand does
-the same. `--dry-run` draws the GIFs and logs `would post` with the size and
+deletes it, so switching on again after such a run posts nothing older; deleting
+it by hand does the same. Removing or pausing the cron entry instead keeps it:
+when the job runs again, contests whose results message went out since posting
+was switched on and under 6 hours ago are posted, and older ones from the last 7
+days are logged as given up. `--dry-run` draws the GIFs and logs `would post` with the size and
 message, posting and saving nothing, also with posting off. With
 `--contest-id` it takes that contest however old.
 

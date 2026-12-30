@@ -1,6 +1,7 @@
 """A contest DB with results messages, a replay store, a fake Discord and a fake GIF command."""
 
 import datetime
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -20,11 +21,16 @@ MINUTE = datetime.timedelta(minutes=1)
 # Run by the Python that runs the tests, standing in for `node replay-gif.mjs`. It does what the replay's
 # "behaviour" says and notes every run beside itself.
 FAKE_COMMAND = """
-import json, pathlib, sys, time
+import json, os, pathlib, sys, time
 source, output = map(pathlib.Path, sys.argv[1:])
 replay = json.loads(source.read_text())
-with open(pathlib.Path(__file__).with_name("runs.txt"), "a") as runs:
+here = pathlib.Path(__file__)
+with open(here.with_name("runs.txt"), "a") as runs:
     runs.write(replay["contest_id"] + "\\n")
+saved = here.parent.parent / "state" / "replay_gif" / "state.json"
+if saved.exists():
+    contest = json.loads(saved.read_text())["contests"].get(replay["contest_id"], {})
+    here.with_name("seen.json").write_text(json.dumps({"nice": os.nice(0), "attempts": contest.get("attempts")}))
 behaviour = replay.get("behaviour", "ok")
 if behaviour == "nothing":
     raise SystemExit(3)
@@ -66,7 +72,8 @@ class FakeDiscord:
 
 
 class World:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("DFS_STATE_DIR", str(root / "state"))
         self.state_dir = root / "state"
         self.install_dir = root / "install"
         self.state_dir.mkdir()
@@ -76,7 +83,7 @@ class World:
         self.discord = FakeDiscord()
         self.settings = RuntimeSettings(
             spreadsheet_id=None,
-            dfs_state_dir=None,
+            dfs_state_dir=str(self.state_dir),
             sheet_gids_file="sheet_gids.yaml",
             sheet_gid_map={},
             discord_notifications_enabled=True,
@@ -107,6 +114,16 @@ class World:
             **fields,
         }
 
+    def saved(self, dk_id: int) -> tuple[str, str] | None:
+        """The contest's saved (status, reason)."""
+        body = json.loads((self.state_dir / "replay_gif" / "state.json").read_text())
+        contest = body["contests"].get(str(dk_id))
+        return None if contest is None else (contest["status"], contest["reason"])
+
+    def seen(self) -> dict[str, int]:
+        """What the command last saw: its own niceness and the saved count of tries."""
+        return json.loads((self.install_dir / "seen.json").read_text())
+
     def run(self, now: datetime.datetime = NOW, *argv: str) -> int:
         with fixed_clock(now):
             return replay_gif.main(
@@ -114,7 +131,6 @@ class World:
                 settings=self.settings,
                 store=self.store,
                 sender=self.discord,
-                state_dir=self.state_dir,
             )
 
     def runs(self) -> list[str]:
@@ -126,17 +142,17 @@ class World:
 
 
 @pytest.fixture
-def world(tmp_path) -> World:
+def world(tmp_path, monkeypatch) -> World:
     """Posting is on since ``NOW``."""
-    built = World(tmp_path)
+    built = World(tmp_path, monkeypatch)
     assert built.run(NOW) == 0
     return built
 
 
 @pytest.fixture
-def make_world(tmp_path):
+def make_world(tmp_path, monkeypatch):
     """A world where posting was never on."""
-    return lambda: World(tmp_path)
+    return lambda: World(tmp_path, monkeypatch)
 
 
 @pytest.fixture
