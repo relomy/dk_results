@@ -285,3 +285,16 @@ def test_load_settings_env_overrides_config_and_parses(monkeypatch, tmp_path):
     assert settings.sheet_gids_file == "env-gids.yaml"
     assert settings.discord_notifications_enabled is False
     assert settings.contest_warning_minutes == 30
+
+
+def test_replay_gif_is_off_until_set(monkeypatch):
+    for name in ("REPLAY_GIF_ENABLED", "REPLAY_GIF_DIR", "REPLAY_GIF_NODE"):
+        monkeypatch.delenv(name, raising=False)
+    off = config.load_settings()
+    assert (off.replay_gif_enabled, off.replay_gif_dir, off.replay_gif_node) == (False, None, "node")
+
+    monkeypatch.setenv("REPLAY_GIF_ENABLED", "1")
+    monkeypatch.setenv("REPLAY_GIF_DIR", "/opt/gif")
+    monkeypatch.setenv("REPLAY_GIF_NODE", "/opt/node")
+    on = config.load_settings()
+    assert (on.replay_gif_enabled, on.replay_gif_dir, on.replay_gif_node) == (True, "/opt/gif", "/opt/node")

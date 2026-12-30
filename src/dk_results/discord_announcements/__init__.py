@@ -2,7 +2,7 @@
 
 Callers import from this package. A change belongs in:
 
-- `announcements`: the six pushed kinds, their input dataclasses, and ``DISCORD_ROLE_MAP``.
+- `announcements`: the seven pushed kinds, their input dataclasses, and ``DISCORD_ROLE_MAP``.
 - `reply_cards`: the `!upcoming`, `!live` and `!contests` cards and their input dataclasses.
 - `chrome`: what both use (``SPORT_EMOJI``, name escaping, links, time text). It imports neither.
 
@@ -24,6 +24,9 @@ from dk_results.discord_announcements.announcements import (
     build_double_up_found_announcement as build_double_up_found_announcement,
 )
 from dk_results.discord_announcements.announcements import build_milestone_announcement as build_milestone_announcement
+from dk_results.discord_announcements.announcements import (
+    build_replay_gif_announcement as build_replay_gif_announcement,
+)
 from dk_results.discord_announcements.announcements import (
     build_soft_finish_announcement as build_soft_finish_announcement,
 )

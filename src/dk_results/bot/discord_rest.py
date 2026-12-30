@@ -1,3 +1,4 @@
+import json as jsonlib
 import time
 from collections.abc import Callable
 from typing import Any, Protocol
@@ -38,6 +39,32 @@ class HttpRequest(Protocol):
 
 def _requests_post(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse:
     return requests.post(url, json=json, headers=headers, timeout=timeout)
+
+
+class HttpUpload(Protocol):
+    """``requests.post`` with a multipart body, as `DiscordRest` calls it."""
+
+    def __call__(
+        self,
+        url: str,
+        *,
+        data: dict[str, str],
+        files: dict[str, tuple[str, bytes, str]],
+        headers: dict[str, str],
+        timeout: float,
+    ) -> HttpResponse: ...
+
+
+def _requests_upload(
+    url: str,
+    *,
+    data: dict[str, str],
+    files: dict[str, tuple[str, bytes, str]],
+    headers: dict[str, str],
+    timeout: float,
+) -> HttpResponse:
+    # A redirect comes after Discord has taken the request, so following it could hide that the file was posted.
+    return requests.post(url, data=data, files=files, headers=headers, timeout=timeout, allow_redirects=False)
 
 
 def _requests_patch(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse:
@@ -106,12 +133,14 @@ class DiscordRest:
         *,
         post: HttpRequest = _requests_post,
         patch: HttpRequest = _requests_patch,
+        upload: HttpUpload = _requests_upload,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.token = token
         self.channel_id = channel_id
         self._post = post
         self._patch = patch
+        self._upload = upload
         self._sleep = sleep
 
     def send_message(self, message: str) -> None:
@@ -128,6 +157,18 @@ class DiscordRest:
         responses = [self._request(self._post, url, piece, "post") for piece in _split_message(message)]
         return _message_id(responses[0]) if len(responses) == 1 else None
 
+    def post_file(self, message: str, filename: str, content: bytes, content_type: str) -> None:
+        """Post one message with a file attached.
+
+        Raises `ValueError` for text too long for one message, `DiscordSendError` as a send does.
+        """
+        if len(message) > CHUNK_LIMIT:
+            raise ValueError(f"cannot attach a file to {len(message)} characters (limit {CHUNK_LIMIT})")
+        url, headers = self._messages_url(), self._headers()
+        data = {"payload_json": jsonlib.dumps(self._payload(message))}
+        files = {"files[0]": (filename, content, content_type)}
+        self._answered(lambda: self._upload(url, data=data, files=files, headers=headers, timeout=60), "post")
+
     def edit_message(self, message_id: str, message: str) -> None:
         """Replace one message's text; editing notifies no one.
 
@@ -140,16 +181,25 @@ class DiscordRest:
     def _messages_url(self) -> str:
         return f"https://discord.com/api/v10/channels/{self.channel_id}/messages"
 
-    def _request(self, request: HttpRequest, url: str, content: str, action: str) -> HttpResponse:
-        headers = {"Authorization": f"Bot {self.token}"}
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bot {self.token}"}
+
+    def _payload(self, content: str) -> dict[str, Any]:
         # Contest and VIP names are other people's text, so nothing in a message may ping.
-        payload = {"content": content, "allowed_mentions": {"parse": []}}
-        response = request(url, json=payload, headers=headers, timeout=15)
+        return {"content": content, "allowed_mentions": {"parse": []}}
+
+    def _request(self, request: HttpRequest, url: str, content: str, action: str) -> HttpResponse:
+        headers, payload = self._headers(), self._payload(content)
+        return self._answered(lambda: request(url, json=payload, headers=headers, timeout=15), action)
+
+    def _answered(self, request: Callable[[], HttpResponse], action: str) -> HttpResponse:
+        """``request``'s answer, repeated after a 429; raises `DiscordSendError` unless it is a 2xx."""
+        response = request()
         for _ in range(MAX_ATTEMPTS - 1):
             if response.status_code != 429:
                 break
             self._sleep(_retry_after(response))
-            response = request(url, json=payload, headers=headers, timeout=15)
+            response = request()
         if not 200 <= response.status_code < 300:
             raise DiscordSendError(response.status_code, response.text[:500], action)
         return response

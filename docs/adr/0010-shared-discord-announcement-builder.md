@@ -73,3 +73,7 @@ The user approved a change to what a finished contest sends. It amends the decis
 - **Links only.** The milestone "Contest ended" message is sent for a cancelled contest, a soft-finish with no stored message ID or split over several messages, a failed edit, and a failed results post (a timed-out post that was delivered can then appear twice). It still needs an earlier "live" notification; editing a soft-finish message does not. When a send fails (the links-only message too, or an edit or results post with no "live" notification), later runs retry by the same rules for up to 2 hours after the contest was first seen ended, then log a warning and stop.
 
 **Amended 2026-12-28:** `!upcoming` shows the contest the starting-soon alert follows, with the VIPs saved for it. A contest with a saved VIP is listed with the qualifying ones whatever its entry fee. The other heading now reads "Below the usual minimum", because a qualifying contest may be listed for a later day.
+
+## Update: replay GIF (2026-12-30)
+
+A seventh pushed kind, `build_replay_gif_announcement`, is the short text sent with a contest's replay GIF: header `🎞️ Contest replay` and a `🔗 DK | 📈 Replay` line. It goes through `DiscordRest`, so it pings nobody.

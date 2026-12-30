@@ -176,3 +176,49 @@ def test_edit_message_refuses_text_over_one_message(make_post, sleeps):
         DiscordRest("tok", 123, patch=patch, sleep=sleeps.append).edit_message("987", "x" * 1901)
 
     assert patch.requests == []
+
+
+def test_post_file_uploads_it_with_a_message_that_pings_nobody(make_response, sleeps):
+    requests_made = []
+    answers = [make_response(429, {"retry_after": 0.5}), make_response(200)]
+
+    def upload(url, **kwargs):
+        requests_made.append({"url": url, **kwargs})
+        return answers.pop(0)
+
+    client = DiscordRest("tok", 123, upload=upload, sleep=sleeps.append)
+
+    client.post_file("hello", "a.gif", b"GIF", "image/gif")
+
+    sent = {
+        "url": URL,
+        "data": {"payload_json": '{"content": "hello", "allowed_mentions": {"parse": []}}'},
+        "files": {"files[0]": ("a.gif", b"GIF", "image/gif")},
+        "headers": HEADERS,
+        "timeout": 60,
+    }
+    assert requests_made == [sent, sent]
+    assert sleeps == [0.5]
+
+
+def test_post_file_refuses_text_too_long_for_one_message(sleeps):
+    client = DiscordRest("tok", 123, sleep=sleeps.append)
+
+    with pytest.raises(ValueError, match="1901 characters"):
+        client.post_file("x" * 1901, "a.gif", b"GIF", "image/gif")
+
+
+def test_post_file_does_not_follow_a_redirect(monkeypatch, make_response, sleeps):
+    followed = []
+
+    def post(url, *, allow_redirects=True, **kwargs):
+        followed.append(allow_redirects)
+        return make_response(302, text="moved")
+
+    monkeypatch.setattr(requests, "post", post)
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        _client(None, sleeps).post_file("hello", "a.gif", b"GIF", "image/gif")
+
+    assert followed == [False]
+    assert excinfo.value.status_code == 302

@@ -153,6 +153,8 @@ surface is `pipeline.build_snapshot_v3_envelope`.
 
 Builds `results/replay/<contest_id>.json` from stored snapshots, apart from the feed: `discovery` finds contests, `timeline` collects one, `turning` and `assemble` shape the file, `publish` runs it. `live` publishes `results/live-replay/<contest_id>.json` while a contest runs, reusing `timeline` and `assemble`; `snapshot_reader` reads its snapshots and decides when to pass one over; `live_state` keeps its per-contest history, index and lock under `DFS_STATE_DIR`. Both jobs keep `results/replays.json` through `replay_list`, which holds its merge rules, lock and retry queue (also under `DFS_STATE_DIR`); `store` names the keys and the object-store port they share.
 
+`replay_gif/` posts replay GIFs; seams `Renderer`, `FileSender` ([operations](OPERATIONS.md#replay-gifs)).
+
 ### VIP Lineups — `vip_lineups.py`
 
 `fetch_vip_lineups(...)` gathers VIP entries and parses scorecards into
@@ -301,7 +303,7 @@ helpers in `notifications/`.
 - **Bonus announcements:** `notifications/bonus_announcements.py` combines
   bonus deduplication (compare-and-set on a counter) with webhook delivery.
 - **Stale-cookie alert:** `notifications/stale_cookie_alert.py` sends the
-  snapshot feed's once-per-day (Eastern) Discord alert when the cookie pickle is
+  feed's daily (Eastern) Discord alert when the cookie pickle is
   missing or over 2 hours old, deduplicated in `NotificationStore`.
 - **Announcements:** `discord_announcements/` owns Discord message text (ADR-0010):
   `announcements.py` the pushed kinds, `reply_cards.py` the bot's cards, and
@@ -309,8 +311,7 @@ helpers in `notifications/`.
 
 ## Notes for architecture work
 
-Deletion-test candidates are modules whose removal would concentrate complexity
-into callers, and surfaces worth tightening.
+Surfaces to tighten.
 
 1. **`analytics/optimizer.py` — preserve the tightened interface.** `Optimizer`
    exposes only `get_optimal_lineup()`; LP construction is private to

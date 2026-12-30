@@ -138,6 +138,19 @@ class NotificationStore:
         )
         return cur.fetchone() is not None
 
+    def first_results_since(self, since: datetime.datetime) -> list[tuple[int, datetime.datetime]]:
+        """(dk_id, time) of each contest whose first soft-finish results message was sent at or after ``since``.
+
+        Oldest first; times are tz-aware.
+        """
+        cur = self._conn.execute(
+            "SELECT dk_id, MIN(announced_at) AS first FROM contest_notifications WHERE event LIKE 'soft_finish:%' "
+            "GROUP BY dk_id HAVING first >= ? ORDER BY first, dk_id",
+            (clock.local_stamp(since),),
+        )
+        # Stored as naive local time.
+        return [(dk_id, datetime.datetime.fromisoformat(first).astimezone()) for dk_id, first in cur.fetchall()]
+
     def record_notification(self, dk_id: int, event: str, now: datetime.datetime) -> None:
         """Record that ``event`` was announced for ``dk_id`` (idempotent)."""
         try:

@@ -24,6 +24,7 @@ _MANAGED_ENVIRONMENT_KEYS = (
     "SHEET_GIDS_FILE",
     "DISCORD_NOTIFICATIONS_ENABLED",
     "CONTEST_WARNING_MINUTES",
+    "REPLAY_GIF_ENABLED",
 )
 
 
@@ -66,6 +67,11 @@ class ResolvedSettings:
     discord_channel_id: int | None = field(
         default=None, metadata={"env": "DISCORD_CHANNEL_ID", "parser": _optional_channel_id}
     )
+    replay_gif_enabled: bool = field(
+        default=False, metadata={"env": "REPLAY_GIF_ENABLED", "parser": common_config.parse_bool}
+    )
+    replay_gif_dir: str | None = field(default=None, metadata={"env": "REPLAY_GIF_DIR"})
+    replay_gif_node: str = field(default="node", metadata={"env": "REPLAY_GIF_NODE"})
 
 
 @dataclass(frozen=True)
@@ -85,6 +91,9 @@ class RuntimeSettings:
     bot_token: str | None
     discord_log_file: str | None
     discord_channel_id: int | None
+    replay_gif_enabled: bool = False
+    replay_gif_dir: str | None = None
+    replay_gif_node: str = "node"
 
 
 def load_settings() -> ResolvedSettings:
@@ -197,4 +206,7 @@ def load_runtime_settings() -> RuntimeSettings:
         bot_token=resolved.bot_token,
         discord_log_file=resolved.discord_log_file,
         discord_channel_id=resolved.discord_channel_id,
+        replay_gif_enabled=resolved.replay_gif_enabled,
+        replay_gif_dir=resolved.replay_gif_dir,
+        replay_gif_node=resolved.replay_gif_node,
     )

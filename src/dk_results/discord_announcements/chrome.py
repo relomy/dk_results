@@ -66,9 +66,19 @@ def sheet_link(spreadsheet_id: str | None, sheet_gid_map: Mapping[str, int], she
 
 def dashboard_link(sport_name: str, dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL) -> str | None:
     """Build a Discord-safe dk_dashboard Live-view link for a sport key."""
+    return _dashboard_url(dashboard_base_url, f"live/{sport_name.lower()}")
+
+
+def _dashboard_url(dashboard_base_url: str | None, path: str) -> str | None:
+    """A Discord-safe dk_dashboard link, or ``None`` if not configured."""
     if not dashboard_base_url or not dashboard_base_url.strip():
         return None
-    return f"<{dashboard_base_url.rstrip('/')}/live/{sport_name.lower()}>"
+    return f"<{dashboard_base_url.rstrip('/')}/{path}>"
+
+
+def replay_link(dk_id: int, dashboard_base_url: str | None) -> str | None:
+    """Build a Discord-safe dk_dashboard replay link for one contest."""
+    return _dashboard_url(dashboard_base_url, f"my-contests/{dk_id}/replay")
 
 
 def _contest_url(dk_id: int) -> str:

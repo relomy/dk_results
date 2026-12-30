@@ -198,6 +198,48 @@ It logs `contest_replay rebuild done dry_run=<bool> listed=<n> bad=<n> bad_keys=
 and exits 1 when a file was left out as unusable (`bad`) or when a file or
 listing could not be read, which leaves the list as it was.
 
+### Replay GIFs
+
+`replay_gif.py` posts a GIF of a contest's replay to the Discord channel as its
+own message, once. Run it every few minutes. It is off unless
+`REPLAY_GIF_ENABLED` and `DISCORD_NOTIFICATIONS_ENABLED` are on.
+
+```bash
+.venv/bin/python replay_gif.py --dry-run
+.venv/bin/python replay_gif.py --dry-run --contest-id <id>
+.venv/bin/python replay_gif.py
+```
+
+It needs `DFS_STATE_DIR`, the feed's R2 environment (it only reads),
+`DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID`, `REPLAY_GIF_DIR` (the directory of
+dk_dashboard's `replay-gif.mjs`) and, when `node` is not on cron's `PATH`,
+`REPLAY_GIF_NODE`. `DASHBOARD_BASE_URL` adds the replay link.
+
+A contest is due when its first results message (soft-finish) went out after
+posting was switched on, and its GIF is drawn once its live replay file has
+`ends_final` true. GIFs are made one at a time, oldest results first, at
+`nice` 19, each within 120 seconds. One run holds the lock
+`<DFS_STATE_DIR>/replay_gif/lock`; a second one logs `skipped` and exits 0.
+
+A contest is tried at most 3 times (drawing the GIF, or a send Discord refused)
+and not at all 6 hours after its results message. Giving up logs one WARNING,
+`replay_gif gave up contest_id=<id> reason=<why>`. A send that may have arrived
+(timeout, lost connection, 3xx, 5xx, or a run that died during it) is never
+repeated, so a GIF can be missing but is not posted twice. A replay the command
+finds nothing to draw in (exit 3) logs `skipped`. A missing command or setting
+is an ERROR every run and uses up no tries.
+
+State is in `<DFS_STATE_DIR>/replay_gif/state.json`. A run with posting off
+deletes it, so switching on again after such a run posts nothing older; deleting
+it by hand does the same. Removing or pausing the cron entry instead keeps it:
+when the job runs again, contests whose results message went out since posting
+was switched on and under 6 hours ago are posted, and older ones from the last 7
+days are logged as given up. `--dry-run` draws the GIFs and logs `would post` with the size and
+message, posting and saving nothing, also with posting off. With
+`--contest-id` it takes that contest however old.
+
+The exit code is 1 when a GIF failed or the run could not start.
+
 ## VIP scan
 
 `update_contests.py` reads the entrant list of each contest locking today (Eastern) before it
