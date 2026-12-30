@@ -9,6 +9,7 @@ import pytest
 import requests
 
 from dk_results.contest_replay import run_lock
+from dk_results.discord_announcements import SPORT_EMOJI
 from dk_results.replay_gif.render import Renderer, RenderError
 from tests.replay_gif.conftest import MINUTE, NOW
 
@@ -37,6 +38,17 @@ def test_posts_the_gif_once(world):
 
     assert world.discord.posts == [(MESSAGE, "replay-101.gif", b"GIF 101", "image/gif")]
     assert world.runs() == ["101"]
+
+
+@pytest.mark.parametrize("sport", SPORT_EMOJI)
+def test_the_message_names_the_sport_as_other_announcements_do(world, sport):
+    world.results(101, NOW + MINUTE)
+    world.replay(101, sport=sport.lower())  # as the snapshot feed writes it
+
+    world.run(LATER)
+
+    heading = world.discord.posts[0][0].splitlines()[0]
+    assert heading == f"🎞️ Contest replay: {SPORT_EMOJI[sport]} {sport} — Contest 101"
 
 
 def test_waits_for_a_final_replay(world):
