@@ -108,7 +108,7 @@ class World:
     def replay(self, dk_id: int, **fields) -> None:
         self.store.objects[f"results/live-replay/{dk_id}.json"] = {
             "contest_id": str(dk_id),
-            "sport": "NBA",
+            "sport": "nba",
             "contest_name": f"Contest {dk_id}",
             "ends_final": True,
             **fields,

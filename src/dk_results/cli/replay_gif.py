@@ -25,6 +25,7 @@ from dk_results import clock, discord_announcements
 from dk_results.bot.discord_rest import DiscordRest
 from dk_results.config import RuntimeSettings, load_runtime_settings
 from dk_results.contest_replay import run_lock
+from dk_results.domain.sport import get_sport
 from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.logging import configure_logging
@@ -81,8 +82,10 @@ def _run(
     renderer = Renderer(Path(settings.replay_gif_dir).expanduser(), settings.replay_gif_node)
 
     def message(replay: Mapping[str, Any]) -> str:
+        # The replay has the feed's lower-case sport key; announcements use the sport's name.
+        sport = get_sport(replay["sport"])
         return discord_announcements.build_replay_gif_announcement(
-            sport_name=replay["sport"],
+            sport_name=sport.name if sport else replay["sport"].upper(),
             contest_name=replay["contest_name"],
             dk_id=int(replay["contest_id"]),
             dashboard_base_url=settings.dashboard_base_url,
