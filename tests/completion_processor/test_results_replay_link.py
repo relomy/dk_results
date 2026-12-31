@@ -1,5 +1,8 @@
 """Results messages link the replay when there is one, and the link changes nothing else."""
 
+from types import SimpleNamespace
+
+from dk_results.bot.discord_rest import CHUNK_LIMIT, DiscordRest
 from dk_results.discord_announcements import CashedVip, SoftFinishSummary, build_soft_finish_announcement
 
 DASHBOARD = "https://dash.example"
@@ -65,6 +68,14 @@ def test_an_edit_of_the_heading_alone_keeps_the_link(contest, sender, final_boar
 
 
 def test_the_link_is_left_out_rather_than_splitting_the_message():
+    posted: list[str] = []
+
+    def post(url, *, json, headers, timeout):
+        posted.append(json["content"])
+        return SimpleNamespace(status_code=200, text="", json=lambda: {"id": "1"})
+
+    discord = DiscordRest("token", 1, post=post)
+
     def message(name_length):
         cashed = (CashedVip("v" * name_length, 1, None, None, 100),)
         summary = SoftFinishSummary("200.00", "100.00", cashed=cashed)
@@ -77,8 +88,12 @@ def test_the_link_is_left_out_rather_than_splitting_the_message():
             dashboard_base_url=DASHBOARD,
         )
 
-    spare = 2000 - len(message(1))
+    spare = CHUNK_LIMIT - len(message(1))
+    longest_linked, too_long = message(1 + spare), message(2 + spare)
 
-    assert LINK in message(1 + spare)
-    assert len(message(1 + spare)) == 2000
-    assert "Replay" not in message(2 + spare)
+    assert LINK in longest_linked
+    assert len(longest_linked) == CHUNK_LIMIT
+    assert "Replay" not in too_long
+    for text in (longest_linked, too_long):
+        assert discord.post_message(text) == "1"  # one piece, so it can be edited and replaced
+    assert posted == [longest_linked, too_long]

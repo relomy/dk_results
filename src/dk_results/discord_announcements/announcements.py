@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from dk_results.bot.discord_rest import CHUNK_LIMIT
 from dk_results.discord_announcements.chrome import (
     DEFAULT_DASHBOARD_BASE_URL,
     _contest_url,
@@ -41,8 +42,6 @@ DISCORD_ROLE_MAP: dict[str, tuple[str, str]] = {
 
 SOFT_FINISHED_PREFIX = "⏳ Contest soft-finished"
 CONTEST_ENDED_PREFIX = "🏁 Contest ended"
-# Discord's limit on one message's characters.
-MESSAGE_LIMIT = 2000
 
 
 def _header(prefix: str, sport_name: str, contest_name: str, emoji_map: Mapping[str, str] | None = None) -> str:
@@ -180,10 +179,10 @@ def _scores_part(summary: SoftFinishSummary) -> str:
 
 
 def _with_replay(message: Callable[[str | None], str], replay_url: str | None) -> str:
-    """``message`` with the replay link, unless it only fits one Discord message without it."""
+    """``message`` with the replay link, unless it only fits one posted piece without it."""
     linked = message(replay_url)
     # Split in two, a results message could be neither edited nor replaced.
-    return linked if len(linked) <= MESSAGE_LIMIT else message(None)
+    return linked if len(linked) <= CHUNK_LIMIT else message(None)
 
 
 def build_soft_finish_announcement(
