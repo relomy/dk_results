@@ -30,42 +30,6 @@ def _results_text(heading, *, top="229.00", cashing="185.50", paid="10 of 90", m
     )
 
 
-@pytest.fixture
-def final_board(leaderboard, cashed_row):
-    def build(*, top=229, cashing=185.5, users=("FooBar",)):
-        return leaderboard(
-            leader={"timeRemaining": 0, "fantasyPoints": top},
-            last_winning={"timeRemaining": 0, "fantasyPoints": cashing},
-            rows=[cashed_row(user) for user in users],
-        )
-
-    return build
-
-
-@pytest.fixture
-def contest(conn, sender, scenario, insert_contest, record, detail, final_board, make_results, make_processor):
-    """One LIVE contest, taken through soft-finish polls and then its end, all recorded on ``sender``."""
-
-    class Contest:
-        def __init__(self):
-            insert_contest(dk_id=scenario.dk_id, name=scenario.name, start_date=scenario.started, status="LIVE")
-
-        def announced_live(self):
-            record(scenario.dk_id, "live")
-
-        def run(self, status, board, *, entries=90, **kwargs):
-            results = make_results(detail=detail(status=status, entries=entries), leaderboard=board)
-            make_processor(results=results, sender=sender, vips=["FooBar", "Other"], **kwargs).run(conn)
-
-        def soft_finish(self, **board):
-            self.run("LIVE", final_board(**board))
-
-        def end(self, board=None, *, status="COMPLETED", **kwargs):
-            self.run(status, final_board() if board is None else board, **kwargs)
-
-    return Contest()
-
-
 # ── Unchanged results: the soft-finish message is edited ─────────────────────
 
 

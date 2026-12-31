@@ -127,8 +127,9 @@ class MilestoneAnnouncer:
         contest_name: str,
         dk_id: int,
     ) -> None:
-        """Send + record one soft-finish summary, marked "(updated)" after the first, and keep it to edit."""
+        """Send + record one soft-finish summary, marked "(updated)" after the first, replacing the last one."""
         assert self._sender is not None
+        replaced = store.get_soft_finish_message(dk_id)
         message = messages.format_soft_finish(
             self._config,
             summary,
@@ -139,25 +140,54 @@ class MilestoneAnnouncer:
         )
         message_id = self._sender.post_message(message)
         store.record_notification(dk_id, event_key, self._now)
-        store.save_soft_finish_message(dk_id, SoftFinishMessage(message_id, event_key, message))
+        self._keep_results_message(store, dk_id, SoftFinishMessage(message_id, event_key, message), replaced)
 
     def post_ended_results(
         self,
         store: NotificationStore,
         summary: SoftFinishSummary,
         *,
+        event_key: str,
+        replaced: SoftFinishMessage,
         sport_name: str,
         contest_name: str,
         dk_id: int,
     ) -> None:
-        """Send the final results as a new "ended" message, then record the contest as completed."""
+        """Send the final results as a new "ended" message, record the contest as completed and delete ``replaced``."""
         assert self._sender is not None
         message = messages.format_soft_finish(
             self._config, summary, sport_name=sport_name, contest_name=contest_name, dk_id=dk_id, ended=True
         )
         logger.info("sending completed results for %s dk_id=%s", sport_name, dk_id)
-        self._sender.send_message(message)
+        message_id = self._sender.post_message(message)
         store.record_notification(dk_id, "completed", self._now)
+        self._keep_results_message(store, dk_id, SoftFinishMessage(message_id, event_key, message), replaced)
+
+    def _keep_results_message(
+        self,
+        store: NotificationStore,
+        dk_id: int,
+        posted: SoftFinishMessage,
+        replaced: SoftFinishMessage | None,
+    ) -> None:
+        """Save the results message just posted, then delete the one it replaces.
+
+        The old message stays when the new one has no id or was not saved. Nothing here raises for a
+        failed delete: the new message is out, so the caller must not send it again.
+        """
+        assert self._sender is not None
+        saved = store.save_soft_finish_message(dk_id, posted)
+        if not saved or posted.message_id is None or replaced is None or replaced.message_id is None:
+            return
+        try:
+            self._sender.delete_message(replaced.message_id)
+        except Exception:
+            logger.warning(
+                "could not delete the replaced results message %s for dk_id=%s",
+                replaced.message_id,
+                dk_id,
+                exc_info=True,
+            )
 
     def edit_to_ended(
         self,

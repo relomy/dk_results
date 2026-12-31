@@ -20,7 +20,7 @@ class PresenceOracle(Protocol):
 
 
 class MilestoneSenderPort(BonusSenderPort, Protocol):
-    """A sender whose messages can be edited later (the bot-token client; a webhook sender is not one)."""
+    """A sender whose messages can be edited or deleted later (the bot-token client; a webhook sender is not one)."""
 
     def post_message(self, message: str) -> str | None:
         """Send, returning the new message's id; ``None`` when it was split or Discord named none."""
@@ -28,6 +28,10 @@ class MilestoneSenderPort(BonusSenderPort, Protocol):
 
     def edit_message(self, message_id: str, message: str) -> None:
         """Replace a sent message's text without pinging anyone; raises when it did not take effect."""
+        ...
+
+    def delete_message(self, message_id: str) -> None:
+        """Delete a sent message; one already gone is not an error."""
         ...
 
 

@@ -4,7 +4,7 @@
 ``contest_vip_presence``, ``contest_vip_scans``, ``contest_soft_finish_messages`` and
 ``contest_end_pending`` tables. It keeps a milestone from being announced twice, caches
 VIP-presence verdicts, saves the VIP names read for a contest,
-remembers each contest's latest soft-finish message and which "Contest ended"
+remembers each contest's latest results message and which "Contest ended"
 announcements are still to send. It shares one sqlite file with
 ``ContestDatabase`` but owns a disjoint set of tables (see ADR 0002).
 """
@@ -35,7 +35,10 @@ class PendingContestEnd:
 
 @dataclass(frozen=True)
 class SoftFinishMessage:
-    """A contest's latest soft-finish send. ``message_id`` is ``None`` when it cannot be edited."""
+    """A contest's latest results message: a soft-finish send, or the "ended" results that replaced it.
+
+    ``message_id`` is ``None`` when it cannot be edited or deleted.
+    """
 
     message_id: str | None
     event_key: str
@@ -209,10 +212,10 @@ class NotificationStore:
             pending.append(PendingContestEnd(dk_id, first_seen_at, name, start_date, sport_name))
         return pending
 
-    # ── Latest soft-finish message ─────────────────────────────────────────────
+    # ── Latest results message ─────────────────────────────────────────────────
 
-    def save_soft_finish_message(self, dk_id: int, message: SoftFinishMessage) -> None:
-        """Replace ``dk_id``'s latest soft-finish message."""
+    def save_soft_finish_message(self, dk_id: int, message: SoftFinishMessage) -> bool:
+        """Replace ``dk_id``'s latest results message; ``False`` when it could not be saved."""
         try:
             self._conn.execute(
                 "INSERT OR REPLACE INTO contest_soft_finish_messages (dk_id, message_id, event_key, content) "
@@ -222,9 +225,11 @@ class NotificationStore:
             self._conn.commit()
         except sqlite3.Error:
             logger.exception("sqlite error saving soft-finish message")
+            return False
+        return True
 
     def get_soft_finish_message(self, dk_id: int) -> SoftFinishMessage | None:
-        """``dk_id``'s latest soft-finish message, or ``None``."""
+        """``dk_id``'s latest results message, or ``None``."""
         cur = self._conn.execute(
             "SELECT message_id, event_key, content FROM contest_soft_finish_messages WHERE dk_id=?",
             (dk_id,),

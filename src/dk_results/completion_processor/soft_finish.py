@@ -3,7 +3,7 @@
 `SoftFinishAnnouncer.run(store)` checks each sport's primary live contest. When
 every leaderboard row shows zero time remaining, it sends one summary (top
 score, cash line, cashed VIPs) keyed by a hash of that summary, so a changed
-summary is sent again marked "(updated)" and an unchanged one never is.
+summary is sent again marked "(updated)", replacing the message before it, and an unchanged one never is.
 `read_soft_finish` is also how `contest_end` reads a finished contest.
 """
 

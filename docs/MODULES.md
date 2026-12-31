@@ -78,8 +78,8 @@ contest, taking its work list from `ContestDatabase`.
 
 - **Injected collaborators:** `ContestDatabase` (work list and state writes),
   `ContestResultsPort` (the DraftKings edge), `VipPresence` (ADR-0018),
-  and `MilestoneSenderPort` (Discord send and edit); `NotificationStore` is
-  built from the run's connection for idempotency, the soft-finish message and
+  and `MilestoneSenderPort` (Discord send/edit/delete); `NotificationStore` is
+  built from the run's connection for idempotency, the results message and
   the contest-end announcements still to send.
 - **Suppression policy** (ADR-0008): warning/live require a confirmed VIP
   (`present` or `unknown_capped`); completed/soft-finish suppress only on
@@ -92,8 +92,8 @@ contest, taking its work list from `ContestDatabase`.
 - **Collaborator ownership:** `processor.py` builds collaborators from its
   dependencies and runs VIP scan → warnings → sync → soft-finish. `ports.py` holds
   the ports and config.
-  `MilestoneAnnouncer` owns suppression, sending, and
-  recording; message text is pure. `warnings.py`, `sync.py`, `soft_finish.py`
+  `MilestoneAnnouncer` owns suppression, sending, replacing
+  and recording; message text is pure. `warnings.py`, `sync.py`, `soft_finish.py`
   and `contest_end.py` (ADR-0010) each own one milestone. `leaderboard_summary.py` (pure)
   decides which VIP facts a soft-finish can support.
 
