@@ -41,7 +41,7 @@ _SECRET_TEXT = re.compile(
     re.IGNORECASE,
 )
 # Arguments that name this machine or one connection, not the DraftKings data asked for.
-_UNMATCHED_KWARGS = frozenset({"timeout", "session", "cookies_dump_file", "contest_dir"})
+_UNMATCHED_KWARGS = frozenset({"timeout", "session", "contest_dir"})
 
 
 def scrub(value: Any, dropped: list[str] | None = None, path: str = "") -> Any:
@@ -195,13 +195,12 @@ class RecordingDraftKings:
         contest_id: int,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
         return self._call(
             "download_contest_rows",
             (contest_id,),
-            {"timeout": timeout, "cookies_dump_file": cookies_dump_file, "contest_dir": contest_dir},
+            {"timeout": timeout, "contest_dir": contest_dir},
             lambda rows: {"standings_rows": None if rows is None else [list(row) for row in rows]},
         )
 

@@ -5,7 +5,6 @@ import csv
 import io
 import logging
 import os
-import pickle
 import time
 import zipfile
 from pathlib import Path
@@ -31,13 +30,11 @@ class DraftKings:
         self,
         *,
         timeout_sec: int = 15,
-        cookies_dump_file: str | None = None,
         contest_dir: str = "contests",
         session: requests.Session | None = None,
     ) -> None:
         self.session = session or AuthSession().get_session()
         self.timeout_sec = timeout_sec
-        self.cookies_dump_file = cookies_dump_file
         self.contest_dir = contest_dir
         self.logger = logging.getLogger(__name__)
 
@@ -171,20 +168,9 @@ class DraftKings:
         except Exception:
             self.logger.warning("Failed to write standings CSV to disk.", exc_info=True)
 
-    def _dump_session_cookies(self, cdf: str) -> None:
-        try:
-            with open(cdf, "wb") as fp:
-                pickle.dump(self.session.cookies, fp)
-        except Exception:
-            self.logger.debug("Skipping cookies dump; non-fatal.", exc_info=True)
-
-    def _parse_plain_csv_response(
-        self, r: requests.Response, contest_id: int, cdir: str | None, cdf: str | None
-    ) -> list[list[str]]:
+    def _parse_plain_csv_response(self, r: requests.Response, contest_id: int, cdir: str | None) -> list[list[str]]:
         if cdir:
             self._write_standings_csv_to_disk(cdir, contest_id, r.content)
-        if cdf:
-            self._dump_session_cookies(cdf)
         csvfile = r.content.decode("utf-8-sig")
         return list(csv.reader(csvfile.splitlines(), delimiter=","))
 
@@ -213,14 +199,12 @@ class DraftKings:
         contest_id: int,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
         """
         Download the full standings CSV (possibly as a ZIP) and return parsed rows.
         Returns None if the response is unexpected HTML.
         """
-        cdf = cookies_dump_file if cookies_dump_file is not None else self.cookies_dump_file
         cdir = contest_dir if contest_dir is not None else self.contest_dir
 
         url = f"https://www.draftkings.com/contest/exportfullstandingscsv/{contest_id}"
@@ -244,7 +228,7 @@ class DraftKings:
             return None
 
         if ctype == "text/csv":
-            return self._parse_plain_csv_response(r, contest_id, cdir, cdf)
+            return self._parse_plain_csv_response(r, contest_id, cdir)
 
         return self._extract_csv_from_zip(r.content, cdir)
 

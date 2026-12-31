@@ -115,7 +115,7 @@ class _FakeDK:
             csv.writer(handle).writerows([SALARY_HEADER, *self.salary_rows])
         self.salary_path = filename
 
-    def download_contest_rows(self, contest_id, /, *, timeout=30, cookies_dump_file=None, contest_dir=None):
+    def download_contest_rows(self, contest_id, /, *, timeout=30, contest_dir=None):
         return self.standings_rows
 
     def get_entry(self, draft_group, entry_key, *, timeout=None, session=None):

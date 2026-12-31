@@ -217,23 +217,6 @@ def test_download_contest_rows_zip_reads_csv(tmp_path):
     assert rows == [["col1", "col2"], ["1", "2"]]
 
 
-def test_download_contest_rows_skips_cookie_dump_error(tmp_path, monkeypatch):
-    csv_bytes = b"col1,col2\n1,2\n"
-    response = _FakeResponse(headers={"Content-Type": "text/csv"}, content=csv_bytes)
-    session = _FakeSession(response)
-    dk = DraftKings(session=session)
-
-    cookie_dir = tmp_path / "cookies"
-    cookie_dir.mkdir()
-
-    rows = dk.download_contest_rows(
-        1,
-        contest_dir=str(tmp_path),
-        cookies_dump_file=str(cookie_dir),
-    )
-    assert rows == [["col1", "col2"], ["1", "2"]]
-
-
 def test_download_contest_rows_warns_on_write_error(monkeypatch):
     csv_bytes = b"col1,col2\n1,2\n"
     response = _FakeResponse(headers={"Content-Type": "text/csv"}, content=csv_bytes)
@@ -377,25 +360,6 @@ def test_get_draftables_reads_draft_group_without_authenticating(anonymous_lobby
         "has_authorization": False,
         "extra_kwargs": {"timeout"},
     }
-
-
-def test_download_contest_rows_writes_cookie_dump(tmp_path):
-    csv_bytes = b"col1,col2\n1,2\n"
-    response = _FakeResponse(headers={"Content-Type": "text/csv"}, content=csv_bytes)
-    session = _FakeSession(response)
-    session.cookies = RequestsCookieJar()
-    session.cookies.set("a", "1", domain="example.com", path="/")
-
-    dk = DraftKings(session=session)
-    cookie_file = tmp_path / "cookies.pkl"
-
-    dk.download_contest_rows(
-        1,
-        contest_dir=str(tmp_path),
-        cookies_dump_file=str(cookie_file),
-    )
-
-    assert cookie_file.exists()
 
 
 def test_download_contest_rows_empty_zip_returns_none():

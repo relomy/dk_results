@@ -19,10 +19,7 @@ from dk_results.paths import repo_file
 
 logger = logging.getLogger(__name__)
 
-# Dedicated to CookieStore below (a list[dict] of raw cookie fields) — distinct
-# from the DraftKings.download_contest_rows cookies_dump_file path, which pickles
-# a different shape (a RequestsCookieJar) for debugging and is never read back.
-# Sharing a filename between the two would corrupt this pickle.
+# Dedicated to CookieStore below (a list[dict] of raw cookie fields).
 PICKLE_FILE = str(repo_file("dk_auth_cookies.pkl"))
 
 # Only refresh_cookies.py exports cookies (yt-dlp, ~30s on the Pi); every other

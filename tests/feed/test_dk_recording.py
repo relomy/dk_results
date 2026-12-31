@@ -242,7 +242,7 @@ def test_a_call_is_matched_by_its_data_not_its_timeout_session_or_local_paths() 
     assert match_key("download_salary_csv", ("NFL", 2, "/tmp/a.csv"), {}) == match_key(
         "download_salary_csv", ("NFL", 2, "/elsewhere/b.csv"), {}
     )
-    assert match_key("download_contest_rows", (3,), {"contest_dir": "/x", "cookies_dump_file": "/y"}) == match_key(
+    assert match_key("download_contest_rows", (3,), {"contest_dir": "/x"}) == match_key(
         "download_contest_rows", (3,), {}
     )
     assert match_key("get_entry", (1, "e"), {}) != match_key("get_entry", (1, "f"), {})

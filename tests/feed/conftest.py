@@ -345,7 +345,6 @@ class FakeDk:
         /,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
         self.calls.append(("rows", contest_id))

@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 
 CONTEST_DIR = str(repo_file("contests"))
 SALARY_DIR = str(repo_file("salary"))
-COOKIES_FILE = str(repo_file("pickled_cookies_works.txt"))
 _EASTERN = ZoneInfo("America/New_York")
 
 
@@ -44,7 +43,6 @@ class ContestFetchPort(DkHttpPort, Protocol):
         /,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None: ...
 
@@ -102,7 +100,6 @@ def fetch_contest(
     salary_dir: Path,
     now: datetime.datetime,
     vips: Sequence[str],
-    cookies_file: str = COOKIES_FILE,
     contest_dir: str = CONTEST_DIR,
 ) -> FetchedContest:
     """Download and parse ``contest``'s salary file, standings and VIP lineups.
@@ -118,9 +115,7 @@ def fetch_contest(
         logger.info("salary_download draft_group=%d", draft_group)
         dk.download_salary_csv(sport.name, draft_group, str(salary_file))
 
-    standings_rows = dk.download_contest_rows(
-        dk_id, timeout=30, cookies_dump_file=cookies_file, contest_dir=contest_dir
-    )
+    standings_rows = dk.download_contest_rows(dk_id, timeout=30, contest_dir=contest_dir)
     if not standings_rows:
         logger.warning("Contest standings download failed or was empty for dk_id=%s; skipping.", dk_id)
         raise StandingsUnavailableError(f"Contest standings unavailable for contest_id={dk_id}")
