@@ -7,7 +7,7 @@ written by the regenerate command documented in ``docs/TESTING.md``.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -21,6 +21,7 @@ from tests.services.live_golf_payload import assumed_cut_in_play_field, live_gol
 from tests.services.scenario_nba_showdown import _nba_showdown_bundle
 from tests.services.scenario_nfl_live_selection import _nfl_live_selection_bundle
 from tests.services.scenario_nfl_mid_slate import _nfl_mid_slate_bundle
+from tests.services.scenario_upcoming import _upcoming_section
 
 GENERATED_AT = "2026-10-04T12:00:00Z"
 PRODUCER_COMMIT = "0123456789abcdef0123456789abcdef01234567"
@@ -28,21 +29,32 @@ PRODUCER_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 @dataclass(frozen=True)
 class Scenario:
-    """A golden: ``name`` is the file stem under ``contract/goldens/``; ``contest_id`` None is live selection."""
+    """A golden: ``name`` is the file stem under ``contract/goldens/``; ``contest_id`` None is live selection.
+
+    ``bundle`` None builds no sport payload, only ``upcoming``'s ``upcoming_contests``.
+    """
 
     name: str
     sport: str
     contest_id: int | None
-    bundle: Callable[[], SourceBundle]
+    bundle: Callable[[], SourceBundle] | None
+    upcoming: Callable[[], Mapping[str, Mapping[str, Any]]] | None = None
 
 
 def build_envelope(scenario: Scenario) -> dict[str, Any]:
     """Run the real pipeline over the scenario's bundle with an injected collector."""
+    bundle = scenario.bundle
+
+    def collect(**_: Any) -> SourceBundle:
+        assert bundle is not None
+        return bundle()
+
     return build_snapshot_v3_envelope(
-        {scenario.sport: scenario.contest_id},
+        {} if bundle is None else {scenario.sport: scenario.contest_id},
         generated_at=GENERATED_AT,
         producer_commit=PRODUCER_COMMIT,
-        collector=lambda **_: scenario.bundle(),
+        collector=collect,
+        upcoming_contests=None if scenario.upcoming is None else scenario.upcoming(),
     )
 
 
@@ -428,4 +440,6 @@ SCENARIOS: tuple[Scenario, ...] = (
     Scenario("nfl_mid_slate", "NFL", 300400, _nfl_mid_slate_bundle),
     Scenario("nfl_live_selection", "NFL", None, _nfl_live_selection_bundle),
     Scenario("nba_showdown", "NBAShowdown", 300600, _nba_showdown_bundle),
+    Scenario("upcoming_only", "NBA", None, None, _upcoming_section),
+    Scenario("upcoming_beside_final", "NBA", 300500, _completed_nba_bundle, _upcoming_section),
 )

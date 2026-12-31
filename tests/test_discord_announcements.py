@@ -88,7 +88,7 @@ def test_build_milestone_announcement_before_the_start():
         "Contest starting soon (25m): 🏀 NBA — Test Contest\n"
         "• 🕒 Thu 8:15 PM ET (⏳ 13m)\n"
         "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/123#/>)"
-        " | 📈 [Dashboard](<https://dashboard.example/live/nba>) | 📊 [Sheet](<https://sheet.example/1>)"
+        " | 📈 [Dashboard](<https://dashboard.example/live/nba?contest=123>) | 📊 [Sheet](<https://sheet.example/1>)"
     )
 
 
@@ -146,7 +146,7 @@ def test_build_soft_finish_announcement_full_layout():
         r"• ❌ Missed: a\*b (-2.30), late",
         (
             "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/1#/>)"
-            " | 📈 [Dashboard](<https://dashboard.example/live/nflshowdown>) | 📊 [Sheet](<https://sheet.example/1>)"
+            " | 📈 [Dashboard](<https://dashboard.example/live/nflshowdown?contest=1>) | 📊 [Sheet](<https://sheet.example/1>)"
         ),
     ]
 
@@ -232,3 +232,7 @@ def test_discord_role_map_unchanged():
         "GOLF": (":golf:", "<@&1040014001452630046>"),
         "NFLShowdown": ("<:stonks:858081117876518964>", "<@&1312478274085191770>"),
     }
+
+
+def test_dashboard_link_names_the_contest():
+    assert dashboard_link("NBA", "https://dashboard.example", 42) == "<https://dashboard.example/live/nba?contest=42>"

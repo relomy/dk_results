@@ -177,3 +177,14 @@ def test_a_failing_recent_results_update_is_logged_and_does_not_fail_the_feed(
     assert uploads == [{"sports": {}}]
     assert store.puts == []
     assert "recent results update failed" in caplog.messages
+
+
+def test_the_build_reads_the_last_snapshot_from_the_store_it_publishes_to(
+    feed_calls: list[dict[str, Any]], recent: Edges
+) -> None:
+    recent.store.put_json("snapshots/a.json", {"sports": {}})
+    recent.store.put_json("latest.json", {"latest_snapshot_path": "snapshots/a.json"})
+
+    assert recent.main(["-s", "NBA"]) == 0
+
+    assert feed_calls[0]["last_published"]() == {"sports": {}}

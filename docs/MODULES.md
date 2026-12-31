@@ -43,8 +43,9 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
   without VIP lineups. `fetch_with(sources)` binds it to a run's `SnapshotSources`
   (DraftKings port, salary dir, clock, VIPs).
 - **Choose:** `feed/live_selection.py` owns contest selection: `select_live_contests`
-  and `build_live_snapshot`. Live picks, completed-contest fills and `--contest-id`
-  differ only in how the `ContestRow` is chosen. A run reads its clock once, for
+  and `build_live_snapshot`. `feed/upcoming.py` picks upcoming contests,
+  `feed/published.py` guards published live data. Live picks, completed-contest
+  fills and `--contest-id` differ only in how the `ContestRow` is chosen. A run reads its clock once, for
   both the completion window and the salary file names. `snapshot_feed` and
   `db_main` share the fetch module and the writer; `db_main --snapshot-out` goes
   through `build_live_snapshot`, so it too fetches each sport once.
@@ -68,7 +69,7 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
   completed-contest fill is not written and announces nothing.
 - **Seams / adapters:** `SheetPort` (Google Sheets, built via injected
   `sheet_factory: Callable[[str], SheetPort]`) and `BonusSenderPort` (Discord);
-  `ContestDatabase` is injected directly and is locally substitutable.
+  `ContestDatabase` is injected directly.
   `feed/default_writer.py` wires the production writer.
 
 ### CompletionProcessor — `completion_processor/`
@@ -266,11 +267,11 @@ helpers in `notifications/`.
 
 - **Runtime configuration:** `config.py` resolves environment values before
   `config.json` and defaults, parses sheet-gid and warning-schedule YAML, and
-  owns runtime bootstrap. Executables load repository configuration once and
+  owns runtime bootstrap. Executables load configuration once and
   pass frozen `RuntimeSettings` inward; imports do not configure the process
   (ADR-0020).
 - **Contest persistence:** `ContestDatabase` is the deep SQLite boundary for
-  contest rows and is injected into workflows. It owns reads for live, upcoming,
+  contest rows. It owns reads for live, upcoming,
   incomplete, and completion state, plus contest synchronization and standings
   cash snapshot writes. The reads that pick contests (live, candidates, upcoming,
   recently completed) live in `persistence/contest_selection_reads.py` as
@@ -285,7 +286,7 @@ helpers in `notifications/`.
   the decorator behind `persist_standings_cash_snapshot` and
   `get_standings_cash_snapshot`: it logs and swallows `sqlite3.Error`
   (ADR-0011), returning `None` unless given a `default_factory`.
-  `ContestDatabase` re-imports it. `NotificationStore`
+  `NotificationStore`
   separately owns notification and VIP-presence state.
 - **Snapshot storage:** `ObjectStore` exposes `get_json(key)` and
   `put_json(key, body, content_type)`; `R2ObjectStore` is its boto3 adapter

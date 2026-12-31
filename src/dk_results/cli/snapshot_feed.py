@@ -35,6 +35,7 @@ from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.feed.object_store import ObjectStore
 from dk_results.feed.pipeline import run_feed
 from dk_results.feed.producer_commit import resolve_producer_commit
+from dk_results.feed.published import SnapshotReader, read_last_published
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.feed.recent_results import update_recent_results
 from dk_results.feed.record_run import record_feed_run
@@ -95,6 +96,7 @@ def _build_snapshot(
     producer_commit: str | None,
     dk: SnapshotDkPort | None,
     now: datetime.datetime,
+    last_published: SnapshotReader,
 ) -> dict[str, Any] | None:
     """The feed's build; with ``--record-dk``, the same build with its DraftKings calls recorded."""
     if args.record_dk:
@@ -105,9 +107,15 @@ def _build_snapshot(
             producer_commit=producer_commit,
             inner=dk,
             now=now,
+            last_published=last_published,
         )
     return build_live_snapshot(
-        sport_names, standings_limit=args.standings_limit, producer_commit=producer_commit, dk=dk, now=now
+        sport_names,
+        standings_limit=args.standings_limit,
+        producer_commit=producer_commit,
+        dk=dk,
+        now=now,
+        last_published=last_published,
     )
 
 
@@ -145,7 +153,7 @@ def _publish_recent_results(
 ) -> None:
     """Best-effort update of ``results/recent.json`` after the upload step; never fails the feed.
 
-    ``store`` is None on a run with no live contest, which has not opened one yet; a dependency that is
+    ``store`` is None on a run with nothing to publish, which has not opened one yet; a dependency that is
     still None is built here, inside the guard, so one that cannot be built fails the update, not the run.
     A ``contest_db`` passed in stays open for its owner.
     """
@@ -167,6 +175,11 @@ def _upload(snapshot: dict[str, Any], store: ObjectStore | None) -> ObjectStore:
     target = store if store is not None else R2ObjectStore.from_env()
     run_feed(snapshot, target)
     return target
+
+
+def _published_reader(store: ObjectStore | None) -> SnapshotReader:
+    """Reads the last snapshot from ``store``, or from R2 when none is given, only when the build asks."""
+    return lambda: read_last_published(store if store is not None else R2ObjectStore.from_env())
 
 
 def _run_time(now: datetime.datetime | None) -> datetime.datetime:
@@ -199,9 +212,9 @@ def main(
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 
     producer_commit = resolve_producer_commit(os.environ, _run_git)
-    snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now)
+    snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now, _published_reader(store))
     if snapshot is None:
-        logger.info("feed skipped: no live contests selected; latest pointer left intact")
+        logger.info("feed skipped: nothing to publish; latest pointer left intact")
     else:
         store = _upload(snapshot, store)
     _publish_recent_results(store, dk, contest_db, sport_names, now)

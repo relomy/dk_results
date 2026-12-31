@@ -12,6 +12,7 @@ from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSect
 from dk_results.services.snapshot_v3.models.contest import Contest
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr, NonNegativeFloat, Percentage
 from dk_results.services.snapshot_v3.models.players import SportPlayer
+from dk_results.services.snapshot_v3.models.upcoming import UpcomingContest
 
 
 class SelectionReason(LooseSection):
@@ -93,7 +94,11 @@ class SnapshotEnvelope(ContractModel):
     snapshot_at: StrictStr
     generated_at: StrictStr
     producer_commit: ProducerCommit | None
-    sports: dict[str, SportPayload]
+    sports: dict[str, SportPayload] = Field(description="Empty only when `upcoming_contests` is present.")
+    upcoming_contests: dict[str, UpcomingContest] = omittable(
+        "Each sport's contest that has no live data yet, keyed as `sports` is; a sport may be in either or both. "
+        "Omitted when there is none."
+    )
     presence_warnings: list[PresenceWarning]
 
 

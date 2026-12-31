@@ -70,8 +70,9 @@ Behavior notes:
   failed upload leaves the previous `latest.json` intact.
 - The producer keeps no local state: it stages into an ephemeral temp directory
   and reads/appends/writes the day manifest through the object store each cycle.
-- A run with no live contests skips the load and leaves the existing pointer
-  unchanged.
+- A run with no live, recently completed or upcoming contest skips the load and
+  leaves the existing pointer unchanged, as does one that would replace
+  published live data it could not refresh (ADR-0024).
 - Snapshot keys are immutable and timestamped; a 30-day R2 lifecycle rule on
   `snapshots/` and `manifest/` ages old objects out (a bucket-side setting,
   provisioned out of band — not code here).

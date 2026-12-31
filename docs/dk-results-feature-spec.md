@@ -252,7 +252,7 @@ Outputs:
 - Schema-3 snapshot envelope written to the configured output path.
 
 Unavailable conditions:
-- If no contests are selected/processed, the command emits no snapshot rather than a legacy/raw compatibility envelope.
+- If no contest is selected or upcoming, or the contests that are cannot be read, the command emits no snapshot rather than a legacy/raw compatibility envelope. A snapshot may carry only `upcoming_contests`.
 
 ### F11. Operational Notifications
 Goal:

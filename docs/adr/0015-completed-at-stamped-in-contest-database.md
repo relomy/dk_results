@@ -10,6 +10,8 @@ A completed contest would otherwise never reach the feed, because selection filt
 
 Amended 2026-12-28: a sport also follows a contest with a VIP in it. The VIP scan marks the upcoming pick on its row (`contests.vip_followed`) while it has a saved VIP, so the choice is fixed at lock, and live selection and both completed reads put marked contests first. Among a day's marked contests the live pick takes the earliest start; the completed reads take the one that finished last, and none while one is unfinished, so a sport that moved on keeps the later contest. Deriving it from the saved scans at read time was rejected: the pick then moved with whatever else was live, and needed a per-sport age limit. Accepted cost: a marked contest that is never completed outranks unmarked ones until it is closed. Readers treat a database without the column as unmarked, since only `ensure_schema` adds it.
 
+Amended 2026-12-31: the fill also covers a sport whose live contest started within the last 3 hours and has no readable standings yet, so the final stays until live data replaces it (ADR-0024).
+
 ## Considered options
 
 - **Derive from the first `completed` snapshot in the manifest.** Keeps the database untouched, but every cycle walks manifests, and no snapshot is ever built for a completed contest without the selection change above, so it cannot work alone.

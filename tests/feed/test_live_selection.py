@@ -127,8 +127,8 @@ def test_base_exceptions_still_propagate(fetch):
 def test_a_completed_contest_in_the_window_fills_an_idle_sport(fetch):
     db = _db(("NFL", 900, "COMPLETED"))
 
-    filled = live_selection._recently_completed_contests(
-        db, ["NFL"], _CHOICES, _NOW + datetime.timedelta(hours=17), fetch, []
+    filled, _unreadable = live_selection._recently_completed_contests(
+        db, ["NFL"], _CHOICES, _NOW + datetime.timedelta(hours=17), fetch
     )
 
     assert {name: int(contest.contest.dk_id) for name, contest in filled.items()} == {"NFL": 900}
@@ -137,8 +137,8 @@ def test_a_completed_contest_in_the_window_fills_an_idle_sport(fetch):
 def test_no_completed_contest_fills_once_the_window_has_closed(fetch):
     db = _db(("NFL", 900, "COMPLETED"))
 
-    filled = live_selection._recently_completed_contests(
-        db, ["NFL"], _CHOICES, _NOW + datetime.timedelta(hours=19), fetch, []
+    filled, _unreadable = live_selection._recently_completed_contests(
+        db, ["NFL"], _CHOICES, _NOW + datetime.timedelta(hours=19), fetch
     )
 
     assert filled == {}
@@ -148,11 +148,11 @@ def test_no_completed_contest_fills_once_the_window_has_closed(fetch):
 def test_a_completed_fill_whose_standings_are_unavailable_is_skipped(fetch):
     fetch.raises = {"NFL": StandingsUnavailableError("gone")}
 
-    filled = live_selection._recently_completed_contests(
-        _db(("NFL", 900, "COMPLETED")), ["NFL"], _CHOICES, _NOW, fetch, []
+    filled, unreadable = live_selection._recently_completed_contests(
+        _db(("NFL", 900, "COMPLETED")), ["NFL"], _CHOICES, _NOW, fetch
     )
 
-    assert filled == {}
+    assert (filled, unreadable) == ({}, {"NFL"})
 
 
 def test_a_live_pick_without_a_contest_row_is_logged_and_left_idle(monkeypatch, caplog, fetch):

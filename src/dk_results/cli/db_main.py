@@ -59,7 +59,7 @@ def _write_snapshot(
         args.sport, standings_limit=args.standings_limit, processor=processor, contest_db=contest_db, now=now
     )
     if payload is None:
-        logger.info("snapshot skipped: no contests selected; existing output preserved")
+        logger.info("snapshot skipped: nothing to publish; existing output preserved")
         return
     out_path = pathlib.Path(args.snapshot_out)
     write_snapshot_payload(out_path, payload)

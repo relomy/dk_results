@@ -21,7 +21,7 @@ LINKED = {
 }
 DK_LINK = "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/42#/>)"
 LINK_LINE = (
-    f"{DK_LINK} | 📈 [Dashboard](<https://dash.example/live/nba>)"
+    f"{DK_LINK} | 📈 [Dashboard](<https://dash.example/live/nba?contest=42>)"
     " | 📊 [Sheet](<https://docs.google.com/spreadsheets/d/sheet1/edit#gid=7>)"
 )
 
@@ -97,7 +97,7 @@ def test_warning_shows_whole_minutes_left_and_links_the_sheet_and_dashboard(run_
                 "Contest starting soon (25m): 🏀 NBA — Main Slate",
                 "• 🕒 Mon 8:00 PM ET (⏳ 13m)",
                 (
-                    f"{DK_LINK} | 📈 [Dashboard](<https://dashboard.example/live/nba>)"
+                    f"{DK_LINK} | 📈 [Dashboard](<https://dashboard.example/live/nba?contest=42>)"
                     " | 📊 [Sheet](<https://docs.google.com/spreadsheets/d/test-sheet/edit#gid=123>)"
                 ),
             ]
@@ -129,7 +129,7 @@ def test_time_left_is_read_from_a_datetime_or_an_iso_string_and_absent_for_anyth
 def test_milestone_with_a_dashboard_and_no_sheet_leaves_the_sheet_out(run_live):
     sender = run_live(dashboard_base_url="https://dashboard.example")
     assert sender.messages == [
-        f"Contest started: 🏀 NBA — Main Slate\n{DK_LINK} | 📈 [Dashboard](<https://dashboard.example/live/nba>)"
+        f"Contest started: 🏀 NBA — Main Slate\n{DK_LINK} | 📈 [Dashboard](<https://dashboard.example/live/nba?contest=42>)"
     ]
 
 

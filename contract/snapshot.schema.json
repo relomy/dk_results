@@ -829,6 +829,76 @@
       "title":"TrainCluster",
       "type":"object"
     },
+    "UpcomingContest":{
+      "additionalProperties":false,
+      "description":"A sport's contest before its live data: still to start, or just started and not yet in `sports`.",
+      "properties":{
+        "contest_id":{
+          "minLength":1,
+          "title":"Contest Id",
+          "type":"string"
+        },
+        "contest_key":{
+          "description":"As `contests[].contest_key` will be once the contest is live.",
+          "minLength":1,
+          "title":"Contest Key",
+          "type":"string"
+        },
+        "draftkings_sport":{
+          "description":"As `sports.*.draftkings_sport`.",
+          "minLength":1,
+          "title":"Draftkings Sport",
+          "type":"string"
+        },
+        "draftkings_url":{
+          "description":"The contest's page on DraftKings.",
+          "minLength":1,
+          "title":"Draftkings Url",
+          "type":"string"
+        },
+        "name":{
+          "title":"Name",
+          "type":"string"
+        },
+        "start_time":{
+          "description":"Scheduled start, ISO 8601 UTC. It is in the past once started.",
+          "minLength":1,
+          "title":"Start Time",
+          "type":"string"
+        },
+        "vips":{
+          "description":"VIPs seen entered at the last read. Empty if none or not read.",
+          "items":{
+            "minLength":1,
+            "type":"string"
+          },
+          "title":"Vips",
+          "type":"array"
+        },
+        "vips_checked_at":{
+          "description":"ISO 8601 UTC time the entrant list was last read. Omitted when it has not been read.",
+          "title":"Vips Checked At",
+          "type":"string"
+        },
+        "vips_complete":{
+          "description":"False when `vips` may be only some of the VIPs entered.",
+          "title":"Vips Complete",
+          "type":"boolean"
+        }
+      },
+      "required":[
+        "contest_id",
+        "contest_key",
+        "name",
+        "draftkings_sport",
+        "start_time",
+        "draftkings_url",
+        "vips",
+        "vips_complete"
+      ],
+      "title":"UpcomingContest",
+      "type":"object"
+    },
     "VipLineupRow":{
       "additionalProperties":false,
       "description":"One tracked VIP's lineup in `contest.vip_lineups`.\n\nEvery field is omitted when the source cannot supply it; none is ever null.",
@@ -996,7 +1066,16 @@
       "additionalProperties":{
         "$ref":"#/$defs/SportPayload"
       },
+      "description":"Empty only when `upcoming_contests` is present.",
       "title":"Sports",
+      "type":"object"
+    },
+    "upcoming_contests":{
+      "additionalProperties":{
+        "$ref":"#/$defs/UpcomingContest"
+      },
+      "description":"Each sport's contest that has no live data yet, keyed as `sports` is; a sport may be in either or both. Omitted when there is none.",
+      "title":"Upcoming Contests",
       "type":"object"
     }
   },

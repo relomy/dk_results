@@ -25,6 +25,11 @@ from dk_results.services.snapshot_v3.validate_values import _is_valid_timestamp
 __all__ = ["PresenceRule", "PresenceWarningRow", "collect_presence_warnings", "validate_v3_envelope"]
 
 
+def _is_empty(payload: dict[str, Any]) -> bool:
+    """Whether the envelope has neither a sport payload nor an upcoming contest."""
+    return not payload.get("sports") and not payload.get("upcoming_contests")
+
+
 def validate_v3_envelope(payload: dict[str, Any]) -> list[str]:
     violations: list[str] = []
 
@@ -47,8 +52,8 @@ def validate_v3_envelope(payload: dict[str, Any]) -> list[str]:
     if not isinstance(sports, dict):
         violations.append("sports must be an object")
         return violations
-    if not sports:
-        violations.append("sports must contain at least one sport payload")
+    if _is_empty(payload):
+        violations.append("sports must contain at least one sport payload when there is no upcoming contest")
         return violations
 
     for sport, sport_payload_raw in sports.items():

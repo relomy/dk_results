@@ -10,7 +10,8 @@ usage: uv run python scripts/prepare-recording.py SRC_DIR DST_DIR KEEP_SINCE
 - ``contests.json`` keeps the rows that had started by the recording's clock and are still open or
   started on or after ``KEEP_SINCE`` (``YYYY-MM-DD``). A row not started yet is dropped: the DB's live
   query compares ``start_date`` (Eastern, as the Pi stores it) with the wall clock, so it would go
-  live in a later replay. The feed never reads upcoming rows.
+  live in a later replay. ``upcoming_contests``, which names them, is
+  left out of the payload.
 - Each ``get_draftables`` draftable keeps only what ``Draftables.from_payload`` parses
   (``domain/draftables.py``); the rest is ~3 MB the feed ignores.
 
@@ -225,6 +226,8 @@ def prepare(src: Path, dst: Path, keep_since: datetime.date) -> None:
     kept = _kept_contests(src, recording["clock"], keep_since)
     (dst / "contests.json").write_text(_json_text(kept), encoding="utf-8")
     payload = json.loads((src / "payload.json").read_text(encoding="utf-8"))
+    # Not replayable (not-started rows and saved VIP scans are not kept), and it names VIPs.
+    payload.pop("upcoming_contests", None)
     (dst / "payload.json").write_text(to_stable_json(pseudonyms.rewrite(payload)), encoding="utf-8")
     _fail_on_survivors(dst, pseudonyms.originals())
     print(

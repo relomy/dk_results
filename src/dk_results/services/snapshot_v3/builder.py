@@ -14,7 +14,13 @@ from dk_results.services.snapshot_v3.derive import (
     derive_ownership_summary,
     derive_threat,
 )
-from dk_results.services.snapshot_v3.normalize import completed_at_field, games_field, live_cut_field, to_positions_paid
+from dk_results.services.snapshot_v3.normalize import (
+    completed_at_field,
+    contest_key,
+    games_field,
+    live_cut_field,
+    to_positions_paid,
+)
 
 
 def _cash_line_metric(bundle: SourceBundle) -> dict[str, Any] | None:
@@ -42,7 +48,7 @@ def _build_contest_fields(bundle: SourceBundle, has_game_status: bool) -> dict[s
     positions_paid = to_positions_paid(bundle.positions_paid)
     return {
         "contest_id": contest_id,
-        "contest_key": f"{sport}:{contest_id}" if sport and contest_id else None,
+        "contest_key": contest_key(sport, contest_id) if sport and contest_id else None,
         "name": bundle.name,
         "sport": sport,
         "contest_type": "classic",

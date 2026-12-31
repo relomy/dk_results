@@ -160,3 +160,8 @@ def is_live_time_status(time_status: str) -> bool:
     if any(marker in text for marker in _FINAL_STATUS_MARKERS):
         return False
     return ":" in text or any(marker in text for marker in _LIVE_STATUS_MARKERS)
+
+
+def contest_key(sport: str, contest_id: object) -> str:
+    """The snapshot's key for a contest, from its lowercase sport name."""
+    return f"{sport}:{contest_id}"

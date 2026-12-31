@@ -1,0 +1,24 @@
+{
+  "generated_at":"2026-10-04T12:00:00Z",
+  "presence_warnings":[],
+  "producer_commit":"0123456789abcdef0123456789abcdef01234567",
+  "schema_version":3,
+  "snapshot_at":"2026-10-04T12:00:00Z",
+  "sports":{},
+  "upcoming_contests":{
+    "nba":{
+      "contest_id":"300700",
+      "contest_key":"nba:300700",
+      "draftkings_sport":"NBA",
+      "draftkings_url":"https://www.draftkings.com/contest/gamecenter/300700#/",
+      "name":"NBA $25 Double Up",
+      "start_time":"2026-10-04T23:00:00Z",
+      "vips":[
+        "vip_one",
+        "vip_two"
+      ],
+      "vips_checked_at":"2026-10-04T11:55:00Z",
+      "vips_complete":true
+    }
+  }
+}
