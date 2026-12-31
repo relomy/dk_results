@@ -2,9 +2,10 @@
 
 `ContestEndAnnouncer.announce` runs once a contest is COMPLETED or CANCELLED. A completed contest
 with an editable soft-finish message has that message edited when its results are unchanged, or gets a
-new message with the final results, which replaces it, when the top score, cash line or cashed VIPs changed. Everything
-else, including a failed edit or results post, gets the links-only "ended" message, and only for a contest announced
-as live. `announce` returns whether the contest is settled: ``False`` when a send failed, so the caller retries.
+new message with the final results, which replaces it, when the top score, cash line or cashed VIPs
+changed. Everything else, including a failed edit or results post, gets the links-only "ended" message,
+and only for a contest announced as live. `announce` returns whether the contest is settled: ``False``
+when a send failed, so the caller retries.
 """
 
 from __future__ import annotations

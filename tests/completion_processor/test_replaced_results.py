@@ -59,6 +59,18 @@ def test_the_links_only_message_replaces_nothing(contest, sender, saved_id):
     assert saved_id() == "1"
 
 
+def test_the_links_only_fallback_for_a_failed_results_post_replaces_nothing(contest, sender, final_board, saved_id):
+    contest.announced_live()
+    contest.soft_finish()
+    sender.post_errors = [TimeoutError("slow")]
+
+    contest.end(final_board(top=231))
+
+    assert len(sender.messages) == 2
+    assert sender.deletes == []
+    assert saved_id() == "1"
+
+
 def test_a_failed_post_keeps_the_old_message_until_a_later_one_gets_through(contest, sender, saved_id):
     contest.soft_finish()
     sender.post_errors = [TimeoutError("slow")]
