@@ -30,7 +30,8 @@ with open(here.with_name("runs.txt"), "a") as runs:
 saved = here.parent.parent / "state" / "replay_gif" / "state.json"
 if saved.exists():
     contest = json.loads(saved.read_text())["contests"].get(replay["contest_id"], {})
-    here.with_name("seen.json").write_text(json.dumps({"nice": os.nice(0), "attempts": contest.get("attempts")}))
+    nice = os.getpriority(os.PRIO_PROCESS, 0)
+    here.with_name("seen.json").write_text(json.dumps({"nice": nice, "attempts": contest.get("attempts")}))
 behaviour = replay.get("behaviour", "ok")
 if behaviour == "nothing":
     raise SystemExit(3)
