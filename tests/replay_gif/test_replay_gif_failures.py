@@ -3,7 +3,10 @@
 import dataclasses
 import datetime
 import logging
+import os
 import socket
+import subprocess
+import sys
 
 import pytest
 import requests
@@ -24,6 +27,19 @@ def warnings(caplog) -> list[str]:
 def due(world, **replay) -> None:
     world.results(101, NOW + MINUTE)
     world.replay(101, **replay)
+
+
+def priority_can_be_lowered() -> bool:
+    """Ask in a child, so the test run keeps its own priority. Any error but a refusal fails the test."""
+    probe = """
+import os
+try:
+    os.setpriority(os.PRIO_PROCESS, 0, 19)
+except PermissionError:
+    print("refused")
+"""
+    done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True)
+    return done.stdout.strip() != "refused"
 
 
 def test_a_damaged_replay_file_uses_up_tries(world, caplog):
@@ -117,7 +133,27 @@ def test_the_try_is_saved_before_the_command_runs(world):
     assert world.seen()["attempts"] == 1
 
 
+def test_the_command_is_run_through_nice(world, monkeypatch):
+    due(world)
+    commands = []
+    run = subprocess.run
+
+    def recording_run(command, **options):
+        commands.append(command)
+        return run(command, **options)
+
+    monkeypatch.setattr(subprocess, "run", recording_run)
+
+    world.run(LATER)
+
+    script = str(world.install_dir / "replay-gif.mjs")
+    assert [command[:5] for command in commands] == [["nice", "-n", "19", sys.executable, script]]
+
+
 def test_the_command_runs_at_the_lowest_priority(world):
+    # GitHub CI must be able to lower priority, so a refusal there fails below instead of skipping.
+    if os.environ.get("GITHUB_ACTIONS") != "true" and not priority_can_be_lowered():
+        pytest.skip("this machine refuses to lower a process's priority (setpriority: not permitted)")
     due(world)
 
     world.run(LATER)
