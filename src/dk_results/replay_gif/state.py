@@ -2,7 +2,7 @@
 
 ``since`` is when posting was switched on: no contest whose results message is older is ever posted. A contest's
 ``status`` is "waiting" (to be tried), "posting" (a send was started and its end never saved), "posted",
-"skipped" (nothing to draw) or "gave_up".
+"skipped" (no VIP in the cash, or nothing to draw; never tried again) or "gave_up".
 """
 
 from __future__ import annotations

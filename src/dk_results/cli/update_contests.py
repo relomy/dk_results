@@ -12,6 +12,7 @@ from dk_results import clock
 from dk_results.bot.discord_rest import DiscordRest
 from dk_results.completion_processor import CompletionProcessor, CompletionProcessorConfig
 from dk_results.config import RuntimeSettings, load_runtime_settings
+from dk_results.contest_replay import LIVE_STATE_DIRNAME, has_replay
 from dk_results.discord_announcements import SPORT_EMOJI
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.draftkings import DraftKings
@@ -74,6 +75,11 @@ class _UnavailableContestResults:
         raise RuntimeError("DraftKings client unavailable")
 
 
+def _has_replay(dk_id: int) -> bool:
+    """Whether the live replay job has a replay of the contest; it shares this job's DFS_STATE_DIR."""
+    return has_replay(state.require_state_dir() / LIVE_STATE_DIRNAME, str(dk_id))
+
+
 def _build_completion_processor(conn, settings: RuntimeSettings, now: datetime.datetime) -> CompletionProcessor:
     """Wire the completion workflow's collaborators for one run."""
     notifications_enabled = settings.discord_notifications_enabled
@@ -109,6 +115,7 @@ def _build_completion_processor(conn, settings: RuntimeSettings, now: datetime.d
         vips=vips,
         dashboard_base_url=settings.dashboard_base_url,
         notifications_enabled=notifications_enabled,
+        has_replay=_has_replay,
     )
 
     return CompletionProcessor(

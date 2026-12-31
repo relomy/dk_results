@@ -8,10 +8,11 @@ placeholders.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from dk_results.bot.discord_rest import CHUNK_LIMIT
 from dk_results.discord_announcements.chrome import (
     DEFAULT_DASHBOARD_BASE_URL,
     _contest_url,
@@ -51,10 +52,17 @@ def _assemble(header: str, detail_lines: Sequence[str]) -> str:
     return "\n".join([header, *(f"• {line}" for line in detail_lines)])
 
 
-def _links_line(dk_id: int, sport_name: str, sheet_link_url: str | None, dashboard_base_url: str | None) -> str:
+def _links_line(
+    dk_id: int,
+    sport_name: str,
+    sheet_link_url: str | None,
+    dashboard_base_url: str | None,
+    replay_url: str | None = None,
+) -> str:
     """The pushed milestones' last line: short labels, leaving out a link that is not configured."""
     return _links(
         ("🔗", "DK", _contest_url(dk_id)),
+        ("🎞️", "Replay", replay_url),
         ("📈", "Dashboard", dashboard_link(sport_name, dashboard_base_url)),
         ("📊", "Sheet", sheet_link_url),
     )
@@ -170,6 +178,13 @@ def _scores_part(summary: SoftFinishSummary) -> str:
     return " | ".join(parts)
 
 
+def _with_replay(message: Callable[[str | None], str], replay_url: str | None) -> str:
+    """``message`` with the replay link, unless it only fits one posted piece without it."""
+    linked = message(replay_url)
+    # Split in two, a results message could be neither edited nor replaced.
+    return linked if len(linked) <= CHUNK_LIMIT else message(None)
+
+
 def build_soft_finish_announcement(
     summary: SoftFinishSummary,
     *,
@@ -178,13 +193,15 @@ def build_soft_finish_announcement(
     dk_id: int,
     is_update: bool = False,
     ended: bool = False,
+    has_replay: bool = False,
     sheet_link_url: str | None = None,
     dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL,
     emoji_map: Mapping[str, str] | None = None,
 ) -> str:
     """Build the soft-finish announcement: scores, VIPs who cashed, VIPs who missed, links.
 
-    ``ended`` heads the same layout as the finished contest's results.
+    ``ended`` heads the same layout as the finished contest's results. ``has_replay`` adds the replay link,
+    where it fits.
     """
     prefix = f"{SOFT_FINISHED_PREFIX} (updated)" if is_update else SOFT_FINISHED_PREFIX
     if ended:
@@ -192,8 +209,13 @@ def build_soft_finish_announcement(
     detail_lines = [_scores_part(summary), _cashed_part(summary)]
     if summary.missed:
         detail_lines.append(f"❌ Missed: {', '.join(map(_missed_part, summary.missed))}")
-    detail_lines.append(_links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url))
-    return _assemble(_header(prefix, sport_name, escape_name(contest_name), emoji_map), detail_lines)
+    header = _header(prefix, sport_name, escape_name(contest_name), emoji_map)
+
+    def message(replay_url: str | None) -> str:
+        links = _links_line(dk_id, sport_name, sheet_link_url, dashboard_base_url, replay_url)
+        return _assemble(header, [*detail_lines, links])
+
+    return _with_replay(message, replay_link(dk_id, dashboard_base_url) if has_replay else None)
 
 
 def mark_ended(soft_finish: str) -> str:

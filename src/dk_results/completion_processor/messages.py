@@ -108,6 +108,7 @@ def format_soft_finish(
         dk_id=dk_id,
         is_update=is_update,
         ended=ended,
+        has_replay=config.has_replay(dk_id),
         sheet_link_url=sheet_link(config, sport_name),
         dashboard_base_url=config.dashboard_base_url,
         emoji_map=config.sport_emoji,

@@ -18,6 +18,7 @@ import pytest
 from dk_results.cli import update_contests
 from dk_results.config import RuntimeSettings
 from tests.clock_lock import fixed_clock
+from tests.contest_replay.live_builders import Feed
 
 NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
 
@@ -139,6 +140,24 @@ def test_build_completion_processor_wires_dashboard_origin(monkeypatch, memory_c
     )
 
     assert processor._config.dashboard_base_url == "https://dashboard.example"
+
+
+def test_build_completion_processor_links_the_replays_the_live_job_published(monkeypatch, memory_conn, tmp_path):
+    monkeypatch.setattr(update_contests, "DraftKings", lambda: object())
+    monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path))
+    feed = Feed(tmp_path)
+    feed.add(0)
+    feed.run()
+    processor = update_contests._build_completion_processor(memory_conn, _settings(), NOW)
+    assert not processor._config.has_replay(100)  # one step makes no file yet
+
+    feed.add(1)
+    feed.run()
+
+    assert processor._config.has_replay(100)
+    assert not processor._config.has_replay(101)
+    (feed.directory / "index.json").write_text("{")
+    assert not processor._config.has_replay(100)
 
 
 def test_build_completion_processor_threads_sheet_and_warning_settings(monkeypatch, memory_conn):

@@ -17,6 +17,27 @@ from tests.clock_lock import fixed_clock
 
 NOW = datetime.datetime(2026, 12, 14, 12, 0, tzinfo=datetime.UTC)
 MINUTE = datetime.timedelta(minutes=1)
+CASH_LINE = 100.0
+
+
+def vips(*points: float | None) -> list[dict]:
+    """Replay VIPs that end on ``points``, the cash line being `CASH_LINE`."""
+    return [
+        {
+            "entry_key": f"e{i}",
+            "name": f"vip_{i}",
+            "points": [value],
+            "rank": [i + 1],
+            "lineups": [],
+            "turning_points": [],
+        }
+        for i, value in enumerate(points)
+    ]
+
+
+def steps(cash_points: float | None = CASH_LINE) -> list[dict]:
+    return [{"at": "2026-12-14T03:00:00Z", "cash_points": cash_points, "gap_before": False}]
+
 
 # Run by the Python that runs the tests, standing in for `node replay-gif.mjs`. It does what the replay's
 # "behaviour" says and notes every run beside itself.
@@ -112,6 +133,8 @@ class World:
             "sport": "nba",
             "contest_name": f"Contest {dk_id}",
             "ends_final": True,
+            "steps": steps(),
+            "vips": vips(120.5),
             **fields,
         }
 

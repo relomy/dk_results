@@ -1,4 +1,6 @@
-"""Post a GIF of each final replay whose contest had a results message, one at a time.
+"""Post a GIF of each final replay whose contest had a results message and a VIP in the cash, one at a time.
+
+A replay where no VIP finished on or above the cash line is skipped before anything is drawn, and stays skipped.
 
 A contest is sent at most once. "posting" is saved before the send, and only an answer that shows Discord did not
 take the message lets it be tried again. A send cut off by a crash, a timeout or a server error may or may not
@@ -19,7 +21,7 @@ import requests
 from urllib3.exceptions import NewConnectionError
 
 from dk_results.bot.discord_rest import DiscordSendError
-from dk_results.contest_replay import live_replay_key
+from dk_results.contest_replay import UNUSABLE, final_margins, live_replay_key
 from dk_results.feed.object_store import ObjectStore
 from dk_results.persistence.notification_store import NotificationStore
 from dk_results.replay_gif import state as gif_state
@@ -76,6 +78,19 @@ def _final_replay(store: ObjectStore, contest_id: str) -> dict[str, Any]:
     if replay is None or replay.get("ends_final") is not True:
         raise _NotFinal
     return replay
+
+
+def _cash_skip(replay: Mapping[str, Any]) -> str | None:
+    """Why the replay's last step gives no GIF to post, or ``None`` when a VIP finished in the cash.
+
+    Level with the cash line is in the cash, whatever it paid.
+    """
+    margins = final_margins(replay)
+    if any(margin is not None and margin >= 0 for margin in margins):
+        return None
+    if margins and all(margin is None for margin in margins):
+        return "no VIP's place against the cash line is known at the end"
+    return "no VIP finished in the cash"
 
 
 def _never_connected(error: requests.ConnectionError) -> bool:
@@ -141,28 +156,50 @@ class _Run:
         else:
             self.attempt(contest_id, contest)
 
+    def skip(self, contest_id: str, contest: gif_state.Contest, reason: str) -> None:
+        contest.status, contest.reason = "skipped", reason
+        self.save()
+        self.report.skipped.append(contest_id)
+        logger.info("replay_gif skipped contest_id=%s; %s", contest_id, reason)
+
+    def unusable(self, contest_id: str, contest: gif_state.Contest, error: Exception) -> None:
+        """A damaged replay file, which uses up a try."""
+        contest.attempts += 1
+        self.retry_later(contest_id, contest, f"the replay is not valid: {error}")
+
+    def read_failed(self, contest_id: str, contest: gif_state.Contest, error: Exception) -> None:
+        """Note a replay that could not be fetched."""
+        # The traceback once; the same outage can last for hours.
+        if contest.reason != _READ_FAILED:
+            logger.warning("replay_gif contest_id=%s could not read the replay", contest_id, exc_info=error)
+        contest.reason = _READ_FAILED
+        self.save()
+        self.report.failed.append(contest_id)
+
     def read(self, contest_id: str, contest: gif_state.Contest) -> dict[str, Any] | None:
-        """The final replay, or ``None`` with what stopped it noted. A damaged file uses up a try; an R2 failure
-        does not.
+        """The final replay to draw, or ``None`` with what stopped it noted. A damaged file uses up a try; an R2
+        failure does not. A replay with no VIP in the cash is skipped.
         """
         try:
-            return _final_replay(self.store, contest_id)
+            replay = _final_replay(self.store, contest_id)
+            return replay if self.cashed(contest_id, contest, replay) else None
         except _NotFinal:
             if contest.reason == _READ_FAILED:
                 contest.reason = gif_state.Contest.reason
                 self.save()
             self.report.waiting.append(contest_id)
-        except (ValueError, TypeError) as error:
-            contest.attempts += 1
-            self.retry_later(contest_id, contest, f"the replay is not valid: {error}")
-        except Exception:
-            # The traceback once; the same outage can last for hours.
-            if contest.reason != _READ_FAILED:
-                logger.warning("replay_gif contest_id=%s could not read the replay", contest_id, exc_info=True)
-            contest.reason = _READ_FAILED
-            self.save()
-            self.report.failed.append(contest_id)
+        except UNUSABLE as error:
+            self.unusable(contest_id, contest, error)
+        except Exception as error:  # noqa: BLE001 (read_failed logs it)
+            self.read_failed(contest_id, contest, error)
         return None
+
+    def cashed(self, contest_id: str, contest: gif_state.Contest, replay: Mapping[str, Any]) -> bool:
+        """Whether a VIP finished in the cash, skipping the contest if not. A damaged file raises."""
+        reason = _cash_skip(replay)
+        if reason:
+            self.skip(contest_id, contest, reason)
+        return not reason
 
     def attempt(self, contest_id: str, contest: gif_state.Contest) -> None:
         replay = self.read(contest_id, contest)
@@ -182,10 +219,7 @@ class _Run:
             self.retry_later(contest_id, contest, str(error))
             return
         if gif is None:
-            contest.status, contest.reason = "skipped", "nothing to draw"
-            self.save()
-            self.report.skipped.append(contest_id)
-            logger.info("replay_gif skipped contest_id=%s; the replay makes no useful GIF", contest_id)
+            self.skip(contest_id, contest, "nothing to draw")
             return
         self.send(contest_id, contest, text, gif)
 
@@ -247,8 +281,8 @@ def publish_replay_gifs(
     return run.report
 
 
-def preview_gif(store: ObjectStore, renderer: Renderer, message: Message, contest_id: str) -> tuple[str, bytes] | None:
-    """The message and GIF of one contest, whenever it ran; ``None`` when its replay makes no useful GIF.
+def preview_gif(store: ObjectStore, renderer: Renderer, message: Message, contest_id: str) -> tuple[str, bytes] | str:
+    """The message and GIF of one contest, whenever it ran, or why it would get none.
 
     Raises `LookupError` without a final replay.
     """
@@ -256,6 +290,8 @@ def preview_gif(store: ObjectStore, renderer: Renderer, message: Message, contes
         replay = _final_replay(store, contest_id)
     except _NotFinal:
         raise LookupError(f"contest {contest_id} has no final replay") from None
+    if skip := _cash_skip(replay):
+        return skip
     with tempfile.TemporaryDirectory() as work:
         gif = renderer.render(replay, Path(work))
-    return None if gif is None else (message(replay), gif)
+    return "nothing to draw" if gif is None else (message(replay), gif)

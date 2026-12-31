@@ -345,6 +345,7 @@ def make_processor(conn):
         dashboard_base_url=None,
         notifications_enabled=True,
         now=None,
+        has_replay=lambda _dk_id: False,
     ):
         config = CompletionProcessorConfig(
             sport_choices=sport_choices if sport_choices is not None else {"NBA": DummySport},
@@ -358,6 +359,7 @@ def make_processor(conn):
             vips=vips or [],
             dashboard_base_url=dashboard_base_url,
             notifications_enabled=notifications_enabled,
+            has_replay=has_replay,
         )
         return CompletionProcessor(
             contest_db=ContestDatabase.from_connection(conn),

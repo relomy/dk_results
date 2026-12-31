@@ -11,7 +11,7 @@ import requests
 from dk_results.contest_replay import run_lock
 from dk_results.discord_announcements import SPORT_EMOJI
 from dk_results.replay_gif.render import Renderer, RenderError
-from tests.replay_gif.conftest import MINUTE, NOW
+from tests.replay_gif.conftest import MINUTE, NOW, vips
 
 LATER = NOW + 30 * MINUTE
 MESSAGE = (
@@ -250,6 +250,17 @@ def test_damaged_state_posts_nothing_older(world):
     world.run(LATER + 5 * MINUTE)
 
     assert world.files() == ["replay-101.gif"]
+
+
+def test_dry_run_of_one_contest_says_why_it_would_be_skipped(make_world, caplog):
+    caplog.set_level(logging.INFO)
+    world = make_world()
+    world.replay(101, vips=vips(99.0))
+
+    assert world.run(NOW, "--dry-run", "--contest-id", "101") == 0
+
+    assert world.runs() == []
+    assert "replay_gif dry run would skip contest_id=101; no VIP finished in the cash" in caplog.messages
 
 
 def test_dry_run_draws_and_posts_and_saves_nothing(world, caplog):

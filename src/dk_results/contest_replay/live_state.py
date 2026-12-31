@@ -24,6 +24,8 @@ from dk_results.services.json_stable import to_compact_json
 
 logger = logging.getLogger(__name__)
 
+# The job's directory in DFS_STATE_DIR.
+STATE_DIRNAME = "live_replay"
 INDEX_NAME = "index.json"
 INDEX_VERSION = 1
 LOCK_NAME = "lock"
@@ -173,6 +175,14 @@ class StateDir:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, self.directory / INDEX_NAME)
+
+
+def has_replay(directory: Path, contest_id: str) -> bool:
+    """Whether the job whose files are in ``directory`` uploaded the contest's live replay, or found its finished
+    one. Reads local state only and never raises for it: False when it cannot tell.
+    """
+    tracked = StateDir(directory).load_index().contests.get(contest_id)
+    return tracked is not None and (tracked.published is not None or tracked.status == "finished")
 
 
 @contextlib.contextmanager
