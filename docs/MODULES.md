@@ -43,8 +43,8 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
   without VIP lineups. `fetch_with(sources)` binds it to a run's `SnapshotSources`
   (DraftKings port, salary dir, clock, VIPs).
 - **Choose:** `feed/live_selection.py` picks contests: `select_live_contests`
-  and `build_live_snapshot` (`feed/upcoming.py`). Live picks, completed-contest fills and `--contest-id`
-  differ only in how the `ContestRow` is chosen. A run reads its clock once, for
+  and `build_live_snapshot`; upcoming: `feed/upcoming.py`. Live picks, completed-contest fills and `--contest-id`
+  differ only in how `ContestRow` is chosen. A run reads its clock once, for
   both the completion window and the salary file names. `snapshot_feed` and
   `db_main` share the fetch module and the writer; `db_main --snapshot-out` goes
   through `build_live_snapshot`, so it fetches once too.

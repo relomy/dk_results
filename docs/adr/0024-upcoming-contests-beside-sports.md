@@ -9,6 +9,7 @@ The producer keeps no state, so "until live data is published" is judged within 
 ## Consequences
 
 - With contests listed ahead, the feed uploads a snapshot every run, including overnight and between slates.
-- Past 3 hours without standings, the entry is dropped: that is an outage or a postponement, not a wait for first scores. A run that then has nothing else fetched publishes nothing, so the last snapshot stays.
+- Past 3 hours without standings, the entry is dropped: that is an outage or a postponement, not a wait for first scores. A run with nothing fetched then publishes nothing, so the last snapshot stays, until the contest is 24 hours past its start; after that it no longer holds back upcoming contests. An unreadable completed contest also holds the last snapshot when nothing else was fetched.
+- While a started contest is waiting, a later contest of the sport that gets its own alert is not listed.
 - The same window applies to a transient failure early in a contest already published: that run shows it as waiting.
 - `vips` comes from the saved scans, which cover contests locking today (Eastern), so a later day's contest has none yet.

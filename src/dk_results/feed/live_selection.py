@@ -21,7 +21,7 @@ from dk_results.contest_fetch import Fetch, FetchedContest, StandingsUnavailable
 from dk_results.domain.sport import Sport, get_sport_choices
 from dk_results.feed.completed_cache import CachedDraftKings, CompletedContestCache
 from dk_results.feed.default_writer import build_default_processor
-from dk_results.feed.upcoming import just_started, upcoming_contests
+from dk_results.feed.upcoming import WAITING_WINDOW, started_within, upcoming_contests
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
@@ -34,6 +34,21 @@ logger = logging.getLogger(__name__)
 
 SportType = type[Sport]
 SourcesOpener = Callable[[], AbstractContextManager[SnapshotSources]]
+
+# A live contest that cannot be read keeps the last snapshot in place only this long after its start, so one
+# that is never closed does not stop upcoming contests from being published.
+HOLD_WINDOW = datetime.timedelta(hours=24)
+
+
+@dataclasses.dataclass(frozen=True)
+class _LivePicks:
+    """What fetching each sport's live contest gave. ``unfetched`` holds the live contest of each sport whose
+    fetch gave nothing; ``idle`` the sports with no live contest."""
+
+    fetched: dict[str, FetchedContest]
+    idle: list[str]
+    failed: list[str]
+    unfetched: dict[str, ContestRow]
 
 
 def _log_contest_selection(selected: Mapping[str, Any], idle: list[str], failed: list[str], *, requested: int) -> None:
@@ -69,11 +84,10 @@ def _partition_live_contests(
     choices: Mapping[str, SportType],
     fetch: Fetch,
     now: datetime.datetime,
-) -> tuple[dict[str, FetchedContest], list[str], list[str], dict[str, ContestRow]]:
-    """Fetch each sport's live contest; return (fetched, idle, failed, unfetched) sports.
+) -> _LivePicks:
+    """Fetch each sport's live contest.
 
-    ``unfetched`` holds the live contest of each sport whose fetch gave nothing. Only a sport with no
-    live contest is idle. A sport whose standings were unavailable/unparseable,
+    Only a sport with no live contest is idle. A sport whose standings were unavailable/unparseable,
     or that raised an unexpected error (logged with its traceback and returned in ``failed``), is
     neither fetched nor idle, so one bad sport degrades that sport only.
     """
@@ -91,7 +105,7 @@ def _partition_live_contests(
             fetched[sport_name] = contest
         else:
             unfetched[sport_name] = row
-    return fetched, idle, failed, unfetched
+    return _LivePicks(fetched, idle, failed, unfetched)
 
 
 def _contest_row(sport: SportType, dk_id: int | None, contest_db: ContestDatabase) -> ContestRow | None:
@@ -110,11 +124,11 @@ def _select_live(
     choices: Mapping[str, SportType],
     fetch: Fetch,
     now: datetime.datetime,
-) -> tuple[dict[str, FetchedContest], list[str], list[str], dict[str, ContestRow]]:
-    """Fetch each sport's live contest and log the selection; return what ``_partition_live_contests`` does."""
-    live, idle, failed, unfetched = _partition_live_contests(contest_db, sport_names, choices, fetch, now)
-    _log_contest_selection(live, idle, failed, requested=len(sport_names))
-    return live, idle, failed, unfetched
+) -> _LivePicks:
+    """Fetch each sport's live contest and log the selection."""
+    picks = _partition_live_contests(contest_db, sport_names, choices, fetch, now)
+    _log_contest_selection(picks.fetched, picks.idle, picks.failed, requested=len(sport_names))
+    return picks
 
 
 def select_live_contests(
@@ -131,7 +145,13 @@ def select_live_contests(
     normal case, so they are reported in one summary line (and one DEBUG line naming them) rather
     than logged individually.
     """
-    return _select_live(contest_db, sport_names, choices, fetch, now)[0]
+    return _select_live(contest_db, sport_names, choices, fetch, now).fetched
+
+
+def _completed_row(sport: SportType, contest_db: ContestDatabase, now: datetime.datetime) -> ContestRow | None:
+    """The full row of the sport's primary contest completed inside the completion window."""
+    picked = contest_db.get_recently_completed_contest(sport.name, sport.sheet_min_entry_fee, sport.keyword, now=now)
+    return _contest_row(sport, picked[0] if picked else None, contest_db)
 
 
 def _recently_completed_contests(
@@ -141,26 +161,31 @@ def _recently_completed_contests(
     now: datetime.datetime,
     fetch: Fetch,
     failed: list[str],
+    unreadable: set[str] | None = None,
 ) -> dict[str, FetchedContest]:
-    """Fetch the primary contest completed inside the completion window of each sport in ``idle``."""
+    """Fetch the primary contest completed inside the completion window of each sport in ``idle``.
+
+    A sport whose contest could not be fetched is added to ``unreadable``.
+    """
     filled: dict[str, FetchedContest] = {}
     for sport_name in idle:
         sport = choices[sport_name]
-        picked = contest_db.get_recently_completed_contest(
-            sport.name, sport.sheet_min_entry_fee, sport.keyword, now=now
-        )
-        row = _contest_row(sport, picked[0] if picked else None, contest_db)
-        if row is not None and (contest := _fetch_or_skip(sport_name, sport, row, fetch, failed)) is not None:
+        row = _completed_row(sport, contest_db, now)
+        if row is None:
+            continue
+        if (contest := _fetch_or_skip(sport_name, sport, row, fetch, failed)) is not None:
             filled[sport_name] = contest
+        elif unreadable is not None:
+            unreadable.add(sport_name)
     if filled:
         logger.info("contest_selection completed_in_window=%s", ",".join(filled))
     return filled
 
 
-def _nothing_to_publish(fetched: Mapping[str, FetchedContest], upcoming: Mapping[str, Any], lost: set[str]) -> bool:
+def _nothing_to_publish(fetched: Mapping[str, FetchedContest], upcoming: Mapping[str, Any], overdue: set[str]) -> bool:
     """Whether to keep the last snapshot: nothing was fetched, and there is no upcoming contest to show or a
-    live contest past its waiting window (``lost``) was unavailable."""
-    return not fetched and (not upcoming or bool(lost))
+    sport in ``overdue`` had a contest the last snapshot may hold that could not be read this time."""
+    return not fetched and (not upcoming or bool(overdue))
 
 
 class _CompletedFills:
@@ -233,14 +258,14 @@ def build_live_snapshot(
     """Fetch each sport's contest once and build a multi-sport snapshot envelope from it.
 
     The envelope also carries each sport's ``upcoming_contests`` entry (ADR-0024), so it may have no
-    sport payload at all. Returns ``None`` when there is neither, and also when nothing was fetched
-    while a contest past its waiting window was unavailable, which leaves the last snapshot in place.
-    A sport whose just-started contest has no live data yet is filled like an idle one.
+    sport payload at all. Returns ``None`` when there is neither. It also returns ``None``, leaving the last
+    snapshot in place, when nothing was fetched and a completed contest, or a live one past its waiting window
+    and within ``HOLD_WINDOW``, could not be read.
 
-    A sport with no live contest is filled from its
-    primary ``COMPLETED`` contest still inside the completion window (ADR-0015); a live contest in
-    the same sport always wins. ``now`` (tz-aware, read once by the entry point) picks the completion window
-    and names the salary files.
+    A sport with no live contest, or whose just-started one has no live data yet, is filled from its primary
+    ``COMPLETED`` contest still inside the completion window (ADR-0015); live data for a contest in the same
+    sport always wins. ``now`` (tz-aware, read once by the entry point) picks the completion window and names
+    the salary files.
     ``open_sources`` replaces the production sources the build reads through (the replay test).
 
     The writer (``processor``) writes each live sport once, after the envelope is built or its build
@@ -256,12 +281,16 @@ def build_live_snapshot(
     with open_sources() as sources:
         run_sources = dataclasses.replace(sources, now=now)
         fills = _CompletedFills.start(completed_cache, run_sources, now)
-        live, idle, failed, unfetched = _select_live(contest_db, sport_names, choices, fetch_with(run_sources), now)
-        waiting = just_started(unfetched, now)
-        completed = _recently_completed_contests(contest_db, idle + list(waiting), choices, now, fills.fetch, failed)
+        picks = _select_live(contest_db, sport_names, choices, fetch_with(run_sources), now)
+        live = picks.fetched
+        waiting = started_within(picks.unfetched, WAITING_WINDOW, now)
+        unreadable = set(started_within(picks.unfetched, HOLD_WINDOW, now))
+        completed = _recently_completed_contests(
+            contest_db, picks.idle + list(waiting), choices, now, fills.fetch, picks.failed, unreadable
+        )
         fetched = {**live, **completed}
         upcoming = upcoming_contests(contest_db, choices, sport_names, waiting, now)
-        if _nothing_to_publish(fetched, upcoming, unfetched.keys() - waiting.keys()):
+        if _nothing_to_publish(fetched, upcoming, unreadable - waiting.keys()):
             return None
 
         def collect(*, sport: str, contest_id: int | None, standings_limit: int) -> SourceBundle:

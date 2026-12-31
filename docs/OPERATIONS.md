@@ -13,7 +13,7 @@ The jobs are cron entries on the one Pi. What each one does:
 - **`snapshot_feed.py`** builds the multi-sport snapshot, publishes
   `latest.json` and the day manifest, and loads them into the R2 bucket. A run
   with no live, recently completed or upcoming contest leaves the existing
-  pointer unchanged, as does one that could read none of its live contests
+  pointer unchanged, as can one that could read no contest it tried
   ([ADR-0024](adr/0024-upcoming-contests-beside-sports.md)). A run that
   uploads logs `feed uploaded keys=...`. See
   [ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md) and the README's

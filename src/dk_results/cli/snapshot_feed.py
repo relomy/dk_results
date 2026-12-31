@@ -145,7 +145,7 @@ def _publish_recent_results(
 ) -> None:
     """Best-effort update of ``results/recent.json`` after the upload step; never fails the feed.
 
-    ``store`` is None on a run with no live contest, which has not opened one yet; a dependency that is
+    ``store`` is None on a run with nothing to publish, which has not opened one yet; a dependency that is
     still None is built here, inside the guard, so one that cannot be built fails the update, not the run.
     A ``contest_db`` passed in stays open for its owner.
     """

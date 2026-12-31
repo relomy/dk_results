@@ -25,13 +25,15 @@ logger = logging.getLogger(__name__)
 WAITING_WINDOW = datetime.timedelta(hours=3)
 
 
-def just_started(rows: Mapping[str, ContestRow], now: datetime.datetime) -> dict[str, ContestRow]:
-    """The contests of ``rows`` (by sport) that started within ``WAITING_WINDOW`` before ``now``."""
+def started_within(
+    rows: Mapping[str, ContestRow], window: datetime.timedelta, now: datetime.datetime
+) -> dict[str, ContestRow]:
+    """The contests of ``rows`` (by sport) that started within ``window`` before ``now``."""
     local = clock.wall(now)
     recent = {}
     for sport_name, row in rows.items():
         start = _start(row.start_date)
-        if start is not None and local - start <= WAITING_WINDOW:
+        if start is not None and local - start <= window:
             recent[sport_name] = row
     return recent
 
@@ -55,12 +57,11 @@ def upcoming_contests(
             sport = choices[sport_name]
             row = waiting.get(sport_name)
             if row is not None:
-                picked = (row.dk_id, row.name, row.start_date)
+                dk_id, name, start_date = row.dk_id, row.name, row.start_date
             elif (pick := pick_upcoming_contest(contest_db, store, sport, now)) is not None:
-                picked = (pick[0], pick[1], pick[-1])
+                dk_id, name, _draft_group, _positions_paid, start_date = pick
             else:
                 continue
-            dk_id, name, start_date = picked
             start_time = to_utc_iso(str(start_date))
             if start_time is None:
                 continue
@@ -71,7 +72,7 @@ def upcoming_contests(
                 "draftkings_sport": sport.get_draftkings_sport(),
                 "start_time": start_time,
                 "draftkings_url": f"https://www.draftkings.com/contest/gamecenter/{dk_id}#/",
-                **_vip_fields(store.get_vip_scan(int(dk_id)), now),
+                **_vip_fields(store.get_vip_scan(int(dk_id)), _start(start_date), now),
             }
         except Exception:
             logger.exception("upcoming_contest sport=%s failed; leaving it out", sport_name)
@@ -86,12 +87,14 @@ def _start(start_date: object) -> datetime.datetime | None:
         return None
 
 
-def _vip_fields(scan: VipScan | None, now: datetime.datetime) -> dict[str, Any]:
-    scan = as_announced(scan, clock.wall(now))
+def _vip_fields(scan: VipScan | None, start: datetime.datetime | None, now: datetime.datetime) -> dict[str, Any]:
+    # Entries are locked at the start, so a read does not age past it.
+    local = clock.wall(now)
+    scan = as_announced(scan, local if start is None else min(local, start))
     if scan is None or scan.scanned_at is None:
         return {"vips": [], "vips_complete": False}
     return {
         "vips": list(scan.names),
         "vips_complete": scan.complete,
-        "vips_checked_at": to_utc_iso(scan.scanned_at),
+        "vips_checked_at": to_utc_iso(scan.scanned_at.astimezone()),
     }
