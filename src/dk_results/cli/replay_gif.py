@@ -100,8 +100,8 @@ def _run(
         except LookupError as error:
             logger.error("replay_gif dry run: %s", error)  # noqa: TRY400 (an expected answer, no traceback)
             return 1
-        if preview is None:
-            logger.info("replay_gif dry run contest_id=%s makes no useful GIF", args.contest_id)
+        if isinstance(preview, str):
+            logger.info("replay_gif dry run would skip contest_id=%s; %s", args.contest_id, preview)
         else:
             text, gif = preview
             logger.info(

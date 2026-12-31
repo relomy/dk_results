@@ -167,6 +167,12 @@ live_replay done dry_run=<bool> read=<n> published=<n> published_ids=<ids> backf
 
 `read` counts snapshots and `backfilling` names the contests not yet caught up.
 
+Results messages (soft-finished, updated and ended) link the dashboard's replay,
+so a contest without a GIF can still be watched. `update_contests.py` adds the
+link when `DASHBOARD_BASE_URL` is set and `<DFS_STATE_DIR>/live_replay/index.json`
+says the live replay is uploaded or the finished one exists, so both jobs need
+the same `DFS_STATE_DIR`. It reads nothing from R2 for this.
+
 ### List of replays
 
 Both replay jobs keep `results/replays.json`
@@ -217,7 +223,10 @@ dk_dashboard's `replay-gif.mjs`) and, when `node` is not on cron's `PATH`,
 
 A contest is due when its first results message (soft-finish) went out after
 posting was switched on, and its GIF is drawn once its live replay file has
-`ends_final` true. GIFs are made one at a time, oldest results first, at
+`ends_final` true and at least one VIP finished in the cash: on or above the
+cash line at the last step, whatever that paid. Otherwise it is skipped for good
+before anything is drawn, with `replay_gif skipped contest_id=<id>; <why>`, also
+when the cash line or every VIP's score is unknown there. GIFs are made one at a time, oldest results first, at
 `nice` 19, each within 120 seconds. One run holds the lock
 `<DFS_STATE_DIR>/replay_gif/lock`; a second one logs `skipped` and exits 0.
 
@@ -226,7 +235,7 @@ and not at all 6 hours after its results message. Giving up logs one WARNING,
 `replay_gif gave up contest_id=<id> reason=<why>`. A send that may have arrived
 (timeout, lost connection, 3xx, 5xx, or a run that died during it) is never
 repeated, so a GIF can be missing but is not posted twice. A replay the command
-finds nothing to draw in (exit 3) logs `skipped`. A missing command or setting
+finds nothing to draw in (exit 3) also logs `skipped`. A missing command or setting
 is an ERROR every run and uses up no tries.
 
 State is in `<DFS_STATE_DIR>/replay_gif/state.json`. A run with posting off

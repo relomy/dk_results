@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
@@ -52,3 +52,6 @@ class CompletionProcessorConfig:
     # independent of whether a sender is wired: "off" is a deliberate state, so a
     # disabled run still constructs the processor and short-circuits every send.
     notifications_enabled: bool = True
+    # Whether the dashboard has a replay of the contest to link from its results message. Asked while the message
+    # is written, so it must be quick and must not raise.
+    has_replay: Callable[[int], bool] = lambda _dk_id: False

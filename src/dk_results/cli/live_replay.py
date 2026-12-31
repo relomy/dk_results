@@ -21,13 +21,11 @@ from dfs_common import state
 
 from dk_results import clock
 from dk_results.config import load_and_apply_settings
-from dk_results.contest_replay import LiveReport, ReplayStore, publish_live_replays
+from dk_results.contest_replay import LIVE_STATE_DIRNAME, LiveReport, ReplayStore, publish_live_replays
 from dk_results.feed.r2 import R2ObjectStore
 from dk_results.logging import configure_logging
 
 logger = logging.getLogger(__name__)
-
-STATE_DIRNAME = "live_replay"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -78,7 +76,7 @@ def main(
     try:
         report = publish_live_replays(
             store or R2ObjectStore.from_env(),
-            directory or state.require_state_dir() / STATE_DIRNAME,
+            directory or state.require_state_dir() / LIVE_STATE_DIRNAME,
             now or clock.now(datetime.UTC),
             dry_run=args.dry_run,
         )

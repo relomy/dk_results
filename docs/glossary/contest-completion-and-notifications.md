@@ -20,6 +20,9 @@ _Avoid_: cron interval (schedules the run itself, not the warning).
 The state where a live contest's scoring is effectively final though DraftKings has not marked it COMPLETED; triggers a VIP-cash summary. A later summary, or completion with changed results, posts a new message and then deletes the older one; completion with unchanged results edits it (ADR-0010).
 _Avoid_: completed / CANCELLED (DraftKings' own terminal statuses).
 
+**Results message**:
+The message with a contest's VIP results: the soft-finish summary, or the "ended" one with final results. It links the replay when there is one. The links-only "Contest ended" message is not one.
+
 **Missed**:
 In a soft-finish announcement, a tracked VIP who entered the contest and scored below the cash line. Listed only when the leaderboard shows every paid row and the entered VIPs are known, from the whole field or a usable standings poll.
 _Avoid_: a VIP merely absent from the visible rows; a non-cash (ticket) winner.

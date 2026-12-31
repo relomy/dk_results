@@ -44,15 +44,25 @@ LIVE_LIFETIME = datetime.timedelta(days=29)
 Item = dict[str, Any]
 
 
-def list_item(document: Mapping[str, Any]) -> Item:
-    """The list's item for a replay file, finished or live; raises :data:`UNUSABLE` for a file that gives none."""
-    last = document["steps"][-1]
-    cash = last["cash_points"]
-    vips = []
+def final_margins(document: Mapping[str, Any]) -> list[float | None]:
+    """Each VIP's points minus the cash line at the last step, in the file's order; ``None`` when unknown.
+
+    A file that is not a usable replay raises one of :data:`UNUSABLE`.
+    """
+    cash = document["steps"][-1]["cash_points"]
+    margins = []
     for vip in document["vips"]:
         points = vip["points"][-1]
         # A cash line of 0 is one that has no points yet.
-        margin = round(points - cash, 2) if cash and points is not None else None
+        margins.append(round(points - cash, 2) if cash and points is not None else None)
+    return margins
+
+
+def list_item(document: Mapping[str, Any]) -> Item:
+    """The list's item for a replay file, finished or live; raises :data:`UNUSABLE` for a file that gives none."""
+    last = document["steps"][-1]
+    vips = []
+    for vip, margin in zip(document["vips"], final_margins(document), strict=True):
         vips.append({"entry_key": vip["entry_key"], "name": vip["name"], "margin": margin, "rank": vip["rank"][-1]})
     live = document.get("live", False)
     expires = parse_time(document["completed_at"] or last["at"]) + (LIVE_LIFETIME if live else FINISHED_LIFETIME)
