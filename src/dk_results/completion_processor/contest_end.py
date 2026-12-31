@@ -107,7 +107,7 @@ class ContestEndAnnouncer:
         Both ``False`` and ``None`` leave the contest to the links-only message.
         """
         try:
-            soft_finish = store.get_soft_finish_message(dk_id)
+            soft_finish = store.get_results_message(dk_id)
             if soft_finish is None or soft_finish.message_id is None:
                 return None
             if self._announcer.presence_absent(dk_id, start_date):

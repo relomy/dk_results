@@ -34,7 +34,7 @@ class PendingContestEnd:
 
 
 @dataclass(frozen=True)
-class SoftFinishMessage:
+class ResultsMessage:
     """A contest's latest results message: a soft-finish send, or the "ended" results that replaced it.
 
     ``message_id`` is ``None`` when it cannot be edited or deleted.
@@ -214,7 +214,7 @@ class NotificationStore:
 
     # ── Latest results message ─────────────────────────────────────────────────
 
-    def save_soft_finish_message(self, dk_id: int, message: SoftFinishMessage) -> bool:
+    def save_results_message(self, dk_id: int, message: ResultsMessage) -> bool:
         """Replace ``dk_id``'s latest results message; ``False`` when it could not be saved."""
         try:
             self._conn.execute(
@@ -224,18 +224,18 @@ class NotificationStore:
             )
             self._conn.commit()
         except sqlite3.Error:
-            logger.exception("sqlite error saving soft-finish message")
+            logger.exception("sqlite error saving results message for dk_id=%s", dk_id)
             return False
         return True
 
-    def get_soft_finish_message(self, dk_id: int) -> SoftFinishMessage | None:
+    def get_results_message(self, dk_id: int) -> ResultsMessage | None:
         """``dk_id``'s latest results message, or ``None``."""
         cur = self._conn.execute(
             "SELECT message_id, event_key, content FROM contest_soft_finish_messages WHERE dk_id=?",
             (dk_id,),
         )
         row = cur.fetchone()
-        return None if row is None else SoftFinishMessage(*row)
+        return None if row is None else ResultsMessage(*row)
 
     # ── Saved VIP names ────────────────────────────────────────────────────────
 

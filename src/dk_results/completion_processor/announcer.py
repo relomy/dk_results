@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from dk_results import discord_announcements
 from dk_results.completion_processor import messages
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT, VIP_UNKNOWN_CAPPED
-from dk_results.persistence.notification_store import SoftFinishMessage
+from dk_results.persistence.notification_store import ResultsMessage
 
 if TYPE_CHECKING:
     import datetime
@@ -129,7 +129,7 @@ class MilestoneAnnouncer:
     ) -> None:
         """Send + record one soft-finish summary, marked "(updated)" after the first, replacing the last one."""
         assert self._sender is not None
-        replaced = store.get_soft_finish_message(dk_id)
+        replaced = store.get_results_message(dk_id)
         message = messages.format_soft_finish(
             self._config,
             summary,
@@ -140,7 +140,7 @@ class MilestoneAnnouncer:
         )
         message_id = self._sender.post_message(message)
         store.record_notification(dk_id, event_key, self._now)
-        self._keep_results_message(store, dk_id, SoftFinishMessage(message_id, event_key, message), replaced)
+        self._save_and_delete_replaced(store, dk_id, ResultsMessage(message_id, event_key, message), replaced)
 
     def post_ended_results(
         self,
@@ -148,7 +148,7 @@ class MilestoneAnnouncer:
         summary: SoftFinishSummary,
         *,
         event_key: str,
-        replaced: SoftFinishMessage,
+        replaced: ResultsMessage,
         sport_name: str,
         contest_name: str,
         dk_id: int,
@@ -161,14 +161,14 @@ class MilestoneAnnouncer:
         logger.info("sending completed results for %s dk_id=%s", sport_name, dk_id)
         message_id = self._sender.post_message(message)
         store.record_notification(dk_id, "completed", self._now)
-        self._keep_results_message(store, dk_id, SoftFinishMessage(message_id, event_key, message), replaced)
+        self._save_and_delete_replaced(store, dk_id, ResultsMessage(message_id, event_key, message), replaced)
 
-    def _keep_results_message(
+    def _save_and_delete_replaced(
         self,
         store: NotificationStore,
         dk_id: int,
-        posted: SoftFinishMessage,
-        replaced: SoftFinishMessage | None,
+        posted: ResultsMessage,
+        replaced: ResultsMessage | None,
     ) -> None:
         """Save the results message just posted, then delete the one it replaces.
 
@@ -176,7 +176,7 @@ class MilestoneAnnouncer:
         failed delete: the new message is out, so the caller must not send it again.
         """
         assert self._sender is not None
-        saved = store.save_soft_finish_message(dk_id, posted)
+        saved = store.save_results_message(dk_id, posted)
         if not saved or posted.message_id is None or replaced is None or replaced.message_id is None:
             return
         try:
@@ -193,7 +193,7 @@ class MilestoneAnnouncer:
         self,
         store: NotificationStore,
         summary: SoftFinishSummary | None,
-        soft_finish: SoftFinishMessage,
+        results_message: ResultsMessage,
         *,
         sport_name: str,
         contest_name: str,
@@ -205,14 +205,14 @@ class MilestoneAnnouncer:
         edit did not take effect, recording nothing.
         """
         assert self._sender is not None
-        assert soft_finish.message_id is not None
+        assert results_message.message_id is not None
         if summary is None:
-            message = discord_announcements.mark_ended(soft_finish.content)
+            message = discord_announcements.mark_ended(results_message.content)
         else:
             message = messages.format_soft_finish(
                 self._config, summary, sport_name=sport_name, contest_name=contest_name, dk_id=dk_id, ended=True
             )
-        self._sender.edit_message(soft_finish.message_id, message)
+        self._sender.edit_message(results_message.message_id, message)
         store.record_notification(dk_id, "completed", self._now)
         logger.info("soft-finish message edited to completed for %s dk_id=%s", sport_name, dk_id)
 
