@@ -225,6 +225,8 @@ def prepare(src: Path, dst: Path, keep_since: datetime.date) -> None:
     kept = _kept_contests(src, recording["clock"], keep_since)
     (dst / "contests.json").write_text(_json_text(kept), encoding="utf-8")
     payload = json.loads((src / "payload.json").read_text(encoding="utf-8"))
+    # Not replayable (not-started rows and saved VIP scans are not kept), and it names VIPs.
+    payload.pop("upcoming_contests", None)
     (dst / "payload.json").write_text(to_stable_json(pseudonyms.rewrite(payload)), encoding="utf-8")
     _fail_on_survivors(dst, pseudonyms.originals())
     print(

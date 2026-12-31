@@ -194,6 +194,8 @@ is unchanged. Adding the uniqueness guarantee is non-breaking.
 
 The remaining sections live in `docs/snapshot-schema/`:
 
+- [Upcoming contests](snapshot-schema/upcoming-contests.md): the top-level
+  `upcoming_contests`, and a snapshot with no sport payload.
 - [Contest metrics](snapshot-schema/contest-metrics.md): `contest.positions_paid`,
   `contest.completed_at`, `cash_line`, `distance_to_cash`,
   `avg_salary_per_player_remaining`, `non_cashing` and `threat`.

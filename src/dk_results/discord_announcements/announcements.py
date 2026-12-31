@@ -63,7 +63,7 @@ def _links_line(
     return _links(
         ("🔗", "DK", _contest_url(dk_id)),
         ("🎞️", "Replay", replay_url),
-        ("📈", "Dashboard", dashboard_link(sport_name, dashboard_base_url)),
+        ("📈", "Dashboard", dashboard_link(sport_name, dashboard_base_url, dk_id)),
         ("📊", "Sheet", sheet_link_url),
     )
 

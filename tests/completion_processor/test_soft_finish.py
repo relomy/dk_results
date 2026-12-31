@@ -19,7 +19,7 @@ LINKED = {
 HEADER = "⏳ Contest soft-finished: 🔥 NBA — Main Slate"
 DK_LINK = "• 🔗 [DK](<https://www.draftkings.com/contest/gamecenter/{dk_id}#/>)"
 TAIL = (
-    DK_LINK.format(dk_id=42) + " | 📈 [Dashboard](<https://dash.example/live/nba>)"
+    DK_LINK.format(dk_id=42) + " | 📈 [Dashboard](<https://dash.example/live/nba?contest=42>)"
     " | 📊 [Sheet](<https://docs.google.com/spreadsheets/d/sheet1/edit#gid=7>)"
 )
 PAYOUT = "229.00 (+43.50), $100"

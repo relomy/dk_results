@@ -26,6 +26,9 @@ REGENERATE_COMMAND = f"{REGENERATE_ENV}=1 uv run pytest tests/services/test_snap
 GOLDENS_DIR = repo_file("contract", "goldens")
 
 
+_WITH_A_SPORT = tuple(scenario for scenario in SCENARIOS if scenario.bundle is not None)
+
+
 def _golden_path(name: str):
     return GOLDENS_DIR / f"{name}.json"
 
@@ -85,7 +88,7 @@ def test_the_goldens_exercise_the_unlocked_vip_slot_presence_rule() -> None:
     """Rule 2 only guards a golden that has an unlocked VIP slot to check."""
     unlocked_slots = [
         slot
-        for scenario in SCENARIOS
+        for scenario in _WITH_A_SPORT
         for vip in _committed_contest(scenario.name)["vip_lineups"]
         for slot in vip["players_live"]
         if not slot.get("is_locked")

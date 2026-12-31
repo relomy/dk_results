@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, ExitStack
 from functools import partial
 from typing import Any
@@ -56,6 +56,11 @@ def _no_sources() -> AbstractContextManager[SnapshotSources]:
     raise ValueError("open_sources is required without a collector")
 
 
+def _upcoming_field(upcoming: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any]:
+    """The envelope's ``upcoming_contests``, omitted (never null or empty) when there is none."""
+    return {"upcoming_contests": {sport: dict(entry) for sport, entry in upcoming.items()}} if upcoming else {}
+
+
 def build_snapshot_v3_envelope(
     selected_contests: dict[str, int | None],
     *,
@@ -64,6 +69,7 @@ def build_snapshot_v3_envelope(
     producer_commit: str | None = None,
     collector: Callable[..., SourceBundle] | None = None,
     open_sources: Callable[[], AbstractContextManager[SnapshotSources]] = _no_sources,
+    upcoming_contests: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build and validate the envelope for ``selected_contests``.
 
@@ -94,6 +100,7 @@ def build_snapshot_v3_envelope(
         "sports": sports,
         # Empty until the presence rules run below; the contract requires the field.
         "presence_warnings": [],
+        **_upcoming_field(upcoming_contests),
     }
 
     # Shape and the hand-written validator block publishing. The contract models check shape

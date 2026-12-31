@@ -64,9 +64,12 @@ def sheet_link(spreadsheet_id: str | None, sheet_gid_map: Mapping[str, int], she
     return f"<https://docs.google.com/spreadsheets/d/{spreadsheet_id}/edit#gid={gid}>"
 
 
-def dashboard_link(sport_name: str, dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL) -> str | None:
-    """Build a Discord-safe dk_dashboard Live-view link for a sport key."""
-    return _dashboard_url(dashboard_base_url, f"live/{sport_name.lower()}")
+def dashboard_link(
+    sport_name: str, dashboard_base_url: str | None = DEFAULT_DASHBOARD_BASE_URL, contest_id: int | None = None
+) -> str | None:
+    """Build a Discord-safe dk_dashboard Live-view link for a sport key, naming the contest when given."""
+    query = "" if contest_id is None else f"?contest={contest_id}"
+    return _dashboard_url(dashboard_base_url, f"live/{sport_name.lower()}{query}")
 
 
 def _dashboard_url(dashboard_base_url: str | None, path: str) -> str | None:

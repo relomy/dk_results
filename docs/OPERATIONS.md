@@ -12,7 +12,9 @@ The jobs are cron entries on the one Pi. What each one does:
 
 - **`snapshot_feed.py`** builds the multi-sport snapshot, publishes
   `latest.json` and the day manifest, and loads them into the R2 bucket. A run
-  with no live contests leaves the existing pointer unchanged. A run that
+  with no live, recently completed or upcoming contest leaves the existing
+  pointer unchanged, as does one that could read none of its live contests
+  ([ADR-0024](adr/0024-upcoming-contests-beside-sports.md)). A run that
   uploads logs `feed uploaded keys=...`. See
   [ADR-0007](adr/0007-snapshot-etl-to-cloudflare-r2.md) and the README's
   Snapshot Feed section.
@@ -39,7 +41,7 @@ VIP list and `contests` rows, and the payload it built. Nothing else about the
 run changes: it still writes the sheets, sends Discord messages and uploads to
 R2. Only the DraftKings client is wrapped. Without the flag the feed is
 unchanged. `DIR` is created if needed, and a recording already there is
-replaced. A run with no live contests writes nothing. The log line
+replaced. A run that publishes nothing writes nothing. The log line
 `recorded feed run dir=<DIR> calls=<n>` confirms it.
 
 The recording is scrubbed of cookies, auth headers and webhook URLs. It is the

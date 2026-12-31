@@ -42,12 +42,12 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
   "skip this sport"; a failed VIP lineup fetch is logged and leaves the contest
   without VIP lineups. `fetch_with(sources)` binds it to a run's `SnapshotSources`
   (DraftKings port, salary dir, clock, VIPs).
-- **Choose:** `feed/live_selection.py` owns contest selection: `select_live_contests`
-  and `build_live_snapshot`. Live picks, completed-contest fills and `--contest-id`
+- **Choose:** `feed/live_selection.py` picks contests: `select_live_contests`
+  and `build_live_snapshot` (`feed/upcoming.py`). Live picks, completed-contest fills and `--contest-id`
   differ only in how the `ContestRow` is chosen. A run reads its clock once, for
   both the completion window and the salary file names. `snapshot_feed` and
   `db_main` share the fetch module and the writer; `db_main --snapshot-out` goes
-  through `build_live_snapshot`, so it too fetches each sport once.
+  through `build_live_snapshot`, so it fetches once too.
 - **Completed-contest cache:** `feed/completed_cache.py`. A completed-contest fill
   (ADR-0015) republishes the same contest every run, so `CompletedContestCache.wrap(dk, row)`
   puts a per-contest `SnapshotDkPort` in front of DraftKings: the standings rows, salary

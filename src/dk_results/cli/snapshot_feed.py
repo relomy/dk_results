@@ -201,7 +201,7 @@ def main(
     producer_commit = resolve_producer_commit(os.environ, _run_git)
     snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now)
     if snapshot is None:
-        logger.info("feed skipped: no live contests selected; latest pointer left intact")
+        logger.info("feed skipped: nothing to publish; latest pointer left intact")
     else:
         store = _upload(snapshot, store)
     _publish_recent_results(store, dk, contest_db, sport_names, now)
