@@ -77,3 +77,7 @@ The user approved a change to what a finished contest sends. It amends the decis
 ## Update: replay GIF (2026-12-30)
 
 A seventh pushed kind, `build_replay_gif_announcement`, is the short text sent with a contest's replay GIF: header `🎞️ Contest replay` and a `🔗 DK | 📈 Replay` line. It goes through `DiscordRest`, so it pings nobody.
+
+## Update: one results message per contest (2026-12-31)
+
+The user approved that each contest leaves one results message, the latest. This amends the "Changed results" decision in the 2026-12-26 update, which left the soft-finish message as it was. An `(updated)` soft-finish, or a `Contest ended` with changed results, is posted first, so there is still an alert, and the message it replaces is then deleted. Unchanged results are still edited in place. The old message stays when the new one has no known id (the post failed or was split) or could not be saved, and a failed delete is only logged. The links-only `Contest ended` carries no results, so it replaces nothing.

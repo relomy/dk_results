@@ -16,7 +16,7 @@ builds from its own dependencies:
 - `processor`: `CompletionProcessor`, which runs warnings, contest-state sync
   and soft-finish in order.
 - `ports`: `PresenceOracle`, `MilestoneSenderPort` and `CompletionProcessorConfig`.
-- `announcer`: `MilestoneAnnouncer`, the suppression policy plus send (or edit) + record.
+- `announcer`: `MilestoneAnnouncer`, the suppression policy plus send (or edit or replace) + record.
 - `messages`: the message text (pure functions).
 - `warnings`: `WarningScheduler`, starting-soon warnings.
 - `sync`: `ContestSync`, each incomplete contest's DraftKings state written

@@ -13,7 +13,7 @@ CHUNK_LIMIT = 1900
 
 
 class DiscordSendError(Exception):
-    """Discord answered a message post or edit with a non-2xx status; it did not take effect."""
+    """Discord answered a message post, edit or delete with a non-2xx status; it did not take effect."""
 
     def __init__(self, status_code: int, body: str, action: str = "post") -> None:
         super().__init__(f"Discord message {action} failed (status={status_code}): {body}")
@@ -39,6 +39,16 @@ class HttpRequest(Protocol):
 
 def _requests_post(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> HttpResponse:
     return requests.post(url, json=json, headers=headers, timeout=timeout)
+
+
+class HttpDelete(Protocol):
+    """``requests.delete`` as `DiscordRest` calls it."""
+
+    def __call__(self, url: str, *, headers: dict[str, str], timeout: float) -> HttpResponse: ...
+
+
+def _requests_delete(url: str, *, headers: dict[str, str], timeout: float) -> HttpResponse:
+    return requests.delete(url, headers=headers, timeout=timeout)
 
 
 class HttpUpload(Protocol):
@@ -124,7 +134,7 @@ def _message_id(response: HttpResponse) -> str | None:
 
 
 class DiscordRest:
-    """Minimal REST client for posting and editing messages in a Discord channel."""
+    """Minimal REST client for posting, editing and deleting messages in a Discord channel."""
 
     def __init__(
         self,
@@ -134,6 +144,7 @@ class DiscordRest:
         post: HttpRequest = _requests_post,
         patch: HttpRequest = _requests_patch,
         upload: HttpUpload = _requests_upload,
+        delete: HttpDelete = _requests_delete,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.token = token
@@ -141,6 +152,7 @@ class DiscordRest:
         self._post = post
         self._patch = patch
         self._upload = upload
+        self._delete = delete
         self._sleep = sleep
 
     def send_message(self, message: str) -> None:
@@ -177,6 +189,18 @@ class DiscordRest:
         if len(message) > CHUNK_LIMIT:
             raise ValueError(f"cannot edit a message to {len(message)} characters (limit {CHUNK_LIMIT})")
         self._request(self._patch, f"{self._messages_url()}/{message_id}", message, "edit")
+
+    def delete_message(self, message_id: str) -> None:
+        """Delete one message; one already gone counts as deleted.
+
+        Raises `DiscordSendError` on any other non-2xx response, as a send does.
+        """
+        url, headers = f"{self._messages_url()}/{message_id}", self._headers()
+        try:
+            self._answered(lambda: self._delete(url, headers=headers, timeout=15), "delete")
+        except DiscordSendError as error:
+            if error.status_code != 404:
+                raise
 
     def _messages_url(self) -> str:
         return f"https://discord.com/api/v10/channels/{self.channel_id}/messages"

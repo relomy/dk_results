@@ -3,7 +3,8 @@
 `SoftFinishAnnouncer.run(store)` checks each sport's primary live contest. When
 every leaderboard row shows zero time remaining, it sends one summary (top
 score, cash line, cashed VIPs) keyed by a hash of that summary, so a changed
-summary is sent again marked "(updated)" and an unchanged one never is.
+summary, even one that changes back, is sent again marked "(updated)", replacing the message before it,
+and the one standing never is.
 `read_soft_finish` is also how `contest_end` reads a finished contest.
 """
 
@@ -235,6 +236,20 @@ class SoftFinishAnnouncer:
                     exc_info=True,
                 )
 
+    def _already_posted(self, store: NotificationStore, dk_id: int, event_key: str) -> bool:
+        """Whether this summary needs no send: it is the one standing, or one that cannot replace it.
+
+        Figures that change back were announced before but no longer stand, so they are sent again. A
+        saved message that is out of date because its save failed looks the same, so that resend first
+        checks the message can still be saved; otherwise it would repeat on every run.
+        """
+        saved = store.get_results_message(dk_id)
+        if saved is not None and saved.event_key == event_key:
+            return True
+        if not store.has_notification(dk_id, event_key):
+            return False
+        return saved is None or not store.save_results_message(dk_id, saved)
+
     def _maybe_announce(
         self,
         store: NotificationStore,
@@ -252,7 +267,7 @@ class SoftFinishAnnouncer:
             dk_id=dk_id,
             contest_state=contest_state,
         )
-        if result is None or store.has_notification(dk_id, result.event_key):
+        if result is None or self._already_posted(store, dk_id, result.event_key):
             return
 
         self._announcer.announce_soft_finish(

@@ -222,3 +222,23 @@ def test_post_file_does_not_follow_a_redirect(monkeypatch, make_response, sleeps
 
     assert followed == [False]
     assert excinfo.value.status_code == 302
+
+
+@pytest.mark.parametrize("status", [204, 404], ids=["deleted", "already-gone"])
+def test_delete_message_deletes_it(make_post, make_response, sleeps, status):
+    delete = make_post(make_response(429, {"retry_after": 2}), make_response(status))
+
+    DiscordRest("tok", 123, delete=delete, sleep=sleeps.append).delete_message("987")
+
+    sent = {"url": f"{URL}/987", "headers": HEADERS, "timeout": 15}
+    assert delete.requests == [sent, sent]
+    assert sleeps == [2.0]
+
+
+def test_delete_message_raises_on_http_error(make_post, make_response, sleeps):
+    delete = make_post(make_response(403, text="Missing Access"))
+
+    with pytest.raises(DiscordSendError) as excinfo:
+        DiscordRest("tok", 123, delete=delete, sleep=sleeps.append).delete_message("987")
+
+    assert str(excinfo.value) == "Discord message delete failed (status=403): Missing Access"

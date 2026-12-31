@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from dk_results import discord_announcements
 from dk_results.completion_processor import messages
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT, VIP_UNKNOWN_CAPPED
-from dk_results.persistence.notification_store import SoftFinishMessage
+from dk_results.persistence.notification_store import ResultsMessage
 
 if TYPE_CHECKING:
     import datetime
@@ -127,8 +127,9 @@ class MilestoneAnnouncer:
         contest_name: str,
         dk_id: int,
     ) -> None:
-        """Send + record one soft-finish summary, marked "(updated)" after the first, and keep it to edit."""
+        """Send + record one soft-finish summary, marked "(updated)" after the first, replacing the last one."""
         assert self._sender is not None
+        replaced = store.get_results_message(dk_id)
         message = messages.format_soft_finish(
             self._config,
             summary,
@@ -139,31 +140,60 @@ class MilestoneAnnouncer:
         )
         message_id = self._sender.post_message(message)
         store.record_notification(dk_id, event_key, self._now)
-        store.save_soft_finish_message(dk_id, SoftFinishMessage(message_id, event_key, message))
+        self._save_and_delete_replaced(store, dk_id, ResultsMessage(message_id, event_key, message), replaced)
 
     def post_ended_results(
         self,
         store: NotificationStore,
         summary: SoftFinishSummary,
         *,
+        event_key: str,
+        replaced: ResultsMessage,
         sport_name: str,
         contest_name: str,
         dk_id: int,
     ) -> None:
-        """Send the final results as a new "ended" message, then record the contest as completed."""
+        """Send the final results as a new "ended" message, record the contest as completed and delete ``replaced``."""
         assert self._sender is not None
         message = messages.format_soft_finish(
             self._config, summary, sport_name=sport_name, contest_name=contest_name, dk_id=dk_id, ended=True
         )
         logger.info("sending completed results for %s dk_id=%s", sport_name, dk_id)
-        self._sender.send_message(message)
+        message_id = self._sender.post_message(message)
         store.record_notification(dk_id, "completed", self._now)
+        self._save_and_delete_replaced(store, dk_id, ResultsMessage(message_id, event_key, message), replaced)
+
+    def _save_and_delete_replaced(
+        self,
+        store: NotificationStore,
+        dk_id: int,
+        posted: ResultsMessage,
+        replaced: ResultsMessage | None,
+    ) -> None:
+        """Save the results message just posted, then delete the one it replaces.
+
+        The old message stays when the new one has no id or was not saved. Nothing here raises for a
+        failed delete: the new message is out, so the caller must not send it again.
+        """
+        assert self._sender is not None
+        saved = store.save_results_message(dk_id, posted)
+        if not saved or posted.message_id is None or replaced is None or replaced.message_id is None:
+            return
+        try:
+            self._sender.delete_message(replaced.message_id)
+        except Exception:
+            logger.warning(
+                "could not delete the replaced results message %s for dk_id=%s",
+                replaced.message_id,
+                dk_id,
+                exc_info=True,
+            )
 
     def edit_to_ended(
         self,
         store: NotificationStore,
         summary: SoftFinishSummary | None,
-        soft_finish: SoftFinishMessage,
+        results_message: ResultsMessage,
         *,
         sport_name: str,
         contest_name: str,
@@ -175,14 +205,14 @@ class MilestoneAnnouncer:
         edit did not take effect, recording nothing.
         """
         assert self._sender is not None
-        assert soft_finish.message_id is not None
+        assert results_message.message_id is not None
         if summary is None:
-            message = discord_announcements.mark_ended(soft_finish.content)
+            message = discord_announcements.mark_ended(results_message.content)
         else:
             message = messages.format_soft_finish(
                 self._config, summary, sport_name=sport_name, contest_name=contest_name, dk_id=dk_id, ended=True
             )
-        self._sender.edit_message(soft_finish.message_id, message)
+        self._sender.edit_message(results_message.message_id, message)
         store.record_notification(dk_id, "completed", self._now)
         logger.info("soft-finish message edited to completed for %s dk_id=%s", sport_name, dk_id)
 

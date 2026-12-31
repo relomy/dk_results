@@ -34,8 +34,9 @@ class DummySport(Sport):
 class RecordingSender:
     """A MilestoneSenderPort that records everything sent and edited, or raises instead.
 
-    ``messages`` is every new message, ``edits`` every ``(message_id, text)``. A posted message's id is
-    its position in ``messages``, from ``"1"``; ``split=True`` posts as several messages, which have none.
+    ``messages`` is every new message, ``edits`` every ``(message_id, text)``, ``deletes`` every deleted
+    id. A posted message's id is its position in ``messages``, from ``"1"``; ``split=True`` posts as several
+    messages, which have none.
     Each exception queued in ``post_errors`` fails one post.
     """
 
@@ -44,6 +45,8 @@ class RecordingSender:
     ) -> None:
         self.messages: list[str] = []
         self.edits: list[tuple[str, str]] = []
+        self.deletes: list[str] = []
+        self.delete_error: Exception | None = None
         self._fail_with = fail_with
         self.edit_error = edit_error
         self.split = split
@@ -64,6 +67,11 @@ class RecordingSender:
         if self.edit_error is not None:
             raise self.edit_error
         self.edits.append((message_id, message))
+
+    def delete_message(self, message_id: str) -> None:
+        if self.delete_error is not None:
+            raise self.delete_error
+        self.deletes.append(message_id)
 
 
 class FixedPresence:
@@ -439,3 +447,42 @@ def run_soft_finish(conn, scenario, insert_contest, detail, leaderboard, make_re
         return sender
 
     return run
+
+
+# ── One contest, from soft-finish to its end ─────────────────────────────────
+
+
+@pytest.fixture
+def final_board(leaderboard, cashed_row):
+    def build(*, top=229, cashing=185.5, users=("FooBar",)):
+        return leaderboard(
+            leader={"timeRemaining": 0, "fantasyPoints": top},
+            last_winning={"timeRemaining": 0, "fantasyPoints": cashing},
+            rows=[cashed_row(user) for user in users],
+        )
+
+    return build
+
+
+@pytest.fixture
+def contest(conn, sender, scenario, insert_contest, record, detail, final_board, make_results, make_processor):
+    """One LIVE contest, taken through soft-finish polls and then its end, all recorded on ``sender``."""
+
+    class Contest:
+        def __init__(self):
+            insert_contest(dk_id=scenario.dk_id, name=scenario.name, start_date=scenario.started, status="LIVE")
+
+        def announced_live(self):
+            record(scenario.dk_id, "live")
+
+        def run(self, status, board, *, entries=90, **kwargs):
+            results = make_results(detail=detail(status=status, entries=entries), leaderboard=board)
+            make_processor(results=results, sender=sender, vips=["FooBar", "Other"], **kwargs).run(conn)
+
+        def soft_finish(self, **board):
+            self.run("LIVE", final_board(**board))
+
+        def end(self, board=None, *, status="COMPLETED", **kwargs):
+            self.run(status, final_board() if board is None else board, **kwargs)
+
+    return Contest()

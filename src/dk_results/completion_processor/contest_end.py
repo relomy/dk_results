@@ -2,9 +2,10 @@
 
 `ContestEndAnnouncer.announce` runs once a contest is COMPLETED or CANCELLED. A completed contest
 with an editable soft-finish message has that message edited when its results are unchanged, or gets a
-new message with the final results when the top score, cash line or cashed VIPs changed. Everything
-else, including a failed edit or results post, gets the links-only "ended" message, and only for a contest announced
-as live. `announce` returns whether the contest is settled: ``False`` when a send failed, so the caller retries.
+new message with the final results, which replaces it, when the top score, cash line or cashed VIPs
+changed. Everything else, including a failed edit or results post, gets the links-only "ended" message,
+and only for a contest announced as live. `announce` returns whether the contest is settled: ``False``
+when a send failed, so the caller retries.
 """
 
 from __future__ import annotations
@@ -106,7 +107,7 @@ class ContestEndAnnouncer:
         Both ``False`` and ``None`` leave the contest to the links-only message.
         """
         try:
-            soft_finish = store.get_soft_finish_message(dk_id)
+            soft_finish = store.get_results_message(dk_id)
             if soft_finish is None or soft_finish.message_id is None:
                 return None
             if self._announcer.presence_absent(dk_id, start_date):
@@ -130,7 +131,13 @@ class ContestEndAnnouncer:
             return False
         try:
             self._announcer.post_ended_results(
-                store, final.summary, sport_name=sport_name, contest_name=name, dk_id=dk_id
+                store,
+                final.summary,
+                event_key=final.event_key,
+                replaced=soft_finish,
+                sport_name=sport_name,
+                contest_name=name,
+                dk_id=dk_id,
             )
         except Exception:
             # A timed-out post may have been delivered; a duplicate beats no announcement.

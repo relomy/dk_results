@@ -122,8 +122,12 @@ class FakePost:
         self.responses = list(responses) or [FakeResponse(200)]
         self.requests: list[dict[str, Any]] = []
 
-    def __call__(self, url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float) -> FakeResponse:
-        self.requests.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
+    def __call__(
+        self, url: str, *, headers: dict[str, str], timeout: float, json: dict[str, Any] | None = None
+    ) -> FakeResponse:
+        # A delete sends no body, so its request has no "json".
+        body = {} if json is None else {"json": json}
+        self.requests.append({"url": url, **body, "headers": headers, "timeout": timeout})
         response = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
         if isinstance(response, Exception):
             raise response
@@ -132,7 +136,7 @@ class FakePost:
 
 @pytest.fixture
 def make_post() -> type[FakePost]:
-    """``make_post(*responses)``: a fake HTTP post answering with ``responses`` in order."""
+    """``make_post(*responses)``: a fake HTTP post, patch or delete answering with ``responses`` in order."""
     return FakePost
 
 
