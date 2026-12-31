@@ -6,6 +6,8 @@ import datetime
 import re
 from collections.abc import Mapping
 
+from dk_results.domain.contest import contest_url
+
 DEFAULT_SPORT_EMOJI = "🏟️"
 DEFAULT_DASHBOARD_BASE_URL: str | None = None
 
@@ -85,7 +87,7 @@ def replay_link(dk_id: int, dashboard_base_url: str | None) -> str | None:
 
 
 def _contest_url(dk_id: int) -> str:
-    return f"<https://www.draftkings.com/contest/gamecenter/{dk_id}#/>"
+    return f"<{contest_url(dk_id)}>"
 
 
 def relative_time_from_seconds(seconds_remaining: int) -> str:

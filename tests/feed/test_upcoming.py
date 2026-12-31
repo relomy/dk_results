@@ -171,14 +171,12 @@ def test_nothing_is_published_when_there_is_no_contest_at_all(tmp_path, db, dk):
     assert _build(tmp_path, db, dk) is None
 
 
-def test_the_last_final_is_kept_while_a_started_contest_has_no_live_data(tmp_path, db, dk):
+def test_an_unreadable_final_is_kept_while_a_started_contest_has_no_live_data(tmp_path, db, dk):
     _add(db, 9, "09:00:00", status="COMPLETED", draft_group=9)
     _add(db, 1, "14:00:00")
 
-    snapshot = _build(tmp_path, db, dk)
-
+    assert _build(tmp_path, db, dk) is None
     assert dk.draft_groups == [1, 9]
-    assert snapshot["upcoming_contests"]["nba"]["contest_id"] == "1"
 
 
 def test_an_unreadable_final_is_not_replaced_by_an_upcoming_only_snapshot(tmp_path, db, dk):

@@ -284,13 +284,13 @@ def build_live_snapshot(
         picks = _select_live(contest_db, sport_names, choices, fetch_with(run_sources), now)
         live = picks.fetched
         waiting = started_within(picks.unfetched, WAITING_WINDOW, now)
-        unreadable = set(started_within(picks.unfetched, HOLD_WINDOW, now))
+        unreadable = set(started_within(picks.unfetched, HOLD_WINDOW, now)) - waiting.keys()
         completed = _recently_completed_contests(
             contest_db, picks.idle + list(waiting), choices, now, fills.fetch, picks.failed, unreadable
         )
         fetched = {**live, **completed}
         upcoming = upcoming_contests(contest_db, choices, sport_names, waiting, now)
-        if _nothing_to_publish(fetched, upcoming, unreadable - waiting.keys()):
+        if _nothing_to_publish(fetched, upcoming, unreadable):
             return None
 
         def collect(*, sport: str, contest_id: int | None, standings_limit: int) -> SourceBundle:

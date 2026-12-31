@@ -14,6 +14,11 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+def contest_url(dk_id: int | str) -> str:
+    """The contest's page on DraftKings."""
+    return f"https://www.draftkings.com/contest/gamecenter/{dk_id}#/"
+
+
 class ContestAttributes(BaseModel):
     """The nested DraftKings ``attr`` flags object.
 

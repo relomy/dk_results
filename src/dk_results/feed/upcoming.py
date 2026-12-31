@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from dk_results import clock
+from dk_results.domain.contest import contest_url
 from dk_results.domain.sport import Sport
 from dk_results.notifications.vip_scan import as_announced, pick_upcoming_contest
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
@@ -71,7 +72,7 @@ def upcoming_contests(
                 "name": str(name),
                 "draftkings_sport": sport.get_draftkings_sport(),
                 "start_time": start_time,
-                "draftkings_url": f"https://www.draftkings.com/contest/gamecenter/{dk_id}#/",
+                "draftkings_url": contest_url(dk_id),
                 **_vip_fields(store.get_vip_scan(int(dk_id)), _start(start_date), now),
             }
         except Exception:
