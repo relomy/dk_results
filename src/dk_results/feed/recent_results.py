@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from dk_results.contest_fetch import CONTEST_DIR, COOKIES_FILE, ContestFetchPort
+from dk_results.contest_fetch import CONTEST_DIR, ContestFetchPort
 from dk_results.domain.sport import Sport
 from dk_results.feed.object_store import ObjectStore
 from dk_results.persistence.completed_contests import completed_after, completed_primary_contest_ids
@@ -263,9 +263,7 @@ def _result_for(candidate: _Candidate, dk: ContestFetchPort, contest_dir: str) -
     dk_id = int(candidate.row.dk_id)
     entries = candidate.saved
     if entries is None:
-        entries = _final_or_none(
-            dk.download_contest_rows(dk_id, timeout=30, cookies_dump_file=COOKIES_FILE, contest_dir=contest_dir)
-        )
+        entries = _final_or_none(dk.download_contest_rows(dk_id, timeout=30, contest_dir=contest_dir))
     if entries is None:
         logger.info("recent_results contest_id=%s skipped: standings not final", dk_id)
         return None

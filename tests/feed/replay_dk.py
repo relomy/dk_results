@@ -74,7 +74,6 @@ class ReplayDraftKings:
         contest_id: int,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
         rows = self._serve("download_contest_rows", (contest_id,), {"timeout": timeout}).standings_rows

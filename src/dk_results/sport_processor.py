@@ -52,7 +52,7 @@ class BonusSenderPort(Protocol):
 
 @dataclass(frozen=True)
 class SportProcessorConfig:
-    """Writer limits. ``fetch_contest`` owns the salary, standings and cookie files."""
+    """Writer limits. ``fetch_contest`` owns the salary and standings files."""
 
     salary_limit: int = 40_000
     write_optimal_lineup: bool = True

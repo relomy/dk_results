@@ -250,7 +250,6 @@ class CachedDraftKings:
         /,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]] | None:
         def read(stored: dict[str, Any]) -> list[list[str]]:
@@ -261,9 +260,7 @@ class CachedDraftKings:
 
         return self._saved_or_fetched(
             match_key("download_contest_rows", (contest_id,), {}),
-            lambda: self._inner.download_contest_rows(
-                contest_id, timeout=timeout, cookies_dump_file=cookies_dump_file, contest_dir=contest_dir
-            ),
+            lambda: self._inner.download_contest_rows(contest_id, timeout=timeout, contest_dir=contest_dir),
             read=read,
             write=lambda rows: {"rows": [list(row) for row in rows]} if rows else None,
         )

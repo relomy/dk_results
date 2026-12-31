@@ -48,7 +48,6 @@ class _NflDraftKings:
         contest_id: int,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]]:
         return self._standings_rows

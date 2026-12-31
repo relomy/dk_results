@@ -37,11 +37,9 @@ class _StandingsRecordingDK(_FakeDK):
         super().__init__(**kwargs)
         self.standings_requests: list[int] = []
 
-    def download_contest_rows(self, contest_id, /, *, timeout=30, cookies_dump_file=None, contest_dir=None):
+    def download_contest_rows(self, contest_id, /, *, timeout=30, contest_dir=None):
         self.standings_requests.append(contest_id)
-        return super().download_contest_rows(
-            contest_id, timeout=timeout, cookies_dump_file=cookies_dump_file, contest_dir=contest_dir
-        )
+        return super().download_contest_rows(contest_id, timeout=timeout, contest_dir=contest_dir)
 
 
 def _collect_contest_with_state(make_sources, make_contest_db, *, state, completed_at):

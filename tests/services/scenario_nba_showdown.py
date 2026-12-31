@@ -110,7 +110,6 @@ class _ShowdownDraftKings:
         /,
         *,
         timeout: int = 30,
-        cookies_dump_file: str | None = None,
         contest_dir: str | None = None,
     ) -> list[list[str]]:
         header = ["rank", "entry", "name", "pmr", "points", "lineup", "", "player", "position", "ownership", "fpts"]
