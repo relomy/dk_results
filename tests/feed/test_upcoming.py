@@ -9,11 +9,14 @@ from dk_results.contest_fetch import StandingsUnavailableError
 from dk_results.domain.sport import get_sport_choices
 from dk_results.feed import live_selection
 from dk_results.feed.completed_cache import CompletedContestCache
+from dk_results.feed.object_store import ObjectStoreError
+from dk_results.feed.published import read_last_published
 from dk_results.feed.upcoming import upcoming_contests
 from dk_results.persistence.notification_store import NotificationStore, VipScan
 from dk_results.services.snapshot_v3.ports import SnapshotSources
 from dk_results.sport_processor import SportProcessor
 from tests.clock_lock import fixed_clock
+from tests.feed.conftest import FakeStore
 
 # 2:30 PM Eastern, the zone the feed tests run in.
 _NOW = datetime.datetime(2026, 10, 10, 18, 30, tzinfo=datetime.UTC)
@@ -119,7 +122,7 @@ class _UnreadableDk:
         raise StandingsUnavailableError(str(draft_group))
 
 
-def _build(tmp_path, db, dk):
+def _build(tmp_path, db, dk, last_published=None):
     """``build_live_snapshot`` for NBA over ``dk``."""
 
     @contextmanager
@@ -134,7 +137,17 @@ def _build(tmp_path, db, dk):
             now=_NOW,
             open_sources=open_sources,
             completed_cache=CompletedContestCache(tmp_path / "completed"),
+            last_published=last_published,
         )
+
+
+def _published(dk_id, *, ago=datetime.timedelta(minutes=10)):
+    """A reader of a last snapshot that carries ``dk_id``'s live data, taken ``ago`` before now."""
+    snapshot = {
+        "snapshot_at": (_NOW - ago).isoformat(),
+        "sports": {"nba": {"contests": [{"contest_id": str(dk_id)}]}},
+    }
+    return lambda: snapshot
 
 
 @pytest.fixture
@@ -191,3 +204,56 @@ def test_a_contest_never_closed_stops_holding_back_the_upcoming_one_after_a_day(
     _add(db, 2, "19:00:00")
 
     assert _build(tmp_path, db, dk)["upcoming_contests"]["nba"]["contest_id"] == "2"
+
+
+@pytest.mark.parametrize("earlier_final", [False, True])
+def test_a_failed_fetch_early_in_a_published_contest_keeps_its_live_data(tmp_path, db, dk, earlier_final):
+    if earlier_final:
+        _add(db, 9, "09:00:00", status="COMPLETED", draft_group=9)
+    _add(db, 1, "14:00:00")
+
+    assert _build(tmp_path, db, dk, _published(1)) is None
+
+
+def test_a_published_contest_days_past_its_start_keeps_its_live_data(tmp_path, db, dk):
+    _add(db, 1, "11:00:00", day="2026-10-08")
+    _add(db, 2, "19:00:00")
+
+    assert _build(tmp_path, db, dk, _published(1)) is None
+
+
+def test_a_contest_unread_for_a_day_stops_holding_back_the_upcoming_one(tmp_path, db, dk):
+    _add(db, 1, "11:00:00", day="2026-10-08")
+    _add(db, 2, "19:00:00")
+
+    snapshot = _build(tmp_path, db, dk, _published(1, ago=datetime.timedelta(hours=25)))
+
+    assert snapshot["upcoming_contests"]["nba"]["contest_id"] == "2"
+
+
+@pytest.mark.parametrize("last_published", [lambda: None, _published(9)])
+def test_a_contest_never_published_is_listed_as_waiting(tmp_path, db, dk, last_published):
+    _add(db, 9, "09:00:00", status="COMPLETED", draft_group=9)
+    db.conn.execute("UPDATE contests SET completed_at = NULL WHERE dk_id = 9")
+    _add(db, 1, "14:00:00")
+
+    assert _build(tmp_path, db, dk, last_published)["upcoming_contests"]["nba"]["contest_id"] == "1"
+
+
+def test_a_last_snapshot_that_cannot_be_read_is_kept(tmp_path, db, dk):
+    _add(db, 1, "14:00:00")
+
+    def unreadable():
+        raise ObjectStoreError("latest.json")
+
+    assert _build(tmp_path, db, dk, unreadable) is None
+
+
+def test_the_last_published_snapshot_is_the_one_latest_names():
+    store = FakeStore()
+    assert read_last_published(store) is None
+
+    store.put_json("snapshots/a.json", {"sports": {}})
+    store.put_json("latest.json", {"latest_snapshot_path": "snapshots/a.json"})
+
+    assert read_last_published(store) == {"sports": {}}

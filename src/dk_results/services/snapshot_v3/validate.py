@@ -53,7 +53,7 @@ def validate_v3_envelope(payload: dict[str, Any]) -> list[str]:
         violations.append("sports must be an object")
         return violations
     if _is_empty(payload):
-        violations.append("sports must contain at least one sport payload")
+        violations.append("sports must contain at least one sport payload when there is no upcoming contest")
         return violations
 
     for sport, sport_payload_raw in sports.items():

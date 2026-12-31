@@ -11,5 +11,8 @@ The producer keeps no state, so "until live data is published" is judged within 
 - With contests listed ahead, the feed uploads a snapshot every run, including overnight and between slates.
 - Past 3 hours without standings, the entry is dropped: that is an outage or a postponement, not a wait for first scores. A run with nothing fetched then publishes nothing, so the last snapshot stays, until the contest is 24 hours past its start; after that it no longer holds back upcoming contests. An unreadable completed contest also holds the last snapshot when nothing else was fetched.
 - While a started contest is waiting, a later contest of the sport that gets its own alert is not listed.
-- The same window applies to a transient failure early in a contest already published: that run shows it as waiting.
+- Published live data is not overwritten by a failed fetch. When no live fetch succeeds and one failed, the run reads the last snapshot (`latest.json`, then the snapshot it names). If that carries a contest the database does not have as completed, nothing is published, whatever the contest's age or start, so a waiting entry, an older final or an upcoming-only snapshot cannot replace it. A last snapshot that cannot be read counts as carrying one.
+- That hold ends once the last snapshot is 24 hours old: nothing is published while holding, so this is 24 hours without a successful publish, and a contest that is never closed cannot stop the feed for good.
+- The published snapshot is the record, so there is no new stored state. The saved cash line was rejected: it is missing until the contest sync has stored `positions_paid`.
+- The hold covers every sport's upcoming entry too. Data already dropped by a run that published another sport's live contest is not protected.
 - `vips` comes from the saved scans, which cover contests locking today (Eastern), so a later day's contest has none yet.

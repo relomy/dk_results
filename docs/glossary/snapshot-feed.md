@@ -42,7 +42,7 @@ The UTC moment the producer first observed DraftKings reporting a contest `COMPL
 _Avoid_: end time, finished at (they suggest DraftKings' own clock); the snapshot's `generated_at`.
 
 **Completion window**:
-How long after its completed at a completed contest stays in the snapshot feed for a sport with no live contest, so the **Final standings** remain landable. Live data for a contest in the same sport replaces it immediately.
+How long after its completed at a completed contest stays in the snapshot feed for a sport with no live contest, or a just-started one without live data, so the **Final standings** remain landable. Live data for a contest in the same sport replaces it immediately.
 
 **Upcoming contest**:
 The contest a sport's snapshot names before there is live data for it: the one the "starting soon" alert picks, or one that has just started and has no live data yet (the **waiting window**, 3 hours). Published under `upcoming_contests`, outside the sport's payload.

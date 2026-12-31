@@ -24,7 +24,7 @@ def test_validate_v3_envelope_requires_top_level_timestamp_fields_and_non_empty_
     violations = validate_v3_envelope(payload)
     assert "snapshot_at is required" in violations
     assert "generated_at is required" in violations
-    assert "sports must contain at least one sport payload" in violations
+    assert "sports must contain at least one sport payload when there is no upcoming contest" in violations
 
 
 def test_validate_v3_envelope_enforces_contest_required_fields_and_types() -> None:

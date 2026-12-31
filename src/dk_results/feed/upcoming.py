@@ -17,7 +17,7 @@ from dk_results.domain.sport import Sport
 from dk_results.notifications.vip_scan import as_announced, pick_upcoming_contest
 from dk_results.persistence.contestdatabase import ContestDatabase, ContestRow
 from dk_results.persistence.notification_store import NotificationStore, VipScan
-from dk_results.services.snapshot_v3.normalize import to_utc_iso
+from dk_results.services.snapshot_v3.normalize import contest_key, to_utc_iso
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +65,13 @@ def upcoming_contests(
                 continue
             start_time = to_utc_iso(str(start_date))
             if start_time is None:
+                logger.warning(
+                    "upcoming_contest sport=%s dk_id=%s has an unreadable start; leaving it out", sport_name, dk_id
+                )
                 continue
             entries[sport_name.lower()] = {
                 "contest_id": str(dk_id),
-                "contest_key": f"{sport.name.lower()}:{dk_id}",
+                "contest_key": contest_key(sport.name.lower(), dk_id),
                 "name": str(name),
                 "draftkings_sport": sport.get_draftkings_sport(),
                 "start_time": start_time,

@@ -17,6 +17,7 @@ from dk_results.draftkings import DraftKings
 from dk_results.feed.completed_cache import CompletedContestCache
 from dk_results.feed.dk_recording import Recording, RecordingDraftKings, read_contest_rows, write_recording
 from dk_results.feed.live_selection import build_live_snapshot
+from dk_results.feed.published import SnapshotReader
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort
 from dk_results.vip_lineups import load_vips
@@ -84,6 +85,7 @@ def record_feed_run(
     producer_commit: str | None,
     inner: SnapshotDkPort | None = None,
     now: datetime.datetime,
+    last_published: SnapshotReader | None = None,
 ) -> dict[str, Any] | None:
     """The feed's ``build_live_snapshot``, production wiring and all, with its DraftKings client recorded.
 
@@ -119,6 +121,7 @@ def record_feed_run(
                 dk=dk,
                 now=run_clock,
                 completed_cache=cache,
+                last_published=last_published,
             ),
             inputs=inputs,
             out_dir=out_dir,
