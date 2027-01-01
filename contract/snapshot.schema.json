@@ -830,6 +830,7 @@
           "items":{
             "$ref":"#/$defs/TrainSlot"
           },
+          "minItems":1,
           "title":"Lineup",
           "type":"array"
         }

@@ -14,7 +14,7 @@
           "currency":"USD",
           "entry_fee_cents":1000,
           "live_metrics":{
-            "avg_salary_per_player_remaining":8094.44,
+            "avg_salary_per_player_remaining":8080.56,
             "cash_line":{
               "cutoff_type":"rank",
               "points_cutoff":220.0,
@@ -49,6 +49,10 @@
               "top_remaining_players":[
                 {
                   "ownership_remaining_pct":100.0,
+                  "player_name":"De'Aaron Fox"
+                },
+                {
+                  "ownership_remaining_pct":100.0,
                   "player_name":"Derrick White"
                 },
                 {
@@ -66,14 +70,6 @@
                 {
                   "ownership_remaining_pct":100.0,
                   "player_name":"Victor Wembanyama"
-                },
-                {
-                  "ownership_remaining_pct":66.67,
-                  "player_name":"De'Aaron Fox"
-                },
-                {
-                  "ownership_remaining_pct":33.33,
-                  "player_name":"Jaylen Brown"
                 }
               ],
               "users_not_cashing":3
@@ -102,11 +98,17 @@
             },
             "threat":{
               "field_remaining_is_partial":false,
-              "field_remaining_pct":259.33,
+              "field_remaining_pct":257.17,
               "field_remaining_scope":"contest_field",
               "field_remaining_source":"contest_standings_mean",
               "leverage_semantics":"positive=unique",
               "top_swing_players":[
+                {
+                  "ownership_remaining_pct":100.0,
+                  "player_key":"nbashowdown:de-aaron-fox:sas:9200:g",
+                  "player_name":"De'Aaron Fox",
+                  "vip_count":1
+                },
                 {
                   "ownership_remaining_pct":100.0,
                   "player_key":"nbashowdown:derrick-white:bos:6000:g",
@@ -136,36 +138,24 @@
                   "player_key":"nbashowdown:victor-wembanyama:sas:11000:f",
                   "player_name":"Victor Wembanyama",
                   "vip_count":2
-                },
-                {
-                  "ownership_remaining_pct":66.67,
-                  "player_key":"nbashowdown:de-aaron-fox:sas:9200:g",
-                  "player_name":"De'Aaron Fox",
-                  "vip_count":1
-                },
-                {
-                  "ownership_remaining_pct":33.33,
-                  "player_key":"nbashowdown:jaylen-brown:bos:8800:g",
-                  "player_name":"Jaylen Brown",
-                  "vip_count":1
                 }
               ],
               "vip_vs_field_leverage":[
                 {
                   "display_name":"captain_wemby",
                   "entry_key":"s1",
-                  "field_remaining_pct":259.33,
+                  "field_remaining_pct":257.17,
                   "is_partial":false,
-                  "uniqueness_delta_pct":-8.67,
+                  "uniqueness_delta_pct":-10.83,
                   "vip_entry_key":"s1",
                   "vip_remaining_pct":268.0
                 },
                 {
                   "display_name":"captain_fox",
                   "entry_key":"s3",
-                  "field_remaining_pct":259.33,
+                  "field_remaining_pct":257.17,
                   "is_partial":false,
-                  "uniqueness_delta_pct":4.33,
+                  "uniqueness_delta_pct":2.17,
                   "vip_entry_key":"s3",
                   "vip_remaining_pct":255.0
                 }
@@ -181,14 +171,6 @@
                 "current_rank":1,
                 "display_name":"captain_wemby",
                 "entry_key":"s1",
-                "ownership_remaining_pct":268.0,
-                "pmr":0.0
-              },
-              {
-                "current_points":198.5,
-                "current_rank":6,
-                "display_name":"sixth",
-                "entry_key":"s6",
                 "ownership_remaining_pct":268.0,
                 "pmr":0.0
               },
@@ -223,9 +205,17 @@
                 "entry_key":"s5",
                 "ownership_remaining_pct":255.0,
                 "pmr":0.0
+              },
+              {
+                "current_points":205.0,
+                "current_rank":5,
+                "display_name":"sixth",
+                "entry_key":"s6",
+                "ownership_remaining_pct":255.0,
+                "pmr":0.0
               }
             ],
-            "ownership_remaining_total_pct":259.3333333333333
+            "ownership_remaining_total_pct":257.1666666666667
           },
           "positions_paid":3,
           "prize_pool_cents":6000,
@@ -295,18 +285,76 @@
               "entry_key":"s6",
               "is_cashing":false,
               "is_vip":false,
-              "ownership_remaining_total_pct":268.0,
+              "ownership_remaining_total_pct":255.0,
               "payout_cents":null,
               "pmr":0.0,
-              "points":198.5,
-              "rank":6,
-              "remaining_salary":1300,
+              "points":205.0,
+              "rank":5,
+              "remaining_salary":1800,
               "username":"sixth"
             }
           ],
           "start_time":"2026-12-12T05:30:00Z",
           "state":"live",
-          "train_clusters":[],
+          "train_clusters":[
+            {
+              "cluster_id":"ad04ab52a3dd",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
+              "entry_keys":[
+                "s5",
+                "s6"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nbashowdown:de-aaron-fox:sas:9200:g",
+                  "player_name":"De'Aaron Fox",
+                  "salary":13800,
+                  "slot":"CPT"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nbashowdown:derrick-white:bos:6000:g",
+                  "player_name":"Derrick White",
+                  "salary":6000,
+                  "slot":"UTIL"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nbashowdown:harrison-barnes:sas:3000:f",
+                  "player_name":"Harrison Barnes",
+                  "salary":3000,
+                  "slot":"UTIL"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nbashowdown:jayson-tatum:bos:10400:f",
+                  "player_name":"Jayson Tatum",
+                  "salary":10400,
+                  "slot":"UTIL"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nbashowdown:keldon-johnson:sas:4000:f",
+                  "player_name":"Keldon Johnson",
+                  "salary":4000,
+                  "slot":"UTIL"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nbashowdown:victor-wembanyama:sas:11000:f",
+                  "player_name":"Victor Wembanyama",
+                  "salary":11000,
+                  "slot":"UTIL"
+                }
+              ],
+              "lineup_signature":"De'Aaron Fox|Derrick White|Harrison Barnes|Jayson Tatum|Keldon Johnson|Victor Wembanyama",
+              "pmr":0.0,
+              "points":205.0,
+              "rank":5,
+              "user_count":2
+            }
+          ],
           "vip_lineups":[
             {
               "display_name":"captain_wemby",

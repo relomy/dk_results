@@ -144,3 +144,9 @@ def test_validator_rejects_a_lineup_that_is_not_a_list() -> None:
     assert _validate_train_cluster_references("golf", {"train_clusters": [{"lineup": None}]}) == [
         "sports.golf.contests[0].train_clusters[0].lineup has invalid type"
     ]
+
+
+def test_validator_rejects_an_empty_lineup() -> None:
+    assert _validate_train_cluster_references("golf", {"train_clusters": [{"lineup": []}]}) == [
+        "sports.golf.contests[0].train_clusters[0].lineup must not be empty"
+    ]

@@ -338,6 +338,8 @@ def _validate_train_lineup(sport: str, cluster_index: int, cluster: dict[str, An
     slots = cluster["lineup"]
     if not isinstance(slots, list):
         return [f"{path} has invalid type"]
+    if not slots:
+        return [f"{path} must not be empty"]
     return [
         violation for index, slot in enumerate(slots) for violation in _validate_train_slot(f"{path}[{index}]", slot)
     ]

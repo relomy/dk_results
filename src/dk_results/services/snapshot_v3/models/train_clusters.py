@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import StrictBool, StrictInt
+from typing import Annotated
+
+from pydantic import Field, StrictBool, StrictInt
 
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.names import TrimmedName
@@ -36,4 +38,4 @@ class TrainCluster(LooseSection):
     same visible players and Captain, possibly in different slots or with different slots hidden.
     """
 
-    lineup: list[TrainSlot] = omittable()
+    lineup: Annotated[list[TrainSlot], Field(min_length=1)] = omittable()
