@@ -386,6 +386,71 @@
                 "e06",
                 "e07"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:josh-allen:buf:7800:qb",
+                  "player_name":"Josh Allen",
+                  "salary":7800,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:derrick-henry:bal:7400:rb",
+                  "player_name":"Derrick Henry",
+                  "salary":7400,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:james-cook:buf:6000:rb",
+                  "player_name":"James Cook",
+                  "salary":6000,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:7500:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":7500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:justin-jefferson:min:7900:wr",
+                  "player_name":"Justin Jefferson",
+                  "salary":7900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:ladd-mcconkey:lac:5400:wr",
+                  "player_name":"Ladd McConkey",
+                  "salary":5400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4600:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4600,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bijan-robinson:atl:7100:rb",
+                  "player_name":"Bijan Robinson",
+                  "salary":7100,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jets:nyj:2800:dst",
+                  "player_name":"Jets",
+                  "salary":2800,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Josh Allen|Derrick Henry|James Cook|Amon-Ra St. Brown|Justin Jefferson|Ladd McConkey|Sam LaPorta|Bijan Robinson|Jets",
               "pmr":420.0,
               "points":152.26,
@@ -398,6 +463,71 @@
               "entry_keys":[
                 "e02",
                 "e03"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:josh-allen:buf:7800:qb",
+                  "player_name":"Josh Allen",
+                  "salary":7800,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:derrick-henry:bal:7400:rb",
+                  "player_name":"Derrick Henry",
+                  "salary":7400,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:james-cook:buf:6000:rb",
+                  "player_name":"James Cook",
+                  "salary":6000,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:7500:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":7500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:justin-jefferson:min:7900:wr",
+                  "player_name":"Justin Jefferson",
+                  "salary":7900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:ladd-mcconkey:lac:5400:wr",
+                  "player_name":"Ladd McConkey",
+                  "salary":5400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4600:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4600,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:puka-nacua:lar:7200:wr",
+                  "player_name":"Puka Nacua",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jets:nyj:2800:dst",
+                  "player_name":"Jets",
+                  "salary":2800,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Josh Allen|Derrick Henry|James Cook|Amon-Ra St. Brown|Justin Jefferson|Ladd McConkey|Sam LaPorta|Puka Nacua|Jets",
               "pmr":300.0,

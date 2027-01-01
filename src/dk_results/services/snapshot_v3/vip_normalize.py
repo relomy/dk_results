@@ -52,6 +52,20 @@ def normalize_players(rows: list[dict[str, Any]], sport: str) -> tuple[list[dict
     return players, _unique_keys_by_name(players, "name")
 
 
+def add_train_lineup_keys(clusters: list[dict[str, Any]], pool_keys: dict[str, str]) -> list[dict[str, Any]]:
+    """Copies of the train clusters, each revealed lineup slot carrying its pool ``player_key`` when there is one."""
+
+    def keyed(slot: dict[str, Any]) -> dict[str, Any]:
+        if slot["is_locked"]:
+            return dict(slot)
+        return _with_player_key(slot, pool_keys.get(normalize_name(slot["player_name"])))
+
+    return [
+        {**cluster, "lineup": [keyed(slot) for slot in cluster["lineup"]]} if "lineup" in cluster else dict(cluster)
+        for cluster in clusters
+    ]
+
+
 def normalize_vip_lineup_rows(lineups: list[VipLineup], sport: str, pool_keys: dict[str, str]) -> list[dict[str, Any]]:
     rows = [_normalize_vip_lineup_row(lineup, sport, pool_keys) for lineup in lineups]
     # The fetcher returns lineups in worker-thread completion order; emit a stable order instead.

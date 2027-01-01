@@ -312,6 +312,37 @@ def _validate_cluster_sample_entries(sport: str, cluster_index: int, cluster: di
     return violations
 
 
+def _validate_train_slot(path: str, slot: Any) -> list[str]:
+    if not isinstance(slot, dict):
+        return [f"{path} must be an object"]
+    violations = []
+    if not _is_non_empty_string(slot.get("slot")):
+        violations.append(f"{path}.slot is required")
+    if not isinstance(slot.get("is_locked"), bool):
+        violations.append(f"{path}.is_locked must be a boolean")
+    elif slot["is_locked"]:
+        violations.extend(
+            f"{path}.{field} is forbidden for locked slot"
+            for field in ("player_name", "player_key", "salary")
+            if field in slot
+        )
+    elif not _is_non_empty_string(slot.get("player_name")):
+        violations.append(f"{path}.player_name is required")
+    return violations
+
+
+def _validate_train_lineup(sport: str, cluster_index: int, cluster: dict[str, Any]) -> list[str]:
+    if "lineup" not in cluster:
+        return []
+    path = f"sports.{sport}.contests[0].train_clusters[{cluster_index}].lineup"
+    slots = cluster["lineup"]
+    if not isinstance(slots, list):
+        return [f"{path} has invalid type"]
+    return [
+        violation for index, slot in enumerate(slots) for violation in _validate_train_slot(f"{path}[{index}]", slot)
+    ]
+
+
 def _validate_train_cluster_references(sport: str, contest: dict[str, Any]) -> list[str]:
     train_clusters = contest.get("train_clusters")
     if not isinstance(train_clusters, list):
@@ -322,4 +353,5 @@ def _validate_train_cluster_references(sport: str, contest: dict[str, Any]) -> l
         if not isinstance(cluster, dict):
             continue
         violations.extend(_validate_cluster_sample_entries(sport, cluster_index, cluster))
+        violations.extend(_validate_train_lineup(sport, cluster_index, cluster))
     return violations

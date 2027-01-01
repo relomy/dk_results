@@ -2981,6 +2981,64 @@
                 "9000000483",
                 "9000000486"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:brandon-miller:cha:6800:sg-sf",
+                  "player_name":"Brandon Miller",
+                  "salary":6800,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:naz-reid:cha:7000:pf-c",
+                  "player_name":"Naz Reid",
+                  "salary":7000,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:jamal-murray:den:8400:pg",
+                  "player_name":"Jamal Murray",
+                  "salary":8400,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Bones Hyland|Grayson Allen|Brandon Miller|Naz Reid|Moussa Diabate|Jamal Murray|LeBron James|Khaman Maluach",
               "pmr":0.0,
               "points":266.75,
@@ -3005,6 +3063,64 @@
                 "9000000474",
                 "9000000479"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:myron-gardner:mia:3100:sg-sf",
+                  "player_name":"Myron Gardner",
+                  "salary":3100,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:jamal-murray:den:8400:pg",
+                  "player_name":"Jamal Murray",
+                  "salary":8400,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Bones Hyland|Myron Gardner|Anthony Davis|Moussa Diabate|Jamal Murray|LeBron James|Khaman Maluach",
               "pmr":0.0,
               "points":264.75,
@@ -3026,6 +3142,64 @@
                 "9000000438",
                 "9000000476"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:franz-wagner:orl:9300:sf-pf",
+                  "player_name":"Franz Wagner",
+                  "salary":9300,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:naz-reid:cha:7000:pf-c",
+                  "player_name":"Naz Reid",
+                  "salary":7000,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:charles-bassey:gsw:5000:c",
+                  "player_name":"Charles Bassey",
+                  "salary":5000,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Grayson Allen|Franz Wagner|Naz Reid|Charles Bassey|Bones Hyland|LeBron James|Khaman Maluach",
               "pmr":0.0,
               "points":233.75,
@@ -3044,6 +3218,64 @@
                 "9000000316",
                 "9000000477",
                 "9000000494"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:brandon-miller:cha:6800:sg-sf",
+                  "player_name":"Brandon Miller",
+                  "salary":6800,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:jamal-murray:den:8400:pg",
+                  "player_name":"Jamal Murray",
+                  "salary":8400,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:dillon-brooks:phx:5400:sf-pf",
+                  "player_name":"Dillon Brooks",
+                  "salary":5400,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
               ],
               "lineup_signature":"Coby White|Bones Hyland|Brandon Miller|LeBron James|Moussa Diabate|Jamal Murray|Dillon Brooks|Khaman Maluach",
               "pmr":0.0,
@@ -3064,6 +3296,64 @@
                 "9000000365",
                 "9000000440"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:trae-young:was:7100:pg",
+                  "player_name":"Trae Young",
+                  "salary":7100,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:dillon-brooks:phx:5400:sf-pf",
+                  "player_name":"Dillon Brooks",
+                  "salary":5400,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Trae Young|Coby White|Dillon Brooks|Anthony Davis|Moussa Diabate|Grayson Allen|LeBron James|Khaman Maluach",
               "pmr":0.0,
               "points":233.0,
@@ -3082,6 +3372,64 @@
                 "9000000419",
                 "9000000488"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:dillon-brooks:phx:5400:sf-pf",
+                  "player_name":"Dillon Brooks",
+                  "salary":5400,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:naz-reid:cha:7000:pf-c",
+                  "player_name":"Naz Reid",
+                  "salary":7000,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:giannis-antetokounmpo:mia:10900:pf",
+                  "player_name":"Giannis Antetokounmpo",
+                  "salary":10900,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Grayson Allen|Dillon Brooks|Naz Reid|Moussa Diabate|Bones Hyland|Giannis Antetokounmpo|Khaman Maluach",
               "pmr":0.0,
               "points":267.75,
@@ -3099,6 +3447,64 @@
                 "9000000295",
                 "9000000455"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:trae-young:was:7100:pg",
+                  "player_name":"Trae Young",
+                  "salary":7100,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:dillon-brooks:phx:5400:sf-pf",
+                  "player_name":"Dillon Brooks",
+                  "salary":5400,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:naz-reid:cha:7000:pf-c",
+                  "player_name":"Naz Reid",
+                  "salary":7000,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Trae Young|Grayson Allen|Dillon Brooks|Naz Reid|Khaman Maluach|Coby White|Anthony Davis|Bones Hyland",
               "pmr":0.0,
               "points":246.25,
@@ -3115,6 +3521,64 @@
                 "9000000386",
                 "9000000460"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:brandon-miller:cha:6800:sg-sf",
+                  "player_name":"Brandon Miller",
+                  "salary":6800,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:naz-reid:cha:7000:pf-c",
+                  "player_name":"Naz Reid",
+                  "salary":7000,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Bones Hyland|Brandon Miller|Naz Reid|Khaman Maluach|Grayson Allen|Anthony Davis|Moussa Diabate",
               "pmr":0.0,
               "points":261.75,
@@ -3130,6 +3594,64 @@
                 "9000000225",
                 "9000000294"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:aj-dybantsa:was:6900:sf-pf",
+                  "player_name":"AJ Dybantsa",
+                  "salary":6900,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:dominick-barlow:phi:4300:pf-c",
+                  "player_name":"Dominick Barlow",
+                  "salary":4300,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:goga-bitadze:orl:4200:c",
+                  "player_name":"Goga Bitadze",
+                  "salary":4200,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:jamal-murray:den:8400:pg",
+                  "player_name":"Jamal Murray",
+                  "salary":8400,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:giannis-antetokounmpo:mia:10900:pf",
+                  "player_name":"Giannis Antetokounmpo",
+                  "salary":10900,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Grayson Allen|AJ Dybantsa|Dominick Barlow|Goga Bitadze|Jamal Murray|Giannis Antetokounmpo|Khaman Maluach",
               "pmr":0.0,
               "points":242.0,
@@ -3144,6 +3666,64 @@
                 "9000000442",
                 "9000000502"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:aj-dybantsa:was:6900:sf-pf",
+                  "player_name":"AJ Dybantsa",
+                  "salary":6900,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:goga-bitadze:orl:4200:c",
+                  "player_name":"Goga Bitadze",
+                  "salary":4200,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:stephen-curry:gsw:8200:pg",
+                  "player_name":"Stephen Curry",
+                  "salary":8200,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:jordan-goodwin:phx:4300:sg-sf",
+                  "player_name":"Jordan Goodwin",
+                  "salary":4300,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Grayson Allen|AJ Dybantsa|Anthony Davis|Goga Bitadze|Stephen Curry|Jordan Goodwin|Bones Hyland",
               "pmr":0.0,
               "points":251.0,
@@ -3156,6 +3736,64 @@
               "entry_keys":[
                 "9000000264",
                 "9000000466"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:brandon-miller:cha:6800:sg-sf",
+                  "player_name":"Brandon Miller",
+                  "salary":6800,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:jamal-murray:den:8400:pg",
+                  "player_name":"Jamal Murray",
+                  "salary":8400,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:evan-mobley:cle:6500:pf-c",
+                  "player_name":"Evan Mobley",
+                  "salary":6500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
               ],
               "lineup_signature":"Coby White|Grayson Allen|Brandon Miller|LeBron James|Moussa Diabate|Jamal Murray|Evan Mobley|Khaman Maluach",
               "pmr":0.0,
@@ -3170,6 +3808,64 @@
                 "9000000306",
                 "9000000443"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:trae-young:was:7100:pg",
+                  "player_name":"Trae Young",
+                  "salary":7100,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:myron-gardner:mia:3100:sg-sf",
+                  "player_name":"Myron Gardner",
+                  "salary":3100,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:charles-bassey:gsw:5000:c",
+                  "player_name":"Charles Bassey",
+                  "salary":5000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Trae Young|Coby White|Myron Gardner|Anthony Davis|Moussa Diabate|Bones Hyland|LeBron James|Charles Bassey",
               "pmr":0.0,
               "points":257.5,
@@ -3183,6 +3879,64 @@
                 "9000000162",
                 "9000000423"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:franz-wagner:orl:9300:sf-pf",
+                  "player_name":"Franz Wagner",
+                  "salary":9300,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:bones-hyland:min:5900:pg-sg",
+                  "player_name":"Bones Hyland",
+                  "salary":5900,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:evan-mobley:cle:6500:pf-c",
+                  "player_name":"Evan Mobley",
+                  "salary":6500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
+              ],
               "lineup_signature":"Coby White|Grayson Allen|Franz Wagner|LeBron James|Moussa Diabate|Bones Hyland|Evan Mobley|Khaman Maluach",
               "pmr":0.0,
               "points":255.25,
@@ -3195,6 +3949,64 @@
               "entry_keys":[
                 "9000000121",
                 "9000000228"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nba:coby-white:cha:6400:pg-sg",
+                  "player_name":"Coby White",
+                  "salary":6400,
+                  "slot":"PG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:grayson-allen:cha:4900:sg",
+                  "player_name":"Grayson Allen",
+                  "salary":4900,
+                  "slot":"SG"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:dillon-brooks:phx:5400:sf-pf",
+                  "player_name":"Dillon Brooks",
+                  "salary":5400,
+                  "slot":"SF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:anthony-davis:was:9200:pf-c",
+                  "player_name":"Anthony Davis",
+                  "salary":9200,
+                  "slot":"PF"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:moussa-diabate:cha:5500:c",
+                  "player_name":"Moussa Diabate",
+                  "salary":5500,
+                  "slot":"C"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:brandon-miller:cha:6800:sg-sf",
+                  "player_name":"Brandon Miller",
+                  "salary":6800,
+                  "slot":"G"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:lebron-james:phi:7500:pf",
+                  "player_name":"LeBron James",
+                  "salary":7500,
+                  "slot":"F"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nba:khaman-maluach:phx:4000:c",
+                  "player_name":"Khaman Maluach",
+                  "salary":4000,
+                  "slot":"UTIL"
+                }
               ],
               "lineup_signature":"Coby White|Grayson Allen|Dillon Brooks|Anthony Davis|Moussa Diabate|Brandon Miller|LeBron James|Khaman Maluach",
               "pmr":0.0,
@@ -13448,6 +14260,68 @@
                 "9000000906",
                 "9000000907"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:browns:cle:3200:dst",
+                  "player_name":"Browns",
+                  "salary":3200,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Patrick Mahomes|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Tommy Tremble|Kyle Monangai|Browns",
               "pmr":210.45,
               "points":134.76,
@@ -13491,6 +14365,68 @@
                 "9000000868",
                 "9000000905",
                 "9000000909"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:zay-flowers:bal:7400:wr",
+                  "player_name":"Zay Flowers",
+                  "salary":7400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Patrick Mahomes|Chuba Hubbard|Kyle Monangai|Carnell Tate|LOCKED \ud83d\udd12|Zay Flowers|Sam LaPorta|Sione Vaki|Falcons",
               "pmr":206.35,
@@ -13536,6 +14472,71 @@
                 "9000000832",
                 "9000000865"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bijan-robinson:atl:7700:rb",
+                  "player_name":"Bijan Robinson",
+                  "salary":7700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Bijan Robinson|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Sam LaPorta|Sione Vaki|Falcons",
               "pmr":164.59001,
               "points":86.64001,
@@ -13577,6 +14578,65 @@
                 "9000000888",
                 "9000000896"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Tommy Tremble|Kyle Monangai|LOCKED \ud83d\udd12",
               "pmr":261.22998,
               "points":133.24,
@@ -13614,6 +14674,68 @@
                 "9000000843",
                 "9000000874"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Tommy Tremble|Sione Vaki|Falcons",
               "pmr":214.5,
               "points":133.24,
@@ -13650,6 +14772,68 @@
                 "9000000842",
                 "9000000851"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:cade-otton:tb:3200:te",
+                  "player_name":"Cade Otton",
+                  "salary":3200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Cade Otton|Sione Vaki|Falcons",
               "pmr":210.40001,
               "points":119.24,
@@ -13681,6 +14865,71 @@
                 "9000000847",
                 "9000000866"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:panthers:car:3100:dst",
+                  "player_name":"Panthers",
+                  "salary":3100,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Sam LaPorta|Kyle Monangai|Panthers",
               "pmr":179.79,
               "points":120.340004,
@@ -13708,6 +14957,71 @@
                 "9000000844",
                 "9000000850"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chig-okonkwo:was:4300:te",
+                  "player_name":"Chig Okonkwo",
+                  "salary":4300,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bears:chi:4000:dst",
+                  "player_name":"Bears",
+                  "salary":4000,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Patrick Mahomes|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Chig Okonkwo|Sione Vaki|Bears",
               "pmr":169.73999,
               "points":105.659996,
@@ -13731,6 +15045,65 @@
                 "9000000886",
                 "9000000900"
               ],
+              "lineup":[
+                {
+                  "is_locked":true,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"LOCKED \ud83d\udd12|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Sam LaPorta|Kyle Monangai|Falcons",
               "pmr":253.63,
               "points":91.100006,
@@ -13748,6 +15121,71 @@
                 "9000000676",
                 "9000000834"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:cam-ward:ten:6000:qb",
+                  "player_name":"Cam Ward",
+                  "salary":6000,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chig-okonkwo:was:4300:te",
+                  "player_name":"Chig Okonkwo",
+                  "salary":4300,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bears:chi:4000:dst",
+                  "player_name":"Bears",
+                  "salary":4000,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Cam Ward|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Chig Okonkwo|Sione Vaki|Bears",
               "pmr":173.79,
               "points":101.520004,
@@ -13763,6 +15201,65 @@
                 "9000000541",
                 "9000000675",
                 "9000000838"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Tetairoa McMillan|LOCKED \ud83d\udd12|Kyle Monangai|LOCKED \ud83d\udd12",
               "pmr":261.22998,
@@ -13780,6 +15277,68 @@
                 "9000000732",
                 "9000000813"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Sam LaPorta|Sione Vaki|LOCKED \ud83d\udd12",
               "pmr":218.92,
               "points":115.340004,
@@ -13795,6 +15354,68 @@
                 "9000000428",
                 "9000000730",
                 "9000000769"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bears:chi:4000:dst",
+                  "player_name":"Bears",
+                  "salary":4000,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Kyle Monangai|Sione Vaki|Carnell Tate|LOCKED \ud83d\udd12|Tetairoa McMillan|Sam LaPorta|Chuba Hubbard|Bears",
               "pmr":223.6,
@@ -13812,6 +15433,68 @@
                 "9000000667",
                 "9000000700"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bijan-robinson:atl:7700:rb",
+                  "player_name":"Bijan Robinson",
+                  "salary":7700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bears:chi:4000:dst",
+                  "player_name":"Bears",
+                  "salary":4000,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|LOCKED \ud83d\udd12|Xavier Restrepo|Sam LaPorta|Bijan Robinson|Bears",
               "pmr":214.41,
               "points":75.240005,
@@ -13826,6 +15509,68 @@
                 "9000000195",
                 "9000000323",
                 "9000000703"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:anthony-richardson-sr:ind:5300:qb",
+                  "player_name":"Anthony Richardson Sr.",
+                  "salary":5300,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:colts:ind:2400:dst",
+                  "player_name":"Colts",
+                  "salary":2400,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Anthony Richardson Sr.|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Sam LaPorta|Chuba Hubbard|Colts",
               "pmr":210.36,
@@ -13842,6 +15587,68 @@
                 "9000000651",
                 "9000000815"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:cade-otton:tb:3200:te",
+                  "player_name":"Cade Otton",
+                  "salary":3200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:buccaneers:tb:2700:dst",
+                  "player_name":"Buccaneers",
+                  "salary":2700,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Cade Otton|Kyle Monangai|Buccaneers",
               "pmr":213.90001,
               "points":130.23999,
@@ -13856,6 +15663,65 @@
                 "9000000597",
                 "9000000722",
                 "9000000799"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:browns:cle:3200:dst",
+                  "player_name":"Browns",
+                  "salary":3200,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|LOCKED \ud83d\udd12|Kyle Monangai|Browns",
               "pmr":253.63,
@@ -13872,6 +15738,71 @@
                 "9000000671",
                 "9000000698"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Sam LaPorta|Chuba Hubbard|Falcons",
               "pmr":172.19,
               "points":115.340004,
@@ -13887,6 +15818,68 @@
                 "9000000775",
                 "9000000880"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:cam-ward:ten:6000:qb",
+                  "player_name":"Cam Ward",
+                  "salary":6000,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Cam Ward|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Sam LaPorta|Chuba Hubbard|LOCKED \ud83d\udd12",
               "pmr":218.92,
               "points":102.72001,
@@ -13900,6 +15893,71 @@
                 "9000000140",
                 "9000000150",
                 "9000000562"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:travis-kelce:kc:5200:te",
+                  "player_name":"Travis Kelce",
+                  "salary":5200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Travis Kelce|Kyle Monangai|Falcons",
               "pmr":168.14,
@@ -13915,6 +15973,68 @@
                 "9000000524",
                 "9000000750"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:zay-flowers:bal:7400:wr",
+                  "player_name":"Zay Flowers",
+                  "salary":7400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Patrick Mahomes|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|LOCKED \ud83d\udd12|Zay Flowers|Tommy Tremble|Sione Vaki|Falcons",
               "pmr":207.94,
               "points":117.56,
@@ -13928,6 +16048,68 @@
                 "9000000067",
                 "9000000200",
                 "9000000891"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:cam-ward:ten:6000:qb",
+                  "player_name":"Cam Ward",
+                  "salary":6000,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:cade-otton:tb:3200:te",
+                  "player_name":"Cade Otton",
+                  "salary":3200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:browns:cle:3200:dst",
+                  "player_name":"Browns",
+                  "salary":3200,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Cam Ward|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Cade Otton|Kyle Monangai|Browns",
               "pmr":210.40001,
@@ -13943,6 +16125,68 @@
                 "9000000768",
                 "9000000860"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:anthony-richardson-sr:ind:5300:qb",
+                  "player_name":"Anthony Richardson Sr.",
+                  "salary":5300,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tyler-warren:ind:4500:te",
+                  "player_name":"Tyler Warren",
+                  "salary":4500,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Anthony Richardson Sr.|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Tyler Warren|Kyle Monangai|Falcons",
               "pmr":204.35,
               "points":114.619995,
@@ -13955,6 +16199,71 @@
               "entry_keys":[
                 "9000000028",
                 "9000000899"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:colts:ind:2400:dst",
+                  "player_name":"Colts",
+                  "salary":2400,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Patrick Mahomes|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Tetairoa McMillan|Tommy Tremble|Chuba Hubbard|Colts",
               "pmr":173.04999,
@@ -13969,6 +16278,68 @@
                 "9000000547",
                 "9000000606"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:caleb-douglas:mia:4400:wr",
+                  "player_name":"Caleb Douglas",
+                  "salary":4400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Caleb Douglas|Carnell Tate|Tommy Tremble|Chuba Hubbard|LOCKED \ud83d\udd12",
               "pmr":223.59999,
               "points":145.64,
@@ -13981,6 +16352,68 @@
               "entry_keys":[
                 "9000000046",
                 "9000000131"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:buccaneers:tb:2700:dst",
+                  "player_name":"Buccaneers",
+                  "salary":2700,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Tommy Tremble|Chuba Hubbard|Buccaneers",
               "pmr":218.0,
@@ -13995,6 +16428,71 @@
                 "9000000618",
                 "9000000901"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:mitchell-evans:car:2500:te",
+                  "player_name":"Mitchell Evans",
+                  "salary":2500,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:colts:ind:2400:dst",
+                  "player_name":"Colts",
+                  "salary":2400,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Tetairoa McMillan|Mitchell Evans|Kyle Monangai|Colts",
               "pmr":177.09999,
               "points":140.64,
@@ -14007,6 +16505,68 @@
               "entry_keys":[
                 "9000000394",
                 "9000000553"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:ravens:bal:2800:dst",
+                  "player_name":"Ravens",
+                  "salary":2800,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Tommy Tremble|Kyle Monangai|Ravens",
               "pmr":218.0,
@@ -14021,6 +16581,68 @@
                 "9000000031",
                 "9000000091"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dylan-sampson:cle:4900:rb",
+                  "player_name":"Dylan Sampson",
+                  "salary":4900,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:travis-kelce:kc:5200:te",
+                  "player_name":"Travis Kelce",
+                  "salary":5200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Dylan Sampson|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|Travis Kelce|Kyle Monangai|LOCKED \ud83d\udd12",
               "pmr":208.86,
               "points":139.14,
@@ -14033,6 +16655,68 @@
               "entry_keys":[
                 "9000000296",
                 "9000000820"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dylan-sampson:cle:4900:rb",
+                  "player_name":"Dylan Sampson",
+                  "salary":4900,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dyami-brown:was:3300:wr",
+                  "player_name":"Dyami Brown",
+                  "salary":3300,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:travis-kelce:kc:5200:te",
+                  "player_name":"Travis Kelce",
+                  "salary":5200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Dylan Sampson|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Dyami Brown|Travis Kelce|Chuba Hubbard|LOCKED \ud83d\udd12",
               "pmr":201.11,
@@ -14047,6 +16731,68 @@
                 "9000000683",
                 "9000000840"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dylan-sampson:cle:4900:rb",
+                  "player_name":"Dylan Sampson",
+                  "salary":4900,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:josh-downs:kc:4900:wr",
+                  "player_name":"Josh Downs",
+                  "salary":4900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:luther-burden-iii:chi:6000:wr",
+                  "player_name":"Luther Burden III",
+                  "salary":6000,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:travis-kelce:kc:5200:te",
+                  "player_name":"Travis Kelce",
+                  "salary":5200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:buccaneers:tb:2700:dst",
+                  "player_name":"Buccaneers",
+                  "salary":2700,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Dylan Sampson|Carnell Tate|Josh Downs|Luther Burden III|Travis Kelce|LOCKED \ud83d\udd12|Buccaneers",
               "pmr":202.29999,
               "points":131.44,
@@ -14059,6 +16805,68 @@
               "entry_keys":[
                 "9000000629",
                 "9000000795"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:colts:ind:2400:dst",
+                  "player_name":"Colts",
+                  "salary":2400,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Kyle Monangai|Sione Vaki|Amon-Ra St. Brown|Carnell Tate|Tetairoa McMillan|Tommy Tremble|LOCKED \ud83d\udd12|Colts",
               "pmr":216.23,
@@ -14073,6 +16881,68 @@
                 "9000000165",
                 "9000000774"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:devonta-smith:phi:6900:wr",
+                  "player_name":"DeVonta Smith",
+                  "salary":6900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|DeVonta Smith|LOCKED \ud83d\udd12|Tommy Tremble|Sione Vaki|Falcons",
               "pmr":210.22,
               "points":119.84,
@@ -14085,6 +16955,65 @@
               "entry_keys":[
                 "9000000556",
                 "9000000793"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:panthers:car:3100:dst",
+                  "player_name":"Panthers",
+                  "salary":3100,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|LOCKED \ud83d\udd12|Sione Vaki|Panthers",
               "pmr":261.23,
@@ -14099,6 +17028,68 @@
                 "9000000017",
                 "9000000631"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jalen-coker:car:5100:wr",
+                  "player_name":"Jalen Coker",
+                  "salary":5100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|Jalen Coker|LOCKED \ud83d\udd12|Sam LaPorta|Kyle Monangai|Falcons",
               "pmr":214.5,
               "points":111.240005,
@@ -14111,6 +17102,65 @@
               "entry_keys":[
                 "9000000326",
                 "9000000652"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dylan-sampson:cle:4900:rb",
+                  "player_name":"Dylan Sampson",
+                  "salary":4900,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:travis-kelce:kc:5200:te",
+                  "player_name":"Travis Kelce",
+                  "salary":5200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jared Goff|Dylan Sampson|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|LOCKED \ud83d\udd12|Travis Kelce|Sione Vaki|LOCKED \ud83d\udd12",
               "pmr":247.99,
@@ -14125,6 +17175,71 @@
                 "9000000668",
                 "9000000729"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:josh-downs:kc:4900:wr",
+                  "player_name":"Josh Downs",
+                  "salary":4900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chig-okonkwo:was:4300:te",
+                  "player_name":"Chig Okonkwo",
+                  "salary":4300,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bears:chi:4000:dst",
+                  "player_name":"Bears",
+                  "salary":4000,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Kyle Monangai|Carnell Tate|Josh Downs|Tetairoa McMillan|Chig Okonkwo|Sione Vaki|Bears",
               "pmr":171.33,
               "points":109.24,
@@ -14137,6 +17252,68 @@
               "entry_keys":[
                 "9000000409",
                 "9000000845"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tetairoa-mcmillan:car:6100:wr",
+                  "player_name":"Tetairoa McMillan",
+                  "salary":6100,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:bears:chi:4000:dst",
+                  "player_name":"Bears",
+                  "salary":4000,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Patrick Mahomes|Chuba Hubbard|Kyle Monangai|Carnell Tate|LOCKED \ud83d\udd12|Tetairoa McMillan|Sam LaPorta|Sione Vaki|Bears",
               "pmr":219.54999,
@@ -14151,6 +17328,68 @@
                 "9000000095",
                 "9000000138"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:patrick-mahomes:kc:6100:qb",
+                  "player_name":"Patrick Mahomes",
+                  "salary":6100,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:devonta-smith:phi:6900:wr",
+                  "player_name":"DeVonta Smith",
+                  "salary":6900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:travis-kelce:kc:5200:te",
+                  "player_name":"Travis Kelce",
+                  "salary":5200,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Patrick Mahomes|Kyle Monangai|Sione Vaki|Carnell Tate|DeVonta Smith|LOCKED \ud83d\udd12|Travis Kelce|Chuba Hubbard|Falcons",
               "pmr":200.53,
               "points":101.759995,
@@ -14163,6 +17402,65 @@
               "entry_keys":[
                 "9000000083",
                 "9000000805"
+              ],
+              "lineup":[
+                {
+                  "is_locked":true,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:colts:ind:2400:dst",
+                  "player_name":"Colts",
+                  "salary":2400,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"LOCKED \ud83d\udd12|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|LOCKED \ud83d\udd12|Sione Vaki|Colts",
               "pmr":255.36,
@@ -14177,6 +17475,68 @@
                 "9000000020",
                 "9000000895"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dylan-sampson:cle:4900:rb",
+                  "player_name":"Dylan Sampson",
+                  "salary":4900,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:browns:cle:3200:dst",
+                  "player_name":"Browns",
+                  "salary":3200,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Dylan Sampson|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|Xavier Restrepo|LOCKED \ud83d\udd12|Sione Vaki|Browns",
               "pmr":205.31001,
               "points":101.04,
@@ -14189,6 +17549,68 @@
               "entry_keys":[
                 "9000000099",
                 "9000000572"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jacoby-brissett:bal:4800:qb",
+                  "player_name":"Jacoby Brissett",
+                  "salary":4800,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:xavier-restrepo:ten:3200:wr",
+                  "player_name":"Xavier Restrepo",
+                  "salary":3200,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:tommy-tremble:car:2900:te",
+                  "player_name":"Tommy Tremble",
+                  "salary":2900,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:devonta-smith:phi:6900:wr",
+                  "player_name":"DeVonta Smith",
+                  "salary":6900,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:commanders:was:2500:dst",
+                  "player_name":"Commanders",
+                  "salary":2500,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"Jacoby Brissett|Chuba Hubbard|Sione Vaki|Amon-Ra St. Brown|LOCKED \ud83d\udd12|Xavier Restrepo|Tommy Tremble|DeVonta Smith|Commanders",
               "pmr":203.12999,
@@ -14203,6 +17625,68 @@
                 "9000000059",
                 "9000000493"
               ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jared-goff:det:6600:qb",
+                  "player_name":"Jared Goff",
+                  "salary":6600,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:devonta-smith:phi:6900:wr",
+                  "player_name":"DeVonta Smith",
+                  "salary":6900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sam-laporta:det:4700:te",
+                  "player_name":"Sam LaPorta",
+                  "salary":4700,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"Jared Goff|Chuba Hubbard|Sione Vaki|Carnell Tate|DeVonta Smith|LOCKED \ud83d\udd12|Sam LaPorta|Kyle Monangai|Falcons",
               "pmr":208.63,
               "points":95.240005,
@@ -14216,6 +17700,62 @@
                 "9000000509",
                 "9000000833"
               ],
+              "lineup":[
+                {
+                  "is_locked":true,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chuba-hubbard:car:7200:rb",
+                  "player_name":"Chuba Hubbard",
+                  "salary":7200,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:amon-ra-st-brown:det:8400:wr",
+                  "player_name":"Amon-Ra St. Brown",
+                  "salary":8400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:carnell-tate:ten:6500:wr",
+                  "player_name":"Carnell Tate",
+                  "salary":6500,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:devonta-smith:phi:6900:wr",
+                  "player_name":"DeVonta Smith",
+                  "salary":6900,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"DST"
+                }
+              ],
               "lineup_signature":"LOCKED \ud83d\udd12|Chuba Hubbard|Kyle Monangai|Amon-Ra St. Brown|Carnell Tate|DeVonta Smith|LOCKED \ud83d\udd12|Sione Vaki|LOCKED \ud83d\udd12",
               "pmr":296.08002,
               "points":85.3,
@@ -14228,6 +17768,68 @@
               "entry_keys":[
                 "9000000875",
                 "9000000881"
+              ],
+              "lineup":[
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:c-j-stroud:hou:6500:qb",
+                  "player_name":"C.J. Stroud",
+                  "salary":6500,
+                  "slot":"QB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:kyle-monangai:chi:5600:rb",
+                  "player_name":"Kyle Monangai",
+                  "salary":5600,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:sione-vaki:det:4700:rb",
+                  "player_name":"Sione Vaki",
+                  "salary":4700,
+                  "slot":"RB"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:chris-olave:no:6600:wr",
+                  "player_name":"Chris Olave",
+                  "salary":6600,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":true,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:zay-flowers:bal:7400:wr",
+                  "player_name":"Zay Flowers",
+                  "salary":7400,
+                  "slot":"WR"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:dalton-schultz:hou:3300:te",
+                  "player_name":"Dalton Schultz",
+                  "salary":3300,
+                  "slot":"TE"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:jameson-williams:det:6200:wr",
+                  "player_name":"Jameson Williams",
+                  "salary":6200,
+                  "slot":"FLEX"
+                },
+                {
+                  "is_locked":false,
+                  "player_key":"nfl:falcons:atl:2600:dst",
+                  "player_name":"Falcons",
+                  "salary":2600,
+                  "slot":"DST"
+                }
               ],
               "lineup_signature":"C.J. Stroud|Kyle Monangai|Sione Vaki|Chris Olave|LOCKED \ud83d\udd12|Zay Flowers|Dalton Schultz|Jameson Williams|Falcons",
               "pmr":195.4,
