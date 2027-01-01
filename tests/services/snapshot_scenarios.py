@@ -397,7 +397,7 @@ def _mlb_bundle() -> SourceBundle:
         train_clusters=[
             {
                 "cluster_id": "5c1b7d0e9a",
-                "cluster_rule": "salary_remaining<=40000_and_same_points_pmr",
+                "cluster_rule": "salary_remaining<=40000_and_same_points_pmr_lineup",
                 "user_count": 2,
                 "rank": 17,
                 "points": 118.25,

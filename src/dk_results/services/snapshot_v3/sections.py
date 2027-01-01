@@ -357,7 +357,7 @@ def _train_members(results: ContestStandings, cluster: TrainCluster) -> list[Any
 
 
 def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
-    """Build the sorted train clusters (users sharing points/pmr above salary spent)."""
+    """Build the sorted train clusters (users sharing points, pmr and visible lineup, above salary spent)."""
     trains = TrainFinder(results.users).get_users_above_salary_spent(SALARY_LIMIT)
     train_clusters: list[dict[str, Any]] = []
     for cluster in trains.values():
@@ -368,7 +368,7 @@ def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
         train_clusters.append(
             {
                 "cluster_id": _cluster_id_from_signature(signature),
-                "cluster_rule": "salary_remaining<=40000_and_same_points_pmr",
+                "cluster_rule": "salary_remaining<=40000_and_same_points_pmr_lineup",
                 "user_count": cluster.user_count,
                 "rank": cluster.rank,
                 "points": to_float(cluster.points),

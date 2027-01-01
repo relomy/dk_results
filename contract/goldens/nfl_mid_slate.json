@@ -379,7 +379,7 @@
           "train_clusters":[
             {
               "cluster_id":"5ebb277dae7c",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "e05",
                 "e06",
@@ -393,7 +393,7 @@
             },
             {
               "cluster_id":"5495503c4191",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "e02",
                 "e03"
@@ -402,32 +402,6 @@
               "pmr":300.0,
               "points":170.04,
               "rank":2,
-              "user_count":2
-            },
-            {
-              "cluster_id":"3436174489ee",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "e10",
-                "e11"
-              ],
-              "lineup_signature":"Patrick Mahomes|Derrick Henry|James Cook|Ja'Marr Chase|LOCKED \ud83d\udd12|Ladd McConkey|Sam LaPorta|LOCKED \ud83d\udd12|Jets",
-              "pmr":510.0,
-              "points":128.02,
-              "rank":10,
-              "user_count":2
-            },
-            {
-              "cluster_id":"557608d77157",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "e14",
-                "e15"
-              ],
-              "lineup_signature":"Patrick Mahomes|Bijan Robinson|James Cook|Ja'Marr Chase|Justin Jefferson|Puka Nacua|Travis Kelce|Derrick Henry|Rams",
-              "pmr":570.0,
-              "points":110.5,
-              "rank":14,
               "user_count":2
             }
           ],

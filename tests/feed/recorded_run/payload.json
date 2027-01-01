@@ -2940,7 +2940,7 @@
           "train_clusters":[
             {
               "cluster_id":"673aa3575fe7",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000113",
                 "9000000146",
@@ -2989,7 +2989,7 @@
             },
             {
               "cluster_id":"24f36e54c2d8",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000164",
                 "9000000170",
@@ -3013,7 +3013,7 @@
             },
             {
               "cluster_id":"e682bef29d8f",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000194",
                 "9000000197",
@@ -3033,28 +3033,8 @@
               "user_count":10
             },
             {
-              "cluster_id":"e6ac4e6ee494",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000142",
-                "9000000173",
-                "9000000178",
-                "9000000183",
-                "9000000203",
-                "9000000278",
-                "9000000365",
-                "9000000434",
-                "9000000440"
-              ],
-              "lineup_signature":"Trae Young|Coby White|Dillon Brooks|Anthony Davis|Moussa Diabate|Grayson Allen|LeBron James|Khaman Maluach",
-              "pmr":0.0,
-              "points":233.0,
-              "rank":184,
-              "user_count":9
-            },
-            {
               "cluster_id":"da0eb7de3da7",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000129",
                 "9000000163",
@@ -3072,8 +3052,27 @@
               "user_count":8
             },
             {
+              "cluster_id":"e6ac4e6ee494",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
+              "entry_keys":[
+                "9000000142",
+                "9000000173",
+                "9000000178",
+                "9000000183",
+                "9000000203",
+                "9000000278",
+                "9000000365",
+                "9000000440"
+              ],
+              "lineup_signature":"Trae Young|Coby White|Dillon Brooks|Anthony Davis|Moussa Diabate|Grayson Allen|LeBron James|Khaman Maluach",
+              "pmr":0.0,
+              "points":233.0,
+              "rank":184,
+              "user_count":8
+            },
+            {
               "cluster_id":"6faa363989ae",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000182",
                 "9000000184",
@@ -3090,25 +3089,8 @@
               "user_count":7
             },
             {
-              "cluster_id":"d626da0a9044",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000177",
-                "9000000202",
-                "9000000253",
-                "9000000429",
-                "9000000442",
-                "9000000502"
-              ],
-              "lineup_signature":"Darryn Peterson|Grayson Allen|Brandon Miller|Dominick Barlow|Moussa Diabate|Sam Merrill|Giannis Antetokounmpo|Rudy Gobert",
-              "pmr":0.0,
-              "points":251.0,
-              "rank":128,
-              "user_count":6
-            },
-            {
               "cluster_id":"692924f170fd",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000148",
                 "9000000188",
@@ -3125,7 +3107,7 @@
             },
             {
               "cluster_id":"9d8722e3bb38",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000319",
                 "9000000373",
@@ -3140,23 +3122,8 @@
               "user_count":5
             },
             {
-              "cluster_id":"97ca00de9428",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000264",
-                "9000000421",
-                "9000000457",
-                "9000000466"
-              ],
-              "lineup_signature":"Coby White|Grayson Allen|Brandon Miller|LeBron James|Moussa Diabate|Jamal Murray|Evan Mobley|Khaman Maluach",
-              "pmr":0.0,
-              "points":275.0,
-              "rank":17,
-              "user_count":4
-            },
-            {
               "cluster_id":"69497e39ec30",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000187",
                 "9000000204",
@@ -3170,129 +3137,61 @@
               "user_count":4
             },
             {
-              "cluster_id":"85ac5cb6bd8d",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_id":"987974471ab6",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
-                "9000000190",
-                "9000000311",
-                "9000000444"
+                "9000000202",
+                "9000000442",
+                "9000000502"
               ],
-              "lineup_signature":"Bones Hyland|Grayson Allen|Andrew Wiggins|Dillon Brooks|Moussa Diabate|Coby White|Anthony Davis|Karl-Anthony Towns",
+              "lineup_signature":"Coby White|Grayson Allen|AJ Dybantsa|Anthony Davis|Goga Bitadze|Stephen Curry|Jordan Goodwin|Bones Hyland",
               "pmr":0.0,
-              "points":262.0,
-              "rank":92,
+              "points":251.0,
+              "rank":128,
               "user_count":3
             },
             {
+              "cluster_id":"97ca00de9428",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
+              "entry_keys":[
+                "9000000264",
+                "9000000466"
+              ],
+              "lineup_signature":"Coby White|Grayson Allen|Brandon Miller|LeBron James|Moussa Diabate|Jamal Murray|Evan Mobley|Khaman Maluach",
+              "pmr":0.0,
+              "points":275.0,
+              "rank":17,
+              "user_count":2
+            },
+            {
               "cluster_id":"cfa928c47321",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000306",
-                "9000000435",
                 "9000000443"
               ],
               "lineup_signature":"Trae Young|Coby White|Myron Gardner|Anthony Davis|Moussa Diabate|Bones Hyland|LeBron James|Charles Bassey",
               "pmr":0.0,
               "points":257.5,
               "rank":108,
-              "user_count":3
+              "user_count":2
             },
             {
               "cluster_id":"2951ca28afd6",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000162",
-                "9000000168",
                 "9000000423"
               ],
               "lineup_signature":"Coby White|Grayson Allen|Franz Wagner|LeBron James|Moussa Diabate|Bones Hyland|Evan Mobley|Khaman Maluach",
               "pmr":0.0,
               "points":255.25,
               "rank":118,
-              "user_count":3
-            },
-            {
-              "cluster_id":"94ec5b0ba285",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000181",
-                "9000000471",
-                "9000000499"
-              ],
-              "lineup_signature":"Coby White|Grayson Allen|Brandon Miller|Naz Reid|Khaman Maluach|Trae Young|LeBron James|Bones Hyland",
-              "pmr":0.0,
-              "points":244.25,
-              "rank":155,
-              "user_count":3
-            },
-            {
-              "cluster_id":"6e4f83351980",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000376",
-                "9000000492"
-              ],
-              "lineup_signature":"Kevin Porter Jr.|Bones Hyland|Klay Thompson|Anthony Davis|Moussa Diabate|Collin Gillespie|Giannis Antetokounmpo|Charles Bassey",
-              "pmr":0.0,
-              "points":269.25,
-              "rank":26,
-              "user_count":2
-            },
-            {
-              "cluster_id":"46861dba8860",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000275",
-                "9000000473"
-              ],
-              "lineup_signature":"Coby White|Grayson Allen|Brandon Miller|Giannis Antetokounmpo|Moussa Diabate|Jamal Murray|Myron Gardner|Khaman Maluach",
-              "pmr":0.0,
-              "points":267.25,
-              "rank":37,
-              "user_count":2
-            },
-            {
-              "cluster_id":"450747f22262",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000156",
-                "9000000166"
-              ],
-              "lineup_signature":"Coby White|Grayson Allen|Myron Gardner|Anthony Davis|Moussa Diabate|Bones Hyland|Giannis Antetokounmpo|Khaman Maluach",
-              "pmr":0.0,
-              "points":258.75,
-              "rank":104,
-              "user_count":2
-            },
-            {
-              "cluster_id":"aa7129e64616",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000314",
-                "9000000380"
-              ],
-              "lineup_signature":"James Harden|Grayson Allen|Desmond Bane|Dominick Barlow|Nikola Jokic|Brice Sensabaugh|Mikal Bridges|Jaxson Hayes",
-              "pmr":0.0,
-              "points":257.0,
-              "rank":111,
-              "user_count":2
-            },
-            {
-              "cluster_id":"c0b227f1c036",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000257",
-                "9000000424"
-              ],
-              "lineup_signature":"Coby White|Bones Hyland|Dillon Brooks|LeBron James|Moussa Diabate|Myron Gardner|Trey Lyles|Nikola Jokic",
-              "pmr":0.0,
-              "points":256.75,
-              "rank":113,
               "user_count":2
             },
             {
               "cluster_id":"e51d70f72438",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000121",
                 "9000000228"
@@ -3301,84 +3200,6 @@
               "pmr":0.0,
               "points":253.0,
               "rank":124,
-              "user_count":2
-            },
-            {
-              "cluster_id":"e0c182f3f37d",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000285",
-                "9000000398"
-              ],
-              "lineup_signature":"Bones Hyland|Coby White|Landry Shamet|Dillon Brooks|Jaxson Hayes|Kyshawn George|Anthony Davis|Trae Young",
-              "pmr":0.0,
-              "points":249.75,
-              "rank":135,
-              "user_count":2
-            },
-            {
-              "cluster_id":"d4e2cc936baf",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000299",
-                "9000000374"
-              ],
-              "lineup_signature":"Jamal Murray|Coby White|Myron Gardner|Anthony Davis|Moussa Diabate|Grayson Allen|LeBron James|Jaxson Hayes",
-              "pmr":0.0,
-              "points":245.25,
-              "rank":152,
-              "user_count":2
-            },
-            {
-              "cluster_id":"dfb8ca708445",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000446",
-                "9000000447"
-              ],
-              "lineup_signature":"Jamal Murray|Coby White|Gui Santos|Anthony Davis|Moussa Diabate|Jordan Goodwin|LeBron James|Khaman Maluach",
-              "pmr":0.0,
-              "points":233.5,
-              "rank":182,
-              "user_count":2
-            },
-            {
-              "cluster_id":"c041e69ca15a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000402",
-                "9000000405"
-              ],
-              "lineup_signature":"Trae Young|Coby White|AJ Dybantsa|Naz Reid|Al Horford|Bones Hyland|Anthony Davis|Khaman Maluach",
-              "pmr":0.0,
-              "points":231.5,
-              "rank":195,
-              "user_count":2
-            },
-            {
-              "cluster_id":"b5b6808cea59",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000393",
-                "9000000445"
-              ],
-              "lineup_signature":"Coby White|Kevin Porter Jr.|Andrew Wiggins|Anthony Davis|Khaman Maluach|Trae Young|Giannis Antetokounmpo|Moussa Diabate",
-              "pmr":0.0,
-              "points":231.0,
-              "rank":197,
-              "user_count":2
-            },
-            {
-              "cluster_id":"8be61d7c4995",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
-              "entry_keys":[
-                "9000000254",
-                "9000000369"
-              ],
-              "lineup_signature":"Bones Hyland|Coby White|Andrew Wiggins|LeBron James|Khaman Maluach|Anthony Black|Giannis Antetokounmpo|Jarrett Allen",
-              "pmr":0.0,
-              "points":230.75,
-              "rank":199,
               "user_count":2
             }
           ],
@@ -13570,7 +13391,7 @@
           "train_clusters":[
             {
               "cluster_id":"9bfbd24de17a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000003",
                 "9000000004",
@@ -13635,7 +13456,7 @@
             },
             {
               "cluster_id":"87e21a7f745d",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000006",
                 "9000000013",
@@ -13679,7 +13500,7 @@
             },
             {
               "cluster_id":"4119d020e99a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000008",
                 "9000000014",
@@ -13723,7 +13544,7 @@
             },
             {
               "cluster_id":"c6d32bd02634",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000009",
                 "9000000038",
@@ -13764,7 +13585,7 @@
             },
             {
               "cluster_id":"860b10ae2abc",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000041",
                 "9000000045",
@@ -13801,7 +13622,7 @@
             },
             {
               "cluster_id":"ec8eecf68213",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000057",
                 "9000000073",
@@ -13837,7 +13658,7 @@
             },
             {
               "cluster_id":"737ae6140544",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000016",
                 "9000000044",
@@ -13868,7 +13689,7 @@
             },
             {
               "cluster_id":"26c399dbd707",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000053",
                 "9000000093",
@@ -13895,7 +13716,7 @@
             },
             {
               "cluster_id":"dd13331fd68d",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000050",
                 "9000000116",
@@ -13918,7 +13739,7 @@
             },
             {
               "cluster_id":"8015d76a87f6",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000293",
                 "9000000513",
@@ -13935,7 +13756,7 @@
             },
             {
               "cluster_id":"dca01630a96d",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000064",
                 "9000000391",
@@ -13951,7 +13772,7 @@
             },
             {
               "cluster_id":"3a57109add9b",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000047",
                 "9000000320",
@@ -13967,7 +13788,7 @@
             },
             {
               "cluster_id":"2276eb1ee854",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000276",
                 "9000000340",
@@ -13983,7 +13804,7 @@
             },
             {
               "cluster_id":"b00ace1bf80a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000080",
                 "9000000515",
@@ -13999,7 +13820,7 @@
             },
             {
               "cluster_id":"36aeafd6a2b3",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000042",
                 "9000000195",
@@ -14014,7 +13835,7 @@
             },
             {
               "cluster_id":"8e6c5e74e5b8",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000180",
                 "9000000554",
@@ -14029,7 +13850,7 @@
             },
             {
               "cluster_id":"d07e09c131c2",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000596",
                 "9000000597",
@@ -14044,7 +13865,7 @@
             },
             {
               "cluster_id":"07f23871f32e",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000220",
                 "9000000363",
@@ -14059,7 +13880,7 @@
             },
             {
               "cluster_id":"069bbddc969b",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000246",
                 "9000000670",
@@ -14074,7 +13895,7 @@
             },
             {
               "cluster_id":"ea145c32ee5e",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000140",
                 "9000000150",
@@ -14088,7 +13909,7 @@
             },
             {
               "cluster_id":"dea4b1b9e018",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000024",
                 "9000000524",
@@ -14102,7 +13923,7 @@
             },
             {
               "cluster_id":"ec8d2a64c866",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000067",
                 "9000000200",
@@ -14116,7 +13937,7 @@
             },
             {
               "cluster_id":"88feb8e230b6",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000027",
                 "9000000768",
@@ -14130,7 +13951,7 @@
             },
             {
               "cluster_id":"53bd55b92f2c",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000028",
                 "9000000899"
@@ -14143,7 +13964,7 @@
             },
             {
               "cluster_id":"a0ed9a5a547f",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000547",
                 "9000000606"
@@ -14156,7 +13977,7 @@
             },
             {
               "cluster_id":"5c7bfdd300c9",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000046",
                 "9000000131"
@@ -14169,7 +13990,7 @@
             },
             {
               "cluster_id":"263d60f49f34",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000618",
                 "9000000901"
@@ -14182,7 +14003,7 @@
             },
             {
               "cluster_id":"eec59339b0fb",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000394",
                 "9000000553"
@@ -14195,7 +14016,7 @@
             },
             {
               "cluster_id":"ab109aee54d0",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000031",
                 "9000000091"
@@ -14208,7 +14029,7 @@
             },
             {
               "cluster_id":"3e31193045b3",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000296",
                 "9000000820"
@@ -14221,7 +14042,7 @@
             },
             {
               "cluster_id":"689433c9df33",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000683",
                 "9000000840"
@@ -14234,7 +14055,7 @@
             },
             {
               "cluster_id":"d682ad2ce793",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000629",
                 "9000000795"
@@ -14247,7 +14068,7 @@
             },
             {
               "cluster_id":"0a4d9fadf41e",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000165",
                 "9000000774"
@@ -14260,7 +14081,7 @@
             },
             {
               "cluster_id":"436df2d1407f",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000556",
                 "9000000793"
@@ -14273,7 +14094,7 @@
             },
             {
               "cluster_id":"97c28ce3085a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000017",
                 "9000000631"
@@ -14286,7 +14107,7 @@
             },
             {
               "cluster_id":"598316088a9a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000326",
                 "9000000652"
@@ -14299,7 +14120,7 @@
             },
             {
               "cluster_id":"264e09781d8e",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000668",
                 "9000000729"
@@ -14312,7 +14133,7 @@
             },
             {
               "cluster_id":"d070f557bf0a",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000409",
                 "9000000845"
@@ -14325,7 +14146,7 @@
             },
             {
               "cluster_id":"7626e52a9016",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000095",
                 "9000000138"
@@ -14338,7 +14159,7 @@
             },
             {
               "cluster_id":"fd12ee2c8eea",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000083",
                 "9000000805"
@@ -14351,7 +14172,7 @@
             },
             {
               "cluster_id":"d4c8cd4106f5",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000020",
                 "9000000895"
@@ -14364,7 +14185,7 @@
             },
             {
               "cluster_id":"05dbf5b54b41",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000099",
                 "9000000572"
@@ -14377,7 +14198,7 @@
             },
             {
               "cluster_id":"6e176a19f17b",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000059",
                 "9000000493"
@@ -14390,7 +14211,7 @@
             },
             {
               "cluster_id":"140412e944b3",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000509",
                 "9000000833"
@@ -14403,7 +14224,7 @@
             },
             {
               "cluster_id":"a8dd53646fce",
-              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr",
+              "cluster_rule":"salary_remaining<=40000_and_same_points_pmr_lineup",
               "entry_keys":[
                 "9000000875",
                 "9000000881"

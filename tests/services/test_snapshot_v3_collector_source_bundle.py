@@ -64,7 +64,7 @@ def test_a_name_with_two_keys_across_the_vip_slots_gives_no_key(make_sources, ma
 
 _TRAIN = {
     "cluster_id": "11336cf72c7e",
-    "cluster_rule": "salary_remaining<=40000_and_same_points_pmr",
+    "cluster_rule": "salary_remaining<=40000_and_same_points_pmr_lineup",
     "user_count": 2,
     "rank": 1,
     "points": 50.0,

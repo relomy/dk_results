@@ -2,12 +2,14 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from dk_results.domain.lineup import LockedSlot
+from dk_results.domain.slot_listings import CAPTAIN_SLOT
 from dk_results.domain.user import User
 
 
 @dataclass(frozen=True)
 class TrainCluster:
-    """Named result for users sharing points and remaining time."""
+    """Named result for users sharing points, remaining time and visible lineup."""
 
     cluster_key: str
     rank: int | None
@@ -16,6 +18,15 @@ class TrainCluster:
     lineup: Any
     user_count: int
     entry_keys: tuple[str, ...] = ()
+
+
+def _lineup_key(user: User) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The visible Captain and other players, whatever slots they sit in; hidden slots are left out."""
+    slots = user.lineupobj.lineup if user.lineupobj else []
+    visible = [slot for slot in slots if not isinstance(slot, LockedSlot)]
+    captains = sorted(slot.name for slot in visible if slot.pos == CAPTAIN_SLOT)
+    others = sorted(slot.name for slot in visible if slot.pos != CAPTAIN_SLOT)
+    return tuple(captains), tuple(others)
 
 
 class TrainFinder:
@@ -41,7 +52,7 @@ class TrainFinder:
 
         for user in self.Users:
             if user.salary <= salary:
-                key = f"{user.pts}-{user.pmr}"
+                key = f"{user.pts}-{user.pmr}-{_lineup_key(user)}"
                 current = clusters.get(key)
                 if current is None:
                     current = TrainCluster(key, user.rank, user.pts, user.pmr, user.lineupobj, 0)

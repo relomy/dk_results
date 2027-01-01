@@ -279,7 +279,7 @@ def test_build_train_clusters_ignores_users_above_salary_limit() -> None:
 
 def test_build_train_clusters_excludes_over_limit_user_sharing_points_and_pmr() -> None:
     def lineup(name: str):
-        return SimpleNamespace(lineup=[SimpleNamespace(name=name)])
+        return SimpleNamespace(lineup=[SimpleNamespace(name=name, pos="G")])
 
     results = _results(
         users=[

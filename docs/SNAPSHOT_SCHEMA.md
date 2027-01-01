@@ -183,8 +183,10 @@ Adding it is non-breaking for the compatibility gate.
 
 ## Train clusters
 
-`contest.train_clusters[]` rows are trains: entries with remaining salary at or under 40000 (`salary <= SALARY_LIMIT`) sharing points and pmr. Entries differing only in pregame-hidden
-(`LOCKED`) players stay in one train. `cluster_id` is unique within a contest and stable across snapshots while the
+`contest.train_clusters[]` rows are trains: entries with remaining salary at or under 40000 (`salary <= SALARY_LIMIT`) sharing points, pmr and visible lineup. The order of players across slots
+does not matter, a Showdown Captain does, and entries differing only in pregame-hidden (`LOCKED`) players stay in one
+train. `lineup_signature` is one member's. Each row's `cluster_rule` is
+`salary_remaining<=40000_and_same_points_pmr_lineup`. `cluster_id` is unique within a contest and stable across snapshots while the
 train's entries are. When two trains would share an id (same lineup signature, different points or pmr), the one holding
 the smallest `entry_keys` value keeps `sha1(lineup_signature)[:12]`; each other takes
 `sha1(lineup_signature + "|" + its smallest entry key)[:12]`. Rank and array order never decide it. `lineup_signature`

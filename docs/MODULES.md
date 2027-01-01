@@ -222,8 +222,8 @@ mutate their shared `Player`; the salary cap comes from `Sport.salary_cap`.
 classification shared by snapshot "remaining" metrics.
 `domain/game_clock.py` turns a live Competition's draftables clock into the
 minutes remaining on `games[]`; `domain/draftables.py` calls it.
-`analytics/trainfinder.py` defines `TrainFinder`, which clusters users by salary
-spent.
+`analytics/trainfinder.py` defines `TrainFinder`, which clusters users by
+points, PMR and lineup.
 
 ## 6. Lobby package (`lobby/`)
 

@@ -140,7 +140,7 @@ _WATCHLIST_ENTRY = {
 }
 _CLUSTER = {
     "cluster_id": "c1",
-    "cluster_rule": "salary_remaining<=40000_and_same_points_pmr",
+    "cluster_rule": "salary_remaining<=40000_and_same_points_pmr_lineup",
     "user_count": 2,
     "rank": 1,
     "points": 120.5,
