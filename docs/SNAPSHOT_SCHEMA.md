@@ -192,6 +192,23 @@ the smallest `entry_keys` value keeps `sha1(lineup_signature)[:12]`; each other 
 `sha1(lineup_signature + "|" + its smallest entry key)[:12]`. Rank and array order never decide it. `lineup_signature`
 is unchanged. Adding the uniqueness guarantee is non-breaking.
 
+`lineup` is optional: one entry per roster slot, in roster order. It is one member's. The others have the same visible
+players and Captain, but may hold them in different slots or have different slots hidden.
+
+| Field | Meaning |
+| --- | --- |
+| `slot` | DraftKings roster slot, as in `vip_lineups`; the Captain's is `CPT`. Always present. |
+| `is_locked` | Whether DraftKings still hides the player. Always present; a hidden slot has only `slot` and this. |
+| `player_name` | On every revealed slot, spelled as in `players[]`. |
+| `player_key` | Revealed slots, when `players[]` has exactly one key for the name. Join on it, else on `player_name`. |
+| `salary` | The slot's own salary when known; a Captain's is DraftKings' published Captain price, never computed. |
+
+Points are not repeated: take base points from `players[]`. The whole `lineup` is left out when the full roster cannot
+be built, and `lineup_signature` remains the fallback. Adding `lineup` is non-breaking.
+
+A full roster means at least the sport's declared count of each slot and no other slot. `PGAShowdown`, `SOCShowdown`,
+`TEN`, `MMA`, `NAS` and `NHL` declare only a stand-in roster, so an incomplete lineup can't be detected for them.
+
 ## Per-metric reference
 
 The remaining sections live in `docs/snapshot-schema/`:

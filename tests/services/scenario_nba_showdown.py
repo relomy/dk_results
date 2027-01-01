@@ -46,14 +46,14 @@ _LINEUPS: dict[str, tuple[str, ...]] = {
     "T": ("Jayson Tatum", "Victor Wembanyama", "De'Aaron Fox", "Derrick White", "Keldon Johnson", "Harrison Barnes"),
 }
 _VIPS = ("captain_wemby", "captain_fox")
-# (rank, entry, user, pmr, points, lineup); three of six entries cash.
+# (rank, entry, user, pmr, points, lineup); three of six entries cash. The last two tie on one lineup, a train.
 _ENTRIES = (
     ("1", "s1", "captain_wemby", "0", "250.25", "W"),
     ("2", "s2", "tatum_stack", "0", "241.5", "T"),
     ("3", "s3", "captain_fox", "0", "220.0", "F"),
     ("4", "s4", "fourth", "0", "212.75", "T"),
     ("5", "s5", "fifth", "0", "205.0", "F"),
-    ("6", "s6", "sixth", "0", "198.5", "W"),
+    ("5", "s6", "sixth", "0", "205.0", "F"),
 )
 _PAID_ENTRIES = ("s1", "s2", "s3")
 _NOW = datetime.datetime(2026, 12, 12, 5, 0, tzinfo=datetime.UTC)

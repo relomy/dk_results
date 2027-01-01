@@ -824,9 +824,54 @@
     },
     "TrainCluster":{
       "additionalProperties":true,
-      "description":"One train in `contest.train_clusters`: entries sharing points, pmr and visible lineup.\n\nHidden pregame players may differ.\n\n`cluster_id` is unique within a contest and stable across snapshots while the train's entries are. Clusters that\nwould share an id keep it only for the one holding the smallest entry key; the others take\n`sha1(lineup_signature + \"|\" + smallest entry key)[:12]`.",
-      "properties":{},
+      "description":"One train in `contest.train_clusters`: entries sharing points, pmr and visible lineup.\n\nHidden pregame players may differ.\n\n`cluster_id` is unique within a contest and stable across snapshots while the train's entries are. Clusters that\nwould share an id keep it only for the one holding the smallest entry key; the others take\n`sha1(lineup_signature + \"|\" + smallest entry key)[:12]`.\n\n`lineup` is one member's, in roster order, and is omitted when the full roster cannot be built. The others hold the\nsame visible players and Captain, possibly in different slots or with different slots hidden.",
+      "properties":{
+        "lineup":{
+          "items":{
+            "$ref":"#/$defs/TrainSlot"
+          },
+          "minItems":1,
+          "title":"Lineup",
+          "type":"array"
+        }
+      },
       "title":"TrainCluster",
+      "type":"object"
+    },
+    "TrainSlot":{
+      "additionalProperties":false,
+      "description":"One roster slot in a train's `lineup`.\n\nA revealed player carries `player_name`, spelled as in `players[]`, `player_key` when resolvable and the slot's own\n`salary` when known. A locked slot (a player DraftKings has not revealed) is `{slot, is_locked: true}`.",
+      "properties":{
+        "is_locked":{
+          "title":"Is Locked",
+          "type":"boolean"
+        },
+        "player_key":{
+          "minLength":1,
+          "title":"Player Key",
+          "type":"string"
+        },
+        "player_name":{
+          "minLength":1,
+          "pattern":"^\\S(?:[\\s\\S]*\\S)?$",
+          "title":"Player Name",
+          "type":"string"
+        },
+        "salary":{
+          "title":"Salary",
+          "type":"integer"
+        },
+        "slot":{
+          "minLength":1,
+          "title":"Slot",
+          "type":"string"
+        }
+      },
+      "required":[
+        "slot",
+        "is_locked"
+      ],
+      "title":"TrainSlot",
       "type":"object"
     },
     "UpcomingContest":{

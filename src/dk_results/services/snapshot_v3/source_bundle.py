@@ -28,6 +28,7 @@ from dk_results.services.snapshot_v3.contest_selection import (
 from dk_results.services.snapshot_v3.live_golf import LiveGolfSource
 from dk_results.services.snapshot_v3.normalize import money_to_cents, to_float, to_positions_paid, to_utc_iso
 from dk_results.services.snapshot_v3.vip_normalize import (
+    add_train_lineup_keys,
     build_unique_name_to_player_key_from_vip_lineups,
     normalize_players,
     normalize_top_remaining_players,
@@ -169,6 +170,8 @@ def assemble_source_bundle(
     players, live_cut = _add_live_golf(metrics.players, sport_cls, live_golf)
     players, player_keys = normalize_players(players, sport)
     vip_rows = normalize_vip_lineup_rows(vip_lineups, sport, player_keys)
+    # Train slots take pool keys only, so they join players[]: no fallback from the VIP slots.
+    train_clusters = add_train_lineup_keys(metrics.train_clusters, player_keys)
     # A name the pool cannot settle can still take the one key the VIP slots give it.
     player_keys = {**build_unique_name_to_player_key_from_vip_lineups(vip_rows), **player_keys}
     return SourceBundle(
@@ -197,7 +200,7 @@ def assemble_source_bundle(
         players=players,
         standings=metrics.standings,
         vip_lineups=vip_rows,
-        train_clusters=metrics.train_clusters,
+        train_clusters=train_clusters,
         watchlist_entries=metrics.watchlist_entries,
         top_remaining_players=normalize_top_remaining_players(metrics.top_remaining_players, player_keys),
         field_remaining_pct=metrics.field_remaining.pct,

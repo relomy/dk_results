@@ -9,6 +9,7 @@ and each section can be unit-tested in isolation.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -16,6 +17,7 @@ from dk_results.analytics.contest_metrics import remaining_ownership
 from dk_results.analytics.trainfinder import TrainCluster, TrainFinder
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.game_status import classify_slot_game_status
+from dk_results.domain.lineup import LineupSlot, LockedSlot
 from dk_results.domain.player import Player
 from dk_results.domain.slot_listings import SlotListings
 from dk_results.services.snapshot_v3.normalize import to_float
@@ -44,6 +46,29 @@ def _lineup_signature(user: Any) -> str:
         return ""
     names = [getattr(player, "name", "").strip() for player in lineup_obj.lineup]
     return "|".join(names)
+
+
+def _train_slot(slot: LineupSlot) -> dict[str, Any]:
+    if isinstance(slot, LockedSlot):
+        return {"slot": slot.pos, "is_locked": True}
+    return {"slot": slot.pos, "player_name": slot.name, "salary": slot.salary, "is_locked": False}
+
+
+def _train_lineup_field(members: list[Any]) -> dict[str, Any]:
+    """``lineup``: the first member's slots in roster order, left out unless they cover the sport's roster.
+
+    Each declared slot needs at least its declared count, and no other label may appear. Some sports declare only a
+    stand-in roster (``PGAShowdown`` is one ``G``), so their real lineups hold more.
+    """
+    user = members[0] if members else None
+    lineup_obj = getattr(user, "lineupobj", None)
+    sport = getattr(lineup_obj, "sport_obj", None)
+    if not lineup_obj or not sport:
+        return {}
+    held, declared = Counter(slot.pos for slot in lineup_obj.lineup), Counter(sport.positions)
+    if held.keys() != declared.keys() or not held >= declared:
+        return {}
+    return {"lineup": [_train_slot(slot) for slot in lineup_obj.lineup]}
 
 
 def _cluster_id_from_signature(signature: str) -> str:
@@ -375,6 +400,7 @@ def build_train_clusters(results: ContestStandings) -> list[dict[str, Any]]:
                 "pmr": to_float(cluster.pmr),
                 "lineup_signature": signature,
                 "entry_keys": [member.player_id for member in members],
+                **_train_lineup_field(members),
             }
         )
     _make_cluster_ids_unique(train_clusters)

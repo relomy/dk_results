@@ -115,7 +115,7 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   to `SourceBundle` fields, in published units; it owns **ownership remaining**,
   **field remaining**, standings truncation, Live golf and VIP normalization.
   `vip_normalize.py` reads the fetched `VipLineup` attributes and gives pool,
-  VIP slot and top-remaining rows their `player_key`.
+  VIP, train and top-remaining rows their `player_key`.
 - **Source bundle:** `bundle.py` holds the frozen `SourceBundle` the collector
   returns: contest identity is required, every other section defaults to empty.
   The builder and derive read its attributes; its rows are the published row
