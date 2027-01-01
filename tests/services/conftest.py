@@ -185,10 +185,17 @@ def make_sources(tmp_path: Path) -> Callable[..., SnapshotSources]:
 @pytest.fixture
 def salary_row() -> Callable[..., list[str]]:
     def build(
-        name: str, team: str, game_info: str, draftable_id: str | None, *, pos: str = "QB", salary: int = 8000
+        name: str,
+        team: str,
+        game_info: str,
+        draftable_id: str | None,
+        *,
+        pos: str = "QB",
+        salary: int = 8000,
+        roster: str | None = None,
     ) -> list[str]:
-        """A salary CSV row (``SALARY_HEADER`` columns); the roster position is the position."""
-        return [pos, name, draftable_id or "", pos, str(salary), game_info, team]
+        """A salary CSV row (``SALARY_HEADER`` columns); the roster position defaults to the position."""
+        return [pos, name, draftable_id or "", roster or pos, str(salary), game_info, team]
 
     return build
 

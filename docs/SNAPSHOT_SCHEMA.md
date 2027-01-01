@@ -201,10 +201,13 @@ players and Captain, but may hold them in different slots or have different slot
 | `is_locked` | Whether DraftKings still hides the player. Always present; a hidden slot has only `slot` and this. |
 | `player_name` | On every revealed slot, spelled as in `players[]`. |
 | `player_key` | Revealed slots, when `players[]` has exactly one key for the name. Join on it, else on `player_name`. |
-| `salary` | The slot's own salary when known, so a Captain's is 1.5 times the FLEX/UTIL price. |
+| `salary` | The slot's own salary when known; a Captain's is DraftKings' published Captain price, never computed. |
 
 Points are not repeated: take base points from `players[]`. The whole `lineup` is left out when the full roster cannot
 be built, and `lineup_signature` remains the fallback. Adding `lineup` is non-breaking.
+
+A full roster means at least the sport's declared count of each slot and no other slot. `PGAShowdown`, `SOCShowdown`,
+`TEN`, `MMA`, `NAS` and `NHL` declare only a stand-in roster, so an incomplete lineup can't be detected for them.
 
 ## Per-metric reference
 

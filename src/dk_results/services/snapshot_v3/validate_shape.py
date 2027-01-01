@@ -194,6 +194,10 @@ def _validate_vip_slot_identity(path: str, slot: dict[str, Any]) -> list[str]:
     return violations
 
 
+def _forbidden_for_locked(path: str, slot: dict[str, Any], fields: tuple[str, ...]) -> list[str]:
+    return [f"{path}.{field} is forbidden for locked slot" for field in fields if field in slot]
+
+
 def _validate_vip_slot_lock(path: str, slot: dict[str, Any]) -> list[str]:
     violations = []
     if "is_locked" in slot and not isinstance(slot["is_locked"], bool):
@@ -201,11 +205,7 @@ def _validate_vip_slot_lock(path: str, slot: dict[str, Any]) -> list[str]:
     if slot.get("player_name") == "LOCKED 🔒" and slot.get("is_locked") is not True:
         violations.append(f"{path}.is_locked must be true for locked slot")
     if slot.get("is_locked") is True:
-        violations.extend(
-            f"{path}.{field} is forbidden for locked slot"
-            for field in ("player_key", "salary", "is_live")
-            if field in slot
-        )
+        violations.extend(_forbidden_for_locked(path, slot, ("player_key", "salary", "is_live")))
     return violations
 
 
@@ -321,11 +321,7 @@ def _validate_train_slot(path: str, slot: Any) -> list[str]:
     if not isinstance(slot.get("is_locked"), bool):
         violations.append(f"{path}.is_locked must be a boolean")
     elif slot["is_locked"]:
-        violations.extend(
-            f"{path}.{field} is forbidden for locked slot"
-            for field in ("player_name", "player_key", "salary")
-            if field in slot
-        )
+        violations.extend(_forbidden_for_locked(path, slot, ("player_name", "player_key", "salary")))
     elif not _is_non_empty_string(slot.get("player_name")):
         violations.append(f"{path}.player_name is required")
     return violations

@@ -55,13 +55,18 @@ def _train_slot(slot: LineupSlot) -> dict[str, Any]:
 
 
 def _train_lineup_field(members: list[Any]) -> dict[str, Any]:
-    """``lineup``: the first member's slots in roster order, left out unless they fill the sport's roster exactly."""
+    """``lineup``: the first member's slots in roster order, left out unless they cover the sport's roster.
+
+    Each declared slot needs at least its declared count, and no other label may appear. Some sports declare only a
+    stand-in roster (``PGAShowdown`` is one ``G``), so their real lineups hold more.
+    """
     user = members[0] if members else None
     lineup_obj = getattr(user, "lineupobj", None)
     sport = getattr(lineup_obj, "sport_obj", None)
     if not lineup_obj or not sport:
         return {}
-    if Counter(slot.pos for slot in lineup_obj.lineup) != Counter(sport.positions):
+    held, declared = Counter(slot.pos for slot in lineup_obj.lineup), Counter(sport.positions)
+    if held.keys() != declared.keys() or not held >= declared:
         return {}
     return {"lineup": [_train_slot(slot) for slot in lineup_obj.lineup]}
 
