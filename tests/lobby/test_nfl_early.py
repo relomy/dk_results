@@ -77,7 +77,9 @@ def test_nfl_early_downloads_the_nfl_salary_file(tmp_path) -> None:
             return _Response()
 
     session = _Session()
-    DraftKings(session=cast(requests.Session, session)).download_salary_csv("NFLEarly", 2, str(tmp_path / "salaries.csv"))
+    DraftKings(session=cast(requests.Session, session)).download_salary_csv(
+        "NFLEarly", 2, str(tmp_path / "salaries.csv")
+    )
 
     assert "contestTypeId=21&draftGroupId=2" in session.url
 
