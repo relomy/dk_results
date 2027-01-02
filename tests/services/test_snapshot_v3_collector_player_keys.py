@@ -63,3 +63,14 @@ def test_a_vip_slot_with_a_whitespace_name_is_dropped(make_sources, make_dk, mak
     assert bundle.vip_lineups[0]["players_live"] == [
         {"slot": "UTIL", "player_name": "Cy", "player_key": "nba:cy:na:na:util", "is_live": False}
     ]
+
+
+def test_an_accented_vip_name_gets_the_pool_players_key(make_sources, make_dk, make_contest_db) -> None:
+    pool = [["C", "Nikola Jokic", "101", "C", "11800", "In Progress", "DEN"]]
+    card = {"displayName": "Nikola Jokić", "rosterPosition": "C", "timeRemaining": "10"}
+
+    bundle = _collect(make_sources, make_dk, make_contest_db, pool=pool, scorecards=[card])
+
+    assert [(slot["player_name"], slot["player_key"]) for slot in bundle.vip_lineups[0]["players_live"]] == [
+        ("Nikola Jokić", "nba:nikola-jokic:den:11800:c")
+    ]

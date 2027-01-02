@@ -112,6 +112,10 @@ slots in DraftKings roster order. Every row carries `slot`, the roster
 position (never empty). A revealed player also carries its existing `player_name`,
 `player_key` when resolvable, optional `salary`, and `is_live` fields.
 
+A slot takes the `player_key` of the one `players[]` row with its name, ignoring
+case, surrounding whitespace and accents; `player_name` keeps its accents. With
+no such row, or more than one, the slot gets a key of its own.
+
 A player DraftKings has not revealed is represented as a locked slot:
 `{slot, player_name: "LOCKED 🔒", is_locked: true}`. Locked rows omit
 `player_key`, `salary`, and `is_live`; they do not identify a player, add to
