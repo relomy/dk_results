@@ -224,6 +224,8 @@ minutes remaining on `games[]`; `domain/draftables.py` calls it.
 `analytics/trainfinder.py` defines `TrainFinder`, which clusters users by
 points, PMR and lineup.
 
+`weekly_recap/` builds the weekly awards post.
+
 ## 6. Lobby package (`lobby/`)
 
 The lobby pipeline fetches anonymous DraftKings payloads in `fetch.py`

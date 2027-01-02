@@ -68,3 +68,16 @@ def completed_primary_contest_ids(conn: sqlite3.Connection, sport: type[Sport], 
     except sqlite3.Error:
         logger.exception("sqlite error in completed_primary_contest_ids()")
         return []
+
+
+def completed_between(conn: sqlite3.Connection, first: datetime.date, last: datetime.date) -> list[tuple]:
+    """Every ``COMPLETED`` contest that started on ``first`` through ``last``, earliest first.
+
+    Rows are ``(dk_id, sport, name, start_date, positions_paid, entry_fee, total_prizes)``.
+    Raises ``sqlite3.Error``: an empty list would read as a week with no contests.
+    """
+    sql = (
+        "SELECT dk_id, sport, name, start_date, positions_paid, entry_fee, total_prizes FROM contests "
+        "WHERE status=? AND substr(start_date, 1, 10) BETWEEN ? AND ? ORDER BY start_date, dk_id"
+    )
+    return conn.execute(sql, (COMPLETED_STATUS, first.isoformat(), last.isoformat())).fetchall()
