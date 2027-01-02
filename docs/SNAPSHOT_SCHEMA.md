@@ -35,7 +35,20 @@ field by field accept any JSON object.
 Beyond field types, the models reject an envelope (and fail the build) when:
 
 - a string the contract names (identity keys, `player_key`, `player_name`,
-  VIP slot `slot`) is empty;
+  slot `slot`) is empty; a contest's identity, type, state and currency, a
+  `players[]` name or key and the ownership and leverage ids may not be
+  whitespace only either;
+- a time (`snapshot_at`, `generated_at`, `updated_at`, `selected_at`,
+  `start_time`) is not a valid ISO timestamp;
+- `sports` is empty with no upcoming contest, or a sport does not have exactly
+  one contest;
+- the contest's `sport` or `contest_key` disagrees with its sport key, or
+  `primary_contest`, a standings row or a train names another contest;
+- a locked VIP or train slot carries player details, or a revealed train slot
+  lacks `player_name`;
+- a train's sample entry is not among its `entry_keys`;
+- a swing player is listed twice, or is in neither `players` nor a VIP lineup
+  (unchecked when those carry no player key);
 - a player name has leading or trailing whitespace. This covers every emitted
   player name: VIP `players_live[].player_name`, `players[].name`,
   `metrics.non_cashing.top_remaining_players[].player_name` and

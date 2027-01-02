@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from dk_results.services.snapshot_v3.models.base import ContractModel, omittable
 from dk_results.services.snapshot_v3.models.names import TrimmedName
@@ -130,7 +131,7 @@ class Threat(ContractModel):
         seen: set[str] = set()
         for row in rows:
             if row.player_key in seen:
-                raise ValueError(f"has duplicate player_key {row.player_key}")
+                raise PydanticCustomError("repeated_player", "has duplicate player_key {key}", {"key": row.player_key})
             if not is_blank(row.player_key):
                 seen.add(row.player_key)
         return rows

@@ -13,8 +13,7 @@ from dk_results.domain.sport import get_sport_choices
 from dk_results.services.snapshot_v3.builder import build_sport_payload
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot, production_sources
-from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
-from dk_results.services.snapshot_v3.contracts import SCHEMA_VERSION
+from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT, SCHEMA_VERSION
 from dk_results.services.snapshot_v3.live_golf import production_live_golf
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.normalize import to_utc_iso

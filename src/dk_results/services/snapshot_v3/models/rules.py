@@ -19,6 +19,13 @@ def broken_rule(field: str, reason: str) -> PydanticCustomError:
     return PydanticCustomError("broken_rule", "{reason}", {"field": field, "reason": reason})
 
 
+def forbid_on_locked_slot(slot: object, fields: tuple[str, ...]) -> None:
+    """A locked slot's player is hidden, so it carries none of `fields`."""
+    for field in fields:
+        if getattr(slot, field) is not None:
+            raise broken_rule(field, "is forbidden for locked slot")
+
+
 def is_blank(value: str) -> bool:
     """True when the text is empty or only whitespace."""
     return not value.strip()

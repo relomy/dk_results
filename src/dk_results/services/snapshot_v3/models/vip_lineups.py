@@ -7,7 +7,7 @@ from pydantic import StrictBool, StrictInt, StrictStr, model_validator
 from dk_results.services.snapshot_v3.models.base import ContractModel, omittable
 from dk_results.services.snapshot_v3.models.names import TrimmedName
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat
-from dk_results.services.snapshot_v3.models.rules import NonBlankNonEmptyStr, broken_rule
+from dk_results.services.snapshot_v3.models.rules import NonBlankNonEmptyStr, broken_rule, forbid_on_locked_slot
 from dk_results.services.snapshot_v3.normalize import LOCKED_PLAYER_NAME
 
 
@@ -31,9 +31,7 @@ class VipLineupSlot(ContractModel):
         if self.player_name == LOCKED_PLAYER_NAME and self.is_locked is not True:
             raise broken_rule("is_locked", "must be true for locked slot")
         if self.is_locked:
-            for field in ("player_key", "salary", "is_live"):
-                if getattr(self, field) is not None:
-                    raise broken_rule(field, "is forbidden for locked slot")
+            forbid_on_locked_slot(self, ("player_key", "salary", "is_live"))
         return self
 
 

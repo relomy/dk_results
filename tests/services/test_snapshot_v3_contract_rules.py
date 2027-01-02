@@ -130,6 +130,55 @@ ACCEPTED: list[dict[str, Any]] = [
 ]
 
 
+SWING = f"{CONTEST}.metrics.threat.top_swing_players"
+
+# one edit per rule, with the whole violation it reports
+MESSAGES: list[tuple[dict[str, Any], str]] = [
+    ({"snapshot_at": "nope"}, "snapshot_at: must be a valid ISO timestamp"),
+    ({"sports": {}}, "sports: must contain at least one sport payload when there is no upcoming contest"),
+    ({f"{SPORT}.draftkings_sport": " "}, "sports.nba.draftkings_sport: must not be blank"),
+    ({f"{SPORT}.players.0.name": " "}, "sports.nba.players[0].name: must be non-blank text"),
+    ({f"{SPORT}.contests": []}, "sports.nba.contests: must contain exactly 1 contest"),
+    (
+        {f"{SPORT}.primary_contest.contest_id": "2"},
+        "sports.nba.primary_contest.contest_id: must match contests[0].contest_id",
+    ),
+    ({f"{CONTEST}.sport": "nfl"}, f"{PATH}.sport: must match sport key"),
+    (
+        {f"{CONTEST}.contest_key": "nba:9", f"{SPORT}.primary_contest.contest_key": "nba:9"},
+        f"{PATH}.contest_key: must match sport and contest_id",
+    ),
+    ({f"{CONTEST}.standings.0.contest_id": "2"}, f"{PATH}.standings[0].contest_id: must match contest_id"),
+    (
+        {SLOTS: [{"slot": "UTIL", "player_name": "LOCKED 🔒"}]},
+        f"{PATH}.vip_lineups[0].players_live[0].is_locked: must be true for locked slot",
+    ),
+    ({SLOTS: [{**LOCKED, "salary": 1}]}, f"{PATH}.vip_lineups[0].players_live[0].salary: is forbidden for locked slot"),
+    (
+        {f"{TRAIN}.lineup": [{"slot": "G", "is_locked": False}]},
+        f"{PATH}.train_clusters[0].lineup[0].player_name: is required",
+    ),
+    ({f"{TRAIN}.entry_keys": 5}, f"{PATH}.train_clusters[0].entry_keys: must be a list"),
+    (
+        {f"{TRAIN}.sample_entries": [{"entry_key": "e3"}]},
+        f"{PATH}.train_clusters[0].sample_entries[0].entry_key: must match entry_keys",
+    ),
+    (
+        {f"{SWING}.0.player_key": "nba:9"},
+        f"{PATH}.metrics.threat.top_swing_players[0].player_key: is not in known contest player set",
+    ),
+    (
+        {SWING: [{"player_key": "nba:1", "player_name": "A", "vip_count": 1}] * 2},
+        f"{PATH}.metrics.threat.top_swing_players: has duplicate player_key nba:1",
+    ),
+]
+
+
+@pytest.mark.parametrize(("edits", "message"), MESSAGES)
+def test_the_contract_says_what_is_wrong(edits: dict[str, Any], message: str) -> None:
+    assert contract_violations(edited(edits)) == [message]
+
+
 @pytest.mark.parametrize(("edits", "path"), REJECTED)
 def test_the_contract_names_the_faulty_field(edits: dict[str, Any], path: str) -> None:
     assert path in faulty_paths(edits)

@@ -10,7 +10,7 @@ from pydantic import Field, StrictBool, StrictInt, model_validator
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.names import TrimmedName
 from dk_results.services.snapshot_v3.models.numbers import NonEmptyStr
-from dk_results.services.snapshot_v3.models.rules import NonBlankNonEmptyStr, broken_rule
+from dk_results.services.snapshot_v3.models.rules import NonBlankNonEmptyStr, broken_rule, forbid_on_locked_slot
 
 
 class TrainSlot(ContractModel):
@@ -29,9 +29,7 @@ class TrainSlot(ContractModel):
     @model_validator(mode="after")
     def _only_a_revealed_slot_has_a_player(self) -> TrainSlot:
         if self.is_locked:
-            for field in ("player_name", "player_key", "salary"):
-                if getattr(self, field) is not None:
-                    raise broken_rule(field, "is forbidden for locked slot")
+            forbid_on_locked_slot(self, ("player_name", "player_key", "salary"))
         elif self.player_name is None:
             raise broken_rule("player_name", "is required")
         return self

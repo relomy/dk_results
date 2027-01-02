@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
-from pydantic_core import ErrorDetails
+from pydantic_core import ErrorDetails, PydanticCustomError
 
 from dk_results.services.snapshot_v3.constants import PRODUCER_COMMIT_PATTERN
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
@@ -82,7 +82,7 @@ class SportPayload(ContractModel):
     @classmethod
     def _one_contest(cls, contests: list[Contest]) -> list[Contest]:
         if len(contests) != 1:
-            raise ValueError("must contain exactly 1 contest")
+            raise PydanticCustomError("one_contest", "must contain exactly 1 contest")
         return contests
 
     @model_validator(mode="after")

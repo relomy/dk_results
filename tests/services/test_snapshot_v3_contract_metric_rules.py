@@ -61,7 +61,6 @@ def _with_field_remaining(**changes: Any) -> dict[str, Any]:
 
 # (edits, the path the violation names)
 REJECTED: list[tuple[dict[str, Any], str]] = [
-    ({f"{LIVE}": {"updated_at": "x", "avg_salary_per_player_remaining": 1.0}}, "live"),
     ({f"{METRICS}.updated_at": "not-a-timestamp"}, "updated_at"),
     ({f"{METRICS}.distance_to_cash": "bad"}, "distance_to_cash"),
     ({f"{METRICS}.distance_to_cash.per_vip.0.points_delta": GONE}, "distance_to_cash.per_vip[0].points_delta"),
@@ -135,7 +134,7 @@ REJECTED: list[tuple[dict[str, Any], str]] = [
 ]
 
 ACCEPTED: list[dict[str, Any]] = [
-    {f"{LIVE}": {"updated_at": "2026-02-25T10:00:00Z", "avg_salary_per_player_remaining": 6543.22}},
+    {LIVE: {"updated_at": "2026-02-25T10:00:00Z", "avg_salary_per_player_remaining": 6543.22}},
     {f"{METRICS}.non_cashing": {**NON_CASHING, "top_remaining_players": _top_players(10)}},
     {f"{METRICS}.non_cashing": {"users_not_cashing": 3, "avg_pmr_remaining": 0.0}},
     {THREAT: FIELD_REMAINING},
@@ -152,9 +151,7 @@ ACCEPTED: list[dict[str, Any]] = [
 
 @pytest.mark.parametrize(("edits", "path"), REJECTED)
 def test_the_contract_names_the_faulty_metric(edits: dict[str, Any], path: str) -> None:
-    expected = "sports.nba.contests[0].live_metrics.updated_at" if path == "live" else f"{PATH}.{path}"
-
-    assert expected in faulty_paths(edits)
+    assert f"{PATH}.{path}" in faulty_paths(edits)
 
 
 @pytest.mark.parametrize("bad", ["6000", None, True, float("nan"), float("inf"), -1.0])
