@@ -74,7 +74,7 @@ SportProcessor.write(fetched)    ->  sheet, cash status, bonuses (never raises)
 
 ### CompletionProcessor — `completion_processor/`
 
-`CompletionProcessor.run(conn) -> None` advances and announces each tracked
+`CompletionProcessor.run(conn) -> bool` advances and announces each tracked
 contest, taking its work list from `ContestDatabase`.
 
 - **Injected collaborators:** `ContestDatabase` (work list and state writes),

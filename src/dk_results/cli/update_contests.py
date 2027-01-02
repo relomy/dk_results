@@ -20,6 +20,7 @@ from dk_results.logging import configure_logging
 from dk_results.notifications.vip_presence import VipPresence
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.persistence.notification_store import NotificationStore
+from dk_results.run_marker import mark_success
 from dk_results.vip_lineups import load_vips
 
 logger = logging.getLogger(__name__)
@@ -125,12 +126,13 @@ def _build_completion_processor(conn, settings: RuntimeSettings, now: datetime.d
         presence=presence,
         sender=sender,
         config=config,
+        results_available=dk_client is not None,
     )
 
 
-def check_contests_for_completion(conn, settings: RuntimeSettings, now: datetime.datetime) -> None:
-    """Advance each contest's completion state and announce its milestones."""
-    _build_completion_processor(conn, settings, now).run(conn)
+def check_contests_for_completion(conn, settings: RuntimeSettings, now: datetime.datetime) -> bool:
+    """Advance each contest's completion state and announce its milestones; ``False`` if updates failed."""
+    return _build_completion_processor(conn, settings, now).run(conn)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -152,7 +154,8 @@ def main(argv: list[str] | None = None):
         finally:
             schema_db.close()
         conn = sqlite3.connect(db_path)
-        check_contests_for_completion(conn, settings, clock.now(datetime.UTC))
+        if check_contests_for_completion(conn, settings, clock.now(datetime.UTC)):
+            mark_success("update_contests")
     except sqlite3.Error:
         logger.exception("SQLite error")
     except Exception:

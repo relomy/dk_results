@@ -397,7 +397,7 @@ class ContestDatabase:
         status: str | None,
         completed: int,
         now: datetime.datetime,
-    ) -> None:
+    ) -> bool:
         """
         Update the mutable state fields for a single contest.
 
@@ -411,6 +411,9 @@ class ContestDatabase:
             status (str | None): Contest status string.
             completed (int): Completion flag (0 or 1).
             now (datetime): Tz-aware observation time used for the ``completed_at`` stamp.
+
+        Returns:
+            bool: False on SQLite error.
         """
         cur = self.conn.cursor()
         sql = (
@@ -432,6 +435,8 @@ class ContestDatabase:
             )
         except sqlite3.Error:
             self.logger.exception("sqlite error in update_contest()")
+            return False
+        return True
 
     def get_contest_by_id(self, dk_id: int) -> ContestRow | None:
         """

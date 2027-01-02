@@ -18,6 +18,7 @@ from dk_results.lobby.fetch import DEFAULT_HEADERS, LOBBY_URL_TEMPLATE, get_dk_l
 from dk_results.lobby.parsing import build_draft_group_start_map
 from dk_results.logging import configure_logging
 from dk_results.persistence.contestdatabase import ContestDatabase
+from dk_results.run_marker import mark_success
 
 logger = logging.getLogger(__name__)
 
@@ -196,6 +197,8 @@ def main() -> None:
             process_sport(sport_name, choices, db, bot, lobby_cookies=lobby_cookies)
     finally:
         db.close()
+    # Any error above propagates, so only a run that got through every sport is marked.
+    mark_success("find_new_double_ups")
 
 
 if __name__ == "__main__":
