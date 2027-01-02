@@ -16,7 +16,7 @@ from dk_results.cli.find_new_double_ups import (
     set_quiet_verbosity,
 )
 from dk_results.domain.contest import Contest
-from dk_results.domain.sport import NFLSport, Sport
+from dk_results.domain.sport import NFLSport, Sport, get_sport_choices
 from dk_results.persistence.contestdatabase import ContestDatabase
 
 
@@ -280,6 +280,12 @@ def test_parse_args_parses_sport_and_quiet(monkeypatch):
     args = parse_args({"NFL": NFLSport})
     assert args.sport == ["NFL"]
     assert args.quiet is True
+
+
+def test_parse_args_accepts_both_nfl_early_and_afternoon(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["prog", "--sport", "NFLEarly", "NFLAfternoon"])
+
+    assert parse_args(get_sport_choices()).sport == ["NFLEarly", "NFLAfternoon"]
 
 
 def test_main_executes_with_fakes(monkeypatch, tmp_path):

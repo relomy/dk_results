@@ -64,7 +64,8 @@ class Sport:
     requires_featured_tag: bool = True
     # Single-game sports only: two draft groups starting closer together than this
     # overlap (ADR-0023). When set, the ``Featured`` tag only decides between
-    # overlapping night games; ``None`` requires the tag and ignores overlap.
+    # overlapping night games; ``None`` ignores overlap, and ``requires_featured_tag``
+    # then decides whether the tag is needed.
     min_start_gap: timedelta | None = None
     contest_restraint_type_id: int | None = None
     contest_restraint_game_type_id: int | None = None

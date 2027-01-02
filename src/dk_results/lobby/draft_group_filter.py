@@ -23,7 +23,7 @@ def get_featured_draft_group_ids(groups: list[dict[str, Any]]) -> set[int]:
     return {group["DraftGroupId"] for group in groups if _passes_tag(group["DraftGroupTag"])}
 
 
-def _passes_tag_rule(tag: str, sport: type[Sport]) -> bool:
+def _passes_tag_for_sport(tag: str, sport: type[Sport]) -> bool:
     """A sport with an overlap rule, or one that does not require the tag, passes any tag."""
     if sport.min_start_gap is not None or not sport.requires_featured_tag:
         return True
@@ -131,7 +131,7 @@ def _process_draft_group(
     suffix = _normalize_suffix(group["ContestStartTimeSuffix"])
     game_type_id = group["GameTypeId"]
 
-    if not _passes_tag_rule(tag, sport):
+    if not _passes_tag_for_sport(tag, sport):
         if suffix:
             acc.skipped_suffixes.append(suffix)
         acc.skipped.append(_skipped(group, f"tag {label_or_none(tag)} is not Featured", _start_or_none(group)))

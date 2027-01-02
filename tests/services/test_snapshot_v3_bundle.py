@@ -219,7 +219,9 @@ def test_a_golf_bundles_cut_distribution_reaches_the_payload() -> None:
     assert _payload(bundle)["live_cut"] == live_cut
 
 
-@pytest.mark.parametrize("sport", ["nfl", "nflshowdown", "nflafternoon", "cfb", "nba", "nbashowdown", "mlb"])
+@pytest.mark.parametrize(
+    "sport", ["nfl", "nflshowdown", "nflafternoon", "nflearly", "cfb", "nba", "nbashowdown", "mlb"]
+)
 def test_every_tally_sport_publishes_top_remaining_and_swing_players(sport: str) -> None:
     bundle = replace(_full_bundle(), sport=sport)
 

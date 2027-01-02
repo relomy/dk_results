@@ -93,6 +93,17 @@ def test_download_salary_csv_creates_directory(tmp_path):
     assert salary_path.read_bytes() == b"name,value\n"
 
 
+def test_download_salary_csv_for_nfl_early_asks_for_the_nfl_contest_type(tmp_path):
+    session = _FakeSession(_FakeResponse(content=b"name,value\n", headers={"Content-Type": "text/csv"}))
+
+    DraftKings(session=session).download_salary_csv("NFLEarly", 2, str(tmp_path / "salaries.csv"))
+
+    assert session.last is not None
+    assert session.last[0] == (
+        "https://www.draftkings.com/lineup/getavailableplayerscsv?contestTypeId=21&draftGroupId=2"
+    )
+
+
 def test_clone_auth_to_fallbacks_on_cookie_error():
     response = _FakeResponse(json_data={})
     session = _FakeSession(response)

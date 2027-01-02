@@ -62,7 +62,7 @@ Every other label stays out:
 - `(Sun Only)` and other labels with extra words: an unlabelled slate that started the day before was already tracked.
 - `(Afternoon)` overlaps the `(Thu)` slate; `(Afternoon Only)` still belongs to `NFLAfternoonSport`.
 
-## Update: Early Only is tracked (issue #527)
+## Update: Early Only is tracked (2027-01-01, issue #527)
 
 `(Early Only)` is no longer deferred: `NFLEarlySport` takes it, with the Classic restraint and the same minimums as `NFLAfternoonSport`. It has no Sheet tab.
 
