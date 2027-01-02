@@ -11,7 +11,7 @@ import dataclasses
 import datetime
 import logging
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Protocol
 
 from dk_results import clock
@@ -115,6 +115,24 @@ def _is_due(scan: VipScan | None, start: datetime.datetime, now: datetime.dateti
     else:
         interval = LARGE_SCAN_EVERY if large_without_vip else SCAN_EVERY
     return now - scan.attempted_at >= interval
+
+
+def _wanted(
+    store: SavedScans, contests: list[tuple[int, object, datetime.datetime]]
+) -> Iterator[tuple[int, datetime.datetime, VipScan | None, bool]]:
+    """One sport's contests to keep read, as (dk_id, start, scan, extra), in selection order.
+
+    Each draft group's run up to its first with a saved VIP. ``extra`` marks those past the sport's
+    first VIP: the alerts cannot pick them, they only add slates to `!upcoming`.
+    """
+    groups_with_vip: set[object] = set()
+    for dk_id, draft_group, start in contests:
+        if draft_group in groups_with_vip:
+            continue
+        scan = store.get_vip_scan(dk_id)
+        yield dk_id, start, scan, bool(groups_with_vip)
+        if _has_saved_vips(scan):
+            groups_with_vip.add(draft_group)
 
 
 def _merge(previous: VipScan | None, read: EntrantRead, vip_names: list[str], now: datetime.datetime) -> VipScan:
@@ -236,17 +254,9 @@ class VipScanner:
         """The (sport, dk_id) to read next, or ``None`` when nothing wanted is due."""
         due: list[tuple[bool, datetime.datetime, str, int]] = []
         for sport_name, contests in today.items():
-            groups_with_vip: set[object] = set()
-            for dk_id, draft_group, start in contests:
-                if draft_group in groups_with_vip:
-                    continue
-                scan = store.get_vip_scan(dk_id)
+            for dk_id, start, scan, extra in _wanted(store, contests):
                 if dk_id not in done and _is_due(scan, start, now):
-                    # Past the sport's first VIP, a contest only adds a slate to `!upcoming`.
-                    extra = bool(groups_with_vip)
                     due.append((extra, scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
-                if _has_saved_vips(scan):
-                    groups_with_vip.add(draft_group)
         if not due:
             return None
         # min() keeps the first of equals: sports as configured, contests in selection order.
