@@ -20,6 +20,7 @@ from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.feed.published import SnapshotReader
 from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort
+from dk_results.stat_lines import StatLines
 from dk_results.vip_lineups import load_vips
 
 logger = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ def record_feed_run(
     inner: SnapshotDkPort | None = None,
     now: datetime.datetime,
     last_published: SnapshotReader | None = None,
+    extras_enabled: bool = True,
 ) -> dict[str, Any] | None:
     """The feed's ``build_live_snapshot``, production wiring and all, with its DraftKings client recorded.
 
@@ -109,8 +111,10 @@ def record_feed_run(
         vips=load_vips(),
         contests=contests,
     )
-    # A fresh, empty completed-contest cache: a warm one would serve the fill's calls unrecorded.
-    with tempfile.TemporaryDirectory() as cache_dir:
+    # A fresh completed-contest cache and stat-line state (bar the pair cooldowns): warm ones would leave calls
+    # unrecorded.
+    with tempfile.TemporaryDirectory() as cache_dir, tempfile.TemporaryDirectory() as lines_dir:
+        stat_lines = StatLines.for_recording(Path(lines_dir), extras_enabled=extras_enabled)
         cache = CompletedContestCache(Path(cache_dir))
         return record_live_snapshot(
             inner if inner is not None else DraftKings(),
@@ -121,6 +125,7 @@ def record_feed_run(
                 dk=dk,
                 now=run_clock,
                 completed_cache=cache,
+                stat_lines=stat_lines,
                 last_published=last_published,
             ),
             inputs=inputs,

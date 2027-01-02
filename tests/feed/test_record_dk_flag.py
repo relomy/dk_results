@@ -58,8 +58,11 @@ def store(
     monkeypatch.setenv("DFS_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("DK_RESULTS_COMMIT", SHA)
     # Notifications off: the stale-cookie alert must not send or record anything during the test.
+    # Extras off: the committed recording predates them, so it holds no lineups but the VIPs'.
     monkeypatch.setattr(
-        snapshot_feed, "load_and_apply_settings", lambda: SimpleNamespace(discord_notifications_enabled=False)
+        snapshot_feed,
+        "load_and_apply_settings",
+        lambda: SimpleNamespace(discord_notifications_enabled=False, stat_line_extras_enabled=False),
     )
     monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)
     monkeypatch.setattr(snapshot_feed.R2ObjectStore, "from_env", classmethod(lambda cls: memory))

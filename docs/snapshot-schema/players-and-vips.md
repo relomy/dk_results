@@ -23,8 +23,12 @@ row, whatever the sport is called (golf Showdown has none).
 **Scorecards** (DraftKings' per-entry roster readout; see the glossary). A
 Scorecard is fetched per entry, but these are facts about the player, identical
 whichever entry holds them, so they live on the pool row the dashboard already
-joins lineup rows to, not on each VIP slot. They reuse the Scorecards already
-fetched each cycle; there are no extra requests.
+joins lineup rows to, not on each VIP slot. The VIPs' Scorecards are fetched each
+cycle. `stats_text` alone can also come from **Extra lineups**
+(see [Stat lines](../stat-lines.md)): where the VIP Scorecards give a player none,
+it is the value last read from a non-VIP lineup, matched by player name. In a live
+contest a value read before the player's game finished is up to 30 minutes old. A
+completed contest shows only values read after it finished.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -35,8 +39,9 @@ fetched each cycle; there are no extra requests.
 
 Each is omitted, never null, when DraftKings does not supply it. An empty,
 missing, unparseable or unrecognised value is omitted (so a new DraftKings icon cannot fail
-validation). A pool player no tracked VIP holds, a locked slot, a Scorecard row
-without an id, and a row whose id matches no pool player get none of the fields.
+validation). A locked slot, a Scorecard row without an id, and a row whose id
+matches no pool player get none of the fields. A pool player no tracked VIP holds
+gets none but a `stats_text` from Extra lineups.
 The `in_progress_player_has_stats` presence rule therefore checks only in-play
 rows a tracked VIP holds and that have recorded fantasy points: a player who has not yet
 scored has no stats to show (ADR-0016).
@@ -62,7 +67,7 @@ fetch order.
 `captain_ownership_pct`, `fantasy_points` and `value` from standings;
 `matchup` from draftables (matched by draftable id);
 the Scorecard fields from the VIP Scorecards, matched by draftable id (Showdown)
-or by player name (classic); golf [`live_golf`](live-golf.md) from DataGolf,
+or by player name (classic), with `stats_text` filled from Extra lineups by name; golf [`live_golf`](live-golf.md) from DataGolf,
 matched by golfer name. The draftable id is a join key only and is not emitted.
 
 **Showdown.** DraftKings lists each Showdown player twice, once priced for the

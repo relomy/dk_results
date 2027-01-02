@@ -21,7 +21,7 @@ import logging
 import os
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -224,6 +224,18 @@ class CachedDraftKings:
             return self._inner.get_entry(draft_group, entry_key, timeout=timeout, session=session)
 
         return self._json_call("get_entry", (draft_group, entry_key), {"timeout": timeout, "session": session}, fetch)
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        """Each entry from ``get_entry``, so a completed contest keeps one saved response per entry."""
+        payloads = [self.get_entry(draft_group, key, timeout=timeout, session=session) for key in entry_keys]
+        return {"entries": [entry for payload in payloads for entry in payload.get("entries") or []]}
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         """Deferred to ``get_entry``'s first real call, so a fully saved run authenticates nothing."""

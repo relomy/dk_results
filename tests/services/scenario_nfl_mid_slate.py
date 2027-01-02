@@ -14,10 +14,11 @@ from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
+from tests.entry_pairs import PairsFromSingles
 from tests.services.conftest import _FakeContestDB
 
 
-class _NflDraftKings:
+class _NflDraftKings(PairsFromSingles):
     """DraftKings edge stub serving raw payloads: salary CSV, standings CSV rows, leaderboard, VIP scorecards."""
 
     def __init__(self, standings_rows: list[list[str]], leaderboard: dict[str, Any], scorecards: dict[str, list]):

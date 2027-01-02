@@ -46,6 +46,7 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from dk_results.persistence.notification_store import NotificationStore
 from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort
+from dk_results.stat_lines import StatLines
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ def _build_snapshot(
     dk: SnapshotDkPort | None,
     now: datetime.datetime,
     last_published: SnapshotReader,
+    extras_enabled: bool,
 ) -> dict[str, Any] | None:
     """The feed's build; with ``--record-dk``, the same build with its DraftKings calls recorded."""
     if args.record_dk:
@@ -108,6 +110,7 @@ def _build_snapshot(
             inner=dk,
             now=now,
             last_published=last_published,
+            extras_enabled=extras_enabled,
         )
     return build_live_snapshot(
         sport_names,
@@ -116,6 +119,7 @@ def _build_snapshot(
         dk=dk,
         now=now,
         last_published=last_published,
+        stat_lines=StatLines.from_state_dir(extras_enabled=extras_enabled),
     )
 
 
@@ -212,7 +216,15 @@ def main(
     sport_names = list(args.sport) if args.sport else list(get_sport_choices())
 
     producer_commit = resolve_producer_commit(os.environ, _run_git)
-    snapshot = _build_snapshot(args, sport_names, producer_commit, dk, now, _published_reader(store))
+    snapshot = _build_snapshot(
+        args,
+        sport_names,
+        producer_commit,
+        dk,
+        now,
+        _published_reader(store),
+        settings.stat_line_extras_enabled,
+    )
     if snapshot is None:
         logger.info("feed skipped: nothing to publish; latest pointer left intact")
     else:

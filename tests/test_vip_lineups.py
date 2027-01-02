@@ -20,6 +20,7 @@ from dk_results.vip_lineups import (
     fetch_vip_lineups,
     load_vips,
 )
+from tests.entry_pairs import PairsFromSingles
 
 # PyYAML raises RecursionError from about 470 brackets under pytest (CPython 3.13); 1000 leaves a 2x margin.
 _DEEP = 1000
@@ -60,7 +61,7 @@ def _scorecard_response(*scorecards: dict[str, Any]) -> dict[str, Any]:
     return {"entries": [{"roster": {"scorecards": list(scorecards)}}]}
 
 
-class _FakeHttp:
+class _FakeHttp(PairsFromSingles):
     def __init__(
         self,
         leaderboard: dict[str, Any] | None = None,
@@ -343,7 +344,7 @@ def test_fetch_vip_lineups_worker_exception_swallowed(caplog):
     assert result == []
     (record,) = caplog.records
     assert record.levelno == logging.ERROR
-    assert record.getMessage() == "Failed fetching lineup for Alice: network error"
+    assert record.getMessage() == "Failed fetching a VIP lineup: RuntimeError"
     assert record.exc_info is None
 
 

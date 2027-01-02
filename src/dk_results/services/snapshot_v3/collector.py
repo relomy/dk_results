@@ -200,6 +200,7 @@ def _collect_from_sources(
         resolved=resolved,
         results=fetched.standings,
         vip_lineups=fetched.vip_lineups,
+        extra_stats=fetched.extra_stats,
         matchups=matchups,
         games=games,
         leaderboard_payout_by_entry=_fetch_leaderboard_payouts(dk, fetched.contest.dk_id),

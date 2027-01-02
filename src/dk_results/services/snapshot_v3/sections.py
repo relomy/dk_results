@@ -251,12 +251,19 @@ def _player_row(
     }
 
 
+def _fill_stats_text(players: list[dict[str, Any]], extra_stats: Mapping[str, str] | None) -> None:
+    for row in players:
+        if text := (extra_stats or {}).get(row["name"]):
+            row.setdefault("stats_text", text)
+
+
 def build_players(
     results: ContestStandings,
     *,
     matchups: Mapping[str, str | None] | None = None,
     scorecard_facts: Mapping[str, Mapping[str, Any]] | None = None,
     scorecard_facts_by_name: Mapping[str, Mapping[str, Any]] | None = None,
+    extra_stats: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Build the sorted player rows for the snapshot.
 
@@ -270,7 +277,9 @@ def build_players(
     classic Scorecard lists each roster slot under its own draftable ID, so a
     player held only in a secondary slot (FLEX, UTIL) is matched by name. It
     applies only to a classic player, one salary-file listing whose name is not a
-    Captain's; Showdown keeps its draftable ID join.
+    Captain's; Showdown keeps its draftable ID join. ``extra_stats`` (name -> stat
+    line, from non-VIP lineups) fills ``stats_text`` only where the Scorecards above
+    gave none.
     """
     captain_facts = _captain_facts_by_name(results.slot_listings, scorecard_facts)
     named_facts = _classic_named_facts(results, scorecard_facts_by_name)
@@ -278,6 +287,7 @@ def build_players(
         _player_row(player, matchups, scorecard_facts, captain_facts, named_facts)
         for player in results.players.values()
     ]
+    _fill_stats_text(players, extra_stats)
     players.sort(
         key=lambda item: (
             item["position"] or "",

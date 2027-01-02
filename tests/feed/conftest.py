@@ -27,6 +27,7 @@ from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
 from tests.clock_lock import fixed_clock, local_tz
+from tests.entry_pairs import PairsFromSingles
 from tests.feed.replay_dk import ReplayDraftKings
 from tests.services.scenario_nfl_mid_slate import (
     NFL_MID_SLATE_NOW,
@@ -333,7 +334,7 @@ class FakeStore:
         self.puts.append(key)
 
 
-class FakeDk:
+class FakeDk(PairsFromSingles):
     def __init__(self, rows: dict[int, list[list[str]]] | None = None) -> None:
         self.rows = rows or {}
         self.calls: list[tuple[str, int]] = []

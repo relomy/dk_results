@@ -29,7 +29,9 @@ def feed_calls(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict[str, Any]]
         return {"sports": {}}
 
     monkeypatch.setattr(
-        snapshot_feed, "load_and_apply_settings", lambda: SimpleNamespace(discord_notifications_enabled=False)
+        snapshot_feed,
+        "load_and_apply_settings",
+        lambda: SimpleNamespace(discord_notifications_enabled=False, stat_line_extras_enabled=True),
     )
     monkeypatch.setattr(snapshot_feed, "_alert_if_cookies_stale", lambda notifications_enabled, now: None)
     monkeypatch.setattr(snapshot_feed, "configure_logging", lambda **_: None)

@@ -28,6 +28,7 @@ from dk_results.sport_processor import (
     SportProcessorConfig,
 )
 from tests import clock_lock
+from tests.entry_pairs import PairsFromSingles
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -255,7 +256,7 @@ class _FakeContestDb:
         self.vip_statuses[dk_id] = statuses
 
 
-class _FakeDraftKings:
+class _FakeDraftKings(PairsFromSingles):
     def download_salary_csv(self, sport: str, draft_group: int, filename: str) -> None:
         path = Path(filename)
         path.parent.mkdir(parents=True, exist_ok=True)

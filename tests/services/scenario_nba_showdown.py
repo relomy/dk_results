@@ -14,6 +14,7 @@ from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
+from tests.entry_pairs import PairsFromSingles
 from tests.services.conftest import _FakeContestDB
 
 _CAPTAIN = "CPT"
@@ -80,7 +81,7 @@ def _stats_rows() -> list[list[str]]:
     return util + [[name, _CAPTAIN, f"{own}%", str(_POOL[name][4] * 1.5)] for name, own in _CAPTAIN_OWN.items()]
 
 
-class _ShowdownDraftKings:
+class _ShowdownDraftKings(PairsFromSingles):
     """DraftKings edge stub serving the Showdown salary CSV, standings rows, leaderboard and VIP Scorecards."""
 
     def get_contest_detail(self, dk_id: int, /) -> dict[str, Any]:

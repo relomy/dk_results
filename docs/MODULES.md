@@ -155,12 +155,9 @@ Builds `results/replay/<contest_id>.json` from stored snapshots, apart from the 
 
 `replay_gif/` posts replay GIFs; seams `Renderer`, `FileSender` ([operations](OPERATIONS.md#replay-gifs)).
 
-### VIP Lineups — `vip_lineups.py`
+### VIP Lineups and stat lines
 
-`fetch_vip_lineups(...)` gathers VIP entries and parses scorecards into
-`VipLineup`/`VipPlayer` values. The `DkHttpPort` protocol makes the DraftKings
-fetch injectable; `load_vips()` and `build_vip_entries()` complete the module's
-interface.
+`vip_lineups.py`, `entry_requests.py` and `stat_lines/`: see [lineups](modules/lineups.md).
 
 ## 2. Domain (pure, dependency-light)
 

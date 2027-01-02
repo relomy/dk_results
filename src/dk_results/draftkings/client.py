@@ -2,16 +2,20 @@
 from __future__ import annotations
 
 import csv
+import datetime
 import io
 import logging
 import os
 import time
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
+
+from dk_results import clock
 
 from .session import AuthSession
 
@@ -138,6 +142,30 @@ class DraftKings:
         sess = session or self.session  # <-- NEW
         url = f"https://api.draftkings.com/scores/v2/entries/{draft_group}/{entry_key}?format=json&embed=roster"
         r = sess.get(url, timeout=to)
+        r.raise_for_status()
+        return r.json()
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        """
+        Fetch several entries in one request, as DraftKings' contest page does. Only two have been seen to work.
+        """
+        to = timeout or self.timeout_sec
+        sess = session or self.session
+        keys = [str(key) for key in entry_keys]
+        url = f"https://api.draftkings.com/scores/v2/entries/{draft_group}/{','.join(keys)}?format=json&embed=roster"
+        body = {
+            "idList": keys,
+            "reqTs": int(clock.now(datetime.UTC).timestamp() * 1000),
+            "draftGroupId": int(draft_group),
+        }
+        headers = {"Accept": "application/json", "Content-Type": "application/json"}
+        r = sess.post(url, json=body, headers=headers, timeout=to, allow_redirects=False)
         r.raise_for_status()
         return r.json()
 
