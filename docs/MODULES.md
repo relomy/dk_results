@@ -89,7 +89,7 @@ contest, taking its work list from `ContestDatabase`.
   (from `DISCORD_NOTIFICATIONS_ENABLED`), whether or not a sender is wired.
   A disabled run still syncs contest state.
 - **VIP scan:** `notifications/vip_scan.py` saves who is in today's contests
-  and picks each sport's upcoming one.
+  and picks each sport's upcoming one, plus today's other draft groups for `!upcoming`.
 - **Collaborator ownership:** `processor.py` builds collaborators from its
   dependencies and runs VIP scan → warnings → sync → soft-finish. `ports.py` holds
   the ports and config.

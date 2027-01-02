@@ -3,7 +3,7 @@
 import pytest
 
 from dk_results.domain.sport import NBASport
-from dk_results.notifications.vip_scan import pick_other_slates, pick_upcoming_contest
+from dk_results.notifications.vip_scan import pick_other_draft_groups, pick_upcoming_contest
 
 pytestmark = pytest.mark.usefixtures("eastern")
 
@@ -13,7 +13,7 @@ LATE = "2026-12-27 22:00:00"
 def _other(db, store, now) -> list[int]:
     listed = pick_upcoming_contest(db, store, NBASport, now)
     assert listed is not None
-    return [row[0] for row in pick_other_slates(db, store, NBASport, now, listed)]
+    return [row[0] for row in pick_other_draft_groups(db, store, NBASport, now, listed)]
 
 
 @pytest.mark.parametrize("groups", [(1, 1), (1, 2)], ids=["one-slate", "two-slates"])

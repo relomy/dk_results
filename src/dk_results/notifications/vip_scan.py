@@ -2,7 +2,7 @@
 
 `VipScanner` reads today's entrant lists, saves the VIP names and marks the contest to follow once
 it locks; `pick_upcoming_contest` chooses the contest from what was saved, so a reader never calls
-DraftKings. `pick_other_slates` adds today's other draft groups, for `!upcoming` only.
+DraftKings. `pick_other_draft_groups` adds today's other draft groups, for `!upcoming` only.
 """
 
 from __future__ import annotations
@@ -83,19 +83,19 @@ def pick_upcoming_contest(
     return match or contest_db.get_next_upcoming_contest_any(sport_cls.name, now=now)
 
 
-def pick_other_slates(
-    contest_db: ContestDatabase, store: SavedScans, sport_cls: type[Sport], now: datetime.datetime, listed: tuple
+def pick_other_draft_groups(
+    contest_db: ContestDatabase, store: SavedScans, sport_cls: type[Sport], now: datetime.datetime, picked: tuple
 ) -> list[tuple]:
-    """Today's (Eastern) contests to list beside ``listed``: one for each other draft group of the sport.
+    """Today's (Eastern) contests to list beside ``picked``: one for each other draft group of the sport.
 
     Rows are as `pick_upcoming_contest` returns them, and each group is picked the same way. A group
     is left out unless its pick meets the sport's criteria or has a saved VIP. Empty when today's
     contests could not be read.
     """
     fee, keyword = sport_cls.sheet_min_entry_fee, sport_cls.keyword
-    groups: dict[object, list[tuple]] = {}
+    groups: dict[int, list[tuple]] = {}
     for row in contest_db.get_todays_upcoming_contests(sport_cls.name, fee, keyword, now=now) or []:
-        if row[2] != listed[2]:
+        if row[2] != picked[2]:
             groups.setdefault(row[2], []).append(row)
     picks = [_first_with_vip(store, rows) for rows in groups.values()]
     return [
@@ -118,14 +118,14 @@ def _is_due(scan: VipScan | None, start: datetime.datetime, now: datetime.dateti
 
 
 def _wanted(
-    store: SavedScans, contests: list[tuple[int, object, datetime.datetime]]
+    store: SavedScans, contests: list[tuple[int, int, datetime.datetime]]
 ) -> Iterator[tuple[int, datetime.datetime, VipScan | None, bool]]:
-    """One sport's contests to keep read, as (dk_id, start, scan, extra), in selection order.
+    """One sport's contests to keep read, as (dk_id, start, scan, upcoming_only), in selection order.
 
-    Each draft group's run up to its first with a saved VIP. ``extra`` marks those past the sport's
-    first VIP: the alerts cannot pick them, they only add slates to `!upcoming`.
+    Each draft group's run up to its first with a saved VIP. ``upcoming_only`` marks those past the sport's
+    first VIP: the alerts cannot pick them now, they only add slates to `!upcoming`.
     """
-    groups_with_vip: set[object] = set()
+    groups_with_vip: set[int] = set()
     for dk_id, draft_group, start in contests:
         if draft_group in groups_with_vip:
             continue
@@ -228,7 +228,7 @@ class VipScanner:
                 logger.exception("vip scan failed for %s dk_id=%s", sport_name, dk_id)
             done.add(dk_id)
 
-    def _todays_contests(self) -> dict[str, list[tuple[int, object, datetime.datetime]]]:
+    def _todays_contests(self) -> dict[str, list[tuple[int, int, datetime.datetime]]]:
         """Each sport's contests locking today, as (dk_id, draft_group, start) in selection order."""
         today = {}
         for sport_cls in self._sport_choices.values():
@@ -247,16 +247,16 @@ class VipScanner:
     def _next_due(
         self,
         store: NotificationStore,
-        today: dict[str, list[tuple[int, object, datetime.datetime]]],
+        today: dict[str, list[tuple[int, int, datetime.datetime]]],
         done: set[int],
         now: datetime.datetime,
     ) -> tuple[str, int] | None:
         """The (sport, dk_id) to read next, or ``None`` when nothing wanted is due."""
         due: list[tuple[bool, datetime.datetime, str, int]] = []
         for sport_name, contests in today.items():
-            for dk_id, start, scan, extra in _wanted(store, contests):
+            for dk_id, start, scan, upcoming_only in _wanted(store, contests):
                 if dk_id not in done and _is_due(scan, start, now):
-                    due.append((extra, scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
+                    due.append((upcoming_only, scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
         if not due:
             return None
         # min() keeps the first of equals: sports as configured, contests in selection order.

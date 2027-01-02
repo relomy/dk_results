@@ -22,7 +22,7 @@ from dk_results.discord_announcements import sheet_link as _shared_sheet_link
 from dk_results.domain.sport import Sport, get_sheet_name, get_sport_choices
 from dk_results.logging import configure_logging
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT
-from dk_results.notifications.vip_scan import pick_other_slates, pick_upcoming_contest
+from dk_results.notifications.vip_scan import pick_other_draft_groups, pick_upcoming_contest
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, StandingsCashSnapshot
 from dk_results.persistence.notification_store import NotificationStore, VipScan
@@ -324,7 +324,7 @@ def _upcoming_contests(
     if not row:
         return []
     rows = [(row, followed)]
-    rows += [(other, False) for other in pick_other_slates(contest_db, scans, sport_cls, now, row)]
+    rows += [(other, False) for other in pick_other_draft_groups(contest_db, scans, sport_cls, now, row)]
     listed = [_upcoming_contest(contest_db, scans, sport_cls, *item) for item in rows]
     return [contest for contest in listed if contest]
 
@@ -386,7 +386,7 @@ async def help_command(ctx: commands.Context) -> None:
         "!health -> shows bot uptime",
         (f"!contests <sport> -> shows one live contest for that sport. Sports: {allowed}"),
         "!live -> shows all live contests across supported sports",
-        "!upcoming -> shows each sport's next contest, and today's other slates",
+        "!upcoming -> shows each sport's next contest, and today's other games",
         "!sports -> lists supported sports",
     ]
     await ctx.send("\n".join(lines))

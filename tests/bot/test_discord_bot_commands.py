@@ -225,3 +225,52 @@ async def test_upcoming_keeps_the_followed_contest_and_other_slates_when_the_sca
     await discord_bot.upcoming(as_context(ctx))
 
     assert ctx.cards() == [("Upcoming contests", _two_slate_card(early, late, 21, "Late cheap"))]
+
+
+def _vip_line(names: str) -> str:
+    return f"\n👥 {names} (as of 6:00 AM)"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("vips", [(), (10,), (20,), (10, 20)], ids=["neither", "first", "second", "both"])
+async def test_upcoming_lists_both_slates_whoever_is_in(monkeypatch, ctx, as_context, contest_db, dummy_sport, vips):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    early, late = _two_slates(contest_db)
+    insert_contest(contest_db, dk_id=30, name="Tiny", draft_group=3, start_date=stored(late), entry_fee=1)
+    for dk_id in vips:
+        _save_vips(contest_db, dk_id, ("VipTwo",))
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    first, second = _two_slate_card(early, late, 20, "Late").split("\n\n")
+    first += _vip_line("VipTwo") if 10 in vips else ""
+    second += _vip_line("VipTwo") if 20 in vips else ""
+    assert ctx.cards() == [("Upcoming contests", f"{first}\n\n{second}")]
+
+
+@pytest.mark.asyncio
+async def test_upcoming_lists_the_second_slate_once_the_first_has_locked(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    insert_contest(contest_db, dk_id=10, name="Early", draft_group=1, start_date=stored(BOT_NOW - ONE_HOUR))
+    insert_contest(contest_db, dk_id=20, name="Late", draft_group=2, start_date=stored(BOT_NOW + ONE_HOUR))
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert ctx.cards() == [("Upcoming contests", _tonight_card(20, "Late", BOT_NOW + ONE_HOUR))]
+
+
+@pytest.mark.asyncio
+async def test_upcoming_shows_only_the_next_contest_with_nothing_left_today(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    tomorrow = BOT_NOW + datetime.timedelta(days=1)
+    insert_contest(contest_db, dk_id=10, name="Next", draft_group=1, start_date=stored(tomorrow))
+    insert_contest(contest_db, dk_id=20, name="Later", draft_group=2, start_date=stored(tomorrow + ONE_HOUR))
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert [card[1].count("gamecenter") for card in ctx.cards() if card[1]] == [1]
+    assert "[Next]" in str(ctx.cards())
