@@ -58,12 +58,16 @@ class TrainCluster(LooseSection):
         entry_keys = extra.get("entry_keys") or []
         if not isinstance(entry_keys, Iterable):
             raise broken_rule("entry_keys", "must be a list")
-        samples = extra.get("sample_entries")
-        if not isinstance(samples, list):
-            return self
         known = {str(key) for key in entry_keys if key not in (None, "")}
-        for index, sample in enumerate(samples):
-            key = sample.get("entry_key") if isinstance(sample, dict) else None
-            if key not in (None, "") and str(key) not in known:
+        for index, key in _sample_keys(extra.get("sample_entries")):
+            if str(key) not in known:
                 raise broken_rule(f"sample_entries[{index}].entry_key", "must match entry_keys")
         return self
+
+
+def _sample_keys(samples: object) -> list[tuple[int, object]]:
+    """Each sample entry that names an entry key, with its position; other shapes name none."""
+    if not isinstance(samples, list):
+        return []
+    keys = [(index, sample.get("entry_key")) for index, sample in enumerate(samples) if isinstance(sample, dict)]
+    return [(index, key) for index, key in keys if key not in (None, "")]

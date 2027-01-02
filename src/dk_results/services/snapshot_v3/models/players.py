@@ -51,13 +51,17 @@ class SportPlayer(LooseSection):
     value_icon: Literal["fire", "ice"] = omittable()
 
     @model_validator(mode="after")
-    def _name_is_trimmed(self) -> SportPlayer:
-        extra = self.model_extra or {}
+    def _name_and_key_say_something(self) -> SportPlayer:
+        """Either may be absent or null; one that is given is non-blank text."""
         for field in ("name", "player_key"):
-            value = extra.get(field)
+            value = (self.model_extra or {}).get(field)
             if value is not None and (not isinstance(value, str) or is_blank(value)):
                 raise broken_rule(field, "must be non-blank text")
-        name = extra.get("name")
+        return self
+
+    @model_validator(mode="after")
+    def _name_is_trimmed(self) -> SportPlayer:
+        name = (self.model_extra or {}).get("name")
         if isinstance(name, str) and is_padded(name):
             raise ValueError(f"name {PADDED_NAME_MESSAGE}")
         return self
