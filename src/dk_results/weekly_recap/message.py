@@ -78,9 +78,9 @@ _LONE_WON = (
     "{contest}: {who} broke ranks. Got back {back}; {group} got back {group_back}.{player}",
 )
 _LONE_LOST = (
-    "{who} left the pack in {contest} and got back {back}. {group} got back {group_back}.{player}",
+    _LONE_WON[0],
     "Should have copied: {who} got back {back} in {contest}. {group} got back {group_back}.{player}",
-    "{contest}: {who} broke ranks. Got back {back}; {group} got back {group_back}.{player}",
+    _LONE_WON[2],
 )
 
 
@@ -92,7 +92,7 @@ def _names(friends: tuple[str, ...]) -> str:
     return joined
 
 
-def _contest(result: Result) -> str:
+def _contest_label(result: Result) -> str:
     info = result.contest
     matchup = _MATCHUP.search(info.name)
     sport = _SPORT_NAMES.get(info.sport.name, info.sport.name)
@@ -119,7 +119,12 @@ def _back(returned: Fraction) -> str:
         return "double"
     if 0 < returned < Fraction(1, 100):
         return "under 0.01x"
-    return f"{float(returned):.2f}x" if returned else "nothing"
+    if not returned:
+        return "nothing"
+    text = f"{float(returned):.2f}x"
+    if text == "1.00x" and returned != 1:
+        return f"just {'over' if returned > 1 else 'under'} 1x"
+    return text
 
 
 def _player(award: Award) -> str:
@@ -128,15 +133,16 @@ def _player(award: Award) -> str:
     if player is None:
         return ""
     points = "" if player.points is None else f" ({_decimal(player.points)} pts)"
-    lead = "The difference" if award.result.returned > 1 else "Left out"
-    return f" {lead}: {escape_name(player.name)}{points}."
+    lead = "The difference" if award.result.ahead or player.captain else "Left out"
+    role = " at captain" if player.captain else ""
+    return f" {lead}: {escape_name(player.name)}{role}{points}."
 
 
 def _sentence(award: Award, pick: Callable[[tuple[str, ...]], str]) -> str:
     result = award.result
     values = {
         "who": _names(result.friends),
-        "contest": _contest(result),
+        "contest": _contest_label(result),
         "place": _place(result),
         "back": _back(result.returned),
         "others": result.others,
@@ -146,7 +152,7 @@ def _sentence(award: Award, pick: Callable[[tuple[str, ...]], str]) -> str:
     if award.group is None:
         return pick(_SENTENCES[award.kind]).format(**values)
 
-    templates = _LONE_WON if result.returned > 1 else _LONE_LOST
+    templates = _LONE_WON if result.ahead else _LONE_LOST
     values |= {"group": _names(award.group.friends), "group_back": _back(award.group.returned)}
     return pick(templates).format(player=_player(award), **values)
 
@@ -157,7 +163,9 @@ def _dates(week: RecapWeek) -> str:
 
 
 def _top_line(recap: Recap, week: RecapWeek) -> str:
-    if recap.ahead < recap.cashed:
+    if recap.ahead == recap.cashed == 1:
+        ahead = "It"
+    elif recap.ahead < recap.cashed:
         ahead = f"Only **{recap.ahead}**"
     else:
         ahead = f"All **{recap.ahead}**" if recap.ahead else "**0**"

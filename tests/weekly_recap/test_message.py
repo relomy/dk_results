@@ -19,7 +19,7 @@ def test_the_post_is_a_top_line_and_a_box_of_awards(contest, others, recap_of):
 
     assert top == {
         "type": 10,
-        "content": "📋 **Jan 5 \u2013 Jan 11:** The crew cashed **1 of 1**. All **1** got back more than the entry.",
+        "content": "📋 **Jan 5 \u2013 Jan 11:** The crew cashed **1 of 1**. It got back more than the entry.",
     }
     assert (box["type"], box["accent_color"]) == (17, 0x5865F2)
     assert [block["content"] for block in box["components"]] == [

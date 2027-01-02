@@ -85,7 +85,7 @@ covering a Tuesday to Monday week of completed double-ups.
 ```bash
 uv run python weekly_recap.py --dry-run                   # print it, send nothing
 uv run python weekly_recap.py                             # send the last finished week
-uv run python weekly_recap.py --week-ending 2027-01-11    # a Monday that has passed
+uv run python weekly_recap.py --week-ending 2026-12-28    # a Monday that has passed
 ```
 
 - The week is the most recent one whose Monday is over in New York. A contest

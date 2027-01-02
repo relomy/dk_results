@@ -17,7 +17,7 @@ from dk_results.domain.points import base_points
 from dk_results.domain.slot_listings import CAPTAIN_SLOT
 from dk_results.domain.sport import Sport
 
-Lineup = frozenset[tuple[str, str]]
+LineupKey = frozenset[tuple[str, str]]
 """(slot, player name) pairs: two lineups are the same when these are."""
 
 _ENTRY_SUFFIX = re.compile(r"\s*\(\d+/\d+\)$")
@@ -46,7 +46,7 @@ class Result:
 
     contest: ContestInfo
     field_size: int
-    lineup: Lineup
+    lineup: LineupKey
     members: frozenset[str]
     friends: tuple[str, ...]
     entries: int
@@ -57,12 +57,17 @@ class Result:
     others: int
 
     @property
-    def key(self) -> tuple[int, Lineup]:
+    def key(self) -> tuple[int, LineupKey]:
         return self.contest.dk_id, self.lineup
 
     @property
     def cashed(self) -> bool:
         return self.rank <= self.contest.paid_places
+
+    @property
+    def ahead(self) -> bool:
+        """Got back more than it cost."""
+        return self.returned > 1
 
     @property
     def captain(self) -> str | None:
@@ -84,7 +89,7 @@ class Contest:
     player_points: Mapping[str, float]
 
 
-def parse_lineup(sport: type[Sport], text: str) -> Lineup:
+def parse_lineup(sport: type[Sport], text: str) -> LineupKey:
     """The (slot, player) pairs of a standings ``Lineup`` cell; empty for an entry with no lineup."""
     tokens = text.split()
     starts = [index for index, token in enumerate(tokens) if token in sport.positions]
@@ -121,7 +126,7 @@ class _Entry:
     name: str
     rank: int
     points: float
-    lineup: Lineup
+    lineup: LineupKey
 
 
 def _entries(sport: type[Sport], rows: Sequence[Sequence[str]]) -> list[_Entry]:
@@ -138,7 +143,7 @@ def _entries(sport: type[Sport], rows: Sequence[Sequence[str]]) -> list[_Entry]:
 
 
 def _results(
-    info: ContestInfo, entries: Sequence[_Entry], mine: Mapping[Lineup, Sequence[_Entry]], group: Mapping[str, str]
+    info: ContestInfo, entries: Sequence[_Entry], mine: Mapping[LineupKey, Sequence[_Entry]], group: Mapping[str, str]
 ) -> tuple[Result, ...]:
     """``mine`` (the group's entries by lineup) measured against the whole field."""
     tied = Counter(entry.rank for entry in entries)
@@ -165,7 +170,7 @@ def _results(
 def read_contest(info: ContestInfo, rows: Sequence[Sequence[str]], group: Mapping[str, str]) -> Contest | None:
     """The contest from its standings CSV ``rows`` (header first); None when no one in ``group`` is entered."""
     entries = _entries(info.sport, rows[1:])
-    mine: dict[Lineup, list[_Entry]] = {}
+    mine: dict[LineupKey, list[_Entry]] = {}
     for entry in entries:
         if entry.name in group:
             mine.setdefault(entry.lineup, []).append(entry)

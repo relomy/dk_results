@@ -115,10 +115,10 @@ An entry has a positive realized payout; having payout data alone does not make 
 What one paid place of a double-up is worth in **Recent results**: total prizes divided by paid places. Entries tied at a rank split the shares of the paid places they cover. An entry ranked below the last paid place gets 0; that is a payout claim made by **Recent results**, unlike **Non-cashing**, which is a positional fact and no payout claim.
 
 **Weekly recap**:
-A Discord post of awards for the **recap group** over one Tuesday to Monday week of completed double-ups. The group is listed in `recap_group.yaml` and is not the VIP list. Module: `weekly_recap/`.
+A Discord post of awards for the **recap group** over one Tuesday to Monday week of completed double-ups. The group is listed in `recap_group.yaml`, is not the VIP list, and the post calls it **the crew**. The awards are Best lineup, Most copied, Sweatiest cash, Closest miss, Lone wolf and "Cashed". Module: `weekly_recap/`.
 
 **Recap result**:
-One lineup the **recap group** entered in one contest; friends who entered the same lineup share it. It wins at most one award, and **cashed** means it ranked inside the paid places, a tie across the last one included.
+One lineup the **recap group** entered in one contest; friends who entered the same lineup share it. It wins at most one award, and **cashed** means it ranked inside the paid places, a tie across the last one included (a position, unlike **Cashing**).
 _Avoid_: **Recent results** (the feed's per-VIP list).
 
 **Cash line**:

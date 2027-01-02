@@ -1,6 +1,7 @@
 """The command: which week and contests it reads, sending once, and where it may send."""
 
 import datetime
+import logging
 import shutil
 import sqlite3
 from pathlib import Path
@@ -93,6 +94,14 @@ def posts(monkeypatch):
     return made
 
 
+def _logged(caplog, level: int = logging.INFO) -> list[tuple[str, str]]:
+    return [
+        (record.levelname, record.getMessage())
+        for record in caplog.records
+        if record.levelno >= level and record.name.startswith("dk_results")
+    ]
+
+
 def test_the_week_runs_from_tuesday_to_monday(recap, capsys):
     recap.add(1, "2027-01-04 23:59:00")  # the Monday before
     recap.add(2, "2027-01-05 00:00:00")
@@ -101,7 +110,9 @@ def test_the_week_runs_from_tuesday_to_monday(recap, capsys):
 
     assert recap.run("--dry-run") == 0
 
-    assert "Jan 5 \u2013 Jan 11:** The crew cashed **2 of 2**" in capsys.readouterr().out
+    assert capsys.readouterr().out.startswith(
+        "📋 **Jan 5 \u2013 Jan 11:** The crew cashed **2 of 2**. All **2** got back more than the entry.\n"
+    )
 
 
 def test_a_run_on_monday_covers_the_week_before(recap, capsys):
@@ -140,7 +151,9 @@ def test_only_finished_double_ups_with_final_standings_count(recap, capsys, unus
 
     assert recap.run("--dry-run") == 0
 
-    assert "cashed **1 of 1**" in capsys.readouterr().out
+    assert capsys.readouterr().out.startswith(
+        "📋 **Jan 5 \u2013 Jan 11:** The crew cashed **1 of 1**. It got back more than the entry.\n"
+    )
 
 
 def test_a_week_is_sent_once(recap):
@@ -160,7 +173,9 @@ def test_a_failed_send_exits_non_zero_and_can_be_retried(recap, caplog):
     assert recap.run(sender=Sender(WebhookSendError("https://discord.com/api/webhooks/1/secret"))) == 1
 
     assert recap.sent_weeks() == []
-    assert "week_ending=2027-01-11 send failed" in caplog.text
+    assert _logged(caplog, logging.ERROR) == [
+        ("ERROR", "weekly_recap week_ending=2027-01-11 send failed; run it again to retry")
+    ]
     assert "secret" not in caplog.text
     assert recap.run(sender=Sender()) == 0
     assert recap.sent_weeks() == ["2027-01-11"]
@@ -185,7 +200,7 @@ def test_a_missing_webhook_never_falls_back(recap, posts, monkeypatch, caplog):
 
     assert posts == []
     assert recap.sent_weeks() == []
-    assert "DISCORD_RECAP_WEBHOOK is not set" in caplog.text
+    assert _logged(caplog, logging.WARNING) == [("WARNING", "weekly_recap not sent: DISCORD_RECAP_WEBHOOK is not set")]
 
 
 def test_notifications_off_silences_it(recap, posts, monkeypatch):
@@ -247,3 +262,16 @@ def test_a_missing_database_fails(recap):
     recap.db_path.unlink()
 
     assert recap.run("--dry-run") == 1
+
+
+@pytest.mark.parametrize(
+    ("unusable", "reason"),
+    [({"remaining": "12"}, "saved standings not final"), ({"prizes": 25}, "not a double-up payout")],
+)
+def test_a_left_out_contest_is_logged(recap, caplog, unusable, reason):
+    recap.add(2, "2027-01-07 19:00:00", **unusable)
+    caplog.set_level(logging.INFO)
+
+    assert recap.run("--dry-run") == 0
+
+    assert ("INFO", f"weekly_recap contest_id=2 skipped: {reason}") in _logged(caplog)

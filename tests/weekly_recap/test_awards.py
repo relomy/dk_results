@@ -1,5 +1,7 @@
 """Each award's rule, skipped awards and one award per result."""
 
+import pytest
+
 from dk_results.weekly_recap import Kind, Player, build_recap
 
 
@@ -141,3 +143,36 @@ def test_lone_wolf_needs_two_friends_against_one_and_one_side_losing(contest, ot
     )
 
     assert Kind.LONE_WOLF not in _awards(build_recap([one_each, both_ahead]))
+
+
+def test_entries_with_no_lineup_count_but_win_nothing(contest, others):
+    entries = [("ana_test", 0, ""), ("bo_test", 0, ""), ("cy_test", 99, "PG A"), *others(3, 50)]
+
+    recap = build_recap([contest(entries, paid=2)])
+
+    assert recap is not None
+    assert (recap.entries, recap.cashed) == (3, 1)
+    assert [award.result.friends for award in recap.awards] == [("cy_test",)]
+
+
+@pytest.mark.parametrize(("lone_score", "captain"), [(99, "Alpha"), (10, "Beta")])
+def test_lone_wolf_names_the_captain_when_only_the_captain_differs(contest, others, lone_score, captain):
+    shared_score = 10 if lone_score == 99 else 99
+    entries = [
+        ("ana_test", lone_score, "CPT Alpha FLEX Beta"),
+        ("bo_test", shared_score, "CPT Beta FLEX Alpha"),
+        ("cy_test", shared_score, "CPT Beta FLEX Alpha"),
+        *others(2, 50),
+    ]
+    decoys = [
+        contest([("di_test", 100, "PG Best"), *others(199, 10)], paid=100, dk_id=2),
+        contest([("di_test", 60.01, "PG Sweat"), *others(1, 70), *others(1, 60)], paid=2, dk_id=3),
+        contest([("di_test", 59.99, "PG Miss"), *others(2, 60)], paid=2, dk_id=4),
+    ]
+    paid = 1 if lone_score == 99 else 2
+
+    recap = build_recap([contest(entries, paid=paid, sport="NFLShowdown"), *decoys])
+
+    assert recap is not None
+    [lone_wolf] = [award for award in recap.awards if award.kind == Kind.LONE_WOLF]
+    assert lone_wolf.player == Player(captain, None, captain=True)

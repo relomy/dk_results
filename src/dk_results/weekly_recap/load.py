@@ -11,17 +11,12 @@ from pathlib import Path
 
 from dk_results.domain.sport import get_sport
 from dk_results.feed.recent_results import is_final, parse_entries, read_saved_rows, standings_path
-from dk_results.persistence.completed_contests import COMPLETED_STATUS
+from dk_results.persistence.completed_contests import completed_between
 
 from .results import Contest, ContestInfo, read_contest
 from .week import RecapWeek
 
 logger = logging.getLogger(__name__)
-
-_QUERY = (
-    "SELECT dk_id, sport, name, start_date, positions_paid, entry_fee, total_prizes FROM contests "
-    "WHERE status=? AND substr(start_date, 1, 10) BETWEEN ? AND ? ORDER BY start_date, dk_id"
-)
 
 
 def _info(row: tuple) -> ContestInfo | None:
@@ -56,6 +51,6 @@ def _contest(info: ContestInfo, contest_dir: Path, group: Mapping[str, str]) -> 
 def load_week(db_path: Path, contest_dir: Path, week: RecapWeek, group: Mapping[str, str]) -> list[Contest]:
     """The completed contests starting in ``week`` that have final standings and an entry from ``group``."""
     with closing(sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
-        rows = conn.execute(_QUERY, (COMPLETED_STATUS, week.starting.isoformat(), week.ending.isoformat())).fetchall()
+        rows = completed_between(conn, week.starting, week.ending)
     infos = (info for row in rows if (info := _info(row)))
     return [contest for info in infos if (contest := _contest(info, contest_dir, group))]
