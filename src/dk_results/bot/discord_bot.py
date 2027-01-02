@@ -22,7 +22,7 @@ from dk_results.discord_announcements import sheet_link as _shared_sheet_link
 from dk_results.domain.sport import Sport, get_sheet_name, get_sport_choices
 from dk_results.logging import configure_logging
 from dk_results.notifications.vip_presence import VIP_ABSENT, VIP_PRESENT
-from dk_results.notifications.vip_scan import pick_upcoming_contest
+from dk_results.notifications.vip_scan import pick_other_draft_groups, pick_upcoming_contest
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestDatabase, StandingsCashSnapshot
 from dk_results.persistence.notification_store import NotificationStore, VipScan
@@ -315,14 +315,24 @@ def _qualifies(
     return followed or bool(names) or contest_db.meets_criteria(dk_id, fee, keyword)
 
 
-def _next_upcoming_contest(
+def _upcoming_contests(
     contest_db: ContestDatabase, store: NotificationStore, sport_cls: SportType, now: datetime.datetime
-) -> UpcomingContest | None:
-    """The sport's upcoming pick, the one the alerts follow, with its saved VIPs."""
+) -> list[UpcomingContest]:
+    """The sport's upcoming pick, the one the alerts follow, then today's other slates."""
     scans = _ReplyScans(store)
     row, followed = _upcoming_pick(contest_db, scans, sport_cls, now)
     if not row:
-        return None
+        return []
+    rows = [(row, followed)]
+    rows += [(other, False) for other in pick_other_draft_groups(contest_db, scans, sport_cls, now, row)]
+    listed = [_upcoming_contest(contest_db, scans, sport_cls, *item) for item in rows]
+    return [contest for contest in listed if contest]
+
+
+def _upcoming_contest(
+    contest_db: ContestDatabase, scans: _ReplyScans, sport_cls: SportType, row: tuple, followed: bool
+) -> UpcomingContest | None:
+    """One listed contest with its saved VIPs, or ``None`` if its start is unreadable."""
     dk_id, name, _, _, start_date = row
     start = _eastern_start(start_date)
     if not start:
@@ -340,16 +350,19 @@ def _saved_vips(scan: VipScan | None) -> tuple[tuple[str, ...], datetime.datetim
 
 
 async def upcoming(ctx: commands.Context) -> None:
-    """Show each sport's upcoming contest and the VIPs saved for it; reads only the contest DB."""
+    """Show each sport's upcoming contests and the VIPs saved for them; reads only the contest DB."""
     now = clock.now(datetime.UTC)
     contest_db = ContestDatabase(_db_path(), logger=logger)
     try:
         store = NotificationStore(contest_db.conn)
-        found = [_next_upcoming_contest(contest_db, store, sport_cls, now) for sport_cls in _sport_choices().values()]
+        contests = [
+            contest
+            for sport_cls in _sport_choices().values()
+            for contest in _upcoming_contests(contest_db, store, sport_cls, now)
+        ]
     finally:
         contest_db.close()
 
-    contests = [contest for contest in found if contest]
     if not contests:
         await ctx.send("No upcoming contests.")
         return
@@ -373,7 +386,7 @@ async def help_command(ctx: commands.Context) -> None:
         "!health -> shows bot uptime",
         (f"!contests <sport> -> shows one live contest for that sport. Sports: {allowed}"),
         "!live -> shows all live contests across supported sports",
-        "!upcoming -> shows next upcoming contest per sport",
+        "!upcoming -> shows each sport's next contest, and today's other games",
         "!sports -> lists supported sports",
     ]
     await ctx.send("\n".join(lines))

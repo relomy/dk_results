@@ -48,7 +48,7 @@ class Card:
 
 @dataclass(frozen=True)
 class UpcomingContest:
-    """One sport's upcoming contest; ``start`` is Eastern.
+    """One upcoming contest; ``start`` is Eastern. A sport has one for each slate listed.
 
     ``qualifies`` is false when it misses the sport's criteria and no VIP is saved for it. ``vips_as_of``
     is when ``vip_names`` were read (Eastern); ``vips_complete`` is false when they may be only some.
