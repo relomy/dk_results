@@ -2,7 +2,7 @@
 
 `VipScanner` reads today's entrant lists, saves the VIP names and marks the contest to follow once
 it locks; `pick_upcoming_contest` chooses the contest from what was saved, so a reader never calls
-DraftKings.
+DraftKings. `pick_other_slates` adds today's other draft groups, for `!upcoming` only.
 """
 
 from __future__ import annotations
@@ -59,6 +59,11 @@ def _has_saved_vips(scan: VipScan | None) -> bool:
     return bool(scan and scan.names)
 
 
+def _first_with_vip(store: SavedScans, rows: list[tuple]) -> tuple:
+    """The first of ``rows`` (in selection order) with a saved VIP, else the first."""
+    return next((row for row in rows if _has_saved_vips(store.get_vip_scan(row[0]))), rows[0])
+
+
 def pick_upcoming_contest(
     contest_db: ContestDatabase, store: SavedScans, sport_cls: type[Sport], now: datetime.datetime
 ) -> tuple | None:
@@ -72,13 +77,32 @@ def pick_upcoming_contest(
     today = contest_db.get_todays_upcoming_contests(sport_cls.name, fee, keyword, now=now)
     if today is None:
         return None
-    for row in today:
-        if _has_saved_vips(store.get_vip_scan(row[0])):
-            return row
     if today:
-        return today[0]
+        return _first_with_vip(store, today)
     match = contest_db.get_next_upcoming_contest(sport_cls.name, fee, keyword, now=now)
     return match or contest_db.get_next_upcoming_contest_any(sport_cls.name, now=now)
+
+
+def pick_other_slates(
+    contest_db: ContestDatabase, store: SavedScans, sport_cls: type[Sport], now: datetime.datetime, listed: tuple
+) -> list[tuple]:
+    """Today's (Eastern) contests to list beside ``listed``: one for each other draft group of the sport.
+
+    Rows are as `pick_upcoming_contest` returns them, and each group is picked the same way. A group
+    is left out unless its pick meets the sport's criteria or has a saved VIP. Empty when today's
+    contests could not be read.
+    """
+    fee, keyword = sport_cls.sheet_min_entry_fee, sport_cls.keyword
+    groups: dict[object, list[tuple]] = {}
+    for row in contest_db.get_todays_upcoming_contests(sport_cls.name, fee, keyword, now=now) or []:
+        if row[2] != listed[2]:
+            groups.setdefault(row[2], []).append(row)
+    picks = [_first_with_vip(store, rows) for rows in groups.values()]
+    return [
+        row
+        for row in picks
+        if _has_saved_vips(store.get_vip_scan(row[0])) or contest_db.meets_criteria(row[0], fee, keyword)
+    ]
 
 
 def _is_due(scan: VipScan | None, start: datetime.datetime, now: datetime.datetime) -> bool:
@@ -110,9 +134,10 @@ def _merge(previous: VipScan | None, read: EntrantRead, vip_names: list[str], no
 class VipScanner:
     """Keeps the saved VIP names of the contests locking today, and the followed mark, up to date.
 
-    Each sport's contests are wanted in selection order up to the first with a saved VIP. Of those
-    due, the least recently read goes first, so a run cut short leaves the rest at the front of the
-    next one.
+    In each draft group of a sport, contests are wanted in selection order up to the first with a
+    saved VIP. Those the alerts can pick (up to the sport's first with a VIP) are read before the
+    rest. Within each of the two, the least recently read of those due goes first, so a run cut short
+    leaves the rest at the front of the next one.
     """
 
     def __init__(
@@ -185,8 +210,8 @@ class VipScanner:
                 logger.exception("vip scan failed for %s dk_id=%s", sport_name, dk_id)
             done.add(dk_id)
 
-    def _todays_contests(self) -> dict[str, list[tuple[int, datetime.datetime]]]:
-        """Each sport's contests locking today, as (dk_id, start) in selection order."""
+    def _todays_contests(self) -> dict[str, list[tuple[int, object, datetime.datetime]]]:
+        """Each sport's contests locking today, as (dk_id, draft_group, start) in selection order."""
         today = {}
         for sport_cls in self._sport_choices.values():
             try:
@@ -194,7 +219,9 @@ class VipScanner:
                     sport_cls.name, sport_cls.sheet_min_entry_fee, sport_cls.keyword, now=self._now
                 )
                 if rows is not None:
-                    today[sport_cls.name] = [(row[0], datetime.datetime.fromisoformat(str(row[-1]))) for row in rows]
+                    today[sport_cls.name] = [
+                        (row[0], row[2], datetime.datetime.fromisoformat(str(row[-1]))) for row in rows
+                    ]
             except Exception:
                 logger.exception("vip scan failed for %s", sport_cls.name)
         return today
@@ -202,23 +229,28 @@ class VipScanner:
     def _next_due(
         self,
         store: NotificationStore,
-        today: dict[str, list[tuple[int, datetime.datetime]]],
+        today: dict[str, list[tuple[int, object, datetime.datetime]]],
         done: set[int],
         now: datetime.datetime,
     ) -> tuple[str, int] | None:
         """The (sport, dk_id) to read next, or ``None`` when nothing wanted is due."""
-        due: list[tuple[datetime.datetime, str, int]] = []
+        due: list[tuple[bool, datetime.datetime, str, int]] = []
         for sport_name, contests in today.items():
-            for dk_id, start in contests:
+            groups_with_vip: set[object] = set()
+            for dk_id, draft_group, start in contests:
+                if draft_group in groups_with_vip:
+                    continue
                 scan = store.get_vip_scan(dk_id)
                 if dk_id not in done and _is_due(scan, start, now):
-                    due.append((scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
+                    # Past the sport's first VIP, a contest only adds a slate to `!upcoming`.
+                    extra = bool(groups_with_vip)
+                    due.append((extra, scan.attempted_at if scan else datetime.datetime.min, sport_name, dk_id))
                 if _has_saved_vips(scan):
-                    break
+                    groups_with_vip.add(draft_group)
         if not due:
             return None
         # min() keeps the first of equals: sports as configured, contests in selection order.
-        _, sport_name, dk_id = min(due, key=lambda item: item[0])
+        _, _, sport_name, dk_id = min(due, key=lambda item: item[:2])
         return sport_name, dk_id
 
     def _save(

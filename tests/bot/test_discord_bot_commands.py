@@ -179,3 +179,49 @@ async def test_upcoming_shows_the_followed_contest_when_the_scans_cannot_be_read
     await discord_bot.upcoming(as_context(ctx))
 
     assert ctx.cards() == [("Upcoming contests", _tonight_card(11, "Cheap", start))]
+
+
+def _two_slates(contest_db) -> tuple[datetime.datetime, datetime.datetime]:
+    """Two slates today: contest 10 in an hour, and contests 20 and 21 four hours after it."""
+    early = BOT_NOW + ONE_HOUR
+    late = early + 4 * ONE_HOUR
+    insert_contest(contest_db, dk_id=10, name="Early", draft_group=1, start_date=stored(early))
+    insert_contest(contest_db, dk_id=20, name="Late", draft_group=2, start_date=stored(late))
+    insert_contest(contest_db, dk_id=21, name="Late cheap", draft_group=2, start_date=stored(late), entry_fee=1)
+    return early, late
+
+
+def _two_slate_card(early: datetime.datetime, late: datetime.datetime, late_id: int, late_name: str) -> str:
+    return (
+        f"{_tonight_card(10, 'Early', early)}\n\n"
+        f"🏀 **NBA** · 12:00 PM ET · <t:{int(late.timestamp())}:R>\n"
+        f"[{late_name}](https://www.draftkings.com/contest/gamecenter/{late_id}#/)"
+    )
+
+
+@pytest.mark.asyncio
+async def test_upcoming_lists_each_slate_of_a_sport_once(monkeypatch, ctx, as_context, contest_db, dummy_sport):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    early, late = _two_slates(contest_db)
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert ctx.cards() == [("Upcoming contests", _two_slate_card(early, late, 20, "Late"))]
+
+
+@pytest.mark.asyncio
+async def test_upcoming_keeps_the_followed_contest_and_other_slates_when_the_scans_cannot_be_read(
+    monkeypatch, ctx, as_context, contest_db, dummy_sport
+):
+    monkeypatch.setattr(discord_bot, "_sport_choices", lambda: {"nba": dummy_sport})
+    early, late = _two_slates(contest_db)
+    contest_db.follow_upcoming_contest("NBA", 21, now=BOT_NOW)
+
+    def locked(self, dk_id):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(NotificationStore, "get_vip_scan", locked)
+
+    await discord_bot.upcoming(as_context(ctx))
+
+    assert ctx.cards() == [("Upcoming contests", _two_slate_card(early, late, 21, "Late cheap"))]

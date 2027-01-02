@@ -177,7 +177,7 @@ The Discord bot responds to the following commands (see handler functions in
 
 - `!contests <sport>` -> show a live contest for that sport, with its cash line and VIP scores (`bot/discord_bot.py:contests`)
 - `!live` -> the same for every live contest across supported sports, in one card (`bot/discord_bot.py:live`)
-- `!upcoming` -> show each sport's upcoming pick and the VIPs saved for it, by day (`bot/discord_bot.py:upcoming`)
+- `!upcoming` -> show each sport's upcoming pick, plus one contest for each other draft group locking today, and the VIPs saved for them, by day (`bot/discord_bot.py:upcoming`)
 - `!sports` -> list supported sports (`bot/discord_bot.py:sports`)
 - `!health` -> bot and host uptime (`bot/discord_bot.py:health`)
 
