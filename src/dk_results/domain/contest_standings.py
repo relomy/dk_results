@@ -276,7 +276,7 @@ def _apply_aggregated_player_stats(
 
 
 def _apply_captain_ownership(players: dict[str, Player], aggregated: dict[str, _PlayerAggregate]) -> None:
-    """Every pool player's Captain share, 0 for one with no Captain row. Left unset until standings carry ownership."""
+    """Every pool player's Captain share, 0 with no Captain row. Unset without ownership."""
     if not aggregated:
         return
     for name, player in players.items():

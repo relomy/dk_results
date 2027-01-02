@@ -50,6 +50,7 @@ def test_no_captain_slot_omits_the_field():
         ("Golfer", "Unused"),
         ("Golfer", "G", "40.00%", "10"),
     )
+    assert set(rows) == {"Golfer", "Unused"}
     assert all("captain_ownership_pct" not in row for row in rows.values())
 
 
