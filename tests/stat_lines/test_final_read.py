@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 
@@ -71,6 +72,16 @@ def test_two_attempts_stop_at_8_requests(make_contest, run, state_dir):
     contest.asked.clear()
     run(contest, 40, completed=True)
     assert contest.extra_requests() == []
+
+
+def test_running_out_of_time_costs_no_attempt(contest, run):
+    for minute in (0, 5):
+        ticks = itertools.count(step=8)  # the 20 seconds allow two requests
+        run(contest, minute, completed=True, monotonic=ticks.__next__)
+    assert len(contest.extra_requests()) == 4
+
+    assert run(contest, 10, completed=True).extra_stats == _every_line(contest)
+    assert len(contest.extra_requests()) <= 8
 
 
 def test_there_is_no_third_attempt(contest, run):

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from dk_results.services.snapshot_v3.sections import build_players
 from dk_results.vip_lineups import scorecard_facts_by_draftable_id, scorecard_facts_by_name
 
@@ -90,9 +92,16 @@ def test_the_saved_state_holds_player_lines_and_no_entry_or_user(contest, run, s
     ]
 
 
-def test_an_unreadable_state_file_starts_fresh(contest, run, state_dir):
+_INFINITE_COUNT = (
+    '{"version": 1, "pairs_rejected_at": null, "pairs_timed_out_at": null, "extras_tried_at": null,'
+    ' "lines": {}, "final_attempts": Infinity, "final_requests": 0, "final_done": false}'
+)
+
+
+@pytest.mark.parametrize("saved", ["{", _INFINITE_COUNT])
+def test_an_unreadable_state_file_starts_fresh(contest, run, state_dir, saved):
     state_dir.mkdir()
-    (state_dir / "123.json").write_text("{", encoding="utf-8")
+    (state_dir / "123.json").write_text(saved, encoding="utf-8")
 
     assert len(run(contest, 0).extra_stats) == 13
 

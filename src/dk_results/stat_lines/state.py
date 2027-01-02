@@ -73,7 +73,7 @@ def load_state(path: Path) -> ContestState:
         )
     except FileNotFoundError:
         pass
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
         logger.warning("stat_lines state unreadable, starting fresh: %s", path)
     return ContestState()
 

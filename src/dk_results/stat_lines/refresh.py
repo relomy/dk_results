@@ -378,6 +378,10 @@ class _FinalRun(_ContestRun):
         if status is ExtrasStatus.REFRESHED:
             state.final_done = True
             self._save()
+        elif status is ExtrasStatus.OUT_OF_TIME:
+            # A slow run costs no attempt; the requests it sent still count.
+            state.final_attempts -= 1
+            self._save()
         return status
 
     def _before_request(self) -> bool:

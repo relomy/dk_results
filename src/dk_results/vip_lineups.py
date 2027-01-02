@@ -342,12 +342,11 @@ def _run_vip_fetches(
     failures = 0
 
     for key, answer in entry_requests.fetch_all(list(users), max_workers=max_workers):
-        user = users[key].get("userName", "<unknown>")
         fetch_error: Exception | None = None
         try:
             if (lineup := _vip_lineup(users[key], answer, slot_listings)) is None:
                 missing_roster += 1
-                logger.debug("VIP %s had no roster data", user)
+                logger.debug("A VIP had no roster data")
             else:
                 lineups.append(lineup)
         except Exception as error:

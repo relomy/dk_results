@@ -28,7 +28,8 @@ lines do not vanish when it finishes.
 - At most two attempts, on separate runs, and 8 requests in all: 7 pairs and one
   that failed. An attempt ends at its first failed request, and nothing is asked
   for singly instead.
-- While pairs are off it waits, without using up an attempt.
+- While pairs are off it waits, without using up an attempt. A run that stops at
+  the 20-second limit uses none either, though its requests count toward the 8.
 - It needs VIP lineups. Those come as before: single requests, saved in the
   completed-contest cache. The extras bypass that cache, which keeps whole
   responses.
