@@ -183,9 +183,10 @@ def test_find_new_double_ups_does_not_mark_a_failed_run(run_find, marker_dir):
     def down():
         raise ValueError("not json")
 
-    with pytest.raises(ValueError, match="not json"):
+    with pytest.raises(SystemExit) as exited:
         run_find(down)
 
+    assert exited.value.code == 1
     assert not (marker_dir / FIND).exists()
 
 

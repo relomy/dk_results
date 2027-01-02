@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import sys
 from collections.abc import Collection, Mapping
 from os import getenv
 
@@ -27,6 +28,10 @@ MAX_ENTRY_FEE = 50
 
 class UnknownSportError(Exception):
     """Raised when a requested sport has no matching Sport subclass."""
+
+
+class LobbyReadError(Exception):
+    """One sport's lobby read failed; the cause says how."""
 
 
 def _format_new_double_ups_log(contests: list[Contest]) -> str:
@@ -124,14 +129,17 @@ def process_sport(
     db.ensure_schema()
     stored_draft_groups = load_stored_draft_groups(sport_obj, db)
 
-    response_contests, draft_groups, response = fetch_lobby(
-        sport_obj,
-        url,
-        fetch_json=requests_fetch_json,
-        headers=DEFAULT_HEADERS,
-        cookies=lobby_cookies,
-        stored_draft_groups=stored_draft_groups,
-    )
+    try:
+        response_contests, draft_groups, response = fetch_lobby(
+            sport_obj,
+            url,
+            fetch_json=requests_fetch_json,
+            headers=DEFAULT_HEADERS,
+            cookies=lobby_cookies,
+            stored_draft_groups=stored_draft_groups,
+        )
+    except Exception as err:
+        raise LobbyReadError(sport_name) from err
 
     contests = [Contest.from_lobby(c, sport_obj.name) for c in response_contests]
     double_ups = filter_double_ups(
@@ -191,13 +199,20 @@ def main() -> None:
     lobby_cookies = _load_lobby_cookies()
 
     db = ContestDatabase(str(state.contests_db_path()))
+    failed: list[str] = []
     try:
         db.ensure_schema()
         for sport_name in args.sport:
-            process_sport(sport_name, choices, db, bot, lobby_cookies=lobby_cookies)
+            try:
+                process_sport(sport_name, choices, db, bot, lobby_cookies=lobby_cookies)
+            except LobbyReadError:
+                logger.exception("lobby read failed for %s", sport_name)
+                failed.append(sport_name)
     finally:
         db.close()
-    # Any error above propagates, so only a run that got through every sport is marked.
+    # Only a run that got through every sport is marked.
+    if failed:
+        sys.exit(1)
     mark_success("find_new_double_ups")
 
 
