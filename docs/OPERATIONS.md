@@ -50,8 +50,9 @@ content. A run with nothing to do counts.
   contest tried failed, or when every state write failed. It says nothing about Discord: failed warnings,
   results messages and VIP scans still count as success.
 - `logs/find_new_double_ups.last-success`: `find_new_double_ups.py` got through
-  every sport it was asked for. Any error ends the run, a failed Discord send
-  included.
+  every sport it was asked for. A sport whose lobby read fails is logged and
+  skipped, and the run exits 1. Any other error ends the run, a failed Discord
+  send included.
 
 A run skipped by the crontab's lock touches nothing. A marker that cannot be
 written logs `could not write the success marker` and changes nothing else.

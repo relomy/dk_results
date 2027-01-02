@@ -15,7 +15,7 @@ def get_contests_from_response(
         return response
     if "Contests" in response:
         return response["Contests"]
-    logger.error("response isn't a dict or a list??? exiting")
+    logger.error("response isn't a dict or a list??? exiting: %.200r", response)
     raise SystemExit
 
 

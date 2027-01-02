@@ -37,13 +37,25 @@ DEFAULT_HEADERS = {
 FetchJson = Callable[[str, Mapping[str, str], RequestsCookieJar | None], Any]
 
 
+class LobbyResponseError(Exception):
+    """DraftKings answered a lobby read with something that is not JSON."""
+
+
 def requests_fetch_json(
     url: str,
     headers: Mapping[str, str],
     cookies: RequestsCookieJar | None,
 ) -> Any:
-    """Default lobby JSON fetch using requests with existing semantics."""
-    return requests.get(url, headers=headers, cookies=cookies, timeout=15).json()
+    """Default lobby JSON fetch using requests; a non-JSON reply raises LobbyResponseError."""
+    response = requests.get(url, headers=headers, cookies=cookies, timeout=15)
+    try:
+        return response.json()
+    except requests.exceptions.JSONDecodeError:
+        # Only what DraftKings sent: never the cookies or request headers.
+        raise LobbyResponseError(
+            f"DraftKings lobby reply is not JSON: url={url} status={response.status_code} "
+            f"content_type={response.headers.get('Content-Type')!r} body={response.text[:200]!r}"
+        ) from None
 
 
 def _load_started_games(sport: type[Sport], fetch_live: Callable[[], Any]) -> list[ShowdownGame]:
