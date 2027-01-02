@@ -29,6 +29,7 @@ def _player(**kwargs):
         "matchup_info": "",
         "draftable_id": None,
         "ownership": 0.0,
+        "captain_ownership": None,
         "fpts": 0.0,
         "value": 0.0,
     }

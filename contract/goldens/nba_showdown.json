@@ -476,6 +476,7 @@
       ],
       "players":[
         {
+          "captain_ownership_pct":0.0,
           "fantasy_points":12.5,
           "game_status":"In Progress",
           "name":"Harrison Barnes",
@@ -493,6 +494,7 @@
           "value":4.166666666666667
         },
         {
+          "captain_ownership_pct":20.0,
           "fantasy_points":47.25,
           "game_status":"In Progress",
           "name":"Jayson Tatum",
@@ -510,6 +512,7 @@
           "value":4.543269230769231
         },
         {
+          "captain_ownership_pct":0.0,
           "fantasy_points":18.0,
           "game_status":"In Progress",
           "name":"Keldon Johnson",
@@ -527,6 +530,7 @@
           "value":4.5
         },
         {
+          "captain_ownership_pct":0.0,
           "fantasy_points":4.0,
           "game_status":"In Progress",
           "name":"Unheld Bench",
@@ -541,6 +545,7 @@
           "value":2.0
         },
         {
+          "captain_ownership_pct":12.0,
           "fantasy_points":54.5,
           "game_status":"In Progress",
           "name":"Victor Wembanyama",
@@ -558,6 +563,7 @@
           "value":4.954545454545454
         },
         {
+          "captain_ownership_pct":9.0,
           "fantasy_points":38.0,
           "game_status":"In Progress",
           "name":"De'Aaron Fox",
@@ -574,6 +580,7 @@
           "value":4.130434782608696
         },
         {
+          "captain_ownership_pct":0.0,
           "fantasy_points":29.75,
           "game_status":"In Progress",
           "name":"Derrick White",
@@ -591,6 +598,7 @@
           "value":4.958333333333333
         },
         {
+          "captain_ownership_pct":0.0,
           "fantasy_points":35.5,
           "game_status":"In Progress",
           "name":"Jaylen Brown",

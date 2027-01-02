@@ -33,9 +33,14 @@ class LiveGolf(ContractModel):
 class SportPlayer(LooseSection):
     """One row of a sport payload's `players`.
 
-    Not typed field by field yet, except `live_golf` and the Scorecard fields below, each omitted
-    when its source does not supply it. A `name` it carries has no leading or trailing whitespace.
+    Not typed field by field yet, except `captain_ownership_pct`, `live_golf` and the Scorecard fields below,
+    each omitted when its source does not supply it. A `name` it carries has no leading or trailing whitespace.
     """
+
+    captain_ownership_pct: Percentage = omittable(
+        "Share of entries that used the player as Captain, in percentage points; `ownership_pct` includes it. "
+        "0 when nobody did. Omitted when the contest has no Captain slot or the standings carry no ownership yet."
+    )
 
     live_golf: LiveGolf = omittable("Present on a golf row whose golfer matches a DataGolf golfer.")
 

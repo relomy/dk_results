@@ -22,6 +22,7 @@ class Player:
     logger: logging.Logger | None = field(default=None, repr=False, compare=False)
     standings_pos: str = ""
     ownership: float = 0.0
+    captain_ownership: float | None = None
     fpts: float = 0.0
     value: float = 0.0
     matchup_info: str = ""

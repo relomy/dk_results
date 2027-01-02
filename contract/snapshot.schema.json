@@ -685,8 +685,15 @@
     },
     "SportPlayer":{
       "additionalProperties":true,
-      "description":"One row of a sport payload's `players`.\n\nNot typed field by field yet, except `live_golf` and the Scorecard fields below, each omitted\nwhen its source does not supply it. A `name` it carries has no leading or trailing whitespace.",
+      "description":"One row of a sport payload's `players`.\n\nNot typed field by field yet, except `captain_ownership_pct`, `live_golf` and the Scorecard fields below,\neach omitted when its source does not supply it. A `name` it carries has no leading or trailing whitespace.",
       "properties":{
+        "captain_ownership_pct":{
+          "description":"Share of entries that used the player as Captain, in percentage points; `ownership_pct` includes it. 0 when nobody did. Omitted when the contest has no Captain slot or the standings carry no ownership yet.",
+          "maximum":100,
+          "minimum":0,
+          "title":"Captain Ownership Pct",
+          "type":"number"
+        },
         "live_golf":{
           "$ref":"#/$defs/LiveGolf",
           "description":"Present on a golf row whose golfer matches a DataGolf golfer."
