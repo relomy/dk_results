@@ -43,6 +43,8 @@ class Contest:
         self.others = {str(2000 + i): f"Bench Runner{i:02d}" for i in range(others)}
         self.owned: dict[str, float] = {}
         self.vip_stats = "1 PaTD"
+        # Game info by player name; ``In Progress`` for the rest.
+        self.statuses: dict[str, str] = {}
         self.reject_pairs: Exception | None = None
         self.pair_answers: dict[str, Any] | None = None
         self.fail_keys: set[str] = set()
@@ -59,7 +61,7 @@ class Contest:
         writer = csv.writer(out, lineterminator="\n")
         writer.writerow(["Position", "Name", "ID", "Roster Position", "Salary", "Game Info", "TeamAbbrev"])
         for index, name in enumerate([VIP_PLAYER, *self.others.values()]):
-            writer.writerow(["RB", name, 500 + index, "RB", 5000, "In Progress", "NE"])
+            writer.writerow(["RB", name, 500 + index, "RB", 5000, self.statuses.get(name, "In Progress"), "NE"])
         Path(filename).write_text(out.getvalue(), encoding="utf-8")
 
     def download_contest_rows(self, *_args: Any, **_kwargs: Any) -> list[list[str]]:
@@ -75,7 +77,13 @@ class Contest:
         return rows
 
     def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]:
-        raise AssertionError("entry keys come from the standings")
+        return {"leaderBoard": []}
+
+    def get_draftables(self, draft_group: int) -> dict[str, Any]:
+        return {"draftables": [], "competitions": []}
+
+    def get_contest_detail(self, dk_id: int) -> dict[str, Any]:
+        raise AssertionError("the contest is in the DB")
 
     def _entry(self, key: str) -> dict[str, Any]:
         players = [VIP_PLAYER, *([self.others[key]] if key in self.others else [])]
@@ -132,8 +140,32 @@ def state_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def pair_rejected() -> PairRejected:
+    return PairRejected()
+
+
+def _row(contest_id: int) -> ContestRow:
+    return ContestRow(
+        dk_id=contest_id,
+        name="NFL Double Up",
+        draft_group=7,
+        positions_paid=2,
+        start_date="2026-10-04 13:00:00",
+        entry_fee=25,
+        entries=20,
+        max_entries_per_user=1,
+        prize_pool=100,
+        contest_state="live",
+        contest_completed=0,
+    )
+
+
+@pytest.fixture
 def run(tmp_path: Path, state_dir: Path):
-    """``run(contest, minute, ...)``: one snapshot-job fetch ``minute`` minutes in."""
+    """``run(contest, minute, ...)``: one snapshot-job fetch ``minute`` minutes in.
+
+    ``completed`` fetches it as a completed contest; ``lines`` shares one run's ``StatLines`` between contests.
+    """
 
     def fetch(
         dk: Contest,
@@ -141,30 +173,24 @@ def run(tmp_path: Path, state_dir: Path):
         *,
         extras: bool = True,
         stat_lines: bool = True,
+        completed: bool = False,
+        contest_id: int = CONTEST_ID,
+        lines: StatLines | None = None,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> FetchedContest:
-        row = ContestRow(
-            dk_id=CONTEST_ID,
-            name="NFL Double Up",
-            draft_group=7,
-            positions_paid=2,
-            start_date="2026-10-04 13:00:00",
-            entry_fee=25,
-            entries=20,
-            max_entries_per_user=1,
-            prize_pool=100,
-            contest_state="live",
-            contest_completed=0,
-        )
+        if lines is None and stat_lines:
+            lines = StatLines(state_dir, extras_enabled=extras, monotonic=monotonic)
+        if lines is not None and completed:
+            lines = lines.completed_fills(dk)
         return fetch_contest(
             NFLSport,
-            row,
+            _row(contest_id),
             dk=dk,
             salary_dir=tmp_path,
             now=START + datetime.timedelta(minutes=minute),
             vips=VIPS,
             contest_dir=str(tmp_path),
-            stat_lines=StatLines(state_dir, extras_enabled=extras, monotonic=monotonic) if stat_lines else None,
+            stat_lines=lines,
         )
 
     return fetch

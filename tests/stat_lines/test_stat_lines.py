@@ -24,8 +24,18 @@ def test_extras_give_only_a_stat_line_and_only_where_the_vips_give_none(contest,
 
     assert pool["Held Passer"]["stats_text"] == "1 PaTD"
     assert pool["Bench Runner00"]["stats_text"] == "stats of Bench Runner00"
-    assert set(pool["Bench Runner00"]) - set(pool["Held Passer"]) == set()
-    assert "rt_projection" not in pool["Bench Runner00"]
+    assert pool["Bench Runner00"] == {
+        "name": "Bench Runner00",
+        "team": "NE",
+        "position": "RB",
+        "roster_positions": ["RB"],
+        "salary": 5000,
+        "ownership_pct": 5.0,
+        "fantasy_points": 3.0,
+        "value": 0.6,
+        "game_status": "In Progress",
+        "stats_text": "stats of Bench Runner00",
+    }
     assert "Held Passer" not in fetched.extra_stats
 
 
@@ -68,7 +78,16 @@ def test_the_saved_state_holds_player_lines_and_no_entry_or_user(contest, run, s
     assert "rando" not in saved
     assert "user-" not in saved
     assert not any(key in saved for key in contest.others)
-    assert sorted(json.loads(saved)) == ["extras_tried_at", "lines", "pairs_failed_at", "version"]
+    assert sorted(json.loads(saved)) == [
+        "extras_tried_at",
+        "final_attempts",
+        "final_done",
+        "final_requests",
+        "lines",
+        "pairs_rejected_at",
+        "pairs_timed_out_at",
+        "version",
+    ]
 
 
 def test_an_unreadable_state_file_starts_fresh(contest, run, state_dir):
@@ -76,3 +95,13 @@ def test_an_unreadable_state_file_starts_fresh(contest, run, state_dir):
     (state_dir / "123.json").write_text("{", encoding="utf-8")
 
     assert len(run(contest, 0).extra_stats) == 13
+
+
+def test_a_line_read_after_the_game_finished_outlives_a_rejected_pair(contest, run, pair_rejected):
+    contest.statuses = {"Bench Runner00": "Final"}
+    run(contest, 0)
+    contest.reject_pairs = pair_rejected
+
+    fetched = run(contest, 45)
+
+    assert fetched.extra_stats == {"Bench Runner00": "stats of Bench Runner00"}

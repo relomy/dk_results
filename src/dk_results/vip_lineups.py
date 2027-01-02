@@ -10,7 +10,7 @@ import yaml
 
 from dk_results.domain.lineup import normalize_name
 from dk_results.domain.slot_listings import SlotListings
-from dk_results.entry_requests import EntryPort, EntryRequests
+from dk_results.entry_requests import EntryPort, EntryRequests, describe_error
 from dk_results.paths import repo_file
 
 logger = logging.getLogger(__name__)
@@ -319,10 +319,13 @@ def _resolve_users_to_fetch(
     return [u for u in lb.get("leaderBoard", []) if u.get("userName") in vip_set]
 
 
-def _log_fetch_failure(user: str, error: Exception) -> None:
-    """Log one VIP's failed fetch without a traceback (one bad VIP is normal); never raises."""
+def _log_fetch_failure(error: Exception) -> None:
+    """Log one VIP's failed fetch without a traceback (one bad VIP is normal); never raises.
+
+    Only the error's type and status: its message can carry the URL, which names the entry.
+    """
     try:
-        logger.error("Failed fetching lineup for %s: %s", user, error)
+        logger.error("Failed fetching a VIP lineup: %s", describe_error(error))
     except Exception:
         pass
 
@@ -351,7 +354,7 @@ def _run_vip_fetches(
             failures += 1
             fetch_error = error
         if fetch_error is not None:
-            _log_fetch_failure(user, fetch_error)
+            _log_fetch_failure(fetch_error)
 
     return lineups, missing_roster, failures
 
@@ -403,17 +406,17 @@ def stats_text_by_name(payloads: Mapping[str, dict[str, Any]], slot_listings: Sl
 
     The names and the rules are ``scorecard_facts_by_name``'s; nothing about the entries' owners is read.
     """
-    lineups: list[VipLineup] = []
-    for key, payload in payloads.items():
-        players, total_salary = _parse_scorecard(payload, slot_listings)
-        lineups.append(VipLineup("", "", "", "", key, total_salary, players))
-    return stats_text_of(lineups)
+    rosters = [_parse_scorecard(payloads[key], slot_listings)[0] for key in sorted(payloads)]
+    return _stats_texts(_facts_by_name(rosters))
+
+
+def _stats_texts(facts: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
+    return {name: fields["stats_text"] for name, fields in facts.items() if "stats_text" in fields}
 
 
 def stats_text_of(lineups: list[VipLineup]) -> dict[str, str]:
     """Each player's stat line on these lineups, by player name."""
-    facts = scorecard_facts_by_name(lineups)
-    return {name: fields["stats_text"] for name, fields in facts.items() if "stats_text" in fields}
+    return _stats_texts(scorecard_facts_by_name(lineups))
 
 
 VALUE_ICONS = frozenset({"fire", "ice"})
@@ -448,14 +451,20 @@ def _player_facts(player: VipPlayer) -> dict[str, Any]:
     return facts
 
 
-def _merged_player_facts(lineups: list[VipLineup], key_of: Callable[[VipPlayer], str]) -> dict[str, dict[str, Any]]:
-    """Pool facts per ``key_of`` key, read in ascending entry key order with the first non-empty value per field.
+def _by_entry_key(lineups: list[VipLineup]) -> list[list[VipPlayer]]:
+    return [lineup.players for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key)]
 
-    Locked slots and rows without a draftable id are skipped, so the result does not depend on the fetch order.
+
+def _merged_player_facts(
+    rosters: list[list[VipPlayer]], key_of: Callable[[VipPlayer], str]
+) -> dict[str, dict[str, Any]]:
+    """Pool facts per ``key_of`` key, read in roster order with the first non-empty value per field.
+
+    Locked slots and rows without a draftable id are skipped.
     """
     facts_by_key: dict[str, dict[str, Any]] = {}
-    for lineup in sorted(lineups, key=lambda lineup: lineup.entry_key):
-        for player in lineup.players:
+    for players in rosters:
+        for player in players:
             if player.draftable_id is None:
                 continue
             merged = facts_by_key.setdefault(key_of(player), {})
@@ -470,15 +479,21 @@ def scorecard_facts_by_draftable_id(lineups: list[VipLineup]) -> dict[str, dict[
     Lineups are read in ascending entry key order and the first non-empty value per
     field wins, so the result does not depend on the concurrent fetch order.
     """
-    return _merged_player_facts(lineups, lambda player: str(player.draftable_id))
+    return _merged_player_facts(_by_entry_key(lineups), lambda player: str(player.draftable_id))
 
 
-def _names_shared_within_a_lineup(lineups: list[VipLineup]) -> set[str]:
+def _names_shared_within_a_lineup(rosters: list[list[VipPlayer]]) -> set[str]:
     shared: set[str] = set()
-    for lineup in lineups:
-        names = [normalize_name(player.name) for player in lineup.players if player.draftable_id is not None]
+    for players in rosters:
+        names = [normalize_name(player.name) for player in players if player.draftable_id is not None]
         shared.update(name for name in names if names.count(name) > 1)
     return shared
+
+
+def _facts_by_name(rosters: list[list[VipPlayer]]) -> dict[str, dict[str, Any]]:
+    ambiguous = _names_shared_within_a_lineup(rosters)
+    facts_by_name = _merged_player_facts(rosters, lambda player: normalize_name(player.name))
+    return {name: facts for name, facts in facts_by_name.items() if name not in ambiguous}
 
 
 def scorecard_facts_by_name(lineups: list[VipLineup]) -> dict[str, dict[str, Any]]:
@@ -488,6 +503,4 @@ def scorecard_facts_by_name(lineups: list[VipLineup]) -> dict[str, dict[str, Any
     The name is accent-stripped, as the salary file's pool names are. A lineup holds
     a person once, so a name two of its rows share is two people: it is omitted.
     """
-    ambiguous = _names_shared_within_a_lineup(lineups)
-    facts_by_name = _merged_player_facts(lineups, lambda player: normalize_name(player.name))
-    return {name: facts for name, facts in facts_by_name.items() if name not in ambiguous}
+    return _facts_by_name(_by_entry_key(lineups))

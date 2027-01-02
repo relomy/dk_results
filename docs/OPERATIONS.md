@@ -66,7 +66,8 @@ run changes: it still writes the sheets, sends Discord messages and uploads to
 R2. Only the DraftKings client is wrapped. Without the flag the feed is
 unchanged. `DIR` is created if needed, and a recording already there is
 replaced. A run that publishes nothing writes nothing. The log line
-`recorded feed run dir=<DIR> calls=<n>` confirms it.
+`recorded feed run dir=<DIR> calls=<n>` confirms it. Extra lineups are asked for
+again on such a run ([Stat lines](stat-lines.md#recording-a-feed-run)).
 
 The recording is scrubbed of cookies, auth headers and webhook URLs. It is the
 input of the replay test; how to record on the Pi without overlapping the cron

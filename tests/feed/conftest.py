@@ -6,7 +6,7 @@ import datetime
 import json
 import pickle
 from collections import Counter
-from collections.abc import Callable, Generator, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -27,6 +27,7 @@ from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sport_processor import SportProcessor, SportProcessorConfig
 from tests.clock_lock import fixed_clock, local_tz
+from tests.entry_pairs import PairsFromSingles
 from tests.feed.replay_dk import ReplayDraftKings
 from tests.services.scenario_nfl_mid_slate import (
     NFL_MID_SLATE_NOW,
@@ -333,7 +334,7 @@ class FakeStore:
         self.puts.append(key)
 
 
-class FakeDk:
+class FakeDk(PairsFromSingles):
     def __init__(self, rows: dict[int, list[list[str]]] | None = None) -> None:
         self.rows = rows or {}
         self.calls: list[tuple[str, int]] = []
@@ -366,16 +367,6 @@ class FakeDk:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         raise AssertionError("results do not clone the session")
-
-    def get_entries(
-        self,
-        draft_group: int,
-        entry_keys: Sequence[str],
-        *,
-        timeout: int | None = None,
-        session: requests.Session | None = None,
-    ) -> dict[str, Any]:
-        raise AssertionError("single requests only")
 
 
 def standings(count: int, *, remaining: str = "0", tie_at: int | None = None) -> list[list[str]]:

@@ -35,3 +35,7 @@ The consequence above happened (#421): during a live Showdown, every in-play poo
 ## Addendum 2027-01-01: the hand-written validator is gone
 
 Its blocking rules moved onto the pydantic contract models (#516), so the contract is the one blocking check. The presence rules, in `presence_rules.py`, are unchanged.
+
+## Addendum 2027-01-02: Extra lineups are a source for unheld players' stats
+
+The 2026-12-13 addendum rejected filling stats for unheld players because no source was known. **Extra lineups** are one: non-VIP entries' Scorecards, read for `stats_text` alone ([Stat lines](../stat-lines.md)). The presence rule stays limited to VIP-held players, because Extra lineups cover only some players and can be turned off.

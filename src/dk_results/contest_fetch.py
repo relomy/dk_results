@@ -22,11 +22,11 @@ from dk_results.domain.sport import Sport
 from dk_results.entry_requests import EntryRequests
 from dk_results.paths import repo_file
 from dk_results.persistence.contestdatabase import ContestRow
+from dk_results.stat_lines import LineupRun, NoLineupRun, StatLines
 from dk_results.vip_lineups import DkHttpPort, VipLineup, build_vip_entries, fetch_vip_lineups
 
 if TYPE_CHECKING:
     from dk_results.services.snapshot_v3.ports import SnapshotSources
-    from dk_results.stat_lines import ContestLineupRun, StatLines
 
 logger = logging.getLogger(__name__)
 
@@ -127,15 +127,15 @@ def fetch_contest(
 
     vip_names = list(vips)
     standings = _parse(sport, contest, salary_file, standings_rows, vip_names)
-    run, entry_requests = _lineup_run(stat_lines, dk, contest, vip_names, now)
-    vip_lineups, reason = _vip_lineups(sport, contest, dk, vip_names, standings, entry_requests)
+    run = _lineup_run(stat_lines, dk, contest, vip_names, now)
+    vip_lineups, reason = _vip_lineups(sport, contest, dk, vip_names, standings, run.vip_requests)
     return FetchedContest(
         sport=sport,
         contest=contest,
         standings=standings,
         vip_lineups=vip_lineups,
         vip_fetch_reason=reason,
-        extra_stats=_extra_stats(run, standings, vip_lineups),
+        extra_stats=run.extra_stats(standings, vip_lineups),
     )
 
 
@@ -145,18 +145,11 @@ def _lineup_run(
     contest: ContestRow,
     vip_names: list[str],
     now: datetime.datetime,
-) -> tuple[ContestLineupRun | None, EntryRequests | None]:
-    """This contest's stat-line run and how it asks for VIP lineups; neither when there are none to ask for."""
+) -> LineupRun:
+    """This contest's stat-line run; one that does nothing when there are no VIP lineups to ask for."""
     if stat_lines is None or not vip_names or not contest.draft_group:
-        return None, None
-    run = stat_lines.contest(dk, int(contest.dk_id), int(contest.draft_group), now)
-    return run, run.vip_requests
-
-
-def _extra_stats(
-    run: ContestLineupRun | None, standings: ContestStandings, vip_lineups: list[VipLineup]
-) -> dict[str, str]:
-    return {} if run is None else run.extra_stats(standings, vip_lineups)
+        return NoLineupRun()
+    return stat_lines.contest(dk, int(contest.dk_id), int(contest.draft_group), now)
 
 
 def _vip_lineups(

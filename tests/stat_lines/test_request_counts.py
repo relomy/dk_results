@@ -6,8 +6,7 @@ import itertools
 import logging
 
 import pytest
-
-from tests.stat_lines.conftest import PairRejected
+import requests
 
 HOUR = range(0, 60, 5)
 _LOGGERS = ("dk_results.stat_lines.refresh", "dk_results.entry_requests")
@@ -33,8 +32,8 @@ def test_without_stat_lines_each_vip_is_one_request(contest, run):
     assert fetched.extra_stats == {}
 
 
-def test_a_rejected_pair_costs_one_request_an_hour(contest, run):
-    contest.reject_pairs = PairRejected()
+def test_a_rejected_pair_costs_one_request_an_hour(contest, run, pair_rejected):
+    contest.reject_pairs = pair_rejected
 
     for minute in HOUR:
         fetched = run(contest, minute)
@@ -51,9 +50,9 @@ def test_a_rejected_pair_costs_one_request_an_hour(contest, run):
     assert sorted(len(keys) for keys in contest.asked) == [1, 2, 2, 2, 2, 2, 2, 2, 2]
 
 
-def test_a_rejected_extra_pair_stops_the_extras_and_returns_the_vips_to_singles(contest, run):
+def test_a_rejected_extra_pair_stops_the_extras_and_returns_the_vips_to_singles(contest, run, pair_rejected):
     contest.vip_keys = contest.vip_keys[:1]
-    contest.reject_pairs = PairRejected()
+    contest.reject_pairs = pair_rejected
 
     run(contest, 0)
 
@@ -113,15 +112,43 @@ def test_an_unexpected_extras_error_leaves_the_vip_data(contest, run, caplog):
     ]
 
 
-def test_a_timed_out_pair_does_not_start_the_single_request_hour(contest, run):
+def test_a_timed_out_pair_keeps_singles_for_15_minutes(contest, run):
     contest.fail_keys = {"1000"}
     run(contest, 0)
     contest.fail_keys = set()
+
+    for minute, sizes in ((10, [1, 1, 1, 1]), (15, [2, 2])):
+        contest.asked.clear()
+        run(contest, minute)
+        assert [len(keys) for keys in contest.asked[: len(sizes)]] == sizes
+
+
+@pytest.mark.parametrize("status", [401, 403, 429, 503])
+def test_every_error_but_a_timeout_keeps_singles_for_an_hour(contest, run, status):
+    response = requests.Response()
+    response.status_code = status
+    contest.reject_pairs = requests.HTTPError(response=response)
+    run(contest, 0)
+    contest.reject_pairs = None
     contest.asked.clear()
 
-    run(contest, 5)
+    run(contest, 55)
+
+    assert [len(keys) for keys in contest.asked] == [1, 1, 1, 1]
+
+
+def test_a_clock_that_stepped_back_neither_cools_nor_shows_lines(contest, run, pair_rejected):
+    run(contest, 60)
+    contest.reject_pairs = pair_rejected
+    run(contest, 65)
+    contest.reject_pairs = None
+    contest.asked.clear()
+    contest.fail_keys = set(contest.others)
+
+    fetched = run(contest, 0)
 
     assert [len(keys) for keys in contest.asked[:2]] == [2, 2]
+    assert fetched.extra_stats == {}
 
 
 def test_extras_turned_off_are_neither_asked_for_nor_shown(contest, run):
@@ -143,19 +170,19 @@ def test_the_log_counts_requests_and_names_no_entry_or_user(contest, run, caplog
     lines = [r.getMessage() for r in caplog.records if r.name in _LOGGERS]
     assert lines == [
         (
-            "lineup_requests contest_id=123 vip_requests=2 vip_asked=4 vip_returned=4 vip_failures=0 "
+            "lineup_requests contest_id=123 completed=false vip_requests=2 vip_asked=4 vip_returned=4 vip_failures=0 "
             "extra_requests=7 extra_asked=13 extra_returned=13 extra_failures=0 extras=refreshed extra_lines=13"
         ),
         "lineup_request_failed contest_id=123 draft_group=7 entries=2 error=Timeout",
         (
-            "lineup_requests contest_id=123 vip_requests=2 vip_asked=4 vip_returned=4 vip_failures=0 "
+            "lineup_requests contest_id=123 completed=false vip_requests=2 vip_asked=4 vip_returned=4 vip_failures=0 "
             "extra_requests=1 extra_asked=2 extra_returned=0 extra_failures=1 extras=request_failed extra_lines=13"
         ),
     ]
 
 
-def test_the_rejection_log_carries_the_contest_and_status_but_not_the_url(contest, run, caplog):
-    contest.reject_pairs = PairRejected()
+def test_the_rejection_log_carries_the_contest_and_status_but_not_the_url(contest, run, pair_rejected, caplog):
+    contest.reject_pairs = pair_rejected
 
     with caplog.at_level(logging.INFO, logger="dk_results.entry_requests"):
         run(contest, 0)

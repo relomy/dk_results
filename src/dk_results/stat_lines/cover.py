@@ -25,9 +25,9 @@ def names_one_player(standings: ContestStandings, name: str) -> bool:
     return len(listings.draftable_ids(name)) <= (2 if listings.has_captain_slot else 1)
 
 
-def _targets(standings: ContestStandings) -> dict[str, float]:
-    """Ownership of each player at least 1% owned whom no VIP holds."""
-    held = {name for vip in standings.vip_list for name in _visible_names(vip)}
+def _targets(standings: ContestStandings, have: frozenset[str]) -> dict[str, float]:
+    """Ownership of each player at least 1% owned whom no VIP holds and who is not in ``have``."""
+    held = {name for vip in standings.vip_list for name in _visible_names(vip)} | have
     return {
         name: player.ownership
         for name, player in standings.players.items()
@@ -77,9 +77,12 @@ def _greedy(candidates: dict[frozenset[str], str], targets: dict[str, float], *,
     return picked
 
 
-def pick_extra_entries(standings: ContestStandings, *, cap: int) -> list[str]:
-    """At most ``cap`` entry keys that cover the visible players at least 1% owned whom no VIP holds."""
-    targets = _targets(standings)
+def pick_extra_entries(standings: ContestStandings, *, cap: int, have: frozenset[str] = frozenset()) -> list[str]:
+    """At most ``cap`` entry keys that cover the visible players at least 1% owned whom no VIP holds.
+
+    ``have`` names players whose line is already held.
+    """
+    targets = _targets(standings, have)
     candidates = _candidates(standings, targets)
     picked = _greedy(candidates, targets, most_owned_first=False)
     if len(picked) <= cap:

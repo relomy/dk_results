@@ -5,7 +5,6 @@ from __future__ import annotations
 import csv
 import datetime
 import tempfile
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +14,11 @@ from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
 from dk_results.services.snapshot_v3.ports import SnapshotSources
+from tests.entry_pairs import PairsFromSingles
 from tests.services.conftest import _FakeContestDB
 
 
-class _NflDraftKings:
+class _NflDraftKings(PairsFromSingles):
     """DraftKings edge stub serving raw payloads: salary CSV, standings CSV rows, leaderboard, VIP scorecards."""
 
     def __init__(self, standings_rows: list[list[str]], leaderboard: dict[str, Any], scorecards: dict[str, list]):
@@ -60,16 +60,6 @@ class _NflDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         return None
-
-    def get_entries(
-        self,
-        draft_group: int,
-        entry_keys: Sequence[str],
-        *,
-        timeout: int | None = None,
-        session: requests.Session | None = None,
-    ) -> dict[str, Any]:
-        raise AssertionError("single requests only")
 
 
 _NFL_FINAL, _NFL_LIVE, _NFL_PREGAME = "Final", "In Progress", "DAL@PHI 08:20PM ET"

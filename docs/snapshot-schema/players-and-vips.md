@@ -24,10 +24,11 @@ row, whatever the sport is called (golf Showdown has none).
 Scorecard is fetched per entry, but these are facts about the player, identical
 whichever entry holds them, so they live on the pool row the dashboard already
 joins lineup rows to, not on each VIP slot. The VIPs' Scorecards are fetched each
-cycle. In a live contest `stats_text` alone can also come from **Extra lineups**
+cycle. `stats_text` alone can also come from **Extra lineups**
 (see [Stat lines](../stat-lines.md)): where the VIP Scorecards give a player none,
-it is the value last read from a non-VIP lineup, matched by player name, up to 30
-minutes old. A completed contest has no Extra lineups.
+it is the value last read from a non-VIP lineup, matched by player name. In a live
+contest a value read before the player's game finished is up to 30 minutes old. A
+completed contest shows only values read after it finished.
 
 | Field | Type | Meaning |
 |---|---|---|

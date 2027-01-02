@@ -3,7 +3,7 @@ import os
 import pickle
 import sqlite3
 import sys
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
@@ -28,6 +28,7 @@ from dk_results.sport_processor import (
     SportProcessorConfig,
 )
 from tests import clock_lock
+from tests.entry_pairs import PairsFromSingles
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -255,7 +256,7 @@ class _FakeContestDb:
         self.vip_statuses[dk_id] = statuses
 
 
-class _FakeDraftKings:
+class _FakeDraftKings(PairsFromSingles):
     def download_salary_csv(self, sport: str, draft_group: int, filename: str) -> None:
         path = Path(filename)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -279,16 +280,6 @@ class _FakeDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         pass
-
-    def get_entries(
-        self,
-        draft_group: int,
-        entry_keys: Sequence[str],
-        *,
-        timeout: int | None = None,
-        session: requests.Session | None = None,
-    ) -> dict[str, Any]:
-        raise AssertionError("single requests only")
 
 
 class _FakeDraftKingsWithEntries(_FakeDraftKings):

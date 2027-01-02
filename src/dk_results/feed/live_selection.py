@@ -235,25 +235,34 @@ def _choose_contents(
 class _CompletedFills:
     """The DraftKings port of each completed-contest fill, behind ``cache`` (None: no cache, plain fetches)."""
 
-    def __init__(self, cache: CompletedContestCache | None, sources: SnapshotSources) -> None:
+    def __init__(
+        self, cache: CompletedContestCache | None, sources: SnapshotSources, stat_lines: StatLines | None = None
+    ) -> None:
         self._cache = cache
+        # The final read goes past the cache: it saves whole responses, which name users.
+        self._stat_lines = None if stat_lines is None else stat_lines.completed_fills(sources.dk)
         self._sources = sources
         self._wrapped: dict[int, CachedDraftKings] = {}
 
     @classmethod
     def start(
-        cls, cache: CompletedContestCache | None, sources: SnapshotSources, now: datetime.datetime
+        cls,
+        cache: CompletedContestCache | None,
+        sources: SnapshotSources,
+        now: datetime.datetime,
+        stat_lines: StatLines | None = None,
     ) -> _CompletedFills:
         """Fills over ``cache`` (default: under ``DFS_STATE_DIR``), after dropping its entries past the window."""
         cache = cache or CompletedContestCache.from_state_dir()
         if cache is not None:
             cache.purge(now)
-        return cls(cache, sources)
+        return cls(cache, sources, stat_lines)
 
     def fetch(self, sport: SportType, row: ContestRow) -> FetchedContest:
         if self._cache is not None:
             self._wrapped[int(row.dk_id)] = self._cache.wrap(self._sources.dk, row)
-        return fetch_with(self._sources_for(int(row.dk_id), self._sources))(sport, row)
+        sources = self._sources_for(int(row.dk_id), self._sources)
+        return fetch_with(sources, stat_lines=self._stat_lines)(sport, row)
 
     def _sources_for(self, dk_id: int, sources: SnapshotSources) -> SnapshotSources:
         wrapped = self._wrapped.get(dk_id)
@@ -319,8 +328,8 @@ def build_live_snapshot(
     failed (the error then propagates), so neither blocks the other. A completed-contest fill is neither
     written nor announced. Its DraftKings responses are saved by ``completed_cache`` (default: under
     ``DFS_STATE_DIR``) and served on later runs; a live contest never is. ``dk`` replaces only the
-    DraftKings client, in the default sources (``--record-dk`` passes its recorder). ``stat_lines`` applies to
-    live contests only.
+    DraftKings client, in the default sources (``--record-dk`` passes its recorder). ``stat_lines`` adds the
+    extras' stat lines to live contests, and their final read to completed ones.
     """
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
@@ -328,7 +337,7 @@ def build_live_snapshot(
     open_sources = open_sources or partial(production_sources_with_live_golf, now, dk)
     with open_sources() as sources:
         run_sources = dataclasses.replace(sources, now=now)
-        fills = _CompletedFills.start(completed_cache, run_sources, now)
+        fills = _CompletedFills.start(completed_cache, run_sources, now, stat_lines)
         contents = _choose_contents(
             contest_db,
             sport_names,

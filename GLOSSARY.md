@@ -51,7 +51,7 @@ DraftKings' per-entry roster readout (`/scores/v2/entries/{draft group}/{entry k
 _Avoid_: treating its per-player fields as lineup facts.
 
 **Extra lineup**:
-A non-VIP entry's **Scorecard**, fetched in a live contest only for the stat lines of players no VIP holds. Module: `stat_lines/`.
+A non-VIP entry's **Scorecard**, fetched only for the stat lines of players no VIP holds: while the contest is live, and once after it completes. Module: `stat_lines/`.
 _Avoid_: treating its projection, PMR or value icon as current (they are not used).
 
 **PMR**:

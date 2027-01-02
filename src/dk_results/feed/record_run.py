@@ -111,9 +111,10 @@ def record_feed_run(
         vips=load_vips(),
         contests=contests,
     )
-    # A fresh, empty completed-contest cache and stat-line state: warm ones would leave calls unrecorded.
+    # A fresh completed-contest cache and stat-line state (bar the pair cooldowns): warm ones would leave calls
+    # unrecorded.
     with tempfile.TemporaryDirectory() as cache_dir, tempfile.TemporaryDirectory() as lines_dir:
-        stat_lines = StatLines(Path(lines_dir), extras_enabled=extras_enabled)
+        stat_lines = StatLines.for_recording(Path(lines_dir), extras_enabled=extras_enabled)
         cache = CompletedContestCache(Path(cache_dir))
         return record_live_snapshot(
             inner if inner is not None else DraftKings(),

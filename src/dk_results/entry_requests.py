@@ -5,7 +5,6 @@ Every answer has the shape of the single-entry response, ``{"entries": [entry]}`
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import threading
 from collections.abc import Callable, Iterator, Sequence
@@ -18,6 +17,8 @@ import requests
 logger = logging.getLogger(__name__)
 
 PAIR = 2
+# Shorter than a single request's wait: a hanging pair is followed by its singles.
+PAIR_TIMEOUT_SEC = 5
 _TRANSIENT = (requests.Timeout, requests.ConnectionError)
 
 
@@ -64,9 +65,10 @@ def _has_roster(entry: Any) -> bool:
 class EntryRequests:
     """One contest's lineup requests in one run.
 
-    With ``paired``, ``chunks`` groups entries in twos (an odd one out goes singly). The first pair that fails
-    turns pairing off for the rest of this object. The first pair DraftKings rejects or answers wrongly also
-    calls ``on_pair_failure``, once; a timeout or a dropped connection says nothing about pairs and does not.
+    With ``paired``, ``chunks`` groups entries in twos (an odd one out goes singly). A pair waits
+    ``PAIR_TIMEOUT_SEC`` and a single ``timeout``. The first pair that fails turns pairing off for the rest of this
+    object. ``on_pair_failure(timed_out)`` is called once for each kind of pair failure: ``timed_out`` is True for
+    a timeout or dropped connection, False for every other error (401, 403, 429, 5xx, bad JSON, a missing roster).
     """
 
     def __init__(
@@ -77,13 +79,13 @@ class EntryRequests:
         contest_id: int | None = None,
         timeout: int | None = None,
         paired: bool = False,
-        on_pair_failure: Callable[[], None] | None = None,
+        on_pair_failure: Callable[[bool], None] | None = None,
     ) -> None:
         self._http = http
         self._draft_group = draft_group
         self._contest_id = contest_id
         self._timeout = timeout
-        self._pair_rejected = False
+        self._reported: set[bool] = set()
         self._on_pair_failure = on_pair_failure
         self._lock = threading.Lock()
         self.paired = paired
@@ -96,30 +98,35 @@ class EntryRequests:
     def fetch_all(
         self, entry_keys: Sequence[str], *, max_workers: int
     ) -> Iterator[tuple[str, dict[str, Any] | Exception]]:
-        """``fetch`` every chunk concurrently, yielding each entry's answer as it arrives.
+        """Each entry's payload or error, as the requests answer.
 
-        A first pair goes alone, so a server that rejects pairs is sent one of them, not all.
+        A first pair goes alone, so a server that rejects pairs is sent one of them, not all. The entries of every
+        failed pair are then asked for singly, all at once, so a hanging server costs one pair wait and one single
+        wait.
         """
-        chunks = self.chunks(entry_keys)
-        if self.paired and chunks:
-            yield from self.fetch(chunks.pop(0)).items()
-        with ThreadPoolExecutor(max_workers=min(max_workers, len(chunks)) or 1) as executor:
-            for future in as_completed([executor.submit(self.fetch, chunk) for chunk in chunks]):
+        waiting = list(entry_keys)
+        failed: list[str] = []
+        if self.paired and waiting:
+            first = self.chunks(waiting)[0]
+            answers = self._attempt(first)
+            if answers:
+                waiting = waiting[len(first) :]
+                yield from answers.items()
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(self._attempt, chunk): chunk for chunk in self.chunks(waiting)}
+            for future in as_completed(futures):
+                if not future.result():
+                    failed += futures[future]
+                yield from future.result().items()
+            for future in as_completed([executor.submit(self._attempt, [key]) for key in failed]):
                 yield from future.result().items()
 
-    def fetch(self, chunk: Sequence[str]) -> dict[str, dict[str, Any] | Exception]:
-        """Each entry's payload or error; a pair that fails, or is no longer allowed, is asked for singly."""
-        if len(chunk) == PAIR and self.paired:
-            # fetch_once counts and logs a failure; the entries are then asked for singly below.
-            with contextlib.suppress(Exception):
-                return dict(self.fetch_once(chunk))
-        answers: dict[str, dict[str, Any] | Exception] = {}
-        for key in chunk:
-            try:
-                answers.update(self.fetch_once([key]))
-            except Exception as error:  # noqa: BLE001 (handed to the caller, who reports it)
-                answers[key] = error
-        return answers
+    def _attempt(self, chunk: Sequence[str]) -> dict[str, Any]:
+        """One request's answers; none for a failed pair, whose entries are still to be asked for."""
+        try:
+            return dict(self.fetch_once(chunk))
+        except Exception as error:  # noqa: BLE001 (counted and logged by fetch_once)
+            return {} if len(chunk) == PAIR else {chunk[0]: error}
 
     def fetch_once(self, chunk: Sequence[str]) -> dict[str, dict[str, Any]]:
         """One request for one entry or one pair; raises instead of falling back."""
@@ -144,20 +151,22 @@ class EntryRequests:
         return self._http.get_entry(self._draft_group, key, timeout=self._timeout, session=self._session())
 
     def _pair(self, chunk: Sequence[str]) -> dict[str, dict[str, Any]]:
-        payload = self._http.get_entries(self._draft_group, list(chunk), timeout=self._timeout, session=self._session())
+        payload = self._http.get_entries(
+            self._draft_group, list(chunk), timeout=PAIR_TIMEOUT_SEC, session=self._session()
+        )
         by_key = {str(e.get("entryKey")): e for e in payload.get("entries") or [] if _has_roster(e)}
         if any(key not in by_key for key in chunk):
             raise IncompletePairError("paired answer is missing a roster")
         return {key: {"entries": [by_key[key]]} for key in chunk}
 
     def _failed(self, chunk: Sequence[str], error: Exception) -> None:
+        timed_out = isinstance(error, _TRANSIENT)
         with self._lock:
             self.counts.failures += 1
-            rejected = len(chunk) == PAIR and not isinstance(error, _TRANSIENT)
-            report = rejected and not self._pair_rejected
-            self._pair_rejected = self._pair_rejected or rejected
+            report = len(chunk) == PAIR and timed_out not in self._reported
             if len(chunk) == PAIR:
                 self.paired = False
+                self._reported.add(timed_out)
         logger.warning(
             "lineup_request_failed contest_id=%s draft_group=%s entries=%d error=%s",
             self._contest_id,
@@ -166,4 +175,4 @@ class EntryRequests:
             describe_error(error),
         )
         if report and self._on_pair_failure is not None:
-            self._on_pair_failure()
+            self._on_pair_failure(timed_out)

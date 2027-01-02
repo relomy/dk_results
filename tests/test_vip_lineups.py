@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-import requests
 
 import dk_results.vip_lineups as vip_mod
 from dk_results.domain.contest_standings import parse_contest_standings
@@ -22,6 +20,7 @@ from dk_results.vip_lineups import (
     fetch_vip_lineups,
     load_vips,
 )
+from tests.entry_pairs import PairsFromSingles
 
 # PyYAML raises RecursionError from about 470 brackets under pytest (CPython 3.13); 1000 leaves a 2x margin.
 _DEEP = 1000
@@ -62,7 +61,7 @@ def _scorecard_response(*scorecards: dict[str, Any]) -> dict[str, Any]:
     return {"entries": [{"roster": {"scorecards": list(scorecards)}}]}
 
 
-class _FakeHttp:
+class _FakeHttp(PairsFromSingles):
     def __init__(
         self,
         leaderboard: dict[str, Any] | None = None,
@@ -85,16 +84,6 @@ class _FakeHttp:
 
     def clone_auth_to(self, target_session) -> None:
         pass
-
-    def get_entries(
-        self,
-        draft_group: int,
-        entry_keys: Sequence[str],
-        *,
-        timeout: int | None = None,
-        session: requests.Session | None = None,
-    ) -> dict[str, Any]:
-        raise AssertionError("single requests only")
 
 
 def _listings(name: str, roster_position: str, salary: int) -> SlotListings:
@@ -355,7 +344,7 @@ def test_fetch_vip_lineups_worker_exception_swallowed(caplog):
     assert result == []
     (record,) = caplog.records
     assert record.levelno == logging.ERROR
-    assert record.getMessage() == "Failed fetching lineup for Alice: network error"
+    assert record.getMessage() == "Failed fetching a VIP lineup: RuntimeError"
     assert record.exc_info is None
 
 
