@@ -117,6 +117,14 @@ def test_update_contests_does_not_mark_when_the_state_cannot_be_stored(run_updat
     assert not (marker_dir / UPDATE).exists()
 
 
+def test_update_contests_does_not_mark_when_every_write_fails_beside_an_unchanged_contest(run_update, marker_dir):
+    refuse = "CREATE TRIGGER refuse BEFORE UPDATE ON contests BEGIN SELECT RAISE(ABORT, 'read only'); END;"
+
+    run_update({1: "Live", 2: "Upcoming"}, sql=refuse)
+
+    assert not (marker_dir / UPDATE).exists()
+
+
 def test_update_contests_does_not_mark_when_the_contests_cannot_be_listed(run_update, marker_dir, monkeypatch):
     monkeypatch.setattr(ContestDatabase, "get_incomplete_contests", lambda _self, *, now: None)
 
@@ -201,4 +209,8 @@ def test_a_marker_that_cannot_be_written_is_logged_and_changes_nothing(
     with caplog.at_level(logging.WARNING):
         run_find(lambda: {"Contests": [], "DraftGroups": []})
 
-    assert any("could not write the success marker" in message for message in caplog.messages)
+    (record,) = [r for r in caplog.records if r.name == "dk_results.run_marker"]
+    assert (record.levelno, record.getMessage()) == (
+        logging.WARNING,
+        f"could not write the success marker {blocker / FIND}",
+    )

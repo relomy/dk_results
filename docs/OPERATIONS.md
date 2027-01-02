@@ -43,8 +43,8 @@ content. A run with nothing to do counts.
 
 - `logs/update_contests.last-success`: `update_contests.py` listed the
   incomplete contests and, if it tried any, at least one synced. Not touched
-  with no DraftKings client, after an error that ended the run, or when every
-  contest tried failed. It says nothing about Discord: failed warnings,
+  with no DraftKings client, after an error that ended the run, when every
+  contest tried failed, or when every state write failed. It says nothing about Discord: failed warnings,
   results messages and VIP scans still count as success.
 - `logs/find_new_double_ups.last-success`: `find_new_double_ups.py` got through
   every sport it was asked for. Any error ends the run, a failed Discord send

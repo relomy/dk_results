@@ -90,9 +90,9 @@ def _read_contest_state(results: ContestResultsPort, dk_id) -> tuple[dict | None
     return None, False
 
 
-def _any_synced(results: list[bool]) -> bool:
-    """Whether the run's contest syncs worked as a whole: one of them did, or none was tried."""
-    return any(results) or not results
+def _worked(*kinds: list[bool]) -> bool:
+    """Whether each kind of work (syncs, writes) worked as a whole: one did, or none was tried."""
+    return all(any(outcomes) or not outcomes for outcomes in kinds)
 
 
 class ContestSync:
@@ -121,8 +121,8 @@ class ContestSync:
         A contest whose sync or announcement fails is logged and does not stop the rest. Ended
         announcements left over from earlier runs are retried last, so a slow one delays nothing.
 
-        ``False`` when the incomplete contests could not be listed, or every one tried failed to sync.
-        A failed announcement or retry does not count.
+        ``False`` when the incomplete contests could not be listed, every one tried failed to sync, or
+        every state write failed. A failed announcement or retry does not count.
         """
         # Read before the sync, so a contest that fails in this run waits for the next one.
         pending = store.get_end_pending() if announce else []
@@ -140,7 +140,8 @@ class ContestSync:
         logger.info("found %i incomplete contests", len(incomplete_contests))
 
         skip_draft_groups: list[int] = []
-        results: list[bool] = []
+        outcomes: list[bool] = []
+        writes: list[bool] = []
 
         for (
             dk_id,
@@ -156,21 +157,31 @@ class ContestSync:
             if self.should_skip(dk_id, draft_group, positions_paid, name, skip_draft_groups):
                 continue
 
+            synced = False
             try:
                 contest_data, synced = self.sync(
-                    dk_id, draft_group, entries, positions_paid, status, completed, name, start_date, skip_draft_groups
+                    dk_id,
+                    draft_group,
+                    entries,
+                    positions_paid,
+                    status,
+                    completed,
+                    name,
+                    start_date,
+                    skip_draft_groups,
+                    writes,
                 )
-                results.append(synced)
                 if contest_data is not None and announce:
                     self.announce_transitions(
                         store, dk_id, name, start_date, sport_name, status, completed, contest_data
                     )
             except Exception:
-                # A sync that succeeded before its announcement raised already counts.
-                results.append(False)
                 logger.exception("Failed to sync contest dk_id=%s", dk_id)
+            # Still true when only the announcement raised.
+            outcomes.append(synced)
 
-        return _any_synced(results)
+        # Writes are judged apart: an unchanged contest writes nothing, so it cannot vouch for a database.
+        return _worked(outcomes, writes)
 
     @staticmethod
     def should_skip(
@@ -198,10 +209,12 @@ class ContestSync:
         name: str,
         start_date: object,
         skip_draft_groups: list[int],
+        writes: list[bool],
     ) -> tuple[dict | None, bool]:
         """Fetch one contest's state and store it if changed; an unchanged contest skips its draft group.
 
         Returns the state, if the contest has one to announce, and whether the read and any write worked.
+        A write's outcome is also added to ``writes``.
         """
         logger.debug(
             "getting contest data for %s [id: %i start: %s dg: %d]",
@@ -237,6 +250,7 @@ class ContestSync:
                 completed=new_completed,
                 now=self._now,
             )
+            writes.append(stored)
         else:
             skip_draft_groups.append(draft_group)
         return contest_data, stored

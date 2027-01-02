@@ -1,4 +1,4 @@
-"""Success markers: a file whose modification time says when a job last finished without failing.
+"""Success markers: a file whose modification time says when a job last worked.
 
 A health check on another machine reads only that time.
 """
