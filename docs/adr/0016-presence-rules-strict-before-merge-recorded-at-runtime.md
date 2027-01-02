@@ -31,3 +31,7 @@ Presence rules are strict before merge and recorded, not blocking, at runtime.
 ## Addendum 2026-12-13: `in_progress_player_has_stats` is scoped to VIP-held rows
 
 The consequence above happened (#421): during a live Showdown, every in-play pool row no tracked VIP held warned, about 90 warnings per snapshot, which failed the dashboard's Prod Check. Scorecard facts exist only for VIP-held players, so the rule asked for data the producer cannot have. The rule now applies only to in-play rows whose `player_key` sits on an unlocked slot of a tracked VIP's `vip_lineups[].players_live[]` in the sport. It reads the snapshot itself, so no field is added. A row held only as a Showdown Captain is expected to have `stats_text` alone, because a Captain's `rt_projection` is not copied to the pool row. A blank on a held row still warns, and means DraftKings sent no value. Filling stats for unheld players was rejected: no source for them is known.
+
+## Addendum 2027-01-01: the hand-written validator is gone
+
+Its blocking rules moved onto the pydantic contract models (#516), so the contract is the one blocking check. The presence rules, in `presence_rules.py`, are unchanged.

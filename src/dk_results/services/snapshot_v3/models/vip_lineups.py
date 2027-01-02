@@ -1,16 +1,14 @@
-"""Contract for `contest.vip_lineups` rows and their `players_live` slots.
-
-Locked slots carrying no player key, salary or live state is a semantic check a
-type cannot express; the hand-written validator enforces it.
-"""
+"""Contract for `contest.vip_lineups` rows and their `players_live` slots."""
 
 from __future__ import annotations
 
-from pydantic import StrictBool, StrictFloat, StrictInt, StrictStr
+from pydantic import StrictBool, StrictInt, StrictStr, model_validator
 
 from dk_results.services.snapshot_v3.models.base import ContractModel, omittable
 from dk_results.services.snapshot_v3.models.names import TrimmedName
-from dk_results.services.snapshot_v3.models.numbers import NonEmptyStr
+from dk_results.services.snapshot_v3.models.numbers import FiniteFloat
+from dk_results.services.snapshot_v3.models.rules import NonBlankNonEmptyStr, broken_rule, forbid_on_locked_slot
+from dk_results.services.snapshot_v3.normalize import LOCKED_PLAYER_NAME
 
 
 class VipLineupSlot(ContractModel):
@@ -21,12 +19,20 @@ class VipLineupSlot(ContractModel):
     `{slot, player_name: "LOCKED 🔒", is_locked: true}` and carries none of those.
     """
 
-    slot: NonEmptyStr
+    slot: NonBlankNonEmptyStr
     player_name: TrimmedName
     player_key: StrictStr = omittable()
     salary: StrictInt = omittable()
     is_live: StrictBool = omittable()
     is_locked: StrictBool = omittable()
+
+    @model_validator(mode="after")
+    def _locked_slot_reveals_nothing(self) -> VipLineupSlot:
+        if self.player_name == LOCKED_PLAYER_NAME and self.is_locked is not True:
+            raise broken_rule("is_locked", "must be true for locked slot")
+        if self.is_locked:
+            forbid_on_locked_slot(self, ("player_key", "salary", "is_live"))
+        return self
 
 
 class VipLineupRow(ContractModel):
@@ -39,6 +45,6 @@ class VipLineupRow(ContractModel):
     entry_key: StrictStr = omittable()
     vip_entry_key: StrictStr = omittable()
     rank: StrictInt = omittable()
-    points: StrictFloat = omittable()
-    pmr: StrictFloat = omittable()
+    points: FiniteFloat = omittable()
+    pmr: FiniteFloat = omittable()
     players_live: list[VipLineupSlot] = omittable()

@@ -18,7 +18,6 @@ import pytest
 from dk_results.paths import repo_file
 from dk_results.services.json_stable import to_stable_json
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
-from dk_results.services.snapshot_v3.validate import validate_v3_envelope
 from tests.services.snapshot_scenarios import SCENARIOS, Scenario, build_envelope
 
 REGENERATE_ENV = "UPDATE_GOLDENS"
@@ -240,7 +239,6 @@ def test_nfl_mid_slate_golden_passes_model_and_semantic_validation() -> None:
     envelope = json.loads(_golden_path("nfl_mid_slate").read_text())
 
     assert contract_violations(envelope) == []
-    assert validate_v3_envelope(envelope) == []
 
 
 def test_nfl_mid_slate_golden_standings_stop_before_the_vips() -> None:

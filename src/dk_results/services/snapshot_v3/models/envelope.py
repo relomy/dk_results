@@ -5,13 +5,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StrictInt, StrictStr, StringConstraints, ValidationError
+from pydantic import Field, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
+from pydantic_core import ErrorDetails, PydanticCustomError
 
 from dk_results.services.snapshot_v3.constants import PRODUCER_COMMIT_PATTERN
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.contest import Contest
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr, NonNegativeFloat, Percentage
 from dk_results.services.snapshot_v3.models.players import SportPlayer
+from dk_results.services.snapshot_v3.models.rules import IsoTimestampStr, NonBlankNonEmptyStr, broken_rule, is_blank
 from dk_results.services.snapshot_v3.models.upcoming import UpcomingContest
 
 
@@ -25,7 +27,7 @@ class PrimaryContest(ContractModel):
     contest_id: StrictStr
     contest_key: StrictStr
     selection_reason: SelectionReason
-    selected_at: StrictStr
+    selected_at: IsoTimestampStr
 
 
 class CutScore(ContractModel):
@@ -62,11 +64,11 @@ class Game(ContractModel):
 class SportPayload(ContractModel):
     """One sport's slice of the snapshot."""
 
-    draftkings_sport: NonEmptyStr = Field(
+    draftkings_sport: NonBlankNonEmptyStr = Field(
         description="The DraftKings sport of this variant, e.g. `GOLF` for `pgashowdown`, `NFL` for `nflshowdown`."
     )
     status: Literal["ok", "stale", "error"]
-    updated_at: StrictStr
+    updated_at: IsoTimestampStr
     players: list[SportPlayer]
     primary_contest: PrimaryContest
     contests: list[Contest]
@@ -75,6 +77,41 @@ class SportPayload(ContractModel):
         "The draft group's games, ordered by `start_time` then `competition_id`. "
         "Omitted when the draftables read fails or yields no game."
     )
+
+    @field_validator("contests")
+    @classmethod
+    def _one_contest(cls, contests: list[Contest]) -> list[Contest]:
+        if len(contests) != 1:
+            raise PydanticCustomError("one_contest", "must contain exactly 1 contest")
+        return contests
+
+    @model_validator(mode="after")
+    def _primary_contest_is_the_contest(self) -> SportPayload:
+        for field in ("contest_id", "contest_key"):
+            if getattr(self.primary_contest, field) != getattr(self.contests[0], field):
+                raise broken_rule(f"primary_contest.{field}", f"must match contests[0].{field}")
+        return self
+
+    @model_validator(mode="after")
+    def _swing_players_are_in_the_contest(self) -> SportPayload:
+        """Skipped when neither the players nor a VIP lineup carries a player key."""
+        metrics = self.contests[0].metrics
+        threat = metrics.threat if metrics else None
+        swing_players = (threat.top_swing_players if threat else None) or []
+        known = self._player_keys()
+        for index, swing in enumerate(swing_players):
+            if known and not is_blank(swing.player_key) and swing.player_key not in known:
+                raise broken_rule(
+                    f"contests[0].metrics.threat.top_swing_players[{index}].player_key",
+                    "is not in known contest player set",
+                )
+        return self
+
+    def _player_keys(self) -> set[str]:
+        """Every player key in `players` and the VIP lineups; a locked slot can carry none."""
+        keys = [(player.model_extra or {}).get("player_key") for player in self.players]
+        keys += [slot.player_key for row in self.contests[0].vip_lineups for slot in row.players_live or []]
+        return {key for key in keys if key and not is_blank(key)}
 
 
 ProducerCommit = Annotated[StrictStr, StringConstraints(pattern=f"^{PRODUCER_COMMIT_PATTERN}$")]
@@ -91,8 +128,8 @@ class SnapshotEnvelope(ContractModel):
     """A schema-3 live snapshot, keyed by lowercase sport name."""
 
     schema_version: Literal[3]
-    snapshot_at: StrictStr
-    generated_at: StrictStr
+    snapshot_at: IsoTimestampStr
+    generated_at: IsoTimestampStr
     producer_commit: ProducerCommit | None
     sports: dict[str, SportPayload] = Field(description="Empty only when `upcoming_contests` is present.")
     upcoming_contests: dict[str, UpcomingContest] = omittable(
@@ -100,6 +137,23 @@ class SnapshotEnvelope(ContractModel):
         "Omitted when there is none."
     )
     presence_warnings: list[PresenceWarning]
+
+    @field_validator("sports")
+    @classmethod
+    def _contests_sit_under_their_sport(cls, sports: dict[str, SportPayload]) -> dict[str, SportPayload]:
+        for sport, payload in sports.items():
+            contest = payload.contests[0]
+            if contest.sport != sport.lower():
+                raise broken_rule(f"{sport}.contests[0].sport", "must match sport key")
+            if contest.contest_key != f"{sport.lower()}:{contest.contest_id}":
+                raise broken_rule(f"{sport}.contests[0].contest_key", "must match sport and contest_id")
+        return sports
+
+    @model_validator(mode="after")
+    def _has_something_to_show(self) -> SnapshotEnvelope:
+        if not self.sports and not self.upcoming_contests:
+            raise broken_rule("sports", "must contain at least one sport payload when there is no upcoming contest")
+        return self
 
 
 def _format_location(location: Sequence[int | str]) -> str:
@@ -109,12 +163,20 @@ def _format_location(location: Sequence[int | str]) -> str:
     return path.lstrip(".")
 
 
+def _error_path(error: ErrorDetails) -> str:
+    field = error.get("ctx", {}).get("field")
+    return _format_location((*error["loc"], field) if field else error["loc"])
+
+
 def contract_violations(envelope: Any) -> list[str]:
-    """Check an envelope against the contract; one ``"<path>: <reason>"`` per violation."""
+    """Check an envelope against the contract; one ``"<path>: <reason>"`` per violation.
+
+    A rule that links several fields runs only once those fields are valid, so one run may not report every fault.
+    """
     try:
         SnapshotEnvelope.model_validate(envelope)
     except ValidationError as exc:
-        return [f"{_format_location(error['loc'])}: {error['msg']}" for error in exc.errors()]
+        return [f"{_error_path(error)}: {error['msg']}" for error in exc.errors()]
     return []
 
 

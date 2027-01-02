@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import StrictInt, StrictStr, model_validator
+from pydantic import StrictInt, model_validator
 
 from dk_results.services.snapshot_v3.models.base import ContractModel, omittable
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonNegativeFloat
+from dk_results.services.snapshot_v3.models.rules import IsoTimestampStr
 
 
 class CashLine(ContractModel):
@@ -33,4 +34,4 @@ class LiveMetrics(ContractModel):
 
     cash_line: CashLine = omittable()
     avg_salary_per_player_remaining: NonNegativeFloat = omittable()
-    updated_at: StrictStr
+    updated_at: IsoTimestampStr
