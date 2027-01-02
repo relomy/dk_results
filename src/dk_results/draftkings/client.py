@@ -244,6 +244,7 @@ class DraftKings:
             "MLB": 12,
             "NFL": 21,
             "NFLAfternoon": 21,
+            "NFLEarly": 21,
             "NFLShowdown": 21,
             "NAS": 24,
             "NBA": 70,

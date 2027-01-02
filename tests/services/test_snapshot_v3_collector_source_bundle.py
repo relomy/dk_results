@@ -226,7 +226,7 @@ def test_collect_snapshot_marks_textual_live_status_as_live(make_sources, make_d
     assert players_live[1]["is_live"] is False
 
 
-_TALLY_SPORTS = ["NFL", "NFLShowdown", "NFLAfternoon", "CFB", "NBA", "NBAShowdown", "MLB"]
+_TALLY_SPORTS = ["NFL", "NFLShowdown", "NFLAfternoon", "NFLEarly", "CFB", "NBA", "NBAShowdown", "MLB"]
 
 
 @pytest.mark.parametrize("sport_name", _TALLY_SPORTS)

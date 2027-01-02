@@ -124,7 +124,7 @@ def _process_draft_group(
     suffix = _normalize_suffix(group["ContestStartTimeSuffix"])
     game_type_id = group["GameTypeId"]
 
-    if sport.min_start_gap is None and not _passes_tag(tag):
+    if sport.requires_featured_tag and sport.min_start_gap is None and not _passes_tag(tag):
         if suffix:
             acc.skipped_suffixes.append(suffix)
         acc.skipped.append(_skipped(group, f"tag {label_or_none(tag)} is not Featured", _start_or_none(group)))

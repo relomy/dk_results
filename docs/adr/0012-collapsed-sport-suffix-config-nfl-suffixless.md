@@ -61,3 +61,11 @@ Every other label stays out:
 - `(Sat-Mon)` and other day ranges start with the same slate as the `(Sat)` slate, so tracking both would duplicate it.
 - `(Sun Only)` and other labels with extra words: an unlabelled slate that started the day before was already tracked.
 - `(Afternoon)` overlaps the `(Thu)` slate; `(Afternoon Only)` still belongs to `NFLAfternoonSport`.
+
+## Update: Early Only is tracked (issue #527)
+
+`(Early Only)` is no longer deferred: `NFLEarlySport` takes it, with the Classic restraint and the same minimums as `NFLAfternoonSport`. It has no Sheet tab.
+
+DraftKings leaves the `DraftGroupTag` of this slate empty (lobby read for Sunday 2027-01-03), so the Featured rule would skip it whatever its suffix. `Sport.requires_featured_tag` is `True` by default and `False` only for `NFLEarlySport`; what every other sport selects is unchanged. The suffix pattern is anchored, so only the exact label `(Early Only)` passes.
+
+`(Thu-Mon)`, `(Sun-Mon)` and `(Afternoon Turbo)` stay untracked.

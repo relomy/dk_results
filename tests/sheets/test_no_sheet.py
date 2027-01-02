@@ -1,7 +1,9 @@
 import logging
 import re
 
-from dk_results.domain.sport import NBAShowdownSport, iter_sports
+import pytest
+
+from dk_results.domain.sport import NBAShowdownSport, NFLEarlySport, iter_sports
 from dk_results.sheets.no_sheet import NoSheet
 from dk_results.sheets.sheets_service import sheet_for_sport
 from tests.conftest import _FakeDraftKings
@@ -14,7 +16,7 @@ def test_every_sport_with_a_tab_has_a_lineup_range_and_none_without_does():
 
 
 def test_sports_without_a_tab():
-    assert {s.name for s in iter_sports() if s.sheet_name is None} == {"NBAShowdown", "SOCShowdown"}
+    assert {s.name for s in iter_sports() if s.sheet_name is None} == {"NBAShowdown", "NFLEarly", "SOCShowdown"}
 
 
 def test_sheet_for_sport_without_sheet_name_is_no_sheet_and_never_builds():
@@ -56,8 +58,9 @@ def _elapsed_ms_normalized(message: str) -> str:
     return re.sub(r"elapsed_ms=\d+", "elapsed_ms=<ms>", message)
 
 
+@pytest.mark.parametrize("sport_cls", [NBAShowdownSport, NFLEarlySport], ids=lambda sport: sport.name)
 def test_sport_without_sheet_is_persisted_and_writes_nothing(
-    live_contest_db, make_sport_processor, make_fetched, caplog
+    sport_cls, live_contest_db, make_sport_processor, make_fetched, caplog
 ):
     dk = _DkServingOneScorecard()
 
@@ -67,7 +70,7 @@ def test_sport_without_sheet_is_persisted_and_writes_nothing(
 
         return sheet_for_sport(sport, builder)
 
-    fetched = make_fetched(NBAShowdownSport, dk=dk, vips=("UserA",))
+    fetched = make_fetched(sport_cls, dk=dk, vips=("UserA",))
     processor = make_sport_processor(live_contest_db, vips=["UserA"], sheet_factory=real_factory)
 
     with caplog.at_level(logging.INFO):
@@ -77,5 +80,5 @@ def test_sport_without_sheet_is_persisted_and_writes_nothing(
     assert live_contest_db.cash_lines == {123: (1, 120.0)}
     writes = [_elapsed_ms_normalized(r.message) for r in caplog.records if r.message.startswith("vip_sheet_write ")]
     assert writes == [
-        "vip_sheet_write sport=NBAShowdown contest_id=123 lineups=1 written=false elapsed_ms=<ms> reason=no_sheet"
+        f"vip_sheet_write sport={sport_cls.name} contest_id=123 lineups=1 written=false elapsed_ms=<ms> reason=no_sheet"
     ]

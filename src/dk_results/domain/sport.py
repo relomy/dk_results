@@ -60,6 +60,8 @@ class Sport:
     # Start-time constraint: None -> any start time passes; otherwise the start
     # must fall inside at least one window.
     start_windows: tuple[StartWindow, ...] | None = None
+    # ``False`` also accepts draft groups that DraftKings does not tag ``Featured``.
+    requires_featured_tag: bool = True
     # Single-game sports only: two draft groups starting closer together than this
     # overlap (ADR-0023). When set, the ``Featured`` tag only decides between
     # overlapping night games; ``None`` requires the tag and ignores overlap.
@@ -171,8 +173,9 @@ class NFLSport(Sport):
 
     # Suffixless, or a label that is exactly one weekday, e.g. "(Fri)" for
     # Christmas Day (ADR-0012). Excludes day ranges and labels with extra
-    # words, and the Afternoon/Early/Turbo labels. Only (Afternoon Only) has a
-    # dedicated sibling sport (NFLAfternoonSport); the others are not tracked.
+    # words, and the Afternoon/Early/Turbo labels. (Afternoon Only) and
+    # (Early Only) have sibling sports (NFLAfternoonSport, NFLEarlySport); the
+    # others are not tracked.
     suffixes = (None, r"^\((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\)$")
 
     # optimizer
@@ -192,6 +195,25 @@ class NFLAfternoonSport(Sport):
     # Classic only — (Afternoon Only) also appears on Tiers (51) and Snake
     # (189) draft groups; without this restraint those would be misrouted
     # into the Afternoon sheet with the wrong lineup shape.
+    contest_restraint_game_type_id = 1
+
+    dub_min_entry_fee = 25
+    dub_min_entries = 125
+
+    draftkings_sport = "NFL"
+
+    # optimizer
+    positions = ("QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DST")
+
+
+class NFLEarlySport(Sport):
+    """NFL Early Only sport configuration."""
+
+    name = "NFLEarly"
+
+    suffixes = (r"^\(Early Only\)$",)
+    # DraftKings leaves the Early Only slate untagged (ADR-0012).
+    requires_featured_tag = False
     contest_restraint_game_type_id = 1
 
     dub_min_entry_fee = 25

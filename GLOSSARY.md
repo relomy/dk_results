@@ -62,7 +62,7 @@ The parsed DraftKings *lobby row*: a frozen value validated once at the DraftKin
 _Avoid_: ContestStandings (parsed salary/standings CSVs, not the lobby row); ContestDatabase (stored SQLite contest rows, not the lobby DTO).
 
 **Draft Group Filter**:
-The single owner of the sport-specific rules for which draft groups a sport plays: tag, game type, suffix, start window, and, for NFLShowdown, **Overlapping Showdowns** in place of the tag and start window. Module: `lobby/draft_group_filter.py`; see ADR-0012, ADR-0017 and ADR-0023.
+The single owner of the sport-specific rules for which draft groups a sport plays: tag, game type, suffix, start window, and, for NFLShowdown, **Overlapping Showdowns** in place of the tag and start window. NFLEarly takes its slate without the tag. Module: `lobby/draft_group_filter.py`; see ADR-0012, ADR-0017 and ADR-0023.
 
 **Featured draft group**:
 A raw DraftKings draft group whose `DraftGroupTag` is exactly `Featured`.
