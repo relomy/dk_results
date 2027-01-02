@@ -1,0 +1,6 @@
+# The friends weekly_recap.py reports on. Copy to recap_group.yaml (gitignored).
+# Each item is a DraftKings username, or a username with a short name to show in the post.
+
+- ExampleUser1
+- username: ExampleUser2
+  name: Ex

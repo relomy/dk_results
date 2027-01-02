@@ -11,6 +11,7 @@ contests/
 fixtures/
 sheet_gids.yaml
 vips.yaml
+recap_group.yaml
 
 # specific files
 .DS_Store

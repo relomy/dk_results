@@ -121,6 +121,29 @@ class NotificationStore:
             );
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS weekly_recaps (
+                week_ending TEXT PRIMARY KEY,
+                sent_at TEXT NOT NULL
+            );
+            """
+        )
+        self._conn.commit()
+
+    # ── Weekly recap ───────────────────────────────────────────────────────────
+
+    def has_weekly_recap(self, week_ending: str) -> bool:
+        """Whether the recap of the week ending ``week_ending`` (ISO date) was sent."""
+        cur = self._conn.execute("SELECT 1 FROM weekly_recaps WHERE week_ending=?", (week_ending,))
+        return cur.fetchone() is not None
+
+    def record_weekly_recap(self, week_ending: str, now: datetime.datetime) -> None:
+        """Record that the week's recap was delivered."""
+        self._conn.execute(
+            "INSERT OR IGNORE INTO weekly_recaps (week_ending, sent_at) VALUES (?, ?)",
+            (week_ending, clock.local_stamp(now)),
+        )
         self._conn.commit()
 
     # ── Notification bookkeeping ───────────────────────────────────────────────

@@ -77,6 +77,30 @@ Behavior notes:
   `snapshots/` and `manifest/` ages old objects out (a bucket-side setting,
   provisioned out of band — not code here).
 
+## Weekly Recap
+
+`weekly_recap.py` posts one Discord message of awards for a group of friends,
+covering a Tuesday to Monday week of completed double-ups.
+
+```bash
+uv run python weekly_recap.py --dry-run                   # print it, send nothing
+uv run python weekly_recap.py                             # send the last finished week
+uv run python weekly_recap.py --week-ending 2027-01-11    # a Monday that has passed
+```
+
+- The week is the most recent one whose Monday is over in New York. A contest
+  belongs to the day it started.
+- It makes no DraftKings request. It reads `contests.db` and the saved standings
+  files, and leaves out a contest whose file is missing or was saved before the
+  contest ended.
+- The group is `recap_group.yaml` (copy `recap_group.yaml.sample`), apart from
+  the VIP list. With no file, or no entry from the group that week, it sends
+  nothing.
+- It posts only to `DISCORD_RECAP_WEBHOOK`, never to another webhook, and
+  `DISCORD_NOTIFICATIONS_ENABLED=off` silences it.
+- A week is sent once: it is recorded after Discord accepts it. A failed send
+  exits non-zero and can be run again.
+
 ## Export Fixture Snapshot
 
 Use the unified CLI to export a deterministic, decision-ready JSON snapshot for one contest:
@@ -191,7 +215,7 @@ Environment variables are read directly in code (see referenced symbols below).
 
 Sample config files are provided to copy/adapt:
 `.env.example`, `client_secret.json.sample`, `sheet_gids.yaml.sample`,
-`vips.yaml.sample` (see files in repo root).
+`vips.yaml.sample`, `recap_group.yaml.sample` (see files in repo root).
 
 | Variable                        | Used by                                                                                                                                                      | Notes                                                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
@@ -201,6 +225,7 @@ Sample config files are provided to copy/adapt:
 | `DISCORD_CHANNEL_ID`            | `update_contests.py:_build_discord_sender`, `bot/discord_bot.py:limit_to_channel`                                                                          | Required for bot-based notifications; also gates allowed channel. |
 | `DISCORD_WEBHOOK`               | `find_new_double_ups.py:main`                                                                                                                                | Enables webhook-based notifications for double-ups.               |
 | `DISCORD_BONUS_WEBHOOK`         | `dk_results/feed/default_writer.py:build_bonus_sender`                                                                                         | Optional dedicated webhook for VIP bonus announcements; falls back to `DISCORD_WEBHOOK`. |
+| `DISCORD_RECAP_WEBHOOK`         | `dk_results/cli/weekly_recap.py:main`                                                                                                                        | The only webhook the [weekly recap](#weekly-recap) posts to; unset means no post. |
 | `SPREADSHEET_ID`                | `dk_results/sheets/sheets_service.py:build_dfs_sheet_service`, `dk_results/config.py:ResolvedSettings`, `generate_sheet_gids.py:main` | Required for Google Sheets access and sheet link generation.      |
 | `SHEET_GIDS_FILE`               | `dk_results/config.py:_load_sheet_gid_map`, `dk_results/config.py:ResolvedSettings`                                                                              | Defaults to `sheet_gids.yaml` (resolved in `config.py`).                   |
 | `CONTEST_WARNING_MINUTES`       | `dk_results/config.py:DEFAULT_CONTEST_WARNING_MINUTES`                                                                                                             | Default warning minutes used if schedule file missing.            |

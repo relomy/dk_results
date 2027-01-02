@@ -23,6 +23,9 @@ The jobs are cron entries on the one Pi. What each one does:
   update and new double-up jobs in dk_results.
   Each touches a file under the checkout when a run works
   ([success markers](#success-markers)).
+- **`weekly_recap.py`** posts the group's week awards to
+  `DISCORD_RECAP_WEBHOOK` once per week, and needs `recap_group.yaml` in the
+  checkout. It calls no DraftKings. See the README's Weekly Recap section.
 - **`refresh_cookies.py`** exports the DraftKings cookies from Chromium with
   yt-dlp and atomically rewrites `dk_auth_cookies.pkl`. It exits non-zero and
   logs on failure. It is the only job that runs yt-dlp: every other script,
