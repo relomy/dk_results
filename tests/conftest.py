@@ -3,15 +3,17 @@ import os
 import pickle
 import sqlite3
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, ClassVar
+from unittest import mock
 from zoneinfo import ZoneInfo
 
+import dotenv
 import pytest
 import requests
 
-from dk_results import run_marker
+from dk_results import config, run_marker
 from dk_results.contest_fetch import FetchedContest, fetch_contest
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.player import Player
@@ -40,6 +42,18 @@ for path in (REPO_ROOT, SRC_ROOT):
     path_str = str(path)
     if path_str not in sys.path:
         sys.path.insert(0, path_str)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The checkout's ``.env`` is never loaded, and ``os.environ`` is restored after each test."""
+
+    def load_dotenv(dotenv_path: Path, **kwargs: Any) -> bool:
+        return dotenv_path != REPO_ROOT / ".env" and dotenv.load_dotenv(dotenv_path, **kwargs)
+
+    monkeypatch.setattr(config, "load_dotenv", load_dotenv)
+    with mock.patch.dict(os.environ):
+        yield
 
 
 @pytest.fixture(autouse=True)

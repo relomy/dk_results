@@ -1,11 +1,14 @@
 import dataclasses
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
+import dotenv.main
 import pytest
 import yaml
 
 from dk_results import config
+from dk_results.paths import repo_file
 
 # PyYAML raises RecursionError from about 470 brackets under pytest (CPython 3.13); 1000 leaves a 2x margin.
 _DEEP = 1000
@@ -298,3 +301,19 @@ def test_replay_gif_is_off_until_set(monkeypatch):
     monkeypatch.setenv("REPLAY_GIF_NODE", "/opt/node")
     on = config.load_settings()
     assert (on.replay_gif_enabled, on.replay_gif_dir, on.replay_gif_node) == (True, "/opt/gif", "/opt/node")
+
+
+def test_the_checkout_dotenv_is_never_read_by_tests(monkeypatch):
+    """Guard for the ``_isolated_environment`` fixture: many tests run the real bootstrap."""
+    read: list[Path] = []
+
+    class RecordingDotEnv(dotenv.main.DotEnv):
+        def __init__(self, dotenv_path, *args, **kwargs):
+            read.append(Path(dotenv_path))
+            super().__init__(dotenv_path, *args, **kwargs)
+
+    monkeypatch.setattr(dotenv.main, "DotEnv", RecordingDotEnv)
+
+    config.load_and_apply_settings()
+
+    assert repo_file(".env") not in read
