@@ -21,6 +21,8 @@ The jobs are cron entries on the one Pi. What each one does:
   Snapshot Feed section.
 - **`update_contests.py`** and **`find_new_double_ups.py`** are the contest
   update and new double-up jobs in dk_results.
+  Each touches a file under the checkout when a run works
+  ([success markers](#success-markers)).
 - **`refresh_cookies.py`** exports the DraftKings cookies from Chromium with
   yt-dlp and atomically rewrites `dk_auth_cookies.pkl`. It exits non-zero and
   logs on failure. It is the only job that runs yt-dlp: every other script,
@@ -33,6 +35,23 @@ The jobs are cron entries on the one Pi. What each one does:
   **A fresh machine, or a dev machine, has no pickle.** Run
   `.venv/bin/python refresh_cookies.py` once in the checkout before any other
   script that talks to DraftKings.
+
+### Success markers
+
+A file's modification time is when that job last worked; nothing reads its
+content. A run with nothing to do counts.
+
+- `logs/update_contests.last-success`: `update_contests.py` listed the
+  incomplete contests and, if it tried any, at least one synced. Not touched
+  with no DraftKings client, after an error that ended the run, or when every
+  contest tried failed. It says nothing about Discord: failed warnings,
+  results messages and VIP scans still count as success.
+- `logs/find_new_double_ups.last-success`: `find_new_double_ups.py` got through
+  every sport it was asked for. Any error ends the run, a failed Discord send
+  included.
+
+A run skipped by the crontab's lock touches nothing. A marker that cannot be
+written logs `could not write the success marker` and changes nothing else.
 
 ### Recording a feed run (`--record-dk`)
 

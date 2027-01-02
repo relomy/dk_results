@@ -53,7 +53,9 @@ class CompletionProcessor:
         sender: MilestoneSenderPort | None,
         config: CompletionProcessorConfig,
         now: datetime.datetime,
+        results_available: bool = True,
     ) -> None:
+        self._results_available = results_available
         self._results = results
         self._presence = presence
         self._sender = sender
@@ -78,8 +80,12 @@ class CompletionProcessor:
             contest_db=contest_db, results=results, sport_choices=config.sport_choices, vips=config.vips, now=now
         )
 
-    def run(self, conn) -> None:
-        """Advance and announce every tracked contest's milestones."""
+    def run(self, conn) -> bool:
+        """Advance and announce every tracked contest's milestones.
+
+        ``False`` when contest updates did not work: no DraftKings client (``results_available``),
+        or see `ContestSync.run`. Announcement failures do not count.
+        """
         store = NotificationStore(conn)
 
         self._vip_scan.run(store)
@@ -87,10 +93,12 @@ class CompletionProcessor:
         if self._announcing:
             self._warnings.run(store)
 
-        self._contest_sync.run(store, announce=self._announcing)
+        synced = self._contest_sync.run(store, announce=self._announcing)
 
         if self._announcing:
             self._soft_finish.run(store)
+
+        return synced and self._results_available
 
     @property
     def _announcing(self) -> bool:

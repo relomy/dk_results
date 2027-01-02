@@ -65,10 +65,15 @@ def _normalize_contest_state(response_json: dict) -> dict | None:
 
 
 def fetch_contest_state(results: ContestResultsPort, dk_id) -> dict | None:
+    return _read_contest_state(results, dk_id)[0]
+
+
+def _read_contest_state(results: ContestResultsPort, dk_id) -> tuple[dict | None, bool]:
+    """``fetch_contest_state`` plus whether the read worked: a contest not yet live is read, with no state."""
     decode_error: ValueError | None = None
     missing_key: KeyError | None = None
     try:
-        return _normalize_contest_state(results.get_contest_detail(dk_id))
+        return _normalize_contest_state(results.get_contest_detail(dk_id)), True
     except ValueError as val_err:
         decode_error = val_err
     except KeyError as key_err:
@@ -82,7 +87,12 @@ def fetch_contest_state(results: ContestResultsPort, dk_id) -> dict | None:
     elif missing_key is not None:
         logger.error("Key error: %s", missing_key)
 
-    return None
+    return None, False
+
+
+def _any_synced(results: list[bool]) -> bool:
+    """Whether the run's contest syncs worked as a whole: one of them did, or none was tried."""
+    return any(results) or not results
 
 
 class ContestSync:
@@ -105,26 +115,32 @@ class ContestSync:
         self._contest_end = contest_end
         self._now = now
 
-    def run(self, store: NotificationStore, *, announce: bool) -> None:
+    def run(self, store: NotificationStore, *, announce: bool) -> bool:
         """Sync every incomplete contest, announcing transitions when ``announce`` (needs a sender).
 
         A contest whose sync or announcement fails is logged and does not stop the rest. Ended
         announcements left over from earlier runs are retried last, so a slow one delays nothing.
+
+        ``False`` when the incomplete contests could not be listed, or every one tried failed to sync.
+        A failed announcement or retry does not count.
         """
         # Read before the sync, so a contest that fails in this run waits for the next one.
         pending = store.get_end_pending() if announce else []
-        self._sync_incomplete_contests(store, announce=announce)
+        healthy = self._sync_incomplete_contests(store, announce=announce)
         self._retry_pending_ends(store, pending)
+        return healthy
 
-    def _sync_incomplete_contests(self, store: NotificationStore, *, announce: bool) -> None:
+    def _sync_incomplete_contests(self, store: NotificationStore, *, announce: bool) -> bool:
         incomplete_contests = self._db.get_incomplete_contests(now=self._now)
 
         if not incomplete_contests:
-            return
+            # None is a read that failed (already logged); an empty list is nothing to do.
+            return incomplete_contests is not None
 
         logger.info("found %i incomplete contests", len(incomplete_contests))
 
         skip_draft_groups: list[int] = []
+        results: list[bool] = []
 
         for (
             dk_id,
@@ -141,15 +157,20 @@ class ContestSync:
                 continue
 
             try:
-                contest_data = self.sync(
+                contest_data, synced = self.sync(
                     dk_id, draft_group, entries, positions_paid, status, completed, name, start_date, skip_draft_groups
                 )
+                results.append(synced)
                 if contest_data is not None and announce:
                     self.announce_transitions(
                         store, dk_id, name, start_date, sport_name, status, completed, contest_data
                     )
             except Exception:
+                # A sync that succeeded before its announcement raised already counts.
+                results.append(False)
                 logger.exception("Failed to sync contest dk_id=%s", dk_id)
+
+        return _any_synced(results)
 
     @staticmethod
     def should_skip(
@@ -177,8 +198,11 @@ class ContestSync:
         name: str,
         start_date: object,
         skip_draft_groups: list[int],
-    ) -> dict | None:
-        """Fetch one contest's state and store it if changed; an unchanged contest skips its draft group."""
+    ) -> tuple[dict | None, bool]:
+        """Fetch one contest's state and store it if changed; an unchanged contest skips its draft group.
+
+        Returns the state, if the contest has one to announce, and whether the read and any write worked.
+        """
         logger.debug(
             "getting contest data for %s [id: %i start: %s dg: %d]",
             name,
@@ -186,9 +210,9 @@ class ContestSync:
             start_date,
             draft_group,
         )
-        contest_data = fetch_contest_state(self._results, dk_id)
+        contest_data, read = _read_contest_state(self._results, dk_id)
         if contest_data is None:
-            return None
+            return None, read
         logger.debug(
             "existing: status: %s entries: %s positions_paid: %s",
             status,
@@ -204,8 +228,9 @@ class ContestSync:
         )
         new_status = contest_data["status"]
         new_completed = contest_data["completed"]
+        stored = True
         if positions_paid != contest_data["positions_paid"] or status != new_status or completed != new_completed:
-            self._db.update_contest(
+            stored = self._db.update_contest(
                 dk_id,
                 positions_paid=contest_data["positions_paid"],
                 status=new_status,
@@ -214,7 +239,7 @@ class ContestSync:
             )
         else:
             skip_draft_groups.append(draft_group)
-        return contest_data
+        return contest_data, stored
 
     # ── Live / completed transitions ────────────────────────────────────────
 

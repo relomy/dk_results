@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import requests
 
+from dk_results import run_marker
 from dk_results.contest_fetch import FetchedContest, fetch_contest
 from dk_results.domain.contest_standings import ContestStandings
 from dk_results.domain.player import Player
@@ -39,6 +40,14 @@ for path in (REPO_ROOT, SRC_ROOT):
     path_str = str(path)
     if path_str not in sys.path:
         sys.path.insert(0, path_str)
+
+
+@pytest.fixture(autouse=True)
+def marker_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Success markers go to a temp directory: a test must never refresh a real one."""
+    path = tmp_path_factory.mktemp("markers")
+    monkeypatch.setattr(run_marker, "MARKER_DIR", path)
+    return path
 
 
 class _StubLobbyResponse:
