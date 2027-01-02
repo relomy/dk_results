@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
@@ -74,3 +76,45 @@ def test_an_accented_vip_name_gets_the_pool_players_key(make_sources, make_dk, m
     assert [(slot["player_name"], slot["player_key"]) for slot in bundle.vip_lineups[0]["players_live"]] == [
         ("Nikola Jokić", "nba:nikola-jokic:den:11800:c")
     ]
+
+
+def _two_luis_garcias(*slots: str) -> list[list[str]]:
+    """Two players the salary file names alike once accents are stripped, each listed once per roster slot."""
+    return [
+        [slot, "Luis Garcia", f"{team}-{slot}", slot, salary, "In Progress", team]
+        for team, salary in (("WAS", "5000"), ("HOU", "9000"))
+        for slot in slots
+    ]
+
+
+@pytest.mark.parametrize("slots", [("PG",), ("CPT", "UTIL")], ids=["classic", "showdown"])
+def test_an_accented_vip_name_two_players_share_gets_no_pool_key(
+    make_sources, make_dk, make_contest_db, slots: tuple[str, ...]
+) -> None:
+    card = {"displayName": "Luis García", "rosterPosition": slots[-1], "timeRemaining": "10"}
+
+    bundle = _collect(make_sources, make_dk, make_contest_db, pool=_two_luis_garcias(*slots), scorecards=[card])
+
+    assert [slot["player_key"] for slot in bundle.vip_lineups[0]["players_live"]] == [
+        f"nba:luis-garc-a:na:9000:{slots[-1].lower()}"
+    ]
+
+
+def test_an_unaccented_vip_name_two_players_share_keeps_its_pool_key(make_sources, make_dk, make_contest_db) -> None:
+    card = {"displayName": "Luis Garcia", "rosterPosition": "PG", "timeRemaining": "10"}
+
+    bundle = _collect(make_sources, make_dk, make_contest_db, pool=_two_luis_garcias("PG"), scorecards=[card])
+
+    assert [slot["player_key"] for slot in bundle.vip_lineups[0]["players_live"]] == ["nba:luis-garcia:hou:9000:pg"]
+
+
+def test_an_accented_showdown_name_of_one_player_gets_the_pool_key(make_sources, make_dk, make_contest_db) -> None:
+    pool = [
+        ["C", "Nikola Jokic", "101", "CPT", "17700", "In Progress", "DEN"],
+        ["C", "Nikola Jokic", "102", "UTIL", "11800", "In Progress", "DEN"],
+    ]
+    card = {"displayName": "Nikola Jokić", "rosterPosition": "CPT", "timeRemaining": "10"}
+
+    bundle = _collect(make_sources, make_dk, make_contest_db, pool=pool, scorecards=[card])
+
+    assert [slot["player_key"] for slot in bundle.vip_lineups[0]["players_live"]] == ["nba:nikola-jokic:den:11800:c"]

@@ -114,7 +114,9 @@ position (never empty). A revealed player also carries its existing `player_name
 
 A slot takes the `player_key` of the one `players[]` row with its name, ignoring
 case, surrounding whitespace and accents; `player_name` keeps its accents. With
-no such row, or more than one, the slot gets a key of its own.
+no such row, or more than one, the slot gets a key of its own. So does an
+accented name when the salary file lists two players under it without accents:
+`players[]` holds only one of them. An unaccented name takes that row's key.
 
 A player DraftKings has not revealed is represented as a locked slot:
 `{slot, player_name: "LOCKED 🔒", is_locked: true}`. Locked rows omit
