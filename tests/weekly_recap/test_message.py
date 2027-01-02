@@ -25,7 +25,7 @@ def test_the_post_is_a_top_line_and_a_box_of_awards(contest, others, recap_of):
     assert [block["content"] for block in box["components"]] == [
         "## 🏆 Week awards · Jan 5 \u2013 Jan 11",
         (
-            "**💎 Best lineup**\nMIN vs SF (Tue) belonged to ana\\_test: **1st of 4**, with a lineup nobody else had."
+            "**💎 Best lineup**\nIn MIN vs SF (Tue), ana\\_test finished **1st of 4** with a lineup nobody else had."
             " Alpha at captain."
         ),
         "-# Only contests with saved standings are counted.",
@@ -92,3 +92,16 @@ def test_long_names_and_a_big_group_stay_within_discords_limit(contest, others, 
     text = plain_text(components)
     assert "39 of the crew" in text
     assert len(text) < 4000
+
+
+@pytest.mark.parametrize(
+    ("tied", "said"),
+    [(8, "25% of the entry"), (28, "7% of the entry"), (300, "under 1% of the entry")],
+)
+def test_a_return_below_the_entry_is_a_percentage(contest, others, recap_of, tied, said):
+    # One paid place split ``tied`` ways.
+    entries = [("ana_test", 50, "PG A"), *others(tied - 1, 50)]
+
+    text = plain_text(render(recap_of([contest(entries, paid=1)]), WEEK))
+
+    assert f"**🫠 “Cashed”**\nana\\_test “cashed” NBA (Tue): {said} came home." in text

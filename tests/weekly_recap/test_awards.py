@@ -176,3 +176,24 @@ def test_lone_wolf_names_the_captain_when_only_the_captain_differs(contest, othe
     assert recap is not None
     [lone_wolf] = [award for award in recap.awards if award.kind == Kind.LONE_WOLF]
     assert lone_wolf.player == Player(captain, None, captain=True)
+
+
+def test_lone_wolf_finds_a_defense_saved_with_a_trailing_space(contest, others):
+    players = [("Seahawks ", "DST", 24.0), ("Crowd Back", "RB", 8.0), ("Lone Back", "RB", 3.0)]
+    entries = [
+        ("ana_test", 99, "DST Seahawks  RB Lone Back"),
+        ("bo_test", 10, "DST Bears  RB Crowd Back"),
+        ("cy_test", 10, "DST Bears  RB Crowd Back"),
+        *others(2, 50),
+    ]
+    decoys = [
+        contest([("di_test", 100, "RB Best"), *others(199, 10)], paid=100, sport="NFL", dk_id=2),
+        contest([("di_test", 60.01, "RB Sweat"), *others(1, 70), *others(1, 60)], paid=2, sport="NFL", dk_id=3),
+        contest([("di_test", 59.99, "RB Miss"), *others(2, 60)], paid=2, sport="NFL", dk_id=4),
+    ]
+
+    recap = build_recap([contest(entries, paid=1, sport="NFL", players=players), *decoys])
+
+    assert recap is not None
+    [lone_wolf] = [award for award in recap.awards if award.kind == Kind.LONE_WOLF]
+    assert lone_wolf.player == Player("Seahawks", 24.0)

@@ -45,7 +45,7 @@ _SENTENCES = {
     Kind.BEST_LINEUP: (
         "{who}, {contest}: **{place}**.{captain} Nobody outside the crew had it.",
         "An original from {who}: **{place}** in {contest}.{captain} No one else played it.",
-        "{contest} belonged to {who}: **{place}**, with a lineup nobody else had.{captain}",
+        "In {contest}, {who} finished **{place}** with a lineup nobody else had.{captain}",
     ),
     Kind.MOST_COPIED: (
         "{who}, {contest}: **{others} others** played that exact lineup. Finished {place}, got back {back}.",
@@ -66,9 +66,9 @@ _SENTENCES = {
         "{who} needed **{margin}** more in {contest}.",
     ),
     Kind.CASHED: (
-        "{who}, {contest}: finished in the money and got back {back} of the entry.",
+        "{who}, {contest}: finished in the money and got back {back}.",
         "Technically a cash. {who} got back {back} in {contest}.",
-        "{who} “cashed” {contest}: {back} of the entry came home.",
+        "{who} “cashed” {contest}: {back} came home.",
     ),
 }
 
@@ -113,18 +113,24 @@ def _decimal(value: float) -> str:
     return f"{value:.2f}".rstrip("0").rstrip(".")
 
 
+def _percent(returned: Fraction) -> str:
+    """A return below the entry, never rounded to nothing or to the whole of it."""
+    if returned < Fraction(1, 100):
+        return "under 1%"
+    percent = round(returned * 100)
+    return "just under 100%" if percent > 99 else f"{percent}%"
+
+
 def _back(returned: Fraction) -> str:
-    """The share of the entry that came back, as a multiple of it."""
-    if returned == 2:
-        return "double"
-    if 0 < returned < Fraction(1, 100):
-        return "under 0.01x"
+    """What came back: a share of the entry when it lost money, otherwise a multiple of it."""
     if not returned:
         return "nothing"
+    if returned < 1:
+        return f"{_percent(returned)} of the entry"
+    if returned == 2:
+        return "double"
     text = f"{float(returned):.2f}x"
-    if text == "1.00x" and returned != 1:
-        return f"just {'over' if returned > 1 else 'under'} 1x"
-    return text
+    return "just over 1x" if text == "1.00x" and returned != 1 else text
 
 
 def _player(award: Award) -> str:
@@ -165,10 +171,12 @@ def _dates(week: RecapWeek) -> str:
 def _top_line(recap: Recap, week: RecapWeek) -> str:
     if recap.ahead == recap.cashed == 1:
         ahead = "It"
+    elif not recap.ahead:
+        ahead = "None"
     elif recap.ahead < recap.cashed:
         ahead = f"Only **{recap.ahead}**"
     else:
-        ahead = f"All **{recap.ahead}**" if recap.ahead else "**0**"
+        ahead = f"All **{recap.ahead}**"
     return (
         f"📋 **{_dates(week)}:** The crew cashed **{recap.cashed} of {recap.entries}**. "
         f"{ahead} got back more than the entry."

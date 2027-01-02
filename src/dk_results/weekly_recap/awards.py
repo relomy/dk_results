@@ -127,13 +127,13 @@ def _lone_pairs(contest: Contest) -> list[tuple[Result, Result]]:
     """(loner, shared) results where one side came out ahead and the other lost money."""
     loners = [r for r in contest.results if r.lineup and len(r.members) == 1]
     shared = [r for r in contest.results if r.lineup and len(r.members) >= 2]
-    return [
-        (lone, group)
-        for lone in loners
-        for group in shared
-        if not lone.members & group.members
-        and min(lone.returned, group.returned) < 1 < max(lone.returned, group.returned)
-    ]
+    return [(lone, group) for lone in loners for group in shared if _split_apart(lone, group)]
+
+
+def _split_apart(lone: Result, group: Result) -> bool:
+    return not lone.members & group.members and min(lone.returned, group.returned) < 1 < max(
+        lone.returned, group.returned
+    )
 
 
 def _difference(contest: Contest, lone: Result, shared: Result) -> Player | None:
