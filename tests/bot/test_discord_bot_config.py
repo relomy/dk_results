@@ -2,6 +2,7 @@
 
 import inspect
 import logging
+from pathlib import Path
 
 import pytest
 from discord.ext import commands
@@ -10,10 +11,9 @@ from dk_results.bot import discord_bot
 from dk_results.persistence.contestdatabase import StandingsCashSnapshot
 
 
-def test_module_main_executes(monkeypatch, tmp_path):
+def test_module_main_executes(monkeypatch):
     captured = {}
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "tok")
-    monkeypatch.setenv("DISCORD_LOG_FILE", str(tmp_path / "discord.log"))
 
     def fake_run(self, token):
         captured["token"] = token
@@ -175,12 +175,20 @@ def test_discord_log_file_holds_info_but_not_debug_by_default(monkeypatch, tmp_p
         discord_bot.logger.debug("debug-detail")
         discord_bot.logger.info("info-detail")
     finally:
-        for handler in list(discord_bot.logger.handlers):
-            handler.close()
-            discord_bot.logger.removeHandler(handler)
-        discord_bot.logger.propagate = True
         root.setLevel(previous_level)
 
     text = log_path.read_text()
     assert "info-detail" in text
     assert "debug-detail" not in text
+
+
+def test_main_opens_its_log_file_inside_the_test_folder(monkeypatch, tmp_path):
+    """Guard for the ``_isolated_bot_log`` fixture: ``main()`` must not reach the checkout's ``logs/``."""
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "tok")
+    monkeypatch.setattr(discord_bot, "create_bot", lambda _settings: type("Bot", (), {"run": lambda *_: None})())
+
+    discord_bot.main()
+
+    opened = [Path(h.baseFilename) for h in discord_bot.logger.handlers if isinstance(h, logging.FileHandler)]
+    assert opened
+    assert all(path.is_relative_to(tmp_path) for path in opened)

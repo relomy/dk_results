@@ -6,9 +6,11 @@ DiscordRest: a scripted HTTP post and a recording sleep.
 
 import dataclasses
 import datetime
+import logging
 import os
 import types
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any, cast
 
 import discord
@@ -23,6 +25,9 @@ from dk_results.persistence.contestdatabase import ContestDatabase
 from tests.clock_lock import fixed_clock
 
 os.environ.setdefault("DFS_STATE_DIR", "/tmp")
+
+# Bound here because a test may replace ``logging.FileHandler``.
+_FileHandler = logging.FileHandler
 
 
 class FakeCtx:
@@ -187,3 +192,23 @@ def _frozen_clock():
     """Every command handler reads the clock once; a test that cares about the time nests its own ``fixed_clock``."""
     with fixed_clock(BOT_NOW):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _isolated_bot_log(monkeypatch, tmp_path) -> Iterator[None]:
+    """``main()`` logs under ``tmp_path``; the bot logger is put back, and a log file outside it fails the test."""
+    monkeypatch.setenv("DISCORD_LOG_FILE", str(tmp_path / "discord_bot.log"))
+    logger = discord_bot.logger
+    handlers, propagate = list(logger.handlers), logger.propagate
+    yield
+    added = [handler for handler in logger.handlers if handler not in handlers]
+    for handler in added:
+        logger.removeHandler(handler)
+        handler.close()
+    logger.propagate = propagate
+    outside = [
+        handler.baseFilename
+        for handler in added
+        if isinstance(handler, _FileHandler) and not Path(handler.baseFilename).is_relative_to(tmp_path)
+    ]
+    assert not outside, f"bot log opened outside the test's folder: {outside}"
