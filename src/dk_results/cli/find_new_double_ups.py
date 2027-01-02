@@ -3,11 +3,13 @@
 import argparse
 import logging
 import sys
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Generator, Mapping
+from contextlib import contextmanager
 from os import getenv
 
 from dfs_common import state
 from dfs_common.discord import WebhookSender
+from requests.cookies import RequestsCookieJar
 
 from dk_results.config import load_and_apply_settings
 from dk_results.discord_announcements import build_double_up_found_announcement
@@ -106,11 +108,13 @@ def _fetch_lobby(*args, **kwargs):
     return get_dk_lobby(*args, **kwargs)
 
 
-def _read_lobby(sport_name: str, fetch_lobby, *args, **kwargs):
-    """``fetch_lobby(*args, **kwargs)``, with any failure raised as ``sport_name``'s LobbyReadError."""
+@contextmanager
+def _lobby_read_errors(sport_name: str) -> Generator[None]:
+    """Raise any failure inside as ``sport_name``'s LobbyReadError."""
     try:
-        return fetch_lobby(*args, **kwargs)
-    except Exception as err:
+        yield
+    # get_contests_from_response raises SystemExit for a reply with no Contests.
+    except (Exception, SystemExit) as err:
         raise LobbyReadError(sport_name) from err
 
 
@@ -137,16 +141,15 @@ def process_sport(
     db.ensure_schema()
     stored_draft_groups = load_stored_draft_groups(sport_obj, db)
 
-    response_contests, draft_groups, response = _read_lobby(
-        sport_name,
-        fetch_lobby,
-        sport_obj,
-        url,
-        fetch_json=requests_fetch_json,
-        headers=DEFAULT_HEADERS,
-        cookies=lobby_cookies,
-        stored_draft_groups=stored_draft_groups,
-    )
+    with _lobby_read_errors(sport_name):
+        response_contests, draft_groups, response = fetch_lobby(
+            sport_obj,
+            url,
+            fetch_json=requests_fetch_json,
+            headers=DEFAULT_HEADERS,
+            cookies=lobby_cookies,
+            stored_draft_groups=stored_draft_groups,
+        )
 
     contests = [Contest.from_lobby(c, sport_obj.name) for c in response_contests]
     double_ups = filter_double_ups(
@@ -179,7 +182,7 @@ def _process_sports(
     choices: Mapping[str, type[Sport]],
     db: ContestDatabase,
     bot: WebhookSender | None,
-    lobby_cookies,
+    lobby_cookies: RequestsCookieJar,
 ) -> None:
     """Process each sport, skipping one whose lobby read fails; exit 1 afterwards if any did."""
     failed = False

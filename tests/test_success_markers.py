@@ -179,7 +179,7 @@ def test_find_new_double_ups_marks_a_run_with_nothing_to_find(run_find, marker_d
     assert (marker_dir / FIND).is_file()
 
 
-def test_find_new_double_ups_does_not_mark_a_failed_run(run_find, marker_dir):
+def test_find_new_double_ups_does_not_mark_a_failed_run(run_find, marker_dir, caplog):
     def down():
         raise ValueError("not json")
 
@@ -187,6 +187,11 @@ def test_find_new_double_ups_does_not_mark_a_failed_run(run_find, marker_dir):
         run_find(down)
 
     assert exited.value.code == 1
+    (record,) = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert record.getMessage() == "lobby read failed for NFL"
+    assert record.exc_info is not None
+    assert record.exc_info[1] is not None
+    assert str(record.exc_info[1].__cause__) == "not json"
     assert not (marker_dir / FIND).exists()
 
 

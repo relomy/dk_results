@@ -46,7 +46,7 @@ def requests_fetch_json(
     headers: Mapping[str, str],
     cookies: RequestsCookieJar | None,
 ) -> Any:
-    """Default lobby JSON fetch using requests with existing semantics."""
+    """Default lobby JSON fetch using requests; a non-JSON reply raises LobbyResponseError."""
     response = requests.get(url, headers=headers, cookies=cookies, timeout=15)
     try:
         return response.json()
