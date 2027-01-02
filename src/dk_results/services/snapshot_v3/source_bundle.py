@@ -169,7 +169,7 @@ def assemble_source_bundle(
     )
     players, live_cut = _add_live_golf(metrics.players, sport_cls, live_golf)
     players, player_keys = normalize_players(players, sport)
-    vip_rows = normalize_vip_lineup_rows(vip_lineups, sport, player_keys)
+    vip_rows = normalize_vip_lineup_rows(vip_lineups, sport, player_keys, results.slot_listings)
     # Train slots take pool keys only, so they join players[]: no fallback from the VIP slots.
     train_clusters = add_train_lineup_keys(metrics.train_clusters, player_keys)
     # A name the pool cannot settle can still take the one key the VIP slots give it.
