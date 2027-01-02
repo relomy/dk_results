@@ -1,6 +1,6 @@
 """Field-level contest metrics through the snapshot envelope pipeline.
 
-A fake collector returns a typed bundle; the real builder and validator
+A fake collector returns a typed bundle; the real builder and contract
 run, and assertions read the emitted envelope the way the dashboard does.
 """
 

@@ -1,7 +1,7 @@
 """The contest metrics contract checked through the envelope pipeline.
 
 A fake collector returns a typed bundle; the real derive, builder, model
-check and hand-written validator run, and assertions read the emitted envelope.
+check run, and assertions read the emitted envelope.
 """
 
 from __future__ import annotations

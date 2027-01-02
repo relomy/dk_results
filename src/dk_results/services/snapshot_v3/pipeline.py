@@ -19,8 +19,8 @@ from dk_results.services.snapshot_v3.live_golf import production_live_golf
 from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.normalize import to_utc_iso
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
+from dk_results.services.snapshot_v3.presence_rules import collect_presence_warnings
 from dk_results.services.snapshot_v3.serialize import normalize_rfc3339_utc_seconds
-from dk_results.services.snapshot_v3.validate import collect_presence_warnings, validate_v3_envelope
 
 
 def normalize_sport_name(raw: str) -> str:
@@ -103,11 +103,8 @@ def build_snapshot_v3_envelope(
         **_upcoming_field(upcoming_contests),
     }
 
-    # Shape and the hand-written validator block publishing. The contract models check shape
-    # first; the validator, which covers what the models don't type yet plus cross-field
-    # coherence, runs only once they pass, so one fault is reported once. Presence rules never
-    # block: they only record warnings.
-    violations = contract_violations(envelope) or validate_v3_envelope(envelope)
+    # The contract blocks publishing. Presence rules never block: they only record warnings.
+    violations = contract_violations(envelope)
     if violations:
         joined = ",".join(violations)
         raise ValueError(f"Snapshot v3 validation failed: {joined}")

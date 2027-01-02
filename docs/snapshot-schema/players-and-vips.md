@@ -115,7 +115,7 @@ position (never empty). A revealed player also carries its existing `player_name
 A player DraftKings has not revealed is represented as a locked slot:
 `{slot, player_name: "LOCKED 🔒", is_locked: true}`. Locked rows omit
 `player_key`, `salary`, and `is_live`; they do not identify a player, add to
-swing-player VIP counts, or enter the validator's known-player key set.
+swing-player VIP counts, or enter the contract's known-player key set.
 
 ## `contest.metrics.ownership_summary`
 

@@ -9,6 +9,7 @@ from pydantic import Field, StrictInt, StrictStr, model_validator
 from dk_results.services.snapshot_v3.models.base import ContractModel, LooseSection, omittable
 from dk_results.services.snapshot_v3.models.names import PADDED_NAME_MESSAGE, is_padded
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, Percentage
+from dk_results.services.snapshot_v3.models.rules import broken_rule, is_blank
 
 
 class LiveGolf(ContractModel):
@@ -51,7 +52,12 @@ class SportPlayer(LooseSection):
 
     @model_validator(mode="after")
     def _name_is_trimmed(self) -> SportPlayer:
-        name = (self.model_extra or {}).get("name")
+        extra = self.model_extra or {}
+        for field in ("name", "player_key"):
+            value = extra.get(field)
+            if value is not None and (not isinstance(value, str) or is_blank(value)):
+                raise broken_rule(field, "must be non-blank text")
+        name = extra.get("name")
         if isinstance(name, str) and is_padded(name):
             raise ValueError(f"name {PADDED_NAME_MESSAGE}")
         return self

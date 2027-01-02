@@ -16,8 +16,8 @@ where the two disagree on shape, the schema wins.
 
 The schema is generated from the pydantic models in
 `src/dk_results/services/snapshot_v3/models/` (one module per contest section).
-The feed validates every envelope against them before the hand-written
-validator runs; a failure stops the build and nothing is uploaded. Presence
+The feed validates every envelope against them, including rules the schema
+cannot express; a failure stops the build and nothing is uploaded. Presence
 rules run last and only record [`presence_warnings`](#presence_warnings). The schema
 is never edited by hand; after changing the models, regenerate and commit it:
 
@@ -49,8 +49,8 @@ Beyond field types, the models reject an envelope (and fail the build) when:
 - `contest.positions_paid` is below 1;
 - a `live_golf` `_pct` field or a `live_cut` `pct` is outside 0–100, or
   `live_cut.distribution` is empty;
-- `contest.completed_at` is present but not a valid ISO timestamp (the validator
-  also rejects `null`);
+- `contest.completed_at` is present but not a valid ISO timestamp (`null` is
+  also rejected);
 - `metrics.non_cashing.users_not_cashing` exceeds `max_entries` minus
   `positions_paid` (see below);
 - a `cash_line` has neither cutoff, or lacks the cutoff its `cutoff_type`
@@ -267,7 +267,7 @@ the snapshot. Overtime has not been observed.
 
 A required top-level list of the presence rules the snapshot broke; `[]` when
 none did. Each item is `{"path", "rule"}`: `path` is the dotted path of the blank
-field (the same form the validator's messages use, e.g.
+field (the same form the contract's messages use, e.g.
 `sports.mlb.players[4].stats_text`) and `rule` is the rule id below. One item per
 blank field.
 
@@ -275,9 +275,8 @@ Presence rules are strict before merge and soft at runtime (ADR-0016). The
 goldens test fails when any golden carries a warning, so a code bug that leaves
 a field blank is caught before merge. At runtime a broken rule never stops
 a snapshot from publishing: it is recorded here, because some blanks come from
-DraftKings. Shape and type checks (the contract models and the hand-written
-validator) are unchanged and still block publishing. Build order: shape check,
-hand-written validator, then the presence rules.
+DraftKings. The contract models' checks still block publishing; they run
+first, then the presence rules.
 
 | Rule id | Condition | Field expected filled |
 |---|---|---|

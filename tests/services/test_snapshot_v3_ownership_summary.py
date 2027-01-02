@@ -1,6 +1,6 @@
 """VIP ownership summary through the snapshot envelope pipeline.
 
-A fake collector returns a typed bundle; the real builder and validator
+A fake collector returns a typed bundle; the real builder and contract
 run, and assertions read the emitted envelope the way the dashboard does.
 """
 
@@ -12,8 +12,8 @@ import pytest
 
 from dk_results.services.snapshot_v3.builder import build_sport_payload
 from dk_results.services.snapshot_v3.bundle import SourceBundle
+from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
-from dk_results.services.snapshot_v3.validate import validate_v3_envelope
 from tests.services.conftest import live_bundle
 
 GENERATED_AT = "2026-10-04T12:00:00Z"
@@ -235,36 +235,36 @@ class TestOmission:
         assert "ownership_in_play_source" not in summary["per_vip"][0]
 
 
-class TestValidator:
+class TestContract:
     def _envelope(self) -> dict[str, Any]:
         bundle = _bundle([_player("A", "In Progress", 10.0)], [_vip("v1", _slot("A"))])
         return build_snapshot_v3_envelope({"NBA": 900}, generated_at=GENERATED_AT, collector=lambda **_: bundle)
 
     def _violations(self, mutate: Any) -> list[str]:
         envelope = self._envelope()
-        assert validate_v3_envelope(envelope) == []
+        assert contract_violations(envelope) == []
         summary = envelope["sports"]["nba"]["contests"][0]["metrics"]["ownership_summary"]
         mutate(summary)
-        return validate_v3_envelope(envelope)
+        return contract_violations(envelope)
 
     @pytest.mark.parametrize(
         ("mutate", "expected"),
         [
-            (lambda s: s.update(source="other"), "ownership_summary.source must be vip_lineup_players"),
-            (lambda s: s.update(scope="watchlist"), "ownership_summary.scope must be vip_lineup"),
-            (lambda s: s.update(per_vip={}), "ownership_summary.per_vip has invalid type"),
-            (lambda s: s.pop("per_vip"), "ownership_summary.per_vip has invalid type"),
-            (lambda s: s["per_vip"].append("x"), "per_vip[1] must be an object"),
-            (lambda s: s["per_vip"][0].pop("vip_entry_key"), "per_vip[0].vip_entry_key is required"),
-            (lambda s: s["per_vip"][0].update(entry_key=7), "per_vip[0].entry_key has invalid type"),
-            (lambda s: s["per_vip"][0].update(display_name=7), "per_vip[0].display_name has invalid type"),
-            (lambda s: s["per_vip"][0].pop("total_ownership_pct"), "per_vip[0].total_ownership_pct is required"),
-            (lambda s: s["per_vip"][0].update(total_ownership_pct="9"), "per_vip[0].total_ownership_pct has invalid"),
-            (lambda s: s["per_vip"][0].update(total_ownership_pct=-1.0), "per_vip[0].total_ownership_pct has invalid"),
-            (lambda s: s["per_vip"][0].update(ownership_in_play_pct=None), "per_vip[0].ownership_in_play_pct has"),
-            (lambda s: s["per_vip"][0].update(ownership_in_play_pct=float("nan")), "ownership_in_play_pct has"),
-            (lambda s: s["per_vip"][0].pop("is_partial"), "per_vip[0].is_partial is required"),
-            (lambda s: s["per_vip"][0].update(is_partial=1), "per_vip[0].is_partial has invalid type"),
+            (lambda s: s.update(source="other"), "ownership_summary.source: "),
+            (lambda s: s.update(scope="watchlist"), "ownership_summary.scope: "),
+            (lambda s: s.update(per_vip={}), "ownership_summary.per_vip: "),
+            (lambda s: s.pop("per_vip"), "ownership_summary.per_vip: "),
+            (lambda s: s["per_vip"].append("x"), "per_vip[1]: "),
+            (lambda s: s["per_vip"][0].pop("vip_entry_key"), "per_vip[0].vip_entry_key: "),
+            (lambda s: s["per_vip"][0].update(entry_key=7), "per_vip[0].entry_key: "),
+            (lambda s: s["per_vip"][0].update(display_name=7), "per_vip[0].display_name: "),
+            (lambda s: s["per_vip"][0].pop("total_ownership_pct"), "per_vip[0].total_ownership_pct: "),
+            (lambda s: s["per_vip"][0].update(total_ownership_pct="9"), "per_vip[0].total_ownership_pct: "),
+            (lambda s: s["per_vip"][0].update(total_ownership_pct=-1.0), "per_vip[0].total_ownership_pct: "),
+            (lambda s: s["per_vip"][0].update(ownership_in_play_pct=None), "per_vip[0].ownership_in_play_pct: "),
+            (lambda s: s["per_vip"][0].update(ownership_in_play_pct=float("nan")), "ownership_in_play_pct: "),
+            (lambda s: s["per_vip"][0].pop("is_partial"), "per_vip[0].is_partial: "),
+            (lambda s: s["per_vip"][0].update(is_partial=1), "per_vip[0].is_partial: "),
         ],
     )
     def test_rejects_malformed_summary(self, mutate: Any, expected: str) -> None:

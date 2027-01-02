@@ -1,6 +1,6 @@
 """Field remaining and VIP-vs-field leverage through the snapshot envelope pipeline.
 
-A fake collector returns a typed bundle; the real builder and validator
+A fake collector returns a typed bundle; the real builder and contract
 run, and assertions read the emitted ``metrics.threat`` the way the dashboard does.
 """
 
@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from dk_results.services.snapshot_v3.bundle import SourceBundle
+from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope
 from tests.services.conftest import live_bundle
 
@@ -215,87 +216,75 @@ class TestVipVsFieldLeverage:
         assert "vip_vs_field_leverage" not in _threat(bundle)
 
 
-class TestValidatorCoversNewFields:
+class TestContractCoversNewFields:
     @pytest.mark.parametrize("value", [None, 0, 1, "true", [], {}])
     def test_rejects_malformed_leverage_partial_flag(self, value: Any) -> None:
-        from dk_results.services.snapshot_v3.validate import validate_v3_envelope
-
         bundle = _field_bundle(vip_remaining_by_entry_key={"e1": 25.0}, vip_lineups=[_vip("e1", "Alice")])
         envelope = _envelope(bundle)
         row = envelope["sports"]["nba"]["contests"][0]["metrics"]["threat"]["vip_vs_field_leverage"][0]
         row["is_partial"] = value
 
-        assert any("vip_vs_field_leverage[0].is_partial has invalid type" in v for v in validate_v3_envelope(envelope))
+        assert any("vip_vs_field_leverage[0].is_partial: " in v for v in contract_violations(envelope))
 
     def test_rejects_missing_leverage_partial_flag(self) -> None:
-        from dk_results.services.snapshot_v3.validate import validate_v3_envelope
-
         bundle = _field_bundle(vip_remaining_by_entry_key={"e1": 25.0}, vip_lineups=[_vip("e1", "Alice")])
         envelope = _envelope(bundle)
         row = envelope["sports"]["nba"]["contests"][0]["metrics"]["threat"]["vip_vs_field_leverage"][0]
         del row["is_partial"]
 
-        assert any("vip_vs_field_leverage[0].is_partial is required" in v for v in validate_v3_envelope(envelope))
+        assert any("vip_vs_field_leverage[0].is_partial: Field required" in v for v in contract_violations(envelope))
 
     @pytest.mark.parametrize(
         ("mutation", "expected"),
         [
-            ({"field_remaining_pct": "41"}, "threat.field_remaining_pct has invalid type"),
-            ({"field_remaining_is_partial": "no"}, "threat.field_remaining_is_partial has invalid type"),
-            ({"field_remaining_scope": "watchlist"}, "threat.field_remaining_scope has invalid value"),
-            ({"field_remaining_source": "other"}, "threat.field_remaining_source has invalid value"),
-            ({"leverage_semantics": "negative=unique"}, "threat.leverage_semantics has invalid value"),
+            ({"field_remaining_pct": "41"}, "threat.field_remaining_pct: "),
+            ({"field_remaining_is_partial": "no"}, "threat.field_remaining_is_partial: "),
+            ({"field_remaining_scope": "watchlist"}, "threat.field_remaining_scope: "),
+            ({"field_remaining_source": "other"}, "threat.field_remaining_source: "),
+            ({"leverage_semantics": "negative=unique"}, "threat.leverage_semantics: "),
         ],
     )
     def test_rejects_malformed_field_fields(self, mutation: dict[str, Any], expected: str) -> None:
-        from dk_results.services.snapshot_v3.validate import validate_v3_envelope
-
         envelope = _envelope(_field_bundle())
         envelope["sports"]["nba"]["contests"][0]["metrics"]["threat"].update(mutation)
 
-        violations = validate_v3_envelope(envelope)
+        violations = contract_violations(envelope)
 
         assert any(expected in v for v in violations), violations
 
     def test_rejects_field_remaining_without_partial_flag(self) -> None:
-        from dk_results.services.snapshot_v3.validate import validate_v3_envelope
-
         envelope = _envelope(_field_bundle())
         del envelope["sports"]["nba"]["contests"][0]["metrics"]["threat"]["field_remaining_is_partial"]
 
-        assert any("field_remaining_is_partial is required" in v for v in validate_v3_envelope(envelope))
+        assert any("missing field_remaining_is_partial" in v for v in contract_violations(envelope))
 
     @pytest.mark.parametrize(
         ("field", "value", "expected"),
         [
-            ("vip_entry_key", "", "vip_entry_key is required"),
-            ("entry_key", None, "entry_key is required"),
-            ("display_name", None, "display_name is required"),
-            ("vip_remaining_pct", "x", "vip_remaining_pct has invalid type"),
-            ("field_remaining_pct", None, "field_remaining_pct has invalid type"),
-            ("uniqueness_delta_pct", float("nan"), "uniqueness_delta_pct has invalid type"),
+            ("vip_entry_key", "", "vip_entry_key: "),
+            ("entry_key", None, "entry_key: "),
+            ("display_name", None, "display_name: "),
+            ("vip_remaining_pct", "x", "vip_remaining_pct: "),
+            ("field_remaining_pct", None, "field_remaining_pct: "),
+            ("uniqueness_delta_pct", float("nan"), "uniqueness_delta_pct: "),
         ],
     )
     def test_rejects_malformed_leverage_rows(self, field: str, value: Any, expected: str) -> None:
-        from dk_results.services.snapshot_v3.validate import validate_v3_envelope
-
         vips = [_vip("e1", "Alice")]
         bundle = _field_bundle(field_pct=40.0, vip_remaining_by_entry_key={"e1": 25.0}, vip_lineups=vips)
         envelope = _envelope(bundle)
         rows = envelope["sports"]["nba"]["contests"][0]["metrics"]["threat"]["vip_vs_field_leverage"]
         rows[0][field] = value
 
-        violations = validate_v3_envelope(envelope)
+        violations = contract_violations(envelope)
 
         assert any(f"vip_vs_field_leverage[0].{expected}" in v for v in violations), violations
 
     def test_rejects_leverage_that_is_not_a_list(self) -> None:
-        from dk_results.services.snapshot_v3.validate import validate_v3_envelope
-
         envelope = _envelope(_field_bundle())
         envelope["sports"]["nba"]["contests"][0]["metrics"]["threat"]["vip_vs_field_leverage"] = {}
 
-        assert any("vip_vs_field_leverage has invalid type" in v for v in validate_v3_envelope(envelope))
+        assert any("vip_vs_field_leverage: " in v for v in contract_violations(envelope))
 
 
 def _envelope(bundle: SourceBundle) -> dict[str, Any]:

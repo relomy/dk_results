@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
+from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
 
 from dk_results.services.snapshot_v3.models.base import ContractModel, omittable
 from dk_results.services.snapshot_v3.models.names import TrimmedName
 from dk_results.services.snapshot_v3.models.numbers import FiniteFloat, NonEmptyStr, NonNegativeFloat
+from dk_results.services.snapshot_v3.models.rules import IsoTimestampStr, NonBlankNonEmptyStr, is_blank
 
 TOP_REMAINING_PLAYERS_LIMIT = 10
 
@@ -66,9 +67,9 @@ class NonCashing(ContractModel):
 class OwnershipSummaryVip(ContractModel):
     """Ownership totals for one tracked VIP lineup."""
 
-    vip_entry_key: NonEmptyStr
-    entry_key: NonEmptyStr = omittable()
-    display_name: NonEmptyStr = omittable()
+    vip_entry_key: NonBlankNonEmptyStr
+    entry_key: NonBlankNonEmptyStr = omittable()
+    display_name: NonBlankNonEmptyStr = omittable()
     total_ownership_pct: NonNegativeFloat
     ownership_in_play_pct: NonNegativeFloat = omittable()
     is_partial: StrictBool
@@ -94,9 +95,9 @@ class SwingPlayer(ContractModel):
 class VipVsFieldLeverage(ContractModel):
     """One VIP's remaining ownership against the contest field's."""
 
-    vip_entry_key: NonEmptyStr
-    entry_key: NonEmptyStr
-    display_name: NonEmptyStr
+    vip_entry_key: NonBlankNonEmptyStr
+    entry_key: NonBlankNonEmptyStr
+    display_name: NonBlankNonEmptyStr
     vip_remaining_pct: FiniteFloat
     field_remaining_pct: FiniteFloat
     uniqueness_delta_pct: FiniteFloat
@@ -123,6 +124,17 @@ class Threat(ContractModel):
     field_remaining_is_partial: StrictBool = omittable()
     vip_vs_field_leverage: list[VipVsFieldLeverage] = omittable()
 
+    @field_validator("top_swing_players")
+    @classmethod
+    def _no_swing_player_twice(cls, rows: list[SwingPlayer]) -> list[SwingPlayer]:
+        seen: set[str] = set()
+        for row in rows:
+            if row.player_key in seen:
+                raise ValueError(f"has duplicate player_key {row.player_key}")
+            if not is_blank(row.player_key):
+                seen.add(row.player_key)
+        return rows
+
     @model_validator(mode="after")
     def _field_remaining_keys_travel_together(self) -> Threat:
         present = [key for key in _FIELD_REMAINING_KEYS if getattr(self, key) is not None]
@@ -141,4 +153,4 @@ class ContestMetrics(ContractModel):
     non_cashing: NonCashing = omittable()
     ownership_summary: OwnershipSummary = omittable()
     threat: Threat = omittable()
-    updated_at: StrictStr
+    updated_at: IsoTimestampStr

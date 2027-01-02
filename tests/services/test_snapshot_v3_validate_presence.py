@@ -2,7 +2,8 @@
 
 import pytest
 
-from dk_results.services.snapshot_v3.validate import collect_presence_warnings, validate_v3_envelope
+from dk_results.services.snapshot_v3.models.envelope import contract_violations
+from dk_results.services.snapshot_v3.presence_rules import collect_presence_warnings
 from tests.services.snapshot_v3_validate_builders import _valid_envelope
 
 # --- presence rules: warnings, never violations ---------------------------------------------------
@@ -139,9 +140,9 @@ def test_player_whose_game_is_not_in_progress_is_not_warned(status) -> None:
     assert collect_presence_warnings(_held(_in_play(game_status=status), "PG")) == []
 
 
-def test_presence_rules_do_not_make_the_hand_written_validator_fail() -> None:
+def test_presence_rules_do_not_make_the_contract_fail() -> None:
     payload = _presence_envelope(standings=[{"is_cashing": True, "payout_cents": None}])
-    assert validate_v3_envelope(payload) == []
+    assert contract_violations(payload) == []
 
 
 def test_presence_warnings_tolerate_malformed_sections() -> None:

@@ -1,7 +1,7 @@
 """The snapshot contract (pydantic models) checked through the envelope pipeline.
 
 A fake collector returns a typed bundle; the real derive, builder, model
-check and hand-written validator run, and assertions read the emitted envelope.
+check run, and assertions read the emitted envelope.
 """
 
 from __future__ import annotations
@@ -39,20 +39,19 @@ class TestPipelineEnforcesContract:
         assert message.startswith("Snapshot v3 validation failed: ")
         assert "sports.nba.contests[0].max_entries: Input should be a valid integer" in message
 
-    def test_hand_written_validator_still_runs_after_the_contract_passes(self) -> None:
-        # Coherence between the sport key and the contest is not a shape the models express.
-        with pytest.raises(ValueError, match=r"sports\.nba\.contests\[0\]\.sport must match sport key"):
+    def test_a_rule_the_schema_cannot_express_blocks_the_build(self) -> None:
+        with pytest.raises(ValueError, match=r"sports\.nba\.contests\[0\]\.sport: must match sport key"):
             _build(_bundle(sport="nfl"))
 
-    def test_a_fault_both_checks_catch_is_reported_once(self) -> None:
+    def test_a_fault_is_reported_once(self) -> None:
         bundle = _bundle(vip_lineups=[{"entry_key": "e1", "players_live": [{"slot": "PG", "is_live": True}]}])
 
         message = _build_error(bundle)
 
         assert message.count("players_live[0].player_name") == 1
 
-    def test_hand_written_validator_is_skipped_while_the_models_fail(self) -> None:
-        # The hand-written validator alone would also report the sport mismatch.
+    def test_a_rule_linking_fields_waits_for_them_to_be_valid(self) -> None:
+        # The sport mismatch is reported only once the contest's fields are valid.
         message = _build_error(_bundle(max_entries="100", sport="nfl"))
 
         assert message == (
@@ -183,9 +182,9 @@ class TestVipLineupsContract:
 
         message = _build_error(_vip_bundle(slots=[slot]))
 
-        assert f"players_live[0].{field} is forbidden for locked slot" in message
+        assert f"players_live[0].{field}: is forbidden for locked slot" in message
 
     def test_locked_sentinel_without_the_locked_flag_fails_the_build(self) -> None:
         message = _build_error(_vip_bundle(slots=[{"slot": "PG", "player_name": "LOCKED 🔒", "is_live": False}]))
 
-        assert "players_live[0].is_locked must be true for locked slot" in message
+        assert "players_live[0].is_locked: must be true for locked slot" in message

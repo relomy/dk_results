@@ -12,7 +12,7 @@ from dk_results.persistence.contestdatabase import ContestRow
 from dk_results.services.snapshot_v3 import sections
 from dk_results.services.snapshot_v3.bundle import SourceBundle
 from dk_results.services.snapshot_v3.collector import collect_snapshot
-from dk_results.services.snapshot_v3.validate import validate_v3_envelope
+from dk_results.services.snapshot_v3.models.envelope import contract_violations
 from tests.services.conftest import SALARY_HEADER, STANDINGS_HEADER
 from tests.services.snapshot_v3_validate_builders import _valid_envelope
 
@@ -180,25 +180,26 @@ _LINEUP = "sports.nba.contests[0].train_clusters[0].lineup"
 @pytest.mark.parametrize(
     ("lineup", "violation"),
     [
-        (None, f"{_LINEUP} has invalid type"),
-        ([], f"{_LINEUP} must not be empty"),
-        (["x"], f"{_LINEUP}[0] must be an object"),
-        ([{"is_locked": True}], f"{_LINEUP}[0].slot is required"),
-        ([{"slot": "G"}], f"{_LINEUP}[0].is_locked must be a boolean"),
-        ([{"slot": "G", "is_locked": False}], f"{_LINEUP}[0].player_name is required"),
+        (None, f"{_LINEUP}: "),
+        ([], f"{_LINEUP}: "),
+        (["x"], f"{_LINEUP}[0]: "),
+        ([{"is_locked": True}], f"{_LINEUP}[0].slot: Field required"),
+        ([{"slot": "G"}], f"{_LINEUP}[0].is_locked: Field required"),
+        ([{"slot": "G", "is_locked": False}], f"{_LINEUP}[0].player_name: is required"),
         (
             [{"slot": "G", "is_locked": True, "player_name": "A"}],
-            f"{_LINEUP}[0].player_name is forbidden for locked slot",
+            f"{_LINEUP}[0].player_name: is forbidden for locked slot",
         ),
         (
             [{"slot": "G", "is_locked": True, "player_key": "k"}],
-            f"{_LINEUP}[0].player_key is forbidden for locked slot",
+            f"{_LINEUP}[0].player_key: is forbidden for locked slot",
         ),
-        ([{"slot": "G", "is_locked": True, "salary": 1}], f"{_LINEUP}[0].salary is forbidden for locked slot"),
+        ([{"slot": "G", "is_locked": True, "salary": 1}], f"{_LINEUP}[0].salary: is forbidden for locked slot"),
     ],
 )
-def test_validator_rejects_a_bad_train_lineup(lineup: Any, violation: str) -> None:
+def test_the_contract_rejects_a_bad_train_lineup(lineup: Any, violation: str) -> None:
     payload = _valid_envelope()
     payload["sports"]["nba"]["contests"][0]["train_clusters"] = [{"lineup": lineup}]
 
-    assert validate_v3_envelope(payload) == [violation]
+    [found] = contract_violations(payload)
+    assert found.startswith(violation)

@@ -142,11 +142,10 @@ surface is `pipeline.build_snapshot_v3_envelope`.
   fetches at most once and is fail-soft; the pipeline builds one per snapshot
   build, so every golf sport payload shares it. It owns the 50% match-rate gate,
   applied to each golf payload's pool.
-- **Validation boundary:** `validate.py` is the interface for blocking
-  `validate_v3_envelope` and non-blocking `collect_presence_warnings`. It
-  dispatches to `validate_shape.py`, `validate_metrics.py`, `validate_values.py`,
-  and `presence_rules.py` for shape, metrics, shared-value, and **Presence rule**
-  checks. The public pipeline remains the patch seam for validation.
+- **Validation boundary:** `models.envelope.contract_violations` is the one
+  blocking check; each model owns its section's rules, with shared ones in
+  `models/rules.py`. `presence_rules.py` holds the non-blocking **Presence rules**.
+  The public pipeline remains the patch seam for validation.
 - **Depth:** high — external collection stays at the boundary and there is one
   schema-3 generation path.
 
