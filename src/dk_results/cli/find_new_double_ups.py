@@ -106,6 +106,14 @@ def _fetch_lobby(*args, **kwargs):
     return get_dk_lobby(*args, **kwargs)
 
 
+def _read_lobby(sport_name: str, fetch_lobby, *args, **kwargs):
+    """``fetch_lobby(*args, **kwargs)``, with any failure raised as ``sport_name``'s LobbyReadError."""
+    try:
+        return fetch_lobby(*args, **kwargs)
+    except Exception as err:
+        raise LobbyReadError(sport_name) from err
+
+
 def process_sport(
     sport_name: str,
     choices: Mapping[str, type[Sport]],
@@ -129,17 +137,16 @@ def process_sport(
     db.ensure_schema()
     stored_draft_groups = load_stored_draft_groups(sport_obj, db)
 
-    try:
-        response_contests, draft_groups, response = fetch_lobby(
-            sport_obj,
-            url,
-            fetch_json=requests_fetch_json,
-            headers=DEFAULT_HEADERS,
-            cookies=lobby_cookies,
-            stored_draft_groups=stored_draft_groups,
-        )
-    except Exception as err:
-        raise LobbyReadError(sport_name) from err
+    response_contests, draft_groups, response = _read_lobby(
+        sport_name,
+        fetch_lobby,
+        sport_obj,
+        url,
+        fetch_json=requests_fetch_json,
+        headers=DEFAULT_HEADERS,
+        cookies=lobby_cookies,
+        stored_draft_groups=stored_draft_groups,
+    )
 
     contests = [Contest.from_lobby(c, sport_obj.name) for c in response_contests]
     double_ups = filter_double_ups(
@@ -165,6 +172,25 @@ def process_sport(
         logger.info(_format_new_double_ups_log(matching_contests))
         db.insert_contests(matching_contests)
         send_discord_notification(bot, sport_obj.name, matching_contests)
+
+
+def _process_sports(
+    sport_names: list[str],
+    choices: Mapping[str, type[Sport]],
+    db: ContestDatabase,
+    bot: WebhookSender | None,
+    lobby_cookies,
+) -> None:
+    """Process each sport, skipping one whose lobby read fails; exit 1 afterwards if any did."""
+    failed = False
+    for sport_name in sport_names:
+        try:
+            process_sport(sport_name, choices, db, bot, lobby_cookies=lobby_cookies)
+        except LobbyReadError:
+            logger.exception("lobby read failed for %s", sport_name)
+            failed = True
+    if failed:
+        sys.exit(1)
 
 
 def _init_runtime() -> None:
@@ -199,20 +225,12 @@ def main() -> None:
     lobby_cookies = _load_lobby_cookies()
 
     db = ContestDatabase(str(state.contests_db_path()))
-    failed: list[str] = []
     try:
         db.ensure_schema()
-        for sport_name in args.sport:
-            try:
-                process_sport(sport_name, choices, db, bot, lobby_cookies=lobby_cookies)
-            except LobbyReadError:
-                logger.exception("lobby read failed for %s", sport_name)
-                failed.append(sport_name)
+        _process_sports(args.sport, choices, db, bot, lobby_cookies)
     finally:
         db.close()
-    # Only a run that got through every sport is marked.
-    if failed:
-        sys.exit(1)
+    # Any failure above raises, so only a run that got through every sport is marked.
     mark_success("find_new_double_ups")
 
 
