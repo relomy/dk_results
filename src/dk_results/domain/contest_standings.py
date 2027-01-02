@@ -14,7 +14,7 @@ from .dfs_sheet_domain import CellFormat
 from .lineup import Lineup, LockedSlot, SlotPlayer, normalize_name, parse_lineup_string
 from .player import Player
 from .points import base_points
-from .slot_listings import SlotListings
+from .slot_listings import CAPTAIN_SLOT, SlotListings
 from .sport import Sport
 from .user import User
 
@@ -191,6 +191,7 @@ class _PlayerAggregate:
     """
 
     ownership_pct_sum: float = 0.0
+    captain_ownership_pct_sum: float = 0.0
     positions: set[str] = field(default_factory=set)
     flex_fpts: float | None = None
     captain_base_fpts: float | None = None
@@ -205,6 +206,8 @@ class _PlayerAggregate:
 
     def add_row(self, name: str, position: str, ownership_pct: float, fpts: float, multiplier: Decimal) -> None:
         self.ownership_pct_sum += ownership_pct
+        if position == CAPTAIN_SLOT:
+            self.captain_ownership_pct_sum += ownership_pct
         if position:
             self.positions.add(position)
         if multiplier == 1:
@@ -270,6 +273,15 @@ def _apply_aggregated_player_stats(
                 stats.row_count,
                 merged_position,
             )
+
+
+def _apply_captain_ownership(players: dict[str, Player], aggregated: dict[str, _PlayerAggregate]) -> None:
+    """Every pool player's Captain share, 0 with no Captain row. Unset without ownership."""
+    if not aggregated:
+        return
+    for name, player in players.items():
+        stats = aggregated.get(name)
+        player.captain_ownership = stats.captain_ownership_pct_sum / 100 if stats else 0.0
 
 
 def _add_to_dict(player: SlotPlayer, d: dict[str, int]) -> dict[str, int]:
@@ -439,6 +451,8 @@ def _parse_standings_rows(
         acc.process_row(row)
 
     _apply_aggregated_player_stats(sport, players, acc.aggregated_player_stats, logger)
+    if slot_listings.has_captain_slot:
+        _apply_captain_ownership(players, acc.aggregated_player_stats)
 
     non_cashing_avg_pmr = 0.0
     if acc.non_cashing_users > 0 and acc.non_cashing_total_pmr > 0:

@@ -81,6 +81,11 @@ class SlotListings:
         """
         return tuple(self._slots.get(name, []))
 
+    @property
+    def has_captain_slot(self) -> bool:
+        """True when the salary file lists any player for the Captain slot."""
+        return bool(self._captain)
+
     def owner(self, draftable_id: str) -> SlotListing | None:
         """The listing a draftable ID belongs to, or None."""
         return self._owners.get(draftable_id)

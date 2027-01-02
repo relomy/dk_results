@@ -219,8 +219,8 @@ The remaining sections live in `docs/snapshot-schema/`:
 - [Contest metrics](snapshot-schema/contest-metrics.md): `contest.positions_paid`,
   `contest.completed_at`, `cash_line`, `distance_to_cash`,
   `avg_salary_per_player_remaining`, `non_cashing` and `threat`.
-- [Players and VIPs](snapshot-schema/players-and-vips.md): Scorecard fields on
-  `players[]`, VIP lineup rows and slots, and `ownership_summary`.
+- [Players and VIPs](snapshot-schema/players-and-vips.md): Captain ownership and
+  Scorecard fields on `players[]`, VIP lineup rows and slots, and `ownership_summary`.
 - [Live golf](snapshot-schema/live-golf.md): `players[].live_golf`, a golfer's
   DataGolf leaderboard state and chances, how golfers are matched and when it is
   left out, and `live_cut`, the tournament's Cut distribution.

@@ -4,6 +4,19 @@ Player-pool and VIP sections split out of [`docs/SNAPSHOT_SCHEMA.md`](../SNAPSHO
 which holds the contract, constraints, compatibility gate, rules that apply to
 every metric and the Breaking changes log. Terms are defined in `GLOSSARY.md`.
 
+## Contest player pool: Captain ownership
+
+| Field | Type | Meaning |
+|---|---|---|
+| `captain_ownership_pct` | number, optional | The share of entries that used the player as Captain, in percentage points, unrounded like `ownership_pct`. `ownership_pct` stays the total over every slot and includes it. |
+
+It comes from the standings' `%Drafted` on the player's Captain (`CPT`) rows.
+`0` means nobody captained the player: the contest has a Captain slot and the
+standings carry ownership, but this player has no Captain row. It is omitted,
+never null, when the contest has no Captain slot or while the standings carry no
+ownership yet. A contest has a Captain slot when its salary file lists a `CPT`
+row, whatever the sport is called (golf Showdown has none).
+
 ## Contest player pool: Scorecard fields
 
 `players[]` rows gain optional fields taken from the tracked VIPs'
@@ -45,8 +58,9 @@ entry key order and the first non-empty value per field wins, independent of
 fetch order.
 
 **Provenance of a pool row.** Name, position, roster positions, salary, team and
-`game_status` come from the salary data; `ownership_pct`, `fantasy_points` and
-`value` from standings; `matchup` from draftables (matched by draftable id);
+`game_status` come from the salary data; `ownership_pct`,
+`captain_ownership_pct`, `fantasy_points` and `value` from standings;
+`matchup` from draftables (matched by draftable id);
 the Scorecard fields from the VIP Scorecards, matched by draftable id (Showdown)
 or by player name (classic); golf [`live_golf`](live-golf.md) from DataGolf,
 matched by golfer name. The draftable id is a join key only and is not emitted.

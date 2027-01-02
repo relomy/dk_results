@@ -190,15 +190,6 @@ def _captain_facts_by_name(
     return by_name
 
 
-def _has_captain_listing(results: ContestStandings) -> bool:
-    """True when any pool player has a Captain listing, which only a Showdown salary file carries."""
-    for name in results.players:
-        listing = results.slot_listings.listing(name, "CPT")
-        if listing is not None and listing.is_captain:
-            return True
-    return False
-
-
 def _classic_named_facts(
     results: ContestStandings, facts_by_name: Mapping[str, Mapping[str, Any]] | None
 ) -> Mapping[str, Mapping[str, Any]]:
@@ -206,7 +197,7 @@ def _classic_named_facts(
 
     A name the salary file lists under two draftable IDs is two players, so it is left out.
     """
-    if not facts_by_name or _has_captain_listing(results):
+    if not facts_by_name or results.slot_listings.has_captain_slot:
         return {}
     return {name: facts for name, facts in facts_by_name.items() if len(results.slot_listings.draftable_ids(name)) <= 1}
 
@@ -230,6 +221,8 @@ def _pool_enrichment(
     """Fields joined onto a pool row by draftable ID, and by name for Captain-only and other-slot facts."""
     draftable_id = player.draftable_id or ""
     extra: dict[str, Any] = dict(captain_facts.get(player.name, {}))
+    if player.captain_ownership is not None:
+        extra["captain_ownership_pct"] = player.captain_ownership * 100
     extra.update(_scorecard_pool_facts(player, scorecard_facts, named_facts))
     matchup = (matchups or {}).get(draftable_id)
     if matchup:

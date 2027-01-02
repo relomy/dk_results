@@ -31,6 +31,8 @@ _POOL: dict[str, tuple[str, int, str, float, float]] = {
     "Unheld Bench": ("F", 2000, "BOS", 3.0, 4.0),
 }
 _UTIL_SLOTS = ("UTIL",) * 5
+# The Captain share within a player's field ownership %; a player not listed has no Captain stats row.
+_CAPTAIN_OWN = {"Victor Wembanyama": 12.0, "Jayson Tatum": 20.0, "De'Aaron Fox": 9.0}
 # Lineups as (Captain, five UTIL). Fox is held only as Captain by a VIP, so his pool row's Scorecard
 # facts come from his Captain listing alone; Wembanyama is a VIP's Captain and another VIP's UTIL.
 _LINEUPS: dict[str, tuple[str, ...]] = {
@@ -70,6 +72,12 @@ def _salary(name: str, slot: str) -> int:
 
 def _lineup_slots(lineup: str) -> list[tuple[str, str]]:
     return list(zip((_CAPTAIN, *_UTIL_SLOTS), _LINEUPS[lineup], strict=True))
+
+
+def _stats_rows() -> list[list[str]]:
+    """A UTIL stats row per player, and a Captain row at 1.5 times the points for those captained."""
+    util = [[name, "UTIL", f"{pool[3] - _CAPTAIN_OWN.get(name, 0.0)}%", str(pool[4])] for name, pool in _POOL.items()]
+    return util + [[name, _CAPTAIN, f"{own}%", str(_POOL[name][4] * 1.5)] for name, own in _CAPTAIN_OWN.items()]
 
 
 class _ShowdownDraftKings:
@@ -113,8 +121,7 @@ class _ShowdownDraftKings:
         contest_dir: str | None = None,
     ) -> list[list[str]]:
         header = ["rank", "entry", "name", "pmr", "points", "lineup", "", "player", "position", "ownership", "fpts"]
-        # One stats row per player; Captain points and ownership are not normalized yet (#388).
-        stats = [[name, "UTIL", f"{pool[3]}%", str(pool[4])] for name, pool in _POOL.items()]
+        stats = _stats_rows()
         rows = [header]
         for index, (rank, entry, user, pmr, points, lineup) in enumerate(_ENTRIES):
             lineup_str = " ".join(f"{slot} {name}" for slot, name in _lineup_slots(lineup))

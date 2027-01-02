@@ -36,6 +36,9 @@ A user's roster of player assignments for a sport variant. Each slot is either a
 The one Showdown roster slot whose player scores 1.5× points and costs the salary of the player's own Captain **Slot listing**: DraftKings' published price, never computed from the UTIL/FLEX price. The other five slots are FLEX in NFL Showdown and UTIL in NBA Showdown.
 _Avoid_: CPT as a standalone term (it is the slot code, not the concept).
 
+**Captain ownership**:
+The share of a contest's entries that used a player as **Captain**, in percentage points (`captain_ownership_pct`). The player's total ownership includes it. Published only for a contest with a Captain slot, once its standings carry ownership.
+
 **Base points**:
 A player's fantasy points before the slot multiplier, as the pool, `SlotPlayer.fpts` and `value` report them. DraftKings lists a Captain's points at 1.5× rounded half-to-even to 2 decimals; the base is the player's FLEX or UTIL row, or, for a player held only as Captain, the unique 2-decimal number that rounds to the Captain value (`base_points`). A VIP's Captain slot still publishes its multiplied points.
 
