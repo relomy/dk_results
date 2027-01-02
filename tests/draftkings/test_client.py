@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime
 import logging
 from http.cookiejar import CookieJar
 from http.cookies import Morsel
@@ -13,6 +14,7 @@ from requests.models import Response
 from requests.sessions import Session
 
 from dk_results.draftkings import DraftKings
+from tests.clock_lock import fixed_clock
 
 
 class _FakeResponse(Response):
@@ -429,3 +431,37 @@ def test_download_contest_rows_logs_standings_extract(tmp_path, caplog):
     messages = [r.message for r in caplog.records]
     assert not any("standings_extract" in m for m in messages)
     assert not any(m.startswith("extracted:") for m in messages)
+
+
+class _PostSession(_FakeSession):
+    def __init__(self, response: Response):
+        super().__init__(response)
+        self.posted: dict[str, Any] = {}
+
+    def post(self, url: str | bytes, data: Any = None, json: Any = None, **kwargs: Any) -> Response:
+        self.posted = {"url": str(url), "json": json, **kwargs}
+        return self._response
+
+
+def test_get_entries_posts_both_keys_once_without_following_redirects():
+    session = _PostSession(_FakeResponse(json_data={"entries": []}))
+    dk = DraftKings(session=session)
+    moment = datetime.datetime(2027, 1, 2, 12, 0, tzinfo=datetime.UTC)
+
+    with fixed_clock(moment):
+        assert dk.get_entries(77, ["101", "202"], timeout=9) == {"entries": []}
+
+    assert session.posted == {
+        "url": "https://api.draftkings.com/scores/v2/entries/77/101,202?format=json&embed=roster",
+        "json": {"idList": ["101", "202"], "reqTs": int(moment.timestamp() * 1000), "draftGroupId": 77},
+        "headers": {"Accept": "application/json", "Content-Type": "application/json"},
+        "timeout": 9,
+        "allow_redirects": False,
+    }
+
+
+def test_get_entries_raises_on_a_rejected_request():
+    dk = DraftKings(session=_PostSession(_FakeResponse(status_code=400)))
+
+    with fixed_clock(datetime.datetime(2027, 1, 2, 12, 0, tzinfo=datetime.UTC)), pytest.raises(requests.HTTPError):
+        dk.get_entries(77, ["101", "202"])

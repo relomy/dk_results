@@ -2,16 +2,15 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-import requests
 import yaml
 
 from dk_results.domain.lineup import normalize_name
 from dk_results.domain.slot_listings import SlotListings
+from dk_results.entry_requests import EntryPort, EntryRequests
 from dk_results.paths import repo_file
 
 logger = logging.getLogger(__name__)
@@ -20,12 +19,8 @@ logger = logging.getLogger(__name__)
 # ── Protocol ──────────────────────────────────────────────────────────────────
 
 
-class DkHttpPort(Protocol):
+class DkHttpPort(EntryPort, Protocol):
     def get_leaderboard(self, contest_id: int, *, timeout: int | None = None) -> dict[str, Any]: ...
-    def get_entry(
-        self, draft_group: int, entry_key: str, *, timeout: int | None = None, session: requests.Session | None = None
-    ) -> dict[str, Any]: ...
-    def clone_auth_to(self, target_session: requests.Session) -> None: ...
 
 
 # ── Domain types ──────────────────────────────────────────────────────────────
@@ -260,21 +255,17 @@ def _coerce_pts(pts_raw: Any) -> float | str:
     return pts_val if pts_val is not None else str(pts_raw)
 
 
-def _fetch_one(
-    http: DkHttpPort,
-    user_dict: dict[str, Any],
-    draft_group: int,
-    slot_listings: SlotListings,
-    timeout: int | None,
-) -> VipLineup | None:
-    entry_key = user_dict.get("entryKey") or user_dict.get("entry_key")
-    if not entry_key:
-        return None
+def _entry_key(user_dict: dict[str, Any]) -> str:
+    return str(user_dict.get("entryKey") or user_dict.get("entry_key") or "")
 
-    thread_sess = requests.Session()
-    http.clone_auth_to(thread_sess)
-    scorecard_js = http.get_entry(draft_group, str(entry_key), timeout=timeout, session=thread_sess)
-    players, total_salary = _parse_scorecard(scorecard_js, slot_listings)
+
+def _vip_lineup(
+    user_dict: dict[str, Any], answer: dict[str, Any] | Exception, slot_listings: SlotListings
+) -> VipLineup | None:
+    """The lineup an entry's answer holds; raises the request's error when that is the answer."""
+    if isinstance(answer, Exception):
+        raise answer
+    players, total_salary = _parse_scorecard(answer, slot_listings)
     if not players:
         return None
 
@@ -283,7 +274,7 @@ def _fetch_one(
         rank=str(user_dict.get("rank", "")),
         pts=_coerce_pts(user_dict.get("fantasyPoints", "") or user_dict.get("pts", "")),
         pmr=str(user_dict.get("timeRemaining", "") or user_dict.get("pmr", "")),
-        entry_key=str(entry_key),
+        entry_key=_entry_key(user_dict),
         total_salary=total_salary,
         players=players,
     )
@@ -337,36 +328,30 @@ def _log_fetch_failure(user: str, error: Exception) -> None:
 
 
 def _run_vip_fetches(
-    http: DkHttpPort,
+    entry_requests: EntryRequests,
     users_to_fetch: list[dict[str, Any]],
-    draft_group: int,
     slot_listings: SlotListings,
-    timeout: int | None,
     max_workers: int,
 ) -> tuple[list[VipLineup], int, int]:
-    n_workers = min(max_workers, len(users_to_fetch)) or 1
+    users = {_entry_key(u): u for u in users_to_fetch if _entry_key(u)}
     lineups: list[VipLineup] = []
-    missing_roster = 0
+    missing_roster = len(users_to_fetch) - len(users)
     failures = 0
 
-    with ThreadPoolExecutor(max_workers=n_workers) as executor:
-        futures = {executor.submit(_fetch_one, http, u, draft_group, slot_listings, timeout): u for u in users_to_fetch}
-        for fut in as_completed(futures):
-            user = futures[fut].get("userName", "<unknown>")
-            fetch_error: Exception | None = None
-            try:
-                result = fut.result()
-                if result is None:
-                    missing_roster += 1
-                    logger.debug("VIP %s had no roster data", user)
-                else:
-                    lineups.append(result)
-            except Exception as e:
-                failures += 1
-                fetch_error = e
-
-            if fetch_error is not None:
-                _log_fetch_failure(user, fetch_error)
+    for key, answer in entry_requests.fetch_all(list(users), max_workers=max_workers):
+        user = users[key].get("userName", "<unknown>")
+        fetch_error: Exception | None = None
+        try:
+            if (lineup := _vip_lineup(users[key], answer, slot_listings)) is None:
+                missing_roster += 1
+                logger.debug("VIP %s had no roster data", user)
+            else:
+                lineups.append(lineup)
+        except Exception as error:
+            failures += 1
+            fetch_error = error
+        if fetch_error is not None:
+            _log_fetch_failure(user, fetch_error)
 
     return lineups, missing_roster, failures
 
@@ -381,21 +366,22 @@ def fetch_vip_lineups(
     slot_listings: SlotListings,
     timeout: int | None = None,
     max_workers: int = 8,
+    entry_requests: EntryRequests | None = None,
 ) -> list[VipLineup]:
     """
     Fetch VIP lineups concurrently and return typed VipLineup objects.
 
     Provide vip_entries (name -> {entry_key, pmr, rank, pts}) when entry keys are
     already known from standings. Otherwise provide vips (list of usernames) and
-    the leaderboard is queried and filtered.
+    the leaderboard is queried and filtered. ``entry_requests`` decides how the
+    entries are asked for, with its own timeout; without one each is a single request.
     """
     users_to_fetch = _resolve_users_to_fetch(contest_id, http, vips, vip_entries, timeout)
     if not users_to_fetch:
         return []
 
-    lineups, missing_roster, failures = _run_vip_fetches(
-        http, users_to_fetch, draft_group, slot_listings, timeout, max_workers
-    )
+    entry_requests = entry_requests or EntryRequests(http, draft_group, contest_id=contest_id, timeout=timeout)
+    lineups, missing_roster, failures = _run_vip_fetches(entry_requests, users_to_fetch, slot_listings, max_workers)
 
     logger.info(
         "vip_lineups_fetch contest_id=%s draft_group=%s requested=%d found=%d missing_roster=%d failures=%d",
@@ -410,6 +396,25 @@ def fetch_vip_lineups(
 
 
 # ── Scorecard facts for the snapshot pool ─────────────────────────────────────
+
+
+def stats_text_by_name(payloads: Mapping[str, dict[str, Any]], slot_listings: SlotListings) -> dict[str, str]:
+    """Each player's stat line on these entry payloads (entry key -> single-entry response), by player name.
+
+    The names and the rules are ``scorecard_facts_by_name``'s; nothing about the entries' owners is read.
+    """
+    lineups: list[VipLineup] = []
+    for key, payload in payloads.items():
+        players, total_salary = _parse_scorecard(payload, slot_listings)
+        lineups.append(VipLineup("", "", "", "", key, total_salary, players))
+    return stats_text_of(lineups)
+
+
+def stats_text_of(lineups: list[VipLineup]) -> dict[str, str]:
+    """Each player's stat line on these lineups, by player name."""
+    facts = scorecard_facts_by_name(lineups)
+    return {name: fields["stats_text"] for name, fields in facts.items() if "stats_text" in fields}
+
 
 VALUE_ICONS = frozenset({"fire", "ice"})
 PMR_UNIT = "PMR"

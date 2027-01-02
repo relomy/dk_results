@@ -277,3 +277,19 @@ def test_contest_rows_leave_out_the_updated_at_bookkeeping_column():
         {"dk_id": 1, "sport": "NBA", "status": "LIVE"},
         {"dk_id": 2, "sport": "NBA", "status": "LIVE"},
     ]
+
+
+class _PairDk:
+    def get_entries(self, draft_group: int, entry_keys: list[str], **_kwargs: Any) -> dict[str, Any]:
+        return {"entries": [{"entryKey": key} for key in reversed(entry_keys)]}
+
+
+def test_a_paired_request_is_recorded_as_one_get_entry_per_entry() -> None:
+    recorder = RecordingDraftKings(_PairDk())  # ty: ignore[invalid-argument-type]
+
+    recorder.get_entries(7, ["e1", "e2"], timeout=5)
+
+    assert {(call.method, tuple(call.args), call.value["entries"][0]["entryKey"]) for call in recorder.calls} == {
+        ("get_entry", (7, "e1"), "e1"),
+        ("get_entry", (7, "e2"), "e2"),
+    }

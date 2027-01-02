@@ -25,6 +25,7 @@ _MANAGED_ENVIRONMENT_KEYS = (
     "DISCORD_NOTIFICATIONS_ENABLED",
     "CONTEST_WARNING_MINUTES",
     "REPLAY_GIF_ENABLED",
+    "STAT_LINE_EXTRAS_ENABLED",
 )
 
 
@@ -72,6 +73,9 @@ class ResolvedSettings:
     )
     replay_gif_dir: str | None = field(default=None, metadata={"env": "REPLAY_GIF_DIR"})
     replay_gif_node: str = field(default="node", metadata={"env": "REPLAY_GIF_NODE"})
+    stat_line_extras_enabled: bool = field(
+        default=True, metadata={"env": "STAT_LINE_EXTRAS_ENABLED", "parser": common_config.parse_bool}
+    )
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,7 @@ class RuntimeSettings:
     replay_gif_enabled: bool = False
     replay_gif_dir: str | None = None
     replay_gif_node: str = "node"
+    stat_line_extras_enabled: bool = True
 
 
 def load_settings() -> ResolvedSettings:
@@ -209,4 +214,5 @@ def load_runtime_settings() -> RuntimeSettings:
         replay_gif_enabled=resolved.replay_gif_enabled,
         replay_gif_dir=resolved.replay_gif_dir,
         replay_gif_node=resolved.replay_gif_node,
+        stat_line_extras_enabled=resolved.stat_line_extras_enabled,
     )

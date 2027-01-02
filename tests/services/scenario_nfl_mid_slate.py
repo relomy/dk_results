@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import datetime
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +60,16 @@ class _NflDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         return None
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        raise AssertionError("single requests only")
 
 
 _NFL_FINAL, _NFL_LIVE, _NFL_PREGAME = "Final", "In Progress", "DAL@PHI 08:20PM ET"

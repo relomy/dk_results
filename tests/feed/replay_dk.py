@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,18 @@ class ReplayDraftKings:
         session: requests.Session | None = None,
     ) -> dict[str, Any]:
         return copy.deepcopy(self._serve("get_entry", (draft_group, entry_key), {"timeout": timeout}).value)
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        """A pair is served from the recorded single-entry responses, which is how the recorder keeps it."""
+        payloads = [self.get_entry(draft_group, key, timeout=timeout) for key in entry_keys]
+        return {"entries": [entry for payload in payloads for entry in payload["entries"]]}
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         self._serve("clone_auth_to", (target_session,), {})

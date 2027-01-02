@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import requests
 
 import dk_results.vip_lineups as vip_mod
 from dk_results.domain.contest_standings import parse_contest_standings
@@ -83,6 +85,16 @@ class _FakeHttp:
 
     def clone_auth_to(self, target_session) -> None:
         pass
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        raise AssertionError("single requests only")
 
 
 def _listings(name: str, roster_position: str, salary: int) -> SlotListings:

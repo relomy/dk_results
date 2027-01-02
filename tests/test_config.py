@@ -317,3 +317,11 @@ def test_the_checkout_dotenv_is_never_read_by_tests(monkeypatch):
     config.load_and_apply_settings()
 
     assert repo_file(".env") not in read
+
+
+def test_stat_line_extras_are_on_until_turned_off(monkeypatch):
+    monkeypatch.delenv("STAT_LINE_EXTRAS_ENABLED", raising=False)
+    assert config.load_settings().stat_line_extras_enabled is True
+
+    monkeypatch.setenv("STAT_LINE_EXTRAS_ENABLED", "false")
+    assert config.load_settings().stat_line_extras_enabled is False

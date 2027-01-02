@@ -47,8 +47,12 @@ The salary file's rows kept per roster slot, so a slot resolves to its own salar
 _Avoid_: entry for a listing (an entry is a user's contest entry).
 
 **Scorecard**:
-DraftKings' per-entry roster readout (`/scores/v2/entries/{draft group}/{entry key}`): one row per roster slot, each carrying the player's live points, stats summary, real-time projection, value icon and time remaining, plus the player's `draftableId`. Fetched per tracked VIP. Only the slot's identity (which entry holds it) is the entry's; every other field is a player fact, the same in every entry. A locked slot carries no player facts.
+DraftKings' per-entry roster readout (`/scores/v2/entries/{draft group}/{entry key}`): one row per roster slot, each carrying the player's live points, stats summary, real-time projection, value icon and time remaining, plus the player's `draftableId`. Fetched per tracked VIP, and per **Extra lineup**. Only the slot's identity (which entry holds it) is the entry's; every other field is a player fact, the same in every entry. A locked slot carries no player facts.
 _Avoid_: treating its per-player fields as lineup facts.
+
+**Extra lineup**:
+A non-VIP entry's **Scorecard**, fetched in a live contest only for the stat lines of players no VIP holds. Module: `stat_lines/`.
+_Avoid_: treating its projection, PMR or value icon as current (they are not used).
 
 **PMR**:
 Players minutes remaining: the game minutes left across a lineup's players. At lineup level it is a sum (a VIP's `pmr` in standings); on one scorecard row it is one player's minutes remaining, with `timeRemainingUnit: "PMR"`. Zero means the player's game is finished.

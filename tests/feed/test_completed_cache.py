@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from dk_results.feed.completed_cache import ENTRY_VERSION, CompletedContestCache
+from dk_results.feed.completed_cache import ENTRY_VERSION, CachedDraftKings, CompletedContestCache
 from dk_results.feed.dk_recording import read_recording
 from dk_results.feed.live_selection import build_live_snapshot
 from dk_results.persistence.contestdatabase import COMPLETION_WINDOW
@@ -267,3 +267,20 @@ def test_an_unreadable_entry_falls_back_to_a_fresh_fetch(
     assert dk2.counts == dk1.counts
     assert _cache_warnings(caplog) == [f"completed_cache entry unreadable, fetching afresh: {entry}"]
     assert json.loads(entry.read_text())["dk_id"] == NBA_ID
+
+
+def test_a_pair_is_answered_from_each_entrys_saved_response(tmp_path: Path) -> None:
+    class _Dk:
+        def __init__(self) -> None:
+            self.asked: list[str] = []
+
+        def get_entry(self, draft_group: int, entry_key: str, **_kwargs: Any) -> dict[str, Any]:
+            self.asked.append(entry_key)
+            return {"entries": [{"entryKey": entry_key}]}
+
+    dk = _Dk()
+    cached = CachedDraftKings(CompletedContestCache(tmp_path), dk, None, {})  # ty: ignore[invalid-argument-type]
+    cached.get_entry(7, "e1")
+
+    assert cached.get_entries(7, ["e1", "e2"]) == {"entries": [{"entryKey": "e1"}, {"entryKey": "e2"}]}
+    assert dk.asked == ["e1", "e2"]

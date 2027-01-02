@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import datetime
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -139,6 +140,16 @@ class _ShowdownDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         return None
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        raise AssertionError("single requests only")
 
 
 def _scorecard(slot: str, name: str) -> dict[str, Any]:

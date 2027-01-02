@@ -275,6 +275,11 @@ message, posting and saving nothing, also with posting off. With
 
 The exit code is 1 when a GIF failed or the run could not start.
 
+## Stat lines
+
+The snapshot job's lineup requests, their log lines and the off switch:
+[Stat lines](stat-lines.md).
+
 ## VIP scan
 
 `update_contests.py` reads the entrant list of each contest locking today (Eastern) before it

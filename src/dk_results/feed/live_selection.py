@@ -30,6 +30,7 @@ from dk_results.services.snapshot_v3.constants import DEFAULT_STANDINGS_LIMIT
 from dk_results.services.snapshot_v3.pipeline import build_snapshot_v3_envelope, production_sources_with_live_golf
 from dk_results.services.snapshot_v3.ports import SnapshotDkPort, SnapshotSources
 from dk_results.sport_processor import SportProcessor
+from dk_results.stat_lines import StatLines
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +299,7 @@ def build_live_snapshot(
     dk: SnapshotDkPort | None = None,
     completed_cache: CompletedContestCache | None = None,
     last_published: SnapshotReader | None = None,
+    stat_lines: StatLines | None = None,
 ) -> dict[str, Any] | None:
     """Fetch each sport's contest once and build a multi-sport snapshot envelope from it.
 
@@ -317,7 +319,8 @@ def build_live_snapshot(
     failed (the error then propagates), so neither blocks the other. A completed-contest fill is neither
     written nor announced. Its DraftKings responses are saved by ``completed_cache`` (default: under
     ``DFS_STATE_DIR``) and served on later runs; a live contest never is. ``dk`` replaces only the
-    DraftKings client, in the default sources (``--record-dk`` passes its recorder).
+    DraftKings client, in the default sources (``--record-dk`` passes its recorder). ``stat_lines`` applies to
+    live contests only.
     """
     choices = get_sport_choices()
     contest_db = contest_db or ContestDatabase(str(state.contests_db_path()))
@@ -327,7 +330,13 @@ def build_live_snapshot(
         run_sources = dataclasses.replace(sources, now=now)
         fills = _CompletedFills.start(completed_cache, run_sources, now)
         contents = _choose_contents(
-            contest_db, sport_names, choices, now, fetch_with(run_sources), fills.fetch, last_published
+            contest_db,
+            sport_names,
+            choices,
+            now,
+            fetch_with(run_sources, stat_lines=stat_lines),
+            fills.fetch,
+            last_published,
         )
         if contents is None:
             return None

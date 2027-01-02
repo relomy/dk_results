@@ -8,7 +8,7 @@ Nothing here reads a source, apart from the Live golf one it is handed.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -142,6 +142,7 @@ def assemble_source_bundle(
     standings_limit: int,
     live_golf: LiveGolfSource | None,
     games: Sequence[Game],
+    extra_stats: Mapping[str, str] | None = None,
 ) -> SourceBundle:
     """One contest's ``SourceBundle`` from what the collector read."""
     sport = sport_cls.name.lower()
@@ -165,6 +166,7 @@ def assemble_source_bundle(
         matchups=matchups,
         scorecard_facts=scorecard_facts_by_draftable_id(vip_lineups),
         scorecard_facts_by_name=scorecard_facts_by_name(vip_lineups),
+        extra_stats=extra_stats,
         standings_limit=standings_limit,
     )
     players, live_cut = _add_live_golf(metrics.players, sport_cls, live_golf)
@@ -224,6 +226,7 @@ def _build_source_metrics(
     matchups: dict[str, str | None],
     scorecard_facts: dict[str, dict[str, Any]],
     scorecard_facts_by_name: dict[str, dict[str, Any]],
+    extra_stats: Mapping[str, str] | None,
     standings_limit: int,
 ) -> SourceMetrics:
     full_standings = sections.build_standings_rows(
@@ -240,6 +243,7 @@ def _build_source_metrics(
             matchups=matchups,
             scorecard_facts=scorecard_facts,
             scorecard_facts_by_name=scorecard_facts_by_name,
+            extra_stats=extra_stats,
         ),
         field_remaining=_compute_field_remaining(full_standings, results.users),
         vip_remaining_by_entry_key=vip_remaining_by_entry_key,

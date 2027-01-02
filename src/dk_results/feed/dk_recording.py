@@ -17,7 +17,7 @@ import json
 import re
 import sqlite3
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -178,6 +178,24 @@ class RecordingDraftKings:
     ) -> dict[str, Any]:
         kwargs = {"timeout": timeout, "session": session}
         return self._call("get_entry", (draft_group, entry_key), kwargs, lambda r: self._scrubbed("get_entry", r))
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        """Kept as one ``get_entry`` call per entry, so a recording reads the same however entries were asked.
+
+        A failed pair leaves nothing: the single requests that follow it are recorded.
+        """
+        result = self._inner.get_entries(draft_group, entry_keys, timeout=timeout, session=session)
+        for entry in result.get("entries") or []:
+            args = (draft_group, str(entry.get("entryKey")))
+            self._record("get_entry", args, {}, **self._scrubbed("get_entry", {"entries": [entry]}))
+        return result
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         self._call("clone_auth_to", (target_session,), {}, lambda _r: {})

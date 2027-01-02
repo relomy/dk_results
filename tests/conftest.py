@@ -3,7 +3,7 @@ import os
 import pickle
 import sqlite3
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
@@ -279,6 +279,16 @@ class _FakeDraftKings:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         pass
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        raise AssertionError("single requests only")
 
 
 class _FakeDraftKingsWithEntries(_FakeDraftKings):

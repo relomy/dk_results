@@ -6,7 +6,7 @@ import datetime
 import json
 import pickle
 from collections import Counter
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -366,6 +366,16 @@ class FakeDk:
 
     def clone_auth_to(self, target_session: requests.Session) -> None:
         raise AssertionError("results do not clone the session")
+
+    def get_entries(
+        self,
+        draft_group: int,
+        entry_keys: Sequence[str],
+        *,
+        timeout: int | None = None,
+        session: requests.Session | None = None,
+    ) -> dict[str, Any]:
+        raise AssertionError("single requests only")
 
 
 def standings(count: int, *, remaining: str = "0", tie_at: int | None = None) -> list[list[str]]:
