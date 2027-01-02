@@ -183,7 +183,7 @@ def test_blank_core_rows_skipped():
     assert standings.users[0].name == "UserA"
 
 
-_TALLY_SPORTS = ["NFL", "NFLShowdown", "NFLAfternoon", "CFB", "NBA", "NBAShowdown", "MLB"]
+_TALLY_SPORTS = ["NFL", "NFLShowdown", "NFLAfternoon", "NFLEarly", "CFB", "NBA", "NBAShowdown", "MLB"]
 
 
 def _tally_case(sport, second_status):

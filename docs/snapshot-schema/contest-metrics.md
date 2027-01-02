@@ -88,7 +88,7 @@ Omitted when:
 | `top_remaining_players` | array, optional | Up to 10 `{player_name, ownership_remaining_pct}` rows, highest first. `ownership_remaining_pct` is the share of non-cashing entries (percentage points) still holding that unfinished player. |
 
 `top_remaining_players` appears only for sports that tally it: NFL,
-NFLShowdown, NFLAfternoon, CFB, NBA, NBAShowdown and MLB. For any other sport (for example golf) the key is
+NFLShowdown, NFLAfternoon, NFLEarly, CFB, NBA, NBAShowdown and MLB. For any other sport (for example golf) the key is
 absent, not an empty list. For a tallied sport it is a list and may be empty
 when every held player is finished. It is omitted for any pool without Game status,
 even when the sport normally tallies it. Snapshot rows exclude all finished statuses

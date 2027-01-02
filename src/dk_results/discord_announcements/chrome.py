@@ -22,6 +22,7 @@ SPORT_EMOJI: dict[str, str] = {
     "NBAShowdown": "🏀",
     "NFL": "🏈",
     "NFLAfternoon": "🏈",
+    "NFLEarly": "🏈",
     "NFLShowdown": "🏈",
     "NHL": "🏒",
     "PGAShowdown": "⛳",

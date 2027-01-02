@@ -300,7 +300,7 @@ def _parse_standing_user(
 
 
 # Sports whose non-cashing entries get a per-player tally of unfinished players.
-NON_CASHING_TALLY_SPORTS = ("NFL", "NFLShowdown", "NFLAfternoon", "CFB", "NBA", "NBAShowdown", "MLB")
+NON_CASHING_TALLY_SPORTS = ("NFL", "NFLShowdown", "NFLAfternoon", "NFLEarly", "CFB", "NBA", "NBAShowdown", "MLB")
 
 
 def _record_non_cashing_user(

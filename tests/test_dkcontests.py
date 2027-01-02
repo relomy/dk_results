@@ -178,6 +178,7 @@ def test_game_type_help_omits_the_showdown_with_no_single_game_type():
         "  NBAShowdown: 81",
         "  NFL: 1",
         "  NFLAfternoon: 1",
+        "  NFLEarly: 1",
         "  NFLShowdown: 96",
         "  PGAWeekend: 33",
         "  SOC: 122",
